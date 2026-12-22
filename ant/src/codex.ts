@@ -11,6 +11,7 @@ import {
   Harness,
   ResultFrame,
   Turn,
+  type Bridge,
   providerFailure,
   isBudgetRefusal,
   isProviderFailurePermanent,
@@ -39,39 +40,24 @@ export function tomlValue(v: string | string[] | Record<string, string>): string
   return `{${entries.join(', ')}}`;
 }
 
-// codexArgs builds one turn's argv. The prompt travels on stdin (`-`), never
-// argv — an envelope with episodes + diary can exceed the per-arg kernel cap.
-// The continuity token IS codex's thread id.
-export function codexArgs(turn: Pick<Turn, 'cwd' | 'model' | 'effort' | 'continuity' | 'tools' | 'env'>): string[] {
-  const args = turn.continuity ? ['exec', 'resume'] : ['exec'];
-  args.push(
+type ArgsTurn = Pick<Turn, 'cwd' | 'model' | 'effort' | 'continuity' | 'tools' | 'env'>;
+
+function codexFlags(turn: ArgsTurn) {
+  const args = [
     // The container is the perimeter (gVisor sandbox + egress proxy + MCP socket); codex's
     // own bwrap sandbox fails on no-userns kernels and guards nothing extra.
     '--dangerously-bypass-approvals-and-sandbox',
-    '--skip-git-repo-check',
-    // The agent writes $HOME, so $HOME/.codex/config.toml is agent-authored config —
-    // an [mcp_servers] block there would be dialled straight from codex, never
-    // crossing ipc.serveConn (BUGS J14). auth still resolves from CODEX_HOME.
-    '--ignore-user-config',
     // Without this the hooks in $CODEX_HOME/hooks.json do not run and codex prints
     // NOTHING — no warning, no error (measured 2026-08-21).
     '--dangerously-bypass-hook-trust',
-    '--json',
     '-c', 'tools.update_plan.enabled=true',
     '-c', `project_doc_fallback_filenames=${tomlValue(['CLAUDE.md'])}`,
     // Nested model CLIs use the same credentials as this turn.
     '-c', 'shell_environment_policy.inherit="all"',
     '-c', 'shell_environment_policy.ignore_default_excludes=true',
-  );
+  ];
   if (turn.model) args.push('-m', turn.model);
   if (turn.effort) args.push('-c', `model_reasoning_effort=${tomlValue(turn.effort)}`);
-  for (const [name, s] of Object.entries(turn.tools ?? {})) {
-    args.push('-c', `mcp_servers.${name}.command=${tomlValue(s.command)}`);
-    args.push('-c', `mcp_servers.${name}.args=${tomlValue(s.args ?? [])}`);
-    if (s.env && Object.keys(s.env).length > 0) {
-      args.push('-c', `mcp_servers.${name}.env=${tomlValue(s.env)}`);
-    }
-  }
   // The gateway pair (gateway.ts) becomes a model provider named `gateway`.
   // Measured 2026-09-04 with codex-cli 0.153.2: `wire_api=chat` is rejected
   // outright as "no longer supported", so it is `responses`. With a key, codex reads
@@ -86,12 +72,38 @@ export function codexArgs(turn: Pick<Turn, 'cwd' | 'model' | 'effort' | 'continu
     if (gw.key) args.push('-c', `model_providers.gateway.env_key=${tomlValue(GATEWAY_KEY_ENV)}`);
     else args.push('-c', 'model_providers.gateway.requires_openai_auth=true');
   }
-  // `codex exec resume` REJECTS --cd ("unexpected argument '--cd' found"): the
-  // rollout records its own working root. The child is spawned with cwd either way.
-  if (turn.continuity) args.push(turn.continuity);
-  else args.push('--cd', turn.cwd);
-  args.push('-');
   return args;
+}
+
+// `codex exec resume` REJECTS --cd ("unexpected argument '--cd' found"): the
+// rollout records its own working root. The child is spawned with cwd either way.
+function codexSession(turn: ArgsTurn) {
+  return turn.continuity ? [turn.continuity] : ['--cd', turn.cwd];
+}
+
+// codexArgs builds one turn's argv. The prompt travels on stdin (`-`), never
+// argv — an envelope with episodes + diary can exceed the per-arg kernel cap.
+// The continuity token IS codex's thread id.
+export function codexArgs(turn: ArgsTurn) {
+  const args = [
+    'exec',
+    ...(turn.continuity ? ['resume'] : []),
+    ...codexFlags(turn),
+    '--skip-git-repo-check',
+    // The agent writes $HOME, so $HOME/.codex/config.toml is agent-authored config —
+    // an [mcp_servers] block there would be dialled straight from codex, never
+    // crossing ipc.serveConn (BUGS J14). auth still resolves from CODEX_HOME.
+    '--ignore-user-config',
+    '--json',
+  ];
+  for (const [name, s] of Object.entries(turn.tools ?? {})) {
+    args.push('-c', `mcp_servers.${name}.command=${tomlValue(s.command)}`);
+    args.push('-c', `mcp_servers.${name}.args=${tomlValue(s.args ?? [])}`);
+    if (s.env && Object.keys(s.env).length > 0) {
+      args.push('-c', `mcp_servers.${name}.env=${tomlValue(s.env)}`);
+    }
+  }
+  return [...args, ...codexSession(turn), '-'];
 }
 
 // codexPrompt joins the system text, the skills index and the envelope. The
@@ -463,6 +475,30 @@ export function writeCodexHooks(home: string, turnID: string, env: Record<string
   }
 }
 
+// writeLogin gives the TUI the login its sign-in screen needs: with no staged
+// auth.json and no gateway, the API key the turn has.
+function writeLogin(home: string, env: Record<string, string>) {
+  const file = path.join(codexHomeDir(home, env), 'auth.json');
+  const key = env.OPENAI_API_KEY || env.CODEX_API_KEY;
+  if (!key || modelGateway(env) || fs.existsSync(file)) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ OPENAI_API_KEY: key }), { mode: 0o600 });
+}
+
+// runed stages no config.toml for an interactive run, so $CODEX_HOME holds no
+// MCP server for the terminal UI to start; codex's update prompt is switched off.
+function codexTui(turn: Turn, bridge: Bridge) {
+  writeCodexHooks(turn.cwd, turn.turnID, turn.env);
+  writeLogin(turn.cwd, turn.env);
+  return bridge([
+    'codex',
+    ...(turn.continuity ? ['resume'] : []),
+    ...codexFlags(turn),
+    '-c', 'check_for_update_on_startup=false',
+    ...codexSession(turn),
+  ], turn.env);
+}
+
 export const codexHarness: Harness = {
   name: 'codex',
   // continuity 'native': the stored thread id resumes verbatim — an id minted by
@@ -477,4 +513,5 @@ export const codexHarness: Harness = {
     status: 'streaming',
   },
   run: runCodex,
+  tui: codexTui,
 };

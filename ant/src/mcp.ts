@@ -1,7 +1,7 @@
 import net from 'net';
 import type { ProviderFailure } from './backend.js';
 
-const MCP_SOCK = '/run/ipc/gated.sock';
+export const MCP_SOCK = '/run/ipc/gated.sock';
 
 // ModelUsage is one model's accounting for THIS turn, never a session total,
 // as the harness reports it. routd stores it as the turn's usage row and logs

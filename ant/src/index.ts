@@ -6,9 +6,10 @@
 import { httpFailure } from '../../retry/retry.mjs';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { submitTurn, submitStatus, type ModelUsage, type TurnAck } from './mcp.js';
+import { MCP_SOCK, submitTurn, submitStatus, type ModelUsage, type TurnAck } from './mcp.js';
 import { injectMcpEnv } from './mcp-servers.js';
 import { claudeConfigDir } from './harness-paths.js';
+import { bridgeTty } from './tty.js';
 import { Harness, HarnessConfigError, HarnessProfile, Turn, addUsage, parseHarness, selectHarness } from './backend.js';
 import { DEADLINE_TEXT, STEER_SPOOL, appendLines, nudgeProgress } from './spool.js';
 export { DEADLINE_TEXT } from './spool.js';
@@ -22,6 +23,7 @@ interface ContainerInput {
   secrets?: Record<string, string>;
   systemMd?: string;
   persona?: string;
+  interactive?: boolean;
 }
 
 interface ContainerOutput {
@@ -363,6 +365,42 @@ export async function runTurn(
   }
 }
 
+// selectFromEnv picks the harness the frame's env names and lets its model and
+// effort replace the env's own.
+function selectFromEnv(env: Record<string, string>) {
+  const selection = parseHarness(env);
+  const harness = selectHarness(selection.backend);
+  if (env.ARIZUKO_HARNESS !== undefined) {
+    if (selection.model === undefined) delete env.ARIZUKO_MODEL; else env.ARIZUKO_MODEL = selection.model;
+    if (selection.effort === undefined) delete env.ARIZUKO_EFFORT; else env.ARIZUKO_EFFORT = selection.effort;
+  }
+  return harness;
+}
+
+// runInteractive opens the harness's terminal UI on the frame's session and
+// bridges it to sock until it exits. It reports no turn: nothing calls
+// submit_turn or submit_status.
+export async function runInteractive(
+  input: ContainerInput,
+  env: Record<string, string>,
+  sock = MCP_SOCK,
+  cwd = HOME,
+) {
+  const harness = selectFromEnv(env);
+  const turn: Turn = {
+    prompt: '',
+    cwd,
+    turnID: input.messageId ?? '',
+    model: env.ARIZUKO_MODEL || undefined,
+    effort: env.ARIZUKO_EFFORT || undefined,
+    continuity: input.sessionId,
+    systemPrompt: buildSystemPrompt(input, harness.profile),
+    env,
+    deadline: PROCESS_DEADLINE,
+  };
+  return harness.tui(turn, (argv, tuiEnv) => bridgeTty(argv, turn.cwd, { ...tuiEnv, TERM: 'xterm-256color' }, sock));
+}
+
 async function main(): Promise<void> {
   let containerInput!: ContainerInput;
 
@@ -386,6 +424,14 @@ async function main(): Promise<void> {
     env[key] = value;
   }
 
+  if (containerInput.interactive) {
+    const code = await runInteractive(containerInput, env).catch((err) => {
+      log(`Interactive run failed: ${err instanceof Error ? err.message : String(err)}`);
+      return failureExitCode(err);
+    });
+    process.exit(code);
+  }
+
   const prompt = containerInput.prompt;
 
   // The platform hands back the sessionId a continuity frame carried; it is a
@@ -398,12 +444,7 @@ async function main(): Promise<void> {
       throw new HarnessConfigError('ARIZUKO_QUERY_TIMEOUT_MS must be a positive run ceiling');
     // Selected inside the delivering try: an unknown ARIZUKO_BACKEND fails this turn
     // loudly to the user, never a silent exit.
-    const selection = parseHarness(env);
-    const harness = selectHarness(selection.backend);
-    if (env.ARIZUKO_HARNESS !== undefined) {
-      if (selection.model === undefined) delete env.ARIZUKO_MODEL; else env.ARIZUKO_MODEL = selection.model;
-      if (selection.effort === undefined) delete env.ARIZUKO_EFFORT; else env.ARIZUKO_EFFORT = selection.effort;
-    }
+    const harness = selectFromEnv(env);
     log(`backend: ${harness.name}`);
     log(`Starting turn (continuity: ${continuity || 'fresh'})...`);
     let r = await runTurn(harness, prompt, continuity, containerInput, env, turnID);

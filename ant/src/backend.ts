@@ -5,6 +5,9 @@
 // boundary: envelope on stdin, tools on routd's MCP socket, submit_turn.
 
 import { spawn, ChildProcess } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import type { Readable } from 'stream';
 import type { ModelUsage } from './mcp.js';
 import type { McpServerConfig } from './mcp-servers.js';
@@ -140,6 +143,23 @@ export interface HarnessProfile {
   manual: 'native' | 'rendered';
 }
 
+// withPromptFile runs fn with the system prompt in a private file for the length
+// of the call. One argv element holds at most 128 KiB and a prompt can be a MiB.
+export async function withPromptFile<T>(text: string | undefined, fn: (file: string | undefined) => Promise<T>) {
+  if (!text) return fn(undefined);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ant-prompt-'));
+  try {
+    const file = path.join(dir, 'system.md');
+    fs.writeFileSync(file, text, { mode: 0o600 });
+    return await fn(file);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Bridge runs a terminal UI's argv and resolves with its exit code.
+export type Bridge = (argv: string[], env: Record<string, string>) => Promise<number>;
+
 // Harness is the seam: one occupant. run() is one turn — it unpacks the
 // continuity token, drives its process, and yields frames.
 //
@@ -150,6 +170,11 @@ export interface Harness {
   name: string;
   profile: HarnessProfile;
   run(turn: Turn): AsyncIterable<Frame>;
+  // tui readies the harness for its terminal UI — first-run files, and the env
+  // translated for the model gateway as a turn does — then runs the UI's argv
+  // and env through bridge, resumed on turn.continuity, and returns its exit
+  // code. It adds no MCP server.
+  tui(turn: Turn, bridge: Bridge): Promise<number>;
 }
 
 // timeoutFrame is the one reply a timed-out turn still delivers.

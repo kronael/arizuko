@@ -11,6 +11,8 @@ import {
   Harness,
   ResultFrame,
   Turn,
+  type Bridge,
+  withPromptFile,
 } from './backend.js';
 import { modelGateway } from './gateway.js';
 import { claudeConfigDir, codexHomeDir } from './harness-paths.js';
@@ -43,7 +45,15 @@ export function piArgs(
   promptFile: string,
   skillDirs: string[],
 ): string[] {
-  const args = ['-p', '--mode', 'json'];
+  return ['-p', '--mode', 'json', ...piFlags(turn, skillDirs, ['builtin:mcp', PI_EXTENSION]), `@${promptFile}`];
+}
+
+function piFlags(
+  turn: Pick<Turn, 'cwd' | 'model' | 'effort' | 'systemPrompt' | 'continuity'>,
+  skillDirs: string[],
+  extensions: string[],
+) {
+  const args: string[] = [];
   // --session-dir on EVERY turn, resume or not: it is what a bare id is resolved
   // against, and on a fresh turn it is where the new rollout lands.
   args.push('--session-dir', sessionDir(turn.cwd));
@@ -52,15 +62,13 @@ export function piArgs(
   // registrations that would never cross ipc.serveConn (BUGS J14). --no-skills
   // drops pi's own discovery; the explicit --skill dirs below still load.
   args.push('--no-extensions', '--no-skills', '--no-approve', '--offline');
-  args.push('-e', 'builtin:mcp');
   // Discovery is off, but an explicit -e path still loads: arizuko's policy rows
   // run, and nothing the agent wrote under ~/.pi does.
-  args.push('-e', PI_EXTENSION);
+  for (const e of extensions) args.push('-e', e);
   if (turn.model) args.push('--model', turn.model);
   if (turn.effort) args.push('--thinking', turn.effort);
   if (turn.systemPrompt) args.push('--system-prompt', turn.systemPrompt);
   for (const d of skillDirs) args.push('--skill', d);
-  args.push(`@${promptFile}`);
   return args;
 }
 
@@ -294,57 +302,94 @@ export const PI_SETTINGS = { retry: {
   enabled: true, maxRetries: 3, baseDelayMs: 2000, maxAgentDelayMs: 10000, provider: { maxRetries: 0 },
 } };
 
-async function* runPi(turn: Turn): AsyncGenerator<Frame> {
+function skillDirs(turn: Turn) {
   const scan = scanSkills(path.join(claudeConfigDir(turn.cwd, turn.env), 'skills'));
   for (const x of scan.excluded) log(`skill excluded by load-time guard: ${x}`);
+  return scan.clean.map((s) => s.dir);
+}
+
+interface PiLogin { source: string; written: Record<string, unknown> }
+
+function loginFile(turn: Turn) {
+  return path.join(codexHomeDir(turn.cwd, turn.env), 'auth.json');
+}
+
+// writeAgentDir fills pi's agent dir with what a turn and the TUI share: the
+// operator's models, the mounted Codex login and the retry settings. It returns
+// the login so a turn can carry pi's refreshed tokens back.
+function writeAgentDir(turn: Turn, dir: string) {
+  let login: PiLogin | undefined;
+  const models = readMountedFile('/mnt/pi/models.json');
+  if (models) {
+    const parsed = JSON.parse(models);
+    const gateway = modelGateway(turn.env);
+    if (gateway) {
+      for (const [name, provider] of Object.entries<{ baseUrl?: unknown }>(parsed.providers ?? {})) {
+        const base = provider.baseUrl;
+        if (typeof base !== 'string' || (base !== gateway.url && !base.startsWith(`${gateway.url}/`)))
+          throw new Error(`pi provider ${name} bypasses the model gateway`);
+      }
+    }
+    fs.writeFileSync(path.join(dir, 'models.json'), JSON.stringify(parsed), { mode: 0o600 });
+  }
+  if (!turn.env.MODEL_GATEWAY_URL) {
+    const source = readMountedFile(loginFile(turn), true);
+    if (source !== undefined) {
+      login = { source, written: codexAuth(source) };
+      fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify(login.written), { mode: 0o600 });
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(PI_SETTINGS), { mode: 0o600 });
+  return login;
+}
+
+// closeAgentDir ends a pi run: pi rotates the refresh token inside its agent dir,
+// so carry it back before the dir goes, whether or not the run succeeded. The
+// file is a mount point, so it is rewritten in place. Only the error code is
+// logged, never token text.
+function closeAgentDir(turn: Turn, dir: string, login: PiLogin | undefined) {
+  if (login) {
+    try {
+      const text = refreshedCodexLogin(login.source, login.written, fs.readFileSync(path.join(dir, 'auth.json'), 'utf8'), new Date());
+      if (text !== undefined) fs.writeFileSync(loginFile(turn), text);
+    } catch (e) {
+      log(`refreshed Codex token was not saved: ${(e as NodeJS.ErrnoException).code ?? 'invalid login'}`);
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+async function piTui(turn: Turn, bridge: Bridge) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ant-pi-'));
+  let login: PiLogin | undefined;
+  try {
+    login = writeAgentDir(turn, dir);
+    // pi reads a --system-prompt value that names a file as that file's text
+    return await withPromptFile(turn.systemPrompt, (file) =>
+      bridge(['pi', ...piFlags({ ...turn, systemPrompt: file }, skillDirs(turn), [PI_EXTENSION])], { ...piEnv(turn.env), PI_CODING_AGENT_DIR: dir }));
+  } finally {
+    closeAgentDir(turn, dir, login);
+  }
+}
+
+async function* runPi(turn: Turn): AsyncGenerator<Frame> {
+  const skills = skillDirs(turn);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ant-pi-'));
   const promptFile = path.join(dir, 'prompt.md');
-  const loginFile = path.join(codexHomeDir(turn.cwd, turn.env), 'auth.json');
-  let login: { source: string; written: Record<string, unknown> } | undefined;
+  let login: PiLogin | undefined;
   try {
-    const models = readMountedFile('/mnt/pi/models.json');
-    if (models) {
-      const parsed = JSON.parse(models);
-      const gateway = modelGateway(turn.env);
-      if (gateway) {
-        for (const [name, provider] of Object.entries<{ baseUrl?: unknown }>(parsed.providers ?? {})) {
-          const base = provider.baseUrl;
-          if (typeof base !== 'string' || (base !== gateway.url && !base.startsWith(`${gateway.url}/`)))
-            throw new Error(`pi provider ${name} bypasses the model gateway`);
-        }
-      }
-      fs.writeFileSync(path.join(dir, 'models.json'), JSON.stringify(parsed), { mode: 0o600 });
-    }
-    if (!turn.env.MODEL_GATEWAY_URL) {
-      const source = readMountedFile(loginFile, true);
-      if (source !== undefined) {
-        login = { source, written: codexAuth(source) };
-        fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify(login.written), { mode: 0o600 });
-      }
-    }
+    login = writeAgentDir(turn, dir);
     fs.writeFileSync(promptFile, turn.prompt, { mode: 0o600 });
     fs.writeFileSync(path.join(dir, 'mcp.json'), JSON.stringify(piMcpConfig(turn.tools ?? {})), { mode: 0o600 });
-    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(PI_SETTINGS), { mode: 0o600 });
     yield* driveCli(
       'pi',
-      piArgs(turn, promptFile, scan.clean.map((s) => s.dir)),
+      piArgs(turn, promptFile, skills),
       { cwd: turn.cwd, env: { ...piEnv(turn.env), PI_CODING_AGENT_DIR: dir }, signal: turn.signal, deadline: turn.deadline },
       new PiTurn(),
       log,
     );
   } finally {
-    // pi rotates the refresh token inside its agent dir; carry it back before the
-    // dir goes, whether or not the turn succeeded. The file is a mount point, so
-    // it is rewritten in place. Only the error code is logged, never token text.
-    if (login) {
-      try {
-        const text = refreshedCodexLogin(login.source, login.written, fs.readFileSync(path.join(dir, 'auth.json'), 'utf8'), new Date());
-        if (text !== undefined) fs.writeFileSync(loginFile, text);
-      } catch (e) {
-        log(`refreshed Codex token was not saved: ${(e as NodeJS.ErrnoException).code ?? 'invalid login'}`);
-      }
-    }
-    fs.rmSync(dir, { recursive: true, force: true });
+    closeAgentDir(turn, dir, login);
   }
 }
 
@@ -366,4 +411,5 @@ export const piHarness: Harness = {
     status: 'streaming',
   },
   run: runPi,
+  tui: piTui,
 };

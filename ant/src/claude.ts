@@ -16,9 +16,9 @@ import {
 import { Binding, PolicyEvent, ToolEvent, bindings, hookOutput, renderSteering, runRow } from './policy.js';
 import { STEER_SPOOL, drainLines } from './spool.js';
 import type { ModelUsage } from './mcp.js';
-import { timeoutFrame, providerFailure, isBudgetRefusal, isProviderFailurePermanent, type ProviderFailure } from './backend.js';
+import { timeoutFrame, providerFailure, isBudgetRefusal, isProviderFailurePermanent, withPromptFile, type ProviderFailure } from './backend.js';
 import { httpFailure } from '../../retry/retry.mjs';
-import type { Frame, Harness, Turn } from './backend.js';
+import type { Bridge, Frame, Harness, Turn } from './backend.js';
 import { modelGateway } from './gateway.js';
 import { AGENTS } from './agents.js';
 import { claudeConfigDir } from './harness-paths.js';
@@ -209,6 +209,21 @@ function assistantNameFromSettings(dir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+// claudeOptions are the options a turn and the terminal UI share; the turn
+// passes them to the SDK, the TUI as flags. Absent effort means the CLI's own
+// default. The agents are the subagent types ant/skills dispatch to; without
+// them the dispatch silently runs at this turn's own model and effort (BUGS L77).
+function claudeOptions(turn: Turn) {
+  const dirs = extraDirs(turn.env);
+  return {
+    model: turn.model || DEFAULT_MODEL,
+    effort: turn.effort as EffortLevel | undefined,
+    systemPrompt: turn.systemPrompt,
+    additionalDirectories: dirs.length > 0 ? dirs : undefined,
+    agents: AGENTS,
+  };
 }
 
 // claudeEnv is claude's translation of the gateway pair (gateway.ts): the SDK
@@ -577,6 +592,7 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
   // A lineage placeholder or a pruned transcript starts fresh silently.
   const session = resolveResumeSession(sessionId, (id) => fs.existsSync(transcriptPath(id, dir)));
 
+  const options = claudeOptions(turn);
   const stream = new MessageStream();
   stream.push(turn.prompt);
   const abortController = new AbortController();
@@ -613,22 +629,14 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
       options: {
         abortController,
         cwd: turn.cwd,
-        additionalDirectories: (() => { const d = extraDirs(turn.env); return d.length > 0 ? d : undefined; })(),
+        ...options,
         resume: session.resume,
         sessionId: session.sessionId,
         // resumeAt travels only inside the packed token, so a fresh start never carries
         // a stale resume point.
         resumeSessionAt: session.resume ? resumeAt : undefined,
         // The chassis renders the text layers; absent means claude's own preset.
-        systemPrompt: turn.systemPrompt ?? { type: 'preset' as const, preset: 'claude_code' as const },
-        model: turn.model || DEFAULT_MODEL,
-        // Reasoning depth. Absent means the CLI's own default (high), so an
-        // instance that sets nothing behaves exactly as before.
-        effort: turn.effort as EffortLevel | undefined,
-        // The subagent types ant/skills dispatch to. Without them the SDK
-        // answers "Agent type 'sonnet' not found" and the dispatch silently
-        // runs at this turn's own model and effort (BUGS L77).
-        agents: AGENTS,
+        systemPrompt: options.systemPrompt ?? { type: 'preset' as const, preset: 'claude_code' as const },
         // No allowedTools allowlist: under bypassPermissions every tool is available
         // with no prompt (allowedTools is only an auto-approve hint, not a restriction).
         // arizuko gates side effects at routd's MCP socket and the egress proxy.
@@ -721,6 +729,35 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
   if (held) yield held;
 }
 
+// writeFirstRun answers the screens claude shows on a fresh $CLAUDE_CONFIG_DIR
+// (theme, API-key prompt, folder trust, bypass warning) so the TUI opens at its prompt.
+function writeFirstRun(env: Record<string, string>) {
+  const dir = claudeConfigDir(HOME, env);
+  const key = env.ANTHROPIC_API_KEY;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({
+    hasCompletedOnboarding: true,
+    bypassPermissionsModeAccepted: true,
+    projects: { [HOME]: { hasTrustDialogAccepted: true } },
+    ...(key && { customApiKeyResponses: { approved: [key.slice(-20)], rejected: [] } }),
+  }), { mode: 0o600 });
+}
+
+async function claudeTui(turn: Turn, bridge: Bridge) {
+  writeFirstRun(turn.env);
+  const session = resolveResumeSession(turn.continuity, (id) => fs.existsSync(transcriptPath(id, claudeConfigDir(HOME, turn.env))));
+  const options = claudeOptions(turn);
+  const args = ['claude'];
+  if (session.resume) args.push('--resume', session.resume);
+  if (session.sessionId) args.push('--session-id', session.sessionId);
+  args.push('--model', options.model);
+  if (options.effort) args.push('--effort', options.effort);
+  if (options.additionalDirectories) args.push('--add-dir', ...options.additionalDirectories);
+  args.push('--agents', JSON.stringify(options.agents), '--strict-mcp-config');
+  return withPromptFile(options.systemPrompt, (file) =>
+    bridge(file ? [...args, '--system-prompt-file', file] : args, sessionEnv(turn.env)));
+}
+
 // claudeHarness is the default occupant (EXTENDING.md § Swapping the agent harness).
 export const claudeHarness: Harness = {
   name: 'claude',
@@ -735,4 +772,5 @@ export const claudeHarness: Harness = {
     status: 'streaming',
   },
   run: runClaude,
+  tui: claudeTui,
 };
