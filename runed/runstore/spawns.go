@@ -46,6 +46,9 @@ const (
 // KindAgent is the kind a spawn takes when its caller names none.
 const KindAgent = "agent"
 
+// KindInteractive is a terminal on a session: an agent turn that holds its whole folder.
+const KindInteractive = "interactive"
+
 // created_at is the only attribute a query COMPARES by order (the sweep's
 // cutoff), so it is the only one declared.
 func init() { objstore.OrderedAttr(Spawns, attrCreatedAt, tsWidth) }

@@ -21,7 +21,7 @@ func (spawnIndex) Keys(_ string, it objstore.Item) []objstore.Key {
 	}
 	if held {
 		keys = append(keys, objstore.Key{Partition: "spawns/live", Sort: it.Key.Sort})
-		if it.Attrs[attrKind] == KindAgent {
+		if it.Attrs[attrKind] == KindAgent || it.Attrs[attrKind] == KindInteractive {
 			keys = append(keys, objstore.Key{Partition: "spawns/live_agent", Sort: it.Key.Sort})
 		}
 	}

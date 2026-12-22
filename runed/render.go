@@ -21,14 +21,15 @@ import (
 // field ORDER is the wire order, so a reordering here reorders the JSON the
 // agent parses; keep it beside the tags it names.
 type payload struct {
-	Prompt    string            `json:"prompt"`
-	SessionID string            `json:"sessionId,omitempty"`
-	ChatJID   string            `json:"chatJid"`
-	Folder    string            `json:"groupFolder"`
-	Secrets   map[string]string `json:"secrets,omitempty"`
-	MessageID string            `json:"messageId,omitempty"`
-	Persona   string            `json:"persona,omitempty"`
-	SystemMd  string            `json:"systemMd,omitempty"`
+	Prompt      string            `json:"prompt"`
+	SessionID   string            `json:"sessionId,omitempty"`
+	ChatJID     string            `json:"chatJid"`
+	Folder      string            `json:"groupFolder"`
+	Secrets     map[string]string `json:"secrets,omitempty"`
+	MessageID   string            `json:"messageId,omitempty"`
+	Persona     string            `json:"persona,omitempty"`
+	SystemMd    string            `json:"systemMd,omitempty"`
+	Interactive bool              `json:"interactive,omitempty"`
 }
 
 // renderTurn is the ONE renderer: the wire request in, one Turn out. Every fact
@@ -135,11 +136,12 @@ func queryTimeoutMs(ttl time.Duration) int64 {
 // (topic, sender id) prefixed onto the rendered prompt.
 func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) payload {
 	p := payload{
-		Prompt:    req.MessageBatch,
-		SessionID: req.SessionID,
-		ChatJID:   req.ChatJID,
-		Folder:    string(req.Folder),
-		MessageID: req.TurnID,
+		Prompt:      req.MessageBatch,
+		SessionID:   req.SessionID,
+		ChatJID:     req.ChatJID,
+		Folder:      string(req.Folder),
+		MessageID:   req.TurnID,
+		Interactive: req.Interactive,
 	}
 	var ann []string
 	if req.Topic != "" {

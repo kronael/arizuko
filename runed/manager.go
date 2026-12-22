@@ -21,11 +21,11 @@ import (
 const defaultMaxConcurrent = 5
 
 // Manager owns the execution plane's run lifecycle: per-topic serialization
-// (one live spawn per folder and topic; a hold takes the whole folder), the
-// global concurrency cap and the Runtime envelope
-// (runed/README.md). Admission is a pure claim-or-reject decision off the DB; runed
-// keeps NO internal admission queue, and a caller that cannot be admitted
-// gets a retryable busy outcome and routd re-feeds it.
+// (one live spawn per folder and topic; a hold or interactive run takes the
+// whole folder), the global concurrency cap and the Runtime envelope
+// (runed/README.md). Admission is a pure claim-or-reject decision off the DB;
+// runed keeps NO internal admission queue, and a caller that cannot be
+// admitted gets a retryable busy outcome and routd re-feeds it.
 type Manager struct {
 	db     *DB
 	agent  Runtime
@@ -72,6 +72,14 @@ func NewManager(db *DB, runtime Runtime, cfg ManagerConfig) *Manager {
 	}
 }
 
+func startsContainer(kind string) bool {
+	return kind != KindHold
+}
+
+func isFolderWide(kind string) bool {
+	return kind == KindHold || kind == runstore.KindInteractive
+}
+
 func maxAgents(cfg *core.Config) int {
 	if cfg == nil || cfg.MaxAgents <= 0 {
 		return defaultMaxConcurrent
@@ -81,7 +89,7 @@ func maxAgents(cfg *core.Config) int {
 
 func (m *Manager) executor(kind string) (Runtime, error) {
 	switch kind {
-	case runstore.KindAgent:
+	case runstore.KindAgent, runstore.KindInteractive:
 		return m.agent, nil
 	case KindHold:
 		return m.hold, nil
@@ -93,6 +101,9 @@ func (m *Manager) executor(kind string) (Runtime, error) {
 // all queueing. A busy folder or global cap rejects without claiming a slot.
 func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 	kind := runstore.KindAgent
+	if req.Interactive {
+		kind = runstore.KindInteractive
+	}
 	claim, out, ok, err := m.admit(ctx, req, kind)
 	if err != nil || !ok {
 		return out, err
@@ -142,16 +153,15 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 		return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("check active spawn: %w", err)
 	}
 	if slices.ContainsFunc(active, func(sp runstore.Spawn) bool {
-		return kind == KindHold || sp.Kind == KindHold || sp.Topic == req.Topic
+		return isFolderWide(kind) || isFolderWide(sp.Kind) || sp.Topic == req.Topic
 	}) {
 		m.mu.Unlock()
 		return claim{}, runedv1.RunOutcome{Busy: true}, false, nil
 	}
 
-	// The global cap is scoped to runstore.KindAgent (runed/README.md): MaxAgents bounds
-	// container resources, which a containerless kind does not consume; its
-	// serialization is the per-folder exclusivity above.
-	if kind == runstore.KindAgent {
+	// The global cap is scoped to the kinds that start a container (runed/README.md):
+	// a hold consumes none; its serialization is the per-folder exclusivity above.
+	if startsContainer(kind) {
 		activeCount, cerr := m.db.LiveAgentSpawnCount(ctx)
 		if cerr != nil {
 			m.mu.Unlock()
@@ -166,7 +176,7 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 	// Idle folder, under cap: claim the slot by creating the spawn row NOW
 	// (while holding the lock) so concurrent callers see it immediately.
 	c = claim{runID: "run_" + randHex(8), sessionID: req.SessionID}
-	if c.sessionID == "" {
+	if c.sessionID == "" && kind != runstore.KindInteractive {
 		c.sessionID = core.NewSessionID()
 	}
 	if err := m.db.CreateSpawn(ctx, runstore.Spawn{
@@ -307,7 +317,7 @@ func (m *Manager) execute(
 		return runFailure(ctx, err)
 	}
 	turn := Turn{Handle: runID, Folder: string(req.Folder)}
-	if kind == runstore.KindAgent {
+	if startsContainer(kind) {
 		if m.cfg == nil || m.folders == nil {
 			// Loud and terminal: with no renderer there is no envelope, and a
 			// guest started without one would run with no mounts and no prompt.

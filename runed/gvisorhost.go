@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/safefs"
 	"github.com/kronael/arizuko/substrate"
 	"golang.org/x/sys/unix"
@@ -509,19 +510,9 @@ func readProbeMCP(conn *net.UnixConn, deadline time.Time, uid uint32) (string, e
 	if err := conn.SetDeadline(deadline); err != nil {
 		return "", err
 	}
-	raw, err := conn.SyscallConn()
-	if err != nil {
-		return "", err
-	}
-	var cred *unix.Ucred
-	var sockErr error
-	if err := raw.Control(func(fd uintptr) {
-		cred, sockErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
-	}); err != nil {
-		return "", err
-	}
-	if sockErr != nil || cred.Uid != uid || cred.Gid != uid {
-		return "", fmt.Errorf("probe MCP peer is not the host run UID/GID %d (%v)", uid, sockErr)
+	cred, err := ipc.PeerCred(conn)
+	if err != nil || cred.Uid != uid || cred.Gid != uid {
+		return "", fmt.Errorf("probe MCP peer is not the host run UID/GID %d (%v)", uid, err)
 	}
 	return bufio.NewReader(io.LimitReader(conn, int64(len(gvisorProbeMessage)+1))).ReadString('\n')
 }

@@ -31,7 +31,8 @@ type RunRequest struct {
 	TurnID        string          `json:"turn_id"`        // triggering inbound id; echoed on callbacks
 	Harness       json.RawMessage `json:"harness,omitempty"`
 	Mounts        []types.Mount   `json:"mounts,omitempty"`
-	Isolated      bool            `json:"isolated"` // timed-isolated:* runs: one-off container, no session persist
+	Interactive   bool            `json:"interactive,omitempty"` // a terminal on the session: holds the whole folder until the TUI ends
+	Isolated      bool            `json:"isolated"`              // timed-isolated:* runs: one-off container, no session persist
 	// Elevated is the operator /root elevation signal: routd sets it true ONLY
 	// for a turn an operator raised via /root (steer.go cmdRoot). The renderer
 	// turns it into tier 0: the /var/lib/groups mount and ARIZUKO_IS_ROOT=1. A

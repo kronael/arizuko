@@ -463,6 +463,50 @@ func TestBuildMountsCodexCredentials(t *testing.T) {
 	}
 }
 
+// The terminal UI reads $CODEX_HOME/config.toml and would start the MCP servers it
+// names, so an interactive run stages the login and no config.
+func TestBuildMountsInteractiveCodexStagesNoConfig(t *testing.T) {
+	cfg, folders := fhsConfig(t)
+	cfg.HostCodexDir = t.TempDir()
+	for _, n := range container.CodexCredMounts {
+		if err := os.WriteFile(filepath.Join(cfg.HostCodexDir, n), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req := runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support", Interactive: true}
+	groupDir := filepath.Join(cfg.GroupsDir, string(req.Folder))
+	if err := os.MkdirAll(groupDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
+	if findMount(mounts, gvisorCodexDir+"/auth.json") == nil {
+		t.Error("the login was not staged")
+	}
+	if m := findMount(mounts, gvisorCodexDir+"/config.toml"); m != nil {
+		t.Errorf("config.toml staged for an interactive run: %+v", m)
+	}
+}
+
+// A turn dir the CLI could not remove while files were in it is gone once the
+// run's own files are; a dir that still holds the socket stays.
+func TestEndCodexStageRemovesAnEmptyTurnDir(t *testing.T) {
+	cfg, ipcDir, _ := stagedLogin(t)
+	endCodexStage(cfg, ipcDir)
+	if _, err := os.Stat(ipcDir); !os.IsNotExist(err) {
+		t.Fatalf("empty turn dir remains: %v", err)
+	}
+
+	cfg, ipcDir, _ = stagedLogin(t)
+	sock := filepath.Join(ipcDir, "gated.sock")
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	endCodexStage(cfg, ipcDir)
+	if _, err := os.Stat(sock); err != nil {
+		t.Fatalf("a dir holding the socket was emptied: %v", err)
+	}
+}
+
 func TestMkSlotGivesTheNewSlotToTheRunUID(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "pub", "main")
 	mkSlot(dir)

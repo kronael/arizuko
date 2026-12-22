@@ -387,7 +387,7 @@ func ServeMCP(sockPath string, routd RoutdFns, db StoreFns, folder string, isRoo
 			go func(c net.Conn) {
 				defer func() { <-sem; _ = c.Close() }()
 				if expectedUID > 0 {
-					cred, err := peerCred(c)
+					cred, err := PeerCred(c)
 					if err != nil {
 						slog.Error("mcp peer cred read failed; connection rejected, group gets no tool calls",
 							"folder", folder, "err", err)
@@ -642,7 +642,8 @@ func handleSubmitStatus(raw []byte, id any, routd RoutdFns, folder string, write
 	write(rpcResult(id, ack))
 }
 
-func peerCred(c net.Conn) (*unix.Ucred, error) {
+// PeerCred reads the SO_PEERCRED credentials of a unix connection's peer.
+func PeerCred(c net.Conn) (*unix.Ucred, error) {
 	uc, ok := c.(*net.UnixConn)
 	if !ok {
 		return nil, fmt.Errorf("not a unix conn")

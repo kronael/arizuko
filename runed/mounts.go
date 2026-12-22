@@ -174,7 +174,7 @@ func buildMounts(
 		return nil, err
 	}
 	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
-		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir, codexDir)...)
+		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir, codexDir, req.Interactive)...)
 	}
 
 	if len(gc.Mounts) > 0 {
@@ -310,6 +310,10 @@ const codexStagePrefix = "codex-cred-"
 // the OAuth refresh token in place, and endCodexStage carries the rotation back.
 const codexLoginFile = "auth.json"
 
+// codexConfigFile is the operator's codex config: an interactive run stages
+// none, because codex would load the MCP servers it names into the terminal UI.
+const codexConfigFile = "config.toml"
+
 // stageCodexCreds copies each host codex credential file into ipcDir, owned by
 // the agent's uid, and returns the mounts over ~/.codex. auth.json is mode 0600,
 // mounted read-write, and takes the operator file's modification time, so a later
@@ -318,11 +322,14 @@ const codexLoginFile = "auth.json"
 // cannot open them, and widening them would touch the operator's home. A file
 // that is absent is skipped (codex reads what exists); one that cannot be staged
 // is named in the log and left out, because a mount the uid cannot read reads as
-// "not logged in".
-func stageCodexCreds(hostCodexDir, ipcDir, codexDir string) []core.Mount {
+// "not logged in". An interactive run gets no config.toml.
+func stageCodexCreds(hostCodexDir, ipcDir, codexDir string, interactive bool) []core.Mount {
 	uid, _ := container.RunUID()
 	var out []core.Mount
 	for _, name := range container.CodexCredMounts {
+		if interactive && name == codexConfigFile {
+			continue
+		}
 		src := filepath.Join(hostCodexDir, name)
 		data, err := os.ReadFile(src)
 		if os.IsNotExist(err) {
@@ -368,7 +375,9 @@ func stageCodexCreds(hostCodexDir, ipcDir, codexDir string) []core.Mount {
 // endCodexStage closes one turn on the borrowed login: it carries the guest's
 // refreshed auth.json back to the operator, then deletes the staged copies and
 // the rendered files. The same conditions as buildMounts gate the write-back;
-// with them unmet nothing was staged. routd removes the socket and the dir.
+// with them unmet nothing was staged. routd removes the socket and the dir; the
+// dir is removed here too when no socket is left in it, as after an interactive
+// run whose CLI gave up first.
 func endCodexStage(cfg *core.Config, ipcDir string) {
 	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
 		writeBackCodexLogin(cfg.HostCodexDir, ipcDir)
@@ -377,6 +386,8 @@ func endCodexStage(cfg *core.Config, ipcDir string) {
 	for _, name := range renderedIpcFiles {
 		_ = os.Remove(filepath.Join(ipcDir, name))
 	}
+	// a dir with a socket in it refuses the removal, which is the intent
+	_ = os.Remove(ipcDir)
 }
 
 // writeBackCodexLogin replaces HOST_CODEX_DIR/auth.json with the staged copy when
