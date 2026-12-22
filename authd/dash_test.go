@@ -84,10 +84,10 @@ func TestAuthdDashboardGate(t *testing.T) {
 	}
 }
 
-func TestDaemonTablesShowADashForBlankAndARelativeTime(t *testing.T) {
+func TestSigningKeyTableShowsARelativeTime(t *testing.T) {
 	keys := signingKeyTable([]resources.SigningKeysRow{{Kid: "k1", Alg: "ES256", Status: "active", CreatedAt: "2026-01-01T00:00:00Z"}})
-	if !strings.Contains(keys, "<td>—</td></tr>") || !strings.Contains(keys, `<abbr title="2026-01-01T00:00:00Z">`) {
-		t.Errorf("blank serves-until is not a dash, or created is not relative: %s", keys)
+	if !strings.Contains(keys, `<abbr title="2026-01-01T00:00:00Z">`) {
+		t.Errorf("created is not relative: %s", keys)
 	}
 }
 

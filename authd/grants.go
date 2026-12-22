@@ -1,7 +1,7 @@
 package main
 
 // HTTP GrantsFetcher: authd is not the grants authority (routd is; authd/README.md
-// § Login-time scope snapshot). At session issuance, issuer-mint and refresh,
+// § Login-time scope snapshot). At session issuance and refresh,
 // authd fetches the target's scope ceiling:
 //
 //   GET <GRANTS_URL>/v1/users/{bareSub}/scopes   Authorization: Bearer <service:authd>

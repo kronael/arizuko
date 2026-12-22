@@ -17,14 +17,13 @@ The signer owns key rotation and refresh-family revocation.
 ## Responsibilities
 
 - Keep the ES256 (P-256) signing keys in its own store and read them for
-  each mint, each verification and each JWKS answer: the active key plus
-  every key still inside its serving window. authd holds no key in memory,
-  so a rotation that another process writes applies to the next request
-- Mint access tokens: `MintForSubject` (scope ⊆ target's grants snapshot),
-  `Downscope` (subset of parent), issuer-mint for a different sub
-- Rotate keys. Exactly one active key is enforced by the `signing_key_slot`
-  entity holding ONE item, so two signers are unrepresentable rather than
-  merely refused
+  each mint, each verification and each JWKS answer: the active key only.
+  authd holds no key in memory, so a rotation that another process writes
+  applies to the next request
+- Mint access tokens: `MintForSubject` (scope ⊆ target's grants snapshot)
+- Install a key into an empty slot. Exactly one active key is enforced by the
+  `signing_key_slot` entity holding ONE item, so two signers are
+  unrepresentable rather than merely refused
 - Issue + rotate refresh tokens with reuse detection (replayed token
   revokes the whole family); re-snapshot grants on refresh
 - Self-mint `service:authd` at boot and exchange daemon service keys for
@@ -43,7 +42,7 @@ for the whole daemon, so every non-point read is a whole-partition read.
 
 | Entity             | Coordinate                  | Attributes                                                                   |
 | ------------------ | --------------------------- | ---------------------------------------------------------------------------- |
-| `signing_keys`     | the kid                     | the ES256 key pair, created and retired instants                             |
+| `signing_keys`     | the kid                     | the ES256 key pair, created instant                             |
 | `signing_key_slot` | one item                    | the kid that signs now                                                       |
 | `auth_users`       | the sub                     | name, created instant                                                        |
 | `oauth_identities` | `<provider>:<provider sub>` | the account that login belongs to, linked instant                            |
@@ -70,7 +69,6 @@ Two of the six carry an invariant a column could not:
 - Binary: `authd/main.go`
 - Listen: `:8080` (`LISTEN_ADDR` default). Surface:
   - `GET /v1/keys` — public JWKS (`auth.PublicJWKS`), with `Cache-Control: public, max-age=3600`
-  - `POST /v1/tokens` — mint / downscope
   - `POST /v1/service-token` — daemon service-key exchange
   - `POST /v1/refresh` — rotate refresh token
   - `GET /v1/identities/{sub}` — identity resolution (bearer-gated, `identity:read`)
@@ -78,11 +76,10 @@ Two of the six carry an invariant a column could not:
     and a user token carries folder globs, so no human bearer can satisfy it.
     `service:dashd` is the sole holder and `/dash/audit/` is operator-gated.
   - `GET /v1/signing_keys` — signing-key METADATA (bearer-gated,
-    `signing_keys:read`). kid, algorithm, `active`, `created_at`,
-    `retired_at` and the derived `serves_until` — the lifecycle the JWK Set
-    drops. Never key material: `SigningKeyMetadata` projects exactly
-    `created_at` and `retired_at`, so the private half is not in the answer at
-    all.
+    `signing_keys:read`). kid, algorithm, `active`, `status` (`active` or
+    `retired`) and `created_at` — what the JWK Set drops. Never key material:
+    `SigningKeyMetadata` projects exactly `created_at`, so the private half is
+    not in the answer at all.
   - `GET /v1/sessions` — refresh-token FAMILIES (bearer-gated, `sessions:read`).
     One row per login lineage; `token_hash` is never selected.
   - `DELETE /v1/sessions/{family_id}` — operator revoke of one family
@@ -144,23 +141,23 @@ Two of the six carry an invariant a column could not:
 
 - Access tokens: 15 minutes (`accessTTL`, hardcoded)
 - Refresh tokens: 30 days (`refreshTTL`, hardcoded)
-- A mint clamps any TTL to `maxAccessTTL`, one hour, and a retired key keeps
-  verifying for that long after retirement
+- A mint clamps any TTL to `maxAccessTTL`, one hour
 
 ## Keys, mints and logins
 
 - **Keys.** A kid is `<created-unix>-<8 hex>`, and the first boot generates
-  a key. Validity is time-based: a key verifies while it is active or until
-  `retired_at + maxAccessTTL`. There is no revoked flag and no revocation
-  list, because verifiers stay offline. A normal revoke waits out the access
+  a key. Validity is time-based: a key verifies only while it holds the
+  slot. There is no revoked flag and no revocation list, because verifiers
+  stay offline. A normal revoke waits out the access
   TTL; a refresh revoke marks the family as revoked.
 
-  To select a new signing key, delete the `authd.signing_key_slot`
-  item and restart authd. authd creates a new signing key. Recently retired
-  keys still verify tokens until `retired_at + maxAccessTTL`, up to one hour.
-  Offline verifiers can accept existing access tokens with cached keys until
-  the tokens expire.
-  Key rotation does not revoke refresh tokens.
+  To rotate the signing key, delete the `authd.signing_key_slot` item and
+  restart the instance. Rotation is a hard cut: authd installs a new key, the
+  old key verifies nothing, and every unexpired access token dies at once.
+  Each verifier drops the old key at its next key fetch, and a daemon
+  exchanges a new service token on its own clock, not on a 401, so it can
+  send a refused token until then. Key rotation does not revoke refresh
+  tokens.
 
   To sign everyone out, stop authd before you change its store. Connect to
   `DYNAMODB_URL` with the authd credentials in `env/authd.env` and the
@@ -172,20 +169,6 @@ Two of the six carry an invariant a column could not:
   and a new signing key. Existing access tokens can still work until their
   expiry.
 
-- **`POST /v1/tokens` has two modes.** Issuer-mint needs `tokens:mint` and a
-  different target sub; the granted scope is bounded by the TARGET's grants,
-  because a login or invite flow mints for an account whose grants the
-  minter does not hold (`403 scope_exceeds_minter`). Every other request is
-  a downscope: same sub, scope a subset of the caller's, folder inside the
-  caller's subtree, TTL clamped to the parent's remaining life
-  (`403 scope_exceeds_parent`). Global `*:*` is refused in both.
-- **An issuer-mint `audience` makes a token for a receiver outside arizuko.**
-  `auth.VerifyToken` refuses any token carrying a non-empty `aud`, so no arizuko daemon
-  accepts it.
-- **Issuer-mint always makes a `user` token.** authd ignores the `typ` of the
-  request body. With no grants backend, issuer-mint answers 503
-  `grants_unavailable`. A target with no grants answers 403
-  `scope_exceeds_minter`.
 - **`POST /v1/refresh` reads the `refresh_token` cookie only.** It returns the
   successor in `Set-Cookie` and keeps it out of the body. A request with no
   cookie gets 400.
@@ -275,7 +258,7 @@ operator revoke) and are served read-only at `GET /v1/audit`, which
 
 - `main.go` — boot, OAuth mount, signal handling
 - `storage.go` — the driver choice and the entity creation it applies
-- `server.go` — `Authd` signer: key rotation, mint/downscope, refresh lineage
+- `server.go` — `Authd` signer: key install, mint, refresh lineage
 - `http.go` — `/v1/*` handlers + mux
 - `authstore/` — the storage layer, and it holds no SQL: every method is
   `objstore.Query` or `objstore.GuardedBatch`. One file per entity

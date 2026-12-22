@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/resreg/resources"
 )
@@ -152,8 +153,9 @@ func TestSigningKeysRefuseFolderClaim(t *testing.T) {
 	_, a := auditTestAuthd(t)
 	_, ts := newServer(t, a)
 
-	m, err := a.IssuerMint("service:dashd", "service", []string{"signing_keys:read"},
-		[]string{"signing_keys:read"}, "acme", "", time.Minute)
+	m, err := a.signMinted(auth.TokenClaims{
+		Sub: "service:dashd", Typ: "service", Scope: []string{"signing_keys:read"},
+	}, "acme", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,19 +168,16 @@ func TestSigningKeysRefuseFolderClaim(t *testing.T) {
 	}
 }
 
-// TestSigningKeysStatusTracksTheServingWindow pins the derived half — the part
-// /v1/keys drops and the reason this resource exists. After a rotation the old
-// key is `retiring` (still verifying tokens it signed), and once the serving
-// window has passed it is `retired`. Both are computed from retired_at +
-// maxAccessTTL, the rule authd/README.md rotation mechanics states.
-func TestSigningKeysStatusTracksTheServingWindow(t *testing.T) {
-	_, a := auditTestAuthd(t)
+// TestSigningKeysStatusMarksTheReplacedKey pins the derived half, the part
+// /v1/keys drops and the reason this resource exists: after an operator empties
+// the slot and restarts, the old key is `retired` and verifies nothing.
+func TestSigningKeysStatusMarksTheReplacedKey(t *testing.T) {
+	db, a := auditTestAuthd(t)
+	emptySlot(t, db)
 	if err := a.Rotate(); err != nil {
 		t.Fatal(err)
 	}
-
-	at := time.Now()
-	rows, err := a.st.SigningKeyMetadata(a.maxAccessTTL, at)
+	rows, err := a.st.SigningKeyMetadata()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,22 +188,7 @@ func TestSigningKeysStatusTracksTheServingWindow(t *testing.T) {
 	for _, r := range rows {
 		got[r.Status] = r.Kid
 	}
-	if got["active"] == "" || got["retiring"] == "" {
-		t.Fatalf("want one active + one retiring key, got %+v", rows)
-	}
-
-	// Same rows, read past the retired key's serving window.
-	later, err := a.st.SigningKeyMetadata(a.maxAccessTTL, at.Add(a.maxAccessTTL+time.Minute))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var retired int
-	for _, r := range later {
-		if r.Status == "retired" {
-			retired++
-		}
-	}
-	if retired != 1 {
-		t.Fatalf("past the window want exactly 1 retired key, got %d: %+v", retired, later)
+	if got["active"] == "" || got["retired"] == "" {
+		t.Fatalf("want one active + one retired key, got %+v", rows)
 	}
 }

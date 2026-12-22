@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg/resources"
@@ -175,8 +176,9 @@ func TestSessionsRefuseFolderClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m, err := a.IssuerMint("service:dashd", "service", []string{"sessions:read"},
-		[]string{"sessions:read"}, "acme", "", time.Minute)
+	m, err := a.signMinted(auth.TokenClaims{
+		Sub: "service:dashd", Typ: "service", Scope: []string{"sessions:read"},
+	}, "acme", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}

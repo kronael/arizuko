@@ -69,7 +69,6 @@ func TestProxydTransitRejectsEveryOtherValidToken(t *testing.T) {
 		{"a user's own session bearer", TokenClaims{Sub: "user:alice", Typ: "user"}},
 		{"a user token wearing proxyd's subject", TokenClaims{Sub: ProxydTransitSub, Typ: "user"}},
 		{"another daemon's service token", TokenClaims{Sub: "service:webd", Typ: "service"}},
-		{"a downscoped token", TokenClaims{Sub: ProxydTransitSub, Typ: "downscoped"}},
 		{"the bare subject without the service: prefix", TokenClaims{Sub: "proxyd", Typ: "service"}},
 		{"no typ at all", TokenClaims{Sub: ProxydTransitSub}},
 	}

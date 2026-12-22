@@ -4,7 +4,6 @@ package main
 // "Codex oracle deeper pass"). Each test fails if its fix is reverted:
 //   - refresh rotation race  (atomic compare-and-set claim of a one-time token)
 //   - rotation atomicity     (exactly one active signing key under concurrency)
-//   - retired-key forgery    (iat > retired_at rejected even inside the window)
 //   - kid scheme             (sortable "<unix>-<hex>", not uuid)
 //   - unbounded request body (MaxBytesReader on the token endpoints)
 
@@ -181,16 +180,17 @@ func TestMarkRefreshUsedAtomicSingleWinner(t *testing.T) {
 	}
 }
 
-// Concurrent Rotate() must leave EXACTLY ONE active key. The retire+install
-// batch is conditioned on the kid the new key replaces, so a losing rotation
-// writes nothing at all — no second signer, no split authority at the trust
-// root.
+// Concurrent Rotate() into an emptied slot must leave EXACTLY ONE active key.
+// The install batch requires the slot to be absent, so a losing rotation writes
+// nothing at all — no second signer, no split authority at the trust root.
 func TestRotateConcurrentSingleActiveKey(t *testing.T) {
 	db := testDB(t)
 	a, err := newAuthd(db, 15*time.Minute, time.Hour, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	emptySlot(t, db)
 
 	const n = 8
 	var wg sync.WaitGroup
@@ -203,7 +203,7 @@ func TestRotateConcurrentSingleActiveKey(t *testing.T) {
 	}
 	wg.Wait()
 
-	keys, err := newTestStore(db).SigningKeyMetadata(time.Hour, time.Now())
+	keys, err := newTestStore(db).SigningKeyMetadata()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,23 +213,11 @@ func TestRotateConcurrentSingleActiveKey(t *testing.T) {
 			active++
 		}
 	}
-	if len(keys) < 2 {
-		t.Fatalf("8 rotations left %d keys; at least one must have landed beside the boot key", len(keys))
+	if len(keys) != 2 {
+		t.Fatalf("8 rotations left %d keys; want the boot key plus the one winner", len(keys))
 	}
 	if active != 1 {
 		t.Fatalf("exactly one active signing key required after concurrent rotate, got %d of %d", active, len(keys))
-	}
-	// A losing rotation must write NOTHING, which is what the unique index gave
-	// by rolling the loser's whole transaction back. The slot write is
-	// conditioned on the kid it replaces, so a loser's new key never lands —
-	// and the evidence is that every stored key is either the one in the slot
-	// or a retired one. A key with neither is private key material nobody can
-	// use and no retirement sweep will ever collect.
-	for _, k := range keys {
-		if !k.Active && k.RetiredAt == "" {
-			t.Fatalf("key %s holds no slot and carries no retirement: a losing rotation "+
-				"left its key material behind (%d keys total)", k.Kid, len(keys))
-		}
 	}
 	if _, err := a.activeKey(); err != nil {
 		t.Fatalf("authd must still have an active signer: %v", err)
@@ -271,42 +259,9 @@ func TestSecondKeyCannotBecomeASecondSigner(t *testing.T) {
 	if err != nil || now.Kid != booted.Kid {
 		t.Fatalf("the signer moved to %v (%v); a planted key must not sign", now, err)
 	}
-	// It does not verify either: a key that holds no slot and carries no
-	// retirement is outside the serving window, so it is not even a verifier.
+	// It does not verify either: a key that holds no slot is not a verifier.
 	if _, serving := publicKeys(t, a)[k.Kid]; serving {
 		t.Fatal("a planted key entered the serving set")
-	}
-}
-
-// A token minted by a key AFTER that key is retired (a thief with the stolen
-// retired private key) must be rejected by authd's own verifier, even while the
-// key is still inside its serving window for legit pre-retirement tokens. The
-// retired_at is set to an hour ago directly so the test does not race the
-// second-resolution clock.
-func TestRetiredKeyForgeryRejectedThroughAuthd(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db) // maxAccessTTL = 1h, so a recently-retired key still serves
-
-	stolen, _ := a.activeKey() // the key a thief steals
-	if err := a.Rotate(); err != nil {
-		t.Fatal(err)
-	}
-	// Backdate the now-retired key's retired_at a few seconds into the past:
-	// inside the 1h serving window (still serves legit pre-retire tokens) yet
-	// unambiguously before a token minted NOW, despite second-resolution times.
-	mergeAttrs(t, db, authstore.SigningKeys, stolen.Kid, map[string]string{
-		"retired_at": time.Now().Add(-5 * time.Second).Format(time.RFC3339),
-	})
-	if len(publicKeys(t, a)) != 2 {
-		t.Fatalf("expected old+new keys serving, got %d", len(publicKeys(t, a)))
-	}
-	// Thief mints a FRESH token with the retired key (iat = now > retired_at).
-	forged, err := stolen.Sign(auth.TokenClaims{Sub: "user:evil", Typ: "user", Scope: []string{"tasks:write"}}, time.Minute)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := auth.VerifyToken(forged, keySet(t, a)); err == nil {
-		t.Fatal("token forged with a retired key (iat past retirement) must be rejected")
 	}
 }
 

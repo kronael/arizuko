@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/objstore/dynstore"
 )
 
@@ -176,10 +177,11 @@ func TestAuthdAuditFolderClaimPinsRows(t *testing.T) {
 		[3]string{"login-alice", "alice", ""},
 		[3]string{"login-bob", "bob", ""})
 
-	// IssuerMint stamps arz/folder (folderExtra); that claim is what the
-	// handler pins the row filter on.
-	m, err := a.IssuerMint("service:dashd", "service", []string{"audit:read"},
-		[]string{"audit:read"}, "alice", "", time.Minute)
+	// signMinted stamps arz/folder (extra); that claim is what the handler
+	// pins the row filter on.
+	m, err := a.signMinted(auth.TokenClaims{
+		Sub: "service:dashd", Typ: "service", Scope: []string{"audit:read"},
+	}, "alice", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}

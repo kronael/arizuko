@@ -21,7 +21,7 @@ import (
 const (
 	accessTTL    = 15 * time.Minute
 	refreshTTL   = 30 * 24 * time.Hour
-	maxAccessTTL = time.Hour // bounds how long a retired key keeps verifying
+	maxAccessTTL = time.Hour // longest access TTL authd mints
 )
 
 func main() {
@@ -61,7 +61,7 @@ func main() {
 	}
 
 	// The grants fetcher serves BOTH the daemon (refresh re-snapshot) and the
-	// server (login snapshot + issuer-mint ceiling).
+	// server (login snapshot).
 	if grantsURL := os.Getenv("GRANTS_URL"); grantsURL != "" {
 		g := newHTTPGrants(a, grantsURL)
 		srv.grants = g

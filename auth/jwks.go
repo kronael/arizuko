@@ -26,34 +26,16 @@ const tokenClockSkew = 30 * time.Second
 
 // KeySet verifies authd-minted ES256 tokens. Exactly one path is active: remote (for
 // backends) or local (for authd-self and tests). Safe for concurrent use.
-//
-// retiredAt (local path only) records when a kid was retired. A retired key stays
-// servable through its overlap window so tokens MINTED BEFORE retirement keep
-// verifying, but a token whose iat is AFTER retired_at could only have been freshly
-// minted by a holder of the retired private key. VerifyToken rejects those.
 type KeySet struct {
-	remote    *oidc.RemoteKeySet
-	keys      map[string]*ecdsa.PublicKey
-	retiredAt map[string]time.Time // kid -> retired_at; absent = active (no iat cap)
+	remote *oidc.RemoteKeySet
+	keys   map[string]*ecdsa.PublicKey
 }
 
-// NewKeySet builds a local KeySet from public keys, all of them active. No
-// network, no refresh. Tests only: authd calls NewKeySetWithRetirement, because
-// a live key set must reject a token minted after its kid was retired.
+// NewKeySet builds a local KeySet from public keys. No network, no refresh.
 func NewKeySet(pub map[string]*ecdsa.PublicKey) *KeySet {
-	return NewKeySetWithRetirement(pub, nil)
-}
-
-// NewKeySetWithRetirement is NewKeySet plus per-kid retirement times. A token
-// signed by a kid in retiredAt is rejected when its iat is after that time
-// (forgery with a stolen retired key); a kid absent from retiredAt is the
-// active key — no iat cap.
-func NewKeySetWithRetirement(pub map[string]*ecdsa.PublicKey, retiredAt map[string]time.Time) *KeySet {
 	keys := make(map[string]*ecdsa.PublicKey, len(pub))
 	maps.Copy(keys, pub)
-	ret := make(map[string]time.Time, len(retiredAt))
-	maps.Copy(ret, retiredAt)
-	return &KeySet{keys: keys, retiredAt: ret}
+	return &KeySet{keys: keys}
 }
 
 // FetchKeys returns a KeySet backed by go-oidc's RemoteKeySet against
@@ -71,20 +53,17 @@ func (ks *KeySet) lookup(kid string) (*ecdsa.PublicKey, bool) {
 }
 
 // verifyLocal checks the JWS signature against the in-memory key map with
-// go-jose, pinning ES256 (closes alg-confusion). Returns the payload + signing
-// kid (the kid backs the retired-key forgery check in VerifyToken).
-func (ks *KeySet) verifyLocal(token string) (payload []byte, kid string, err error) {
+// go-jose, pinning ES256 (closes alg-confusion).
+func (ks *KeySet) verifyLocal(token string) ([]byte, error) {
 	jws, err := jose.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES256})
 	if err != nil || len(jws.Signatures) != 1 {
-		return nil, "", ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
-	kid = jws.Signatures[0].Header.KeyID
-	pub, ok := ks.lookup(kid)
+	pub, ok := ks.lookup(jws.Signatures[0].Header.KeyID)
 	if !ok {
-		return nil, "", ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
-	payload, err = jws.Verify(pub)
-	return payload, kid, err
+	return jws.Verify(pub)
 }
 
 // VerifyToken verifies a compact ES256 JWT and returns the Subject. The
@@ -93,22 +72,18 @@ func (ks *KeySet) verifyLocal(token string) (payload []byte, kid string, err err
 // arizuko-minted tokens.
 func VerifyToken(token string, ks *KeySet) (Subject, error) {
 	var payload []byte
-	var kid string
 	var err error
 	if ks.remote != nil {
 		// Pin ES256 BEFORE RemoteKeySet.VerifySignature, which does NOT validate alg.
 		// Without this, a poisoned or MITM'd JWKS serving an `oct` key plus an HS256
-		// token would verify — alg/key-type confusion. We also lift the signing kid out
-		// of the parsed header so the retired-key forgery check fires on the remote path
-		// too; without it kid="" disables the check.
+		// token would verify — alg/key-type confusion.
 		jws, perr := jose.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES256})
 		if perr != nil || len(jws.Signatures) != 1 {
 			return Subject{}, ErrInvalidToken
 		}
-		kid = jws.Signatures[0].Header.KeyID
 		payload, err = ks.remote.VerifySignature(context.Background(), token)
 	} else {
-		payload, kid, err = ks.verifyLocal(token)
+		payload, err = ks.verifyLocal(token)
 	}
 	if err != nil {
 		return Subject{}, ErrInvalidToken
@@ -116,14 +91,6 @@ func VerifyToken(token string, ks *KeySet) (Subject, error) {
 	sub, err := subjectFromPayload(payload)
 	if err != nil {
 		return Subject{}, err
-	}
-	// Retired-key forgery window: a key keeps serving after retirement so tokens it
-	// signed BEFORE retirement still verify, but a token whose iat is after
-	// retired_at must have been minted by a thief holding the retired private key.
-	// retiredAt is populated on the local path; on the remote path the kid lookup is
-	// a no-op unless the verifier was built with retirement times.
-	if retired, ok := ks.retiredAt[kid]; ok && sub.IssuedAt.After(retired) {
-		return Subject{}, ErrInvalidToken
 	}
 	return sub, nil
 }
@@ -144,20 +111,15 @@ func subjectFromPayload(payload []byte) (Subject, error) {
 		return Subject{}, ErrInvalidToken
 	}
 	// iat/nbf/exp are required claims; a missing time bound is a reject,
-	// never "no constraint" (no fail-open). iat==0 would zero IssuedAt and
-	// defeat VerifyToken's retired-key forgery check, so reject it too.
+	// never "no constraint" (no fail-open).
 	if c.Exp == 0 || c.Nbf == 0 || c.Iat == 0 {
 		return Subject{}, ErrInvalidToken
 	}
 	// typ is a required claim that drives verifier policy (auth/README.md claim
-	// set): it must be one of user|service|downscoped — a missing/unknown typ is
-	// a reject (no fail-open), and a downscoped token must carry parent_jti.
+	// set): it must be one of user|service — a missing/unknown typ is
+	// a reject (no fail-open).
 	switch c.Typ {
 	case "user", "service":
-	case "downscoped":
-		if c.ParentJTI == "" {
-			return Subject{}, ErrInvalidToken
-		}
 	default:
 		return Subject{}, ErrInvalidToken
 	}
@@ -171,7 +133,7 @@ func subjectFromPayload(payload []byte) (Subject, error) {
 	}
 	return Subject{
 		Sub: c.Sub, Typ: c.Typ, Scope: c.Scope, Aud: c.Aud, Iss: c.Iss,
-		JTI: c.Jti, ParentJTI: c.ParentJTI,
+		JTI:   c.Jti,
 		Extra: c.Extra, IssuedAt: time.Unix(c.Iat, 0), Expires: time.Unix(c.Exp, 0),
 	}, nil
 }

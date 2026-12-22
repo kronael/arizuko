@@ -56,7 +56,6 @@ func TestAuthdMux_CoversTheWholeServedSurface(t *testing.T) {
 		{"GET", "/health"},
 		{"GET", "/openapi.json"},
 		{"GET", "/v1/keys"},
-		{"POST", "/v1/tokens"},
 		{"GET", "/v1/audit"},
 		{"GET", "/v1/signing_keys"},
 		{"GET", "/v1/sessions"},

@@ -174,9 +174,8 @@ export async function startStubUpstream(): Promise<{
           kid: 'k-old',
           alg: 'ES256',
           active: false,
-          status: 'retiring',
+          status: 'retired',
           created_at: '2026-07-01T00:00:00Z',
-          serves_until: '2026-09-01T00:00:00Z',
         },
       ]);
     }

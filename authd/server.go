@@ -12,7 +12,6 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/authd/authstore"
-	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/obs"
 )
@@ -21,7 +20,7 @@ var errReuse = errors.New("refresh token reuse detected")
 
 // Authd is the sole signer. It holds no key: each mint, each verification and
 // each JWKS answer reads the signing keys from authstore, so a rotation or a
-// retirement another process wrote applies to the next request.
+// rotation another process wrote applies to the next request.
 type Authd struct {
 	// st is every question authd asks its store. obj is the same store one
 	// level down, because audit.Init and audit.Query take the driver.
@@ -29,7 +28,7 @@ type Authd struct {
 	obj          objstore.Store
 	accessTTL    time.Duration // short access JWT lifetime (~15m)
 	refreshTTL   time.Duration // rotating refresh lifetime
-	maxAccessTTL time.Duration // longest access TTL ever minted; bounds a retired key's serving window
+	maxAccessTTL time.Duration // longest access TTL ever minted
 
 	// grants, when wired, re-snapshots the bare sub's scope ceiling on every
 	// refresh (authd/README.md); nil reuses the stored refresh-row scope.
@@ -51,8 +50,7 @@ func newAuthd(obj objstore.Store, accessTTL, refreshTTL, maxAccessTTL time.Durat
 }
 
 // readKeys reads the signing keys from the store and answers the active key,
-// nil when the slot is empty, and every key that serves now: the active key and
-// each retired key with now < retired_at + maxAccessTTL.
+// nil when the slot is empty, and every key that serves now: the active key.
 func (a *Authd) readKeys() (*auth.SigningKey, []authstore.StoredKey, error) {
 	stored, err := a.st.SigningKeysWithMaterial()
 	if err != nil {
@@ -60,30 +58,24 @@ func (a *Authd) readKeys() (*auth.SigningKey, []authstore.StoredKey, error) {
 	}
 	var active *auth.SigningKey
 	var serving []authstore.StoredKey
-	now := time.Now()
 	for _, kr := range stored {
 		if kr.Active {
 			active = kr.Key
-			serving = append(serving, kr)
-			continue
-		}
-		if kr.RetiredAt != nil && now.Before(kr.RetiredAt.Add(a.maxAccessTTL)) {
 			serving = append(serving, kr)
 		}
 	}
 	return active, serving, nil
 }
 
-// Rotate generates a new active key, retiring the old one as of now (it keeps
-// verifying within its TTL window). Retire and install run in ONE guarded
-// batch, so two concurrent Rotate() calls elect one winner; the loser gets
+// Rotate generates a key and installs it in the empty slot. The slot write is
+// guarded, so two concurrent Rotate() calls elect one winner; the loser gets
 // authstore.ErrRotationLost.
 func (a *Authd) Rotate() error {
 	k, err := auth.NewSigningKey(genKid(time.Now()))
 	if err != nil {
 		return err
 	}
-	return a.st.RotateActiveKey(k, time.Now())
+	return a.st.RotateActiveKey(k)
 }
 
 // genKid returns the kid scheme "<created-unix>-<8 hex rand>": sortable by
@@ -95,24 +87,18 @@ func genKid(created time.Time) string {
 	return fmt.Sprintf("%d-%s", created.Unix(), hex.EncodeToString(b))
 }
 
-// LocalKeySet is the in-process verifier authd uses on itself: public keys plus
-// per-kid retirement, so a token minted with a stolen retired key (iat past
-// retired_at) is rejected even inside the key's serving window. The active key
-// carries no retirement and so no iat cap.
+// LocalKeySet is the in-process verifier authd uses on itself: the public key
+// of every serving key.
 func (a *Authd) LocalKeySet() (*auth.KeySet, error) {
 	_, serving, err := a.readKeys()
 	if err != nil {
 		return nil, err
 	}
 	pub := map[string]*ecdsa.PublicKey{}
-	retired := map[string]time.Time{}
 	for _, kr := range serving {
 		pub[kr.Key.Kid] = &kr.Key.Priv.PublicKey
-		if kr.RetiredAt != nil {
-			retired[kr.Key.Kid] = *kr.RetiredAt
-		}
 	}
-	return auth.NewKeySetWithRetirement(pub, retired), nil
+	return auth.NewKeySet(pub), nil
 }
 
 func (a *Authd) activeKey() (*auth.SigningKey, error) {
@@ -187,63 +173,6 @@ func (a *Authd) signMinted(c auth.TokenClaims, folder string, ttl time.Duration)
 	}
 	obs.RecordTokenMint("access")
 	return minted{token: tok, jti: c.Jti, expiresAt: time.Now().Add(ttl)}, nil
-}
-
-// Downscope mints a "downscoped" token for the SAME sub as the parent:
-// requested scope ⊆ parent scope, folder ⊆ parent folder, ttl ≤ parent
-// remaining. parent_jti links it to the parent (authd/README.md /v1/tokens).
-func (a *Authd) Downscope(parent auth.Subject, requested []string, folder string, ttl time.Duration) (minted, error) {
-	for _, want := range requested {
-		if !auth.HasScopeCoveredBy(parent.Scope, want) {
-			return minted{}, auth.ErrScopeTooBroad
-		}
-	}
-	if folder != "" && !folderWithin(parentFolder(parent), folder) {
-		return minted{}, auth.ErrScopeTooBroad
-	}
-	if len(requested) == 0 {
-		requested = append([]string(nil), parent.Scope...)
-	}
-	if folder == "" {
-		folder = parentFolder(parent)
-	}
-	rem := time.Until(parent.Expires)
-	if rem <= 0 {
-		return minted{}, auth.ErrExpiredToken
-	}
-	if ttl <= 0 || ttl > rem {
-		ttl = rem
-	}
-	return a.signMinted(auth.TokenClaims{
-		Sub: parent.Sub, Typ: "downscoped", Scope: requested, Aud: parent.Aud, ParentJTI: parent.JTI,
-	}, folder, ttl)
-}
-
-// IssuerMint mints a fresh user/service token for a (possibly different) sub,
-// scope bounded by the TARGET sub's grants snapshot, NOT the caller's scope
-// (authd/README.md /v1/tokens).
-func (a *Authd) IssuerMint(sub, typ string, requested, targetGrants []string, folder, aud string, ttl time.Duration) (minted, error) {
-	for _, want := range requested {
-		if !auth.HasScopeCoveredBy(targetGrants, want) {
-			return minted{}, auth.ErrScopeTooBroad
-		}
-	}
-	if len(requested) == 0 {
-		requested = append([]string(nil), targetGrants...)
-	}
-	return a.signMinted(auth.TokenClaims{Sub: sub, Typ: typ, Scope: requested, Aud: aud}, folder, ttl)
-}
-
-// parentFolder reads the arz/folder claim a verified parent carries ("" = none).
-func parentFolder(s auth.Subject) string { return s.Extra["arz/folder"] }
-
-// folderWithin reports whether child is parent or a descendant subtree of it.
-// Empty parent = unrestricted (no folder bound).
-func folderWithin(parent, child string) bool {
-	if parent == "" {
-		return true
-	}
-	return groupfolder.Contains(parent, child)
 }
 
 // IssueRefresh starts a new refresh-token family for sub.

@@ -37,7 +37,7 @@ func decodeTyp(t *testing.T, tok string) string {
 }
 
 // Each authd mint mode stamps the spec typ claim: a service-token exchange →
-// "service", an OAuth session → "user", a downscope → "downscoped".
+// "service", an OAuth session → "user".
 func TestMintModesStampTyp(t *testing.T) {
 	db := testDB(t)
 	a := newTestAuthd(t, db)
@@ -57,45 +57,6 @@ func TestMintModesStampTyp(t *testing.T) {
 	o.dispatch(rec, req, "google", "g-typ", "U", auth.StateIntent{})
 	if got := decodeTyp(t, accessOf(t, a, rec)); got != "user" {
 		t.Fatalf("OAuth session typ = %q want user", got)
-	}
-
-	parent := callerToken(t, a, "user:1", []string{"tasks:read", "tasks:write"}, "atlas/main")
-	psub, err := auth.VerifyToken(parent, keySet(t, a))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := a.Downscope(psub, []string{"tasks:read"}, "", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := decodeTyp(t, m.token); got != "downscoped" {
-		t.Fatalf("downscope typ = %q want downscoped", got)
-	}
-}
-
-// Issuer mint coerces the minted typ to "user" regardless of the caller-supplied
-// typ. A request asking for typ="service" is a privilege-escalation attempt;
-// authd/README.md /v1/tokens: "An invite mints user, never service. Delegation,
-// never escalation." (Subsumes the former TestIssuerMintStampsRequestedTyp,
-// which asserted the now-closed escalation hole.)
-func TestIssuerMintForcesUserTyp(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db)
-	srv := &server{a: a, grants: fakeGrants{
-		"svc": {Scope: []string{"messages:write"}},
-	}}
-	ts := httptest.NewServer(srv.mux(nil))
-	defer ts.Close()
-
-	minter := callerToken(t, a, "service:onbod", []string{"tokens:mint"}, "")
-	resp, out := postTokens(t, ts.URL, minter, map[string]any{
-		"typ": "service", "sub": "service:svc", "scope": []string{"messages:write"},
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("issuer mint status %d: %v", resp.StatusCode, out)
-	}
-	if got := decodeTyp(t, out["token"].(string)); got != "user" {
-		t.Fatalf("issuer mint must coerce typ to user, got %q (privilege escalation)", got)
 	}
 }
 

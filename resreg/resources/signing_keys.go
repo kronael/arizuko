@@ -10,19 +10,16 @@ import (
 // SigningKeysRow is signing_keys MINUS every private column: `priv_pem` and
 // `pub_pem` are named nowhere in this file and nowhere in the read that fills
 // it, so no caller, scope or argument can reach them. It publishes the
-// lifecycle metadata the JWK Set at `GET /v1/keys` does not carry (authd/README.md
-// § JWK rotation mechanics). ServesUntil is derived: a key verifies while
-// active OR while now < retired_at + maxAccessTTL. The `db:` tags mark the
-// four fields that ARE columns, so even an engine-driven read could only
-// ever name these four.
+// key metadata the JWK Set at `GET /v1/keys` does not carry (authd/README.md
+// § Keys). A key verifies only while it is active. The `db:` tags mark the
+// three fields that ARE columns, so even an engine-driven read could only
+// ever name these three.
 type SigningKeysRow struct {
-	Kid         string `db:"kid"        json:"kid"`
-	Alg         string `json:"alg"`
-	Active      bool   `db:"active"     json:"active"`
-	Status      string `json:"status"`
-	CreatedAt   string `db:"created_at" json:"created_at"`
-	RetiredAt   string `db:"retired_at" json:"retired_at,omitempty"`
-	ServesUntil string `json:"serves_until,omitempty"`
+	Kid       string `db:"kid"        json:"kid"`
+	Alg       string `json:"alg"`
+	Active    bool   `db:"active"     json:"active"`
+	Status    string `json:"status"`
+	CreatedAt string `db:"created_at" json:"created_at"`
 }
 
 // SigningKeysResponses: SigningKeyMetadata answers []SigningKeysRow.

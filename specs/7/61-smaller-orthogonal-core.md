@@ -202,7 +202,7 @@ Measure the actual patch after preserving the shared logic and adding required a
 
 Keep signed CSRF state, PKCE cookies, safe returns, identity linking, scope snapshots,
 and session issuance. Keep the ES256 mint and rotation, JWKS, refresh families,
-downscope, service-token exchange, and the grant evaluator.
+service-token exchange, and the grant evaluator.
 Relevant boundaries are `authd/oauth.go:279`, `authd/oauth.go:305`,
 `authd/server.go:185`, `authd/server.go:209`, and `authd/http.go:164`.
 `auth.PostForm` also serves Dex and surrogate credentials. Deleting native login

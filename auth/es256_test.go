@@ -63,31 +63,6 @@ func decodeJWTPayload(t *testing.T, tok string) []byte {
 	return b
 }
 
-// A retired key keeps verifying tokens it signed BEFORE retirement, but a
-// token whose iat is AFTER retired_at could only have been minted by a thief
-// holding the retired private key. The local KeySet must reject it.
-func TestRetiredKeyRejectsPostRetirementForgery(t *testing.T) {
-	k, _ := NewSigningKey("k1")
-	retiredAt := time.Now().Add(-time.Hour) // retired an hour ago, still in window
-	// A token minted NOW (iat = now) is after retired_at — forgery.
-	forged, _ := k.Sign(TokenClaims{Sub: "user:1", Typ: "user"}, time.Minute)
-	ks := NewKeySetWithRetirement(
-		map[string]*ecdsa.PublicKey{"k1": &k.Priv.PublicKey},
-		map[string]time.Time{"k1": retiredAt})
-	if _, err := VerifyToken(forged, ks); err != ErrInvalidToken {
-		t.Fatalf("token minted after retired_at must be rejected, got %v", err)
-	}
-	// A token whose iat predates retirement still verifies (legit pre-retire
-	// token inside the overlap window). Same key, retired_at set to the future.
-	legit, _ := k.Sign(TokenClaims{Sub: "user:1", Typ: "user"}, time.Minute)
-	ksLegit := NewKeySetWithRetirement(
-		map[string]*ecdsa.PublicKey{"k1": &k.Priv.PublicKey},
-		map[string]time.Time{"k1": time.Now().Add(time.Hour)})
-	if _, err := VerifyToken(legit, ksLegit); err != nil {
-		t.Fatalf("pre-retirement token must still verify in window: %v", err)
-	}
-}
-
 func TestSignVerifyRoundTrip(t *testing.T) {
 	k, err := NewSigningKey("k1")
 	if err != nil {

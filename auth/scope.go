@@ -39,8 +39,8 @@ func scopeMatches(held, want string) bool {
 }
 
 // HasScopeCoveredBy reports whether the single scope `want` is granted by some
-// scope in `parent` — the downscope/issuer-mint subset check. A "tasks:*"
-// parent covers "tasks:read". authd calls this to bound a minted token.
+// scope in `parent` — the subset check. A "tasks:*" parent covers
+// "tasks:read".
 func HasScopeCoveredBy(parent []string, want string) bool {
 	for _, p := range parent {
 		if scopeMatches(p, want) {

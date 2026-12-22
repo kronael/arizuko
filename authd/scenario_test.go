@@ -138,48 +138,6 @@ func TestHTTPTokenRejectedByWrongServersKeys(t *testing.T) {
 	}
 }
 
-// Key lifecycle (network path): rotate, then a token signed by the now-retired
-// key still verifies while that key remains in /v1/keys (within the serving
-// window). A retired kid verifies until
-// its tokens would have expired anyway (authd/README.md).
-func TestHTTPRetiredKeyVerifiesWithinWindow(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db) // maxAccessTTL = 1h, so a just-retired key stays serving
-	_, ts := newServer(t, a)
-
-	oldTok, _ := a.MintForSubject("user:1", "user", nil, []string{"a:read"}, "")
-	if err := a.Rotate(); err != nil {
-		t.Fatal(err)
-	}
-	// Both kids are published; the old token must still verify over the wire.
-	if err := fetchVerify(t, ts.URL, oldTok); err != nil {
-		t.Fatalf("token from a recently-retired key must verify within the window: %v", err)
-	}
-}
-
-// Key lifecycle (network path): once the retired key falls out of its serving
-// window it is no longer published, so a cold verifier rejects an old-key
-// token. Models the "≤ JWKS cache TTL" purge after which old-kid tokens fail
-// (authd/README.md).
-func TestHTTPRetiredKeyFallsOutOfWindow(t *testing.T) {
-	db := testDB(t)
-	// maxAccessTTL tiny: the key retired by Rotate is instantly past its window.
-	a, err := newAuthd(db, time.Minute, time.Hour, time.Millisecond)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, ts := newServer(t, a)
-
-	oldTok, _ := a.MintForSubject("user:1", "user", nil, []string{"a:read"}, "")
-	if err := a.Rotate(); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(5 * time.Millisecond)
-	if err := fetchVerify(t, ts.URL, oldTok); err == nil {
-		t.Fatal("a token whose key fell out of the serving window must not verify on a cold verifier")
-	}
-}
-
 // Refresh (HTTP end-to-end): a successful /v1/refresh returns a rotated refresh
 // token AND a fresh, verifiable access token; replaying the SPENT refresh
 // token over HTTP triggers family revocation, and the live successor is killed
@@ -328,10 +286,9 @@ func TestHTTPServiceTokenBoundToDeclaredGrants(t *testing.T) {
 	}
 }
 
-// Scope bounding (issuer mint): MintForSubject is bounded by the TARGET's
-// grants, not the request — asking for more than the target is granted silently
-// drops the extra (delegation, never escalation). Issuer mint is bounded by the
-// target's grants (authd/README.md, POST /v1/tokens).
+// Scope bounding: MintForSubject is bounded by the TARGET's grants, not the
+// request — asking for more than the target is granted silently drops the
+// extra (delegation, never escalation).
 func TestMintForSubjectDropsScopeBeyondGrants(t *testing.T) {
 	db := testDB(t)
 	a := newTestAuthd(t, db)

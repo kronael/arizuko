@@ -8,14 +8,12 @@ package auth
 // RemoteKeySet path is covered end-to-end in authd/scenario_test.go.
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -106,34 +104,9 @@ func TestVerifyRejectsMissingOrUnknownTyp(t *testing.T) {
 	}
 
 	unknown := validClaims()
-	unknown["typ"] = "admin" // not one of user|service|downscoped
+	unknown["typ"] = "admin" // not one of user|service
 	if _, err := VerifyToken(signRaw(t, jose.ES256, k.Priv, "k1", unknown), ks); err != ErrInvalidToken {
 		t.Fatalf("token with unknown typ must be rejected, got %v", err)
-	}
-}
-
-// Threat: a downscoped token carries no parent_jti — its delegation chain is
-// unverifiable. auth/README.md claim set marks parent_jti req for typ
-// "downscoped"; the verifier rejects a downscoped token that omits it.
-func TestVerifyRejectsDownscopedWithoutParentJTI(t *testing.T) {
-	k, _ := NewSigningKey("k1")
-	ks := NewKeySet(map[string]*ecdsa.PublicKey{"k1": &k.Priv.PublicKey})
-
-	c := validClaims()
-	c["typ"] = "downscoped" // but no parent_jti
-	if _, err := VerifyToken(signRaw(t, jose.ES256, k.Priv, "k1", c), ks); err != ErrInvalidToken {
-		t.Fatalf("downscoped token without parent_jti must be rejected, got %v", err)
-	}
-
-	// Positive control: a downscoped token WITH parent_jti verifies and surfaces
-	// the typ on the Subject.
-	c["parent_jti"] = "p1"
-	sub, err := VerifyToken(signRaw(t, jose.ES256, k.Priv, "k1", c), ks)
-	if err != nil {
-		t.Fatalf("downscoped token with parent_jti must verify, got %v", err)
-	}
-	if sub.Typ != "downscoped" || sub.ParentJTI != "p1" {
-		t.Fatalf("downscoped Subject typ/parent_jti wrong: %+v", sub)
 	}
 }
 
@@ -423,37 +396,5 @@ func TestVerifyHTTPBearerExtraction(t *testing.T) {
 	}
 	if _, err := mk("Bearer " + good); err != nil {
 		t.Fatalf("valid Bearer must verify, got %v", err)
-	}
-}
-
-// Remote-path retired-key forgery: a token whose iat is AFTER a kid's retired_at
-// could only have been freshly minted by a holder of the retired private key (a
-// thief). The check must fire on the RemoteKeySet (backend) path too, not just
-// the local path — the kid is lifted from the pre-parsed JWS header. auth/README.md
-// § Revocation + jwks.go retired-key forgery window.
-func TestRemotePathRejectsRetiredKidForgery(t *testing.T) {
-	k, _ := NewSigningKey("kretired")
-	// Serve k's public half as the JWKS so RemoteKeySet.VerifySignature accepts
-	// the signature — the forgery is in the iat-vs-retired_at relation, not the
-	// signature.
-	jwks, _ := PublicJWKS(k)
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(jwks)
-	}))
-	defer ts.Close()
-
-	remote, err := FetchKeys(context.Background(), ts.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Inject the retirement time: the kid was retired one minute ago.
-	remote.retiredAt = map[string]time.Time{"kretired": time.Now().Add(-time.Minute)}
-
-	// A token minted NOW (iat after retired_at) on the remote path must be
-	// rejected — the forgery window is closed even when verifying via RemoteKeySet.
-	forged, _ := k.Sign(TokenClaims{Sub: "user:thief", Typ: "user", Scope: []string{"a:read"}}, time.Minute)
-	if _, err := VerifyToken(forged, remote); err != ErrInvalidToken {
-		t.Fatalf("remote path must reject a token minted after retired_at, got %v", err)
 	}
 }

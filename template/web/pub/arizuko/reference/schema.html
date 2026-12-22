@@ -132,7 +132,7 @@
       <tr><th>entity</th><th>addressed by</th><th>carries</th></tr>
       <tr><td><code>spawns</code></td><td>one constant partition, then the run id</td><td>folder, topic, container, session, kind, state, outcome, exit code, timestamps. A guarded write names one item, which is why the run id is the whole address.</td></tr>
       <tr><td><code>session_log</code></td><td>the folder, then the instant it started</td><td>session id, end, result, error, message count</td></tr>
-      <tr><td><code>signing_keys</code></td><td>one partition per daemon, then the kid</td><td>the ES256 keypair and its retirement</td></tr>
+      <tr><td><code>signing_keys</code></td><td>one partition per daemon, then the kid</td><td>the ES256 keypair</td></tr>
       <tr><td><code>signing_key_slot</code></td><td>a single item</td><td>which kid signs now. One item is what makes two signers unrepresentable.</td></tr>
       <tr><td><code>auth_users</code></td><td>the sub</td><td>name, created</td></tr>
       <tr><td><code>oauth_identities</code></td><td><code>&lt;provider&gt;:&lt;provider sub&gt;</code></td><td>the account that login belongs to</td></tr>

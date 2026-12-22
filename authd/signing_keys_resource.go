@@ -1,7 +1,7 @@
 package main
 
 // signing_keys_resource.go publishes signing-key METADATA at
-// GET /v1/signing_keys: kid, algorithm, lifecycle timestamps, and whether the
+// GET /v1/signing_keys: kid, algorithm, creation time, and whether the
 // key still verifies. Never key material: authstore.SigningKeyMetadata's
 // projection is the enforcement. `GET /v1/keys` serves the JWK Set, which says
 // nothing about a key's life (authd/README.md).
@@ -9,7 +9,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
@@ -33,7 +32,7 @@ func (s *server) signingKeysHandler(_ context.Context, x resreg.Execution) (any,
 	if x.Action != resreg.ActionList {
 		return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
 	}
-	rows, err := s.a.st.SigningKeyMetadata(s.a.maxAccessTTL, time.Now())
+	rows, err := s.a.st.SigningKeyMetadata()
 	if err != nil {
 		return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}

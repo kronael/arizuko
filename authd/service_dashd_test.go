@@ -38,11 +38,6 @@ func TestServiceRoutdMayStopARun(t *testing.T) {
 //     blacklist — fails before it ships. This bound has caught nine additions and
 //     forced each to state its case.
 //
-// tokens:mint is blacklisted by name. It is the one scope that would turn "can
-// end a session" into "can BE anyone" — IssuerMint mints a user token bounded by
-// the TARGET's grants, not the caller's — and the count bound alone would have
-// let it in as a swap for one of the others.
-//
 // dead_letters:write rests on being NARROWER than a scope already blacklisted
 // here: messages:write composes any inbound; dead_letters:write moves one
 // already-composed, already-failed row back to 'pending'. Reusing messages:*
@@ -78,7 +73,7 @@ func TestServiceDashdIsScopedToWhatItProxiesAndReads(t *testing.T) {
 			len(g), g, want)
 	}
 	for _, tooWide := range []string{
-		"*", "runs:run", "messages:write", "grants:read", "secrets:read", "tokens:mint",
+		"*", "runs:run", "messages:write", "grants:read", "secrets:read",
 	} {
 		if slices.Contains(g, tooWide) {
 			t.Errorf("service:dashd holds %q — the operator UI proxies and reads, "+

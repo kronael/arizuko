@@ -10,6 +10,7 @@ package authstore_test
 // removed.
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -298,61 +299,38 @@ func TestSessionsAreOneRowPerFamily(t *testing.T) {
 	}
 }
 
-// The signing slot is the trust root: one item names one kid, so a rotation
-// moves the signer and the outgoing key keeps verifying inside its window.
-func TestRotationMovesTheSlotAndRetiresTheOutgoingKey(t *testing.T) {
+// The signing slot is the trust root: one item names one kid. A rotation into
+// an occupied slot is refused whole, so rotating a live key means deleting the
+// slot item first.
+func TestRotationFillsOnlyAnEmptySlot(t *testing.T) {
 	st := newStore(t)
 	first, err := auth.NewSigningKey("1000000000-aaaaaaaa")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RotateActiveKey(first, time.Now()); err != nil {
+	if err := st.RotateActiveKey(first); err != nil {
 		t.Fatal(err)
 	}
 	second, _ := auth.NewSigningKey("2000000000-bbbbbbbb")
-	at := time.Now()
-	if err := st.RotateActiveKey(second, at); err != nil {
-		t.Fatal(err)
+	if err := st.RotateActiveKey(second); !errors.Is(err, authstore.ErrRotationLost) {
+		t.Fatalf("rotating into an occupied slot = %v, want ErrRotationLost", err)
 	}
 	keys, err := st.SigningKeysWithMaterial()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(keys) != 2 {
-		t.Fatalf("two rotations left %d keys", len(keys))
-	}
-	active := map[string]bool{}
-	for _, k := range keys {
-		active[k.Key.Kid] = k.Active
-		if k.Key.Kid == first.Kid && k.RetiredAt == nil {
-			t.Fatal("the outgoing key was not retired")
-		}
-		if k.Key.Kid == second.Kid && k.RetiredAt != nil {
-			t.Fatal("the incoming key was retired on arrival")
-		}
-	}
-	if active[first.Kid] || !active[second.Kid] {
-		t.Fatalf("the slot names the wrong key: %v", active)
+	if len(keys) != 1 || keys[0].Key.Kid != first.Kid || !keys[0].Active {
+		t.Fatalf("the refused rotation changed the keys: %+v", keys)
 	}
 
 	// The metadata read answers the operator's question and leaves the private
-	// half in the engine — the projection IS the boundary.
-	rows, err := st.SigningKeyMetadata(time.Hour, time.Now())
+	// half in the engine: the projection IS the boundary.
+	rows, err := st.SigningKeyMetadata()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 2 || rows[0].Kid != second.Kid {
-		t.Fatalf("metadata is %+v; kid order must be newest first", rows)
-	}
-	if rows[0].Status != "active" || rows[1].Status != "retiring" {
-		t.Fatalf("statuses are %q and %q, want active then retiring", rows[0].Status, rows[1].Status)
-	}
-	long, err := st.SigningKeyMetadata(time.Hour, time.Now().Add(2*time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if long[1].Status != "retired" {
-		t.Fatalf("past its window the retired key reads %q, want retired", long[1].Status)
+	if len(rows) != 1 || rows[0].Kid != first.Kid || rows[0].Status != "active" {
+		t.Fatalf("metadata is %+v, want the one active key", rows)
 	}
 }
 

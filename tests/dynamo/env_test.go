@@ -192,7 +192,7 @@ func TestAuthdBootsFromTheEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := as.RotateActiveKey(key, time.Now()); err != nil {
+	if err := as.RotateActiveKey(key); err != nil {
 		t.Fatalf("install the signing key: %v", err)
 	}
 	// The health check's question, which is the store's and not a pool's.

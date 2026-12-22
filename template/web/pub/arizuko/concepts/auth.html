@@ -102,7 +102,7 @@ discord:837412095138652180</code></pre>
     <p>An operator can ask <code>authd</code> two questions over HTTP, with no database shell:</p>
     <dl>
       <dt>Which key signs?</dt>
-      <dd><code>GET /v1/signing_keys</code> lists each key with its id, creation time and retirement time. It also shows when a retired key stops verifying the tokens it signed. The public JWKS at <code>/v1/keys</code> holds only what a verifier needs. <code>/v1/signing_keys</code> answers whether a key rotation took effect. It returns metadata only, and no argument can reach a private key through it.</dd>
+      <dd><code>GET /v1/signing_keys</code> lists each key with its id, creation time and whether it is active or retired. A retired key verifies nothing. The public JWKS at <code>/v1/keys</code> holds only what a verifier needs. <code>/v1/signing_keys</code> answers whether a key rotation took effect. It returns metadata only, and no argument can reach a private key through it.</dd>
       <dt>Who is logged in?</dt>
       <dd><code>GET /v1/sessions</code> lists one row per login: the account, the granted scope, the start time and the number of rotations. It also shows whether the login is active, revoked or expired. Token values never appear. <code>authd</code> stores only a hash and does not serve the hash either.</dd>
     </dl>

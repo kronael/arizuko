@@ -94,45 +94,9 @@ func TestMintVerifyThroughAuthd(t *testing.T) {
 	}
 }
 
-func TestRotationKeepsOldKeyServingWithinWindow(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db) // maxAccessTTL = 1h
-	oldTok, _ := a.MintForSubject("user:1", "user", nil, []string{"a:read"}, "")
-
-	if err := a.Rotate(); err != nil {
-		t.Fatal(err)
-	}
-	// Both the old (recently retired) and new (active) keys must be serving.
-	if len(publicKeys(t, a)) != 2 {
-		t.Fatalf("expected 2 serving keys after rotation, got %d", len(publicKeys(t, a)))
-	}
-	// A token signed by the now-retired key still verifies.
-	ks := auth.NewKeySet(publicKeys(t, a))
-	if _, err := auth.VerifyToken(oldTok, ks); err != nil {
-		t.Fatalf("old token should still verify within window: %v", err)
-	}
-}
-
-func TestRetiredKeyDropsAfterWindow(t *testing.T) {
-	db := testDB(t)
-	// maxAccessTTL tiny so the retired key falls out of the serving window
-	// immediately after rotation.
-	a, err := newAuthd(db, time.Minute, time.Hour, time.Millisecond)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.Rotate(); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(5 * time.Millisecond)
-	if len(publicKeys(t, a)) != 1 {
-		t.Fatalf("expected only the active key serving, got %d", len(publicKeys(t, a)))
-	}
-}
-
-// authd holds no key. A second authd over the same store rotates, which is
-// what `arizuko token rotate` is to a running daemon, and the first signs its
-// next token with the new key and serves it, with no restart between.
+// authd holds no key. A second authd over the same store fills an emptied slot,
+// and the first signs its next token with the new key and serves it, with no
+// restart between.
 func TestARotationByAnotherProcessAppliesToTheNextMint(t *testing.T) {
 	db := testDB(t)
 	running := newTestAuthd(t, db)
@@ -140,9 +104,8 @@ func TestARotationByAnotherProcessAppliesToTheNextMint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := newTestAuthd(t, db).Rotate(); err != nil {
-		t.Fatal(err)
-	}
+	emptySlot(t, db)
+	newTestAuthd(t, db)
 	after, err := running.activeKey()
 	if err != nil || after.Kid == before.Kid || after.Kid != activeKid(t, db) {
 		t.Fatalf("the running authd signs with %v (%v) after another process rotated from %s",
@@ -156,9 +119,19 @@ func TestARotationByAnotherProcessAppliesToTheNextMint(t *testing.T) {
 	if err := fetchVerify(t, ts.URL, tok); err != nil {
 		t.Fatalf("the JWKS of the running authd does not verify its own new token: %v", err)
 	}
-	if len(publicKeys(t, running)) != 2 {
-		t.Fatalf("expected the retired and the new key serving, got %d",
-			len(publicKeys(t, running)))
+	if len(publicKeys(t, running)) != 1 {
+		t.Fatalf("expected only the new key serving, got %d", len(publicKeys(t, running)))
+	}
+}
+
+// emptySlot deletes the signing-key slot item, the operator's rotation.
+func emptySlot(t *testing.T, db objstore.Store) {
+	t.Helper()
+	if _, err := db.GuardedBatch(context.Background(), nil, []objstore.Write{{
+		Op: objstore.Delete, Entity: authstore.SigningKeySlot,
+		Key: objstore.Key{Partition: authstore.Partition, Sort: "active"},
+	}}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -170,12 +143,7 @@ func TestEmptySlotRestartRevokesTokens(t *testing.T) {
 	a := newTestAuthd(t, db)
 	oldTok, _ := a.MintForSubject("user:1", "user", nil, []string{"a:read"}, "")
 	oldKey, _ := a.activeKey()
-	if _, err := db.GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Delete, Entity: authstore.SigningKeySlot,
-		Key: objstore.Key{Partition: authstore.Partition, Sort: "active"},
-	}}); err != nil {
-		t.Fatal(err)
-	}
+	emptySlot(t, db)
 	b := newTestAuthd(t, db)
 	if k, _ := b.activeKey(); k == nil || k.Kid == oldKey.Kid {
 		t.Fatalf("restart with an empty slot kept signer %v, want a new key", k)

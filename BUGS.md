@@ -75,19 +75,6 @@ it by hand with `arizuko group add <jid> <folder>`. The guard was removed to kee
   test; (c) leave it and document the order.
 - **Status:** open (needs the owner)
 
-## L1093 — `POST /v1/tokens` has no caller (2026-12-20, open — needs the owner's decision)
-
-No code in the repo calls it, proxyd does not route it, and no principal in `serviceGrants` holds
-`tokens:mint`. Its pieces are `handleTokens` and `issuerMint` (`authd/http.go`), `Downscope`,
-`IssuerMint`, `folderWithin` and `parentFolder` (`authd/server.go`), and the `downscoped` type and
-`parent_jti` in `auth/jwks.go`: about 140 lines, and 368 lines in `authd/tokens_test.go`. L1090 half 2
-is about the same handler.
-
-- **Severity:** low, dead code or an unreachable API.
-- **Options:** (a) delete the handler and its pieces; (b) make it reachable for agents, which is a
-  scope on a principal and a proxyd route, and keeps L1090 half 2 open.
-- **Status:** open (needs the owner)
-
 ## L1092 — the sessions and signing-keys resources admit no token (2026-12-20, open — needs the owner's decision)
 
 `GET /v1/sessions`, `DELETE /v1/sessions/{family_id}` and `GET /v1/signing_keys` answer 403 to every
@@ -101,29 +88,6 @@ be revoked from a browser only. The code is `authd/sessions_resource.go`,
 - **Severity:** low, an API nobody can call.
 - **Options:** (a) make it reachable for agents: one scope line on a principal that is instance-wide;
   (b) delete the four files and their tests.
-- **Status:** open (needs the owner)
-
-## L1091 — the documented signing-key rotation refuses every unexpired token (2026-12-20, open — needs the owner's decision)
-
-`authd/README.md` § Keys says: delete the `signing_key_slot` item, restart authd, and retired keys
-verify for another hour. An empty slot installs a key and retires none (`RotateActiveKey`,
-`authd/authstore/signing_keys.go`), and `readKeys` serves a key only when it is active or has
-`retired_at`. So the old key is refused at once and each verifier drops it at its next key fetch.
-`auth.TokenSource` exchanges on the clock and never on a 401, so a daemon keeps a refused token for up
-to 14 minutes; routd's deliveries to webd are one call and fail in that window. Measured: the keys
-after the rotation are `active,retired` where the README implies `active,retiring`, and webd refuses
-routd's unexpired service token. `TestEmptySlotRestartRevokesTokens` pins the hard cut.
-
-The retirement window has no other writer: `Rotate` has one caller, `newAuthd` on an empty slot, so no
-production path stamps `retired_at`, and the `arizuko token rotate` that a test comment names does not
-exist. Its pieces are the `else` branch of `RotateActiveKey`, the `retired_at` test in `readKeys`,
-`NewKeySetWithRetirement` and the `retiredAt` check in `auth/jwks.go`, and `retiring` and
-`serves_until` in `SigningKeyMetadata`: about 50 lines.
-
-- **Severity:** low, correctness against the README.
-- **Options:** (a) keep the hard cut: the README says "restart the instance" and the retirement window
-  is deleted (about -50 lines); (b) keep the window: the empty-slot branch stamps `retired_at` on the
-  keys that have none (about +9 lines).
 - **Status:** open (needs the owner)
 
 ## L1089 — the web chat has no file from the agent to the person (2026-12-18, open — needs the owner's decision)
@@ -202,17 +166,15 @@ The transit guard is also off in the suite (no `AUTHD_URL`).
 - **Proposal:** boot proxyd and authd in the suite with a minted transit bearer.
 - **Status:** open (record only)
 
-## L1090 — two token gates still ignore `aud` after L481 (2026-12-18, open)
+## L1090 — whapd's token gates still ignore `aud` after L481 (2026-12-18, open)
 
 L481 option (c) makes every Go daemon refuse a token that names an audience
-(`subjectFromPayload`, `auth/jwks.go`). Two paths stay outside it: whapd's two
+(`subjectFromPayload`, `auth/jwks.go`). One path stays outside it: whapd's two
 TypeScript gates do not read `aud` and admit `service` tokens only, which no
-mint path signs with one; and the downscope branch of `POST /v1/tokens`
-ignores a requested `audience`.
+mint path signs with one.
 
 - **Severity:** low, security. Read, not run.
-- **Fix:** refuse a non-empty `aud` in whapd's gates; refuse or carry
-  `audience` on downscope.
+- **Fix:** refuse a non-empty `aud` in whapd's gates.
 - **Status:** open (record only)
 
 ## L1082 — a web `/stop` cannot stop a scheduled task's turn that replies into `web:<folder>` (2026-12-18, open — needs sign-off)
@@ -1706,7 +1668,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
-- `L1091`, `L1092`, `L1093` — signing-key rotation refuses live tokens, the sessions and signing-keys API admits no token, `POST /v1/tokens` has no caller; the owner decides each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
 - `L1084` — a group's message count may miss web chat rows; record only.
@@ -1714,7 +1675,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, a held turn outlives its upload, `AuthWith` duplicates `Auth`; record only.
 - `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
 - `L1097` — the webhooks page says a hook JID can have its own route, and `routd` never reads the route table for one; record only.
-- `L1090` — whapd's gates and the downscope mint still ignore `aud`; record only.
+- `L1090` — whapd's gates still ignore `aud`; record only.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.

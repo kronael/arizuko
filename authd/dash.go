@@ -38,7 +38,7 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(theme.Crumb("authd"))
 	fmt.Fprint(&b, `<h1>authd</h1>`)
 
-	keys, err := s.a.st.SigningKeyMetadata(s.a.maxAccessTTL, now)
+	keys, err := s.a.st.SigningKeyMetadata()
 	if err != nil {
 		slog.Error("dash: signing keys", "err", err)
 		b.WriteString(`<div class="banner-err">Could not read the signing keys.</div>`)
@@ -100,14 +100,14 @@ func signingKeyTable(rows []resources.SigningKeysRow) string {
 		return b.String() + `<div class="banner-err">No signing keys. authd cannot mint a token.</div>`
 	}
 	b.WriteString(`<table><thead><tr><th>kid</th><th>alg</th><th>status</th>` +
-		`<th>created</th><th>serves until</th></tr></thead><tbody>`)
+		`<th>created</th></tr></thead><tbody>`)
 	for _, k := range rows {
 		fmt.Fprintf(&b,
 			`<tr><td><code>%s</code></td><td>%s</td><td class="status-%s">%s</td>`+
-				`<td>%s</td><td>%s</td></tr>`,
+				`<td>%s</td></tr>`,
 			html.EscapeString(k.Kid), html.EscapeString(k.Alg),
 			html.EscapeString(k.Status), html.EscapeString(k.Status),
-			theme.AbbrTS(k.CreatedAt), html.EscapeString(theme.OrDash(k.ServesUntil)))
+			theme.AbbrTS(k.CreatedAt))
 	}
 	b.WriteString(`</tbody></table>`)
 	return b.String()

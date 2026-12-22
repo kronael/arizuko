@@ -124,7 +124,7 @@ func openAuthStore(t *testing.T) *authstore.Store {
 // would prove nothing about the key mintBearer reads.
 func seedAuthDB(t *testing.T, storeDir string, key *auth.SigningKey) {
 	t.Helper()
-	if err := openAuthStore(t).RotateActiveKey(key, time.Now()); err != nil {
+	if err := openAuthStore(t).RotateActiveKey(key); err != nil {
 		t.Fatalf("install the signing key: %v", err)
 	}
 }

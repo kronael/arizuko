@@ -172,26 +172,22 @@ is the unix socket routd bound for the turn (`ipc/README.md`). `TokenClaims`
 ```json
 {
   "sub":        "user:abc123" | "service:routd",
-  "typ":        "user" | "service" | "downscoped",
+  "typ":        "user" | "service",
   "scope":      ["groups:read", "tasks:write", "messages:send"],
   "iss":        "authd",
   "iat":        1735000000,
   "nbf":        1735000000,
   "exp":        1735003600,
-  "jti":        "<128-bit base64url>",
-  "parent_jti": "<parent token jti, downscoped only>"
+  "jti":        "<128-bit base64url>"
 }
 ```
 
 A verifier accepts a token only when every rule holds. The JWS algorithm is
 ES256. The `kid` names a key in the cached JWKS. The `iss` claim is `authd`.
 The claims `iat`, `nbf` and `exp` are present, and `nbf` and `exp` hold within
-a 30 second skew. The `typ` claim is `user`, `service` or `downscoped`, and a
-`downscoped` token carries `parent_jti`. A missing or unknown `typ` is a
+a 30 second skew. The `typ` claim is `user` or `service`. A missing or unknown `typ` is a
 refusal. A token that carries a non-empty `aud` is a refusal too: it names a
-receiver outside arizuko, and no arizuko daemon is one. The key set that authd
-builds for itself also refuses a token whose `iat` is later than the
-`retired_at` of its key.
+receiver outside arizuko, and no arizuko daemon is one.
 
 `Extra` (`map[string]string`) round-trips as top-level claims, not a
 nested object — e.g. `arz/folder` is read back as `Subject.Extra["arz/folder"]`.
@@ -249,7 +245,7 @@ hand-rolled JWT code.
 - Token verify: `VerifyToken(token, ks)`, `VerifyHTTP(r, ks)`,
   `HasScope(scope, resource, verb)`, `HasScopeCoveredBy`.
 - JWKS: `PublicJWKS(keys…)` (authd's `/v1/keys`); `FetchKeys(ctx, authdURL)`,
-  `NewKeySet`, `NewKeySetWithRetirement` (backend-side cache).
+  `NewKeySet` (backend-side cache).
 - Service bootstrap: `ServiceToken(authdURL, daemon, key) (*TokenSource, error)`;
   `(*TokenSource).Token(ctx)` returns a live, auto-refreshed `service:<name>`
   token.
