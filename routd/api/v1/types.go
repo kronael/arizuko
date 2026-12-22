@@ -402,3 +402,13 @@ type Err struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
 }
+
+// InteractiveRunRequest is the body of POST /v1/interactive_runs: the run
+// `arizuko ant` asks for. TurnID is a UUID the caller minted so it knows the
+// turn's socket path before the call returns.
+type InteractiveRunRequest struct {
+	Folder  string `json:"folder"`
+	Topic   string `json:"topic"`
+	Harness string `json:"harness"`
+	TurnID  string `json:"turn_id"`
+}

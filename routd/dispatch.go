@@ -578,40 +578,16 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}()
 	}
 
-	// The turn's own virtual key at the model gateway (routd/README.md): TTL = the run
-	// ceiling, attributed to the folder and the caller, revoked by the deferred
-	// delete. The alias ends in random hex because a retry re-dispatches the
-	// SAME turn_id. The gateway's team and caps are reconciled first, since the
-	// mint needs the team. A gateway that will not answer the reconcile or the
-	// mint is a dependency outage: no guest starts.
-	if err := l.reconcileCaps(ctx, folder, turnCallerSub(last.Sender)); err != nil {
-		slog.Error("model gateway did not answer the cap reconcile; no spawn",
-			"folder", folder, "turn_id", turnID, "err", err)
-		return fmt.Errorf("%w: model gateway cap reconcile: %w",
-			turn.ErrDependencyDown, err)
+	gwKey, err := l.mintTurnKey(ctx, folder, turnID, turnCallerSub(last.Sender))
+	if err != nil {
+		return err
 	}
-	var gwKey turnKey
-	if l.gateway != nil {
-		k, gerr := l.gateway.mint(ctx, "arizuko-"+turnID+"-"+randHex(4),
-			folder, turnID, turnCallerSub(last.Sender), l.runTimeout)
-		if gerr != nil {
-			slog.Error("model gateway refused to mint this turn's key; no spawn",
-				"folder", folder, "turn_id", turnID, "err", gerr)
-			return fmt.Errorf("%w: model gateway mint: %w",
-				turn.ErrDependencyDown, gerr)
-		}
-		gwKey = k
-
+	defer l.revokeTurnKey(folder, turnID, gwKey)
+	if gwKey.Hash != "" {
 		if err := turns.SetTurnGatewayKey(l.db.Store, turnID, gwKey.Hash); err != nil {
 			slog.Error("turn's gateway key not recorded; its cost becomes unreadable",
 				"folder", folder, "turn_id", turnID, "err", err)
 		}
-		defer func() {
-			if err := l.gateway.revoke(ctx, gwKey.Key); err != nil {
-				slog.Error("model gateway key not revoked; it stands until its TTL expires",
-					"folder", folder, "turn_id", turnID, "err", err)
-			}
-		}()
 	}
 
 	slog.Info("dispatch run", "folder", folder, "topic", topic, "turn_id", turnID,
@@ -869,11 +845,16 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 		ctx, cancel = context.WithTimeout(ctx, l.runTimeout)
 		defer cancel()
 	}
-	caller := types.UserSub(turnCallerSub(trigger))
 
-	isolated := core.IsIsolatedSender(trigger)
+	req, err := l.runRequest(folder, topic, chatJID, turnID, trigger, elevated, progress)
+	if errors.As(err, new(groupAgentError)) {
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Terminal: true, Error: err.Error()}, nil
+	}
+	if err != nil {
+		return runedv1.RunOutcome{}, err
+	}
 	sessionID := ""
-	if isolated {
+	if req.Isolated {
 		if tc, ok := turns.TurnContextOf(l.db.Store, turnID); ok {
 			sessionID = tc.SessionID
 		}
@@ -887,27 +868,38 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 			}
 		}
 	}
+	req.SessionID = sessionID
+	req.MessageBatch = batch
+	req.ModelGatewayKey = gatewayKey
+	return l.runner.Run(ctx, req)
+}
+
+// groupAgentError is ParseGroupAgent's refusal, told apart from a config read failure.
+type groupAgentError struct{ error }
+
+func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevated, progress bool) (runedv1.RunRequest, error) {
+	caller := types.UserSub(turnCallerSub(trigger))
+
 	harness, agentValue, mounts, err := groups.GroupConfig(l.db.Store, folder)
 	if err != nil {
-		return runedv1.RunOutcome{}, err
+		return runedv1.RunRequest{}, err
 	}
 	agent, err := groups.ParseGroupAgent(agentValue)
 	if err != nil {
-		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Terminal: true,
-			Error: fmt.Sprintf("group %q agent %s: %v", folder, agentValue, err)}, nil
+		return runedv1.RunRequest{}, fmt.Errorf("group %q: %w", folder, groupAgentError{err})
 	}
 
 	allowlist, _ := groups.ResolveAllowlist(l.db.Store, folder)
 
 	secrets, err := l.db.EnvProfileSecrets(string(caller))
 	if err != nil {
-		return runedv1.RunOutcome{}, err
+		return runedv1.RunRequest{}, err
 	}
 
 	policy := l.db.FolderPolicy(folder)
 	shellEnv, err := l.db.ShellEnvSecrets(policy, folder)
 	if err != nil {
-		return runedv1.RunOutcome{}, err
+		return runedv1.RunRequest{}, err
 	}
 	maps.Copy(secrets, shellEnv)
 
@@ -925,9 +917,9 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 		"shell_env", slices.Sorted(maps.Keys(shellEnv)))
 	packages, managed, err := l.db.SelectedPackages(folder)
 	if err != nil {
-		return runedv1.RunOutcome{}, err
+		return runedv1.RunRequest{}, err
 	}
-	return l.runner.Run(ctx, runedv1.RunRequest{
+	return runedv1.RunRequest{
 		Agent:        agent,
 		Packages:     packages,
 		ManagedFiles: managed,
@@ -935,22 +927,56 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 		Topic:        topic,
 		ChatJID:      chatJID,
 
-		SessionID:       sessionID,
-		MessageBatch:    batch,
 		TriggerSender:   trigger,
 		TurnID:          turnID,
 		Mounts:          mounts,
 		Harness:         harness,
-		Isolated:        isolated,
+		Isolated:        core.IsIsolatedSender(trigger),
 		Elevated:        elevated,
 		Progress:        progress,
 		WebPublish:      webPublish,
 		GHWrite:         ghWrite,
 		EgressAllowlist: allowlist,
 		Secrets:         secrets,
+	}, nil
+}
 
-		ModelGatewayKey: gatewayKey,
-	})
+// mintTurnKey is the turn's own virtual key at the model gateway
+// (routd/README.md): TTL = the run ceiling, attributed to the folder and the
+// caller, revoked by revokeTurnKey even after ctx is cancelled. The alias
+// ends in random hex because a retry re-dispatches the SAME turn_id. The
+// gateway's team and caps are reconciled first, since the mint needs the team.
+// A gateway that will not answer the reconcile or the mint is a dependency
+// outage: no guest starts. With no gateway the key is empty.
+func (l *Loop) mintTurnKey(ctx context.Context, folder, turnID, caller string) (turnKey, error) {
+	if err := l.reconcileCaps(ctx, folder, caller); err != nil {
+		slog.Error("model gateway did not answer the cap reconcile; no spawn",
+			"folder", folder, "turn_id", turnID, "err", err)
+		return turnKey{}, fmt.Errorf("%w: model gateway cap reconcile: %w",
+			turn.ErrDependencyDown, err)
+	}
+	if l.gateway == nil {
+		return turnKey{}, nil
+	}
+	key, err := l.gateway.mint(ctx, "arizuko-"+turnID+"-"+randHex(4),
+		folder, turnID, caller, l.runTimeout)
+	if err != nil {
+		slog.Error("model gateway refused to mint this turn's key; no spawn",
+			"folder", folder, "turn_id", turnID, "err", err)
+		return turnKey{}, fmt.Errorf("%w: model gateway mint: %w",
+			turn.ErrDependencyDown, err)
+	}
+	return key, nil
+}
+
+func (l *Loop) revokeTurnKey(folder, turnID string, key turnKey) {
+	if l.gateway == nil {
+		return
+	}
+	if err := l.gateway.revoke(context.Background(), key.Key); err != nil {
+		slog.Error("model gateway key not revoked; it stands until its TTL expires",
+			"folder", folder, "turn_id", turnID, "err", err)
+	}
 }
 
 // firstAttempt reports whether a turn has not run yet: a direct turn, or a saved

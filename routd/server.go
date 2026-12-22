@@ -246,6 +246,8 @@ func (s *Server) Handler() http.Handler {
 	// write. NO read twin — a sealed value must never appear in any read surface.
 	s.mountSecrets(mux)
 	mux.HandleFunc("POST /v1/pane", s.handlePaneSet)
+	// Not a resreg resource, which would make it an agent MCP tool.
+	mux.HandleFunc("POST /v1/interactive_runs", s.handleInteractiveRun)
 	// The run-log reader stays hand-rolled beside resource CRUD.
 	s.mountTasks(mux)
 	mux.HandleFunc("GET /v1/tasks/{id}/runs", s.handleTaskRunLogs)
