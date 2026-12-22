@@ -13,6 +13,18 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`
+  item and restart the instance, and every unexpired access token stops
+  verifying at once. `GET /v1/signing_keys` reports `active` or `retired` and
+  no longer carries `retired_at` or `serves_until`.
+- `POST /v1/tokens` is removed, with the `downscoped` token type and its
+  `parent_jti` claim. No daemon, route or scope called it.
+- A bearer from `arizuko token issue bearer` that holds `sessions:read`,
+  `sessions:write` or `signing_keys:read` lists and revokes sessions and reads
+  signing-key metadata at authd's `/v1/sessions` and `/v1/signing_keys`. The
+  folder claim no longer refuses a caller that holds the scope.
+- A runed restart closes the session history row of each interrupted run with
+  result `error`.
 - A signed-in person attaches up to five files to a message on the chat page
   (paperclip, shown when `MEDIA_ENABLED=true`). webd keeps each file for an hour
   and sends routd an `InboundAttachment` whose URL is `WEBD_URL/files/<id>`;
