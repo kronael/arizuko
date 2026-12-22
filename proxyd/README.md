@@ -43,7 +43,7 @@ request
 
 requireAuth
   AUTH_SECRET unset ──► 404
-  Bearer JWT, ES256 against authd's JWKS ──┐
+  Bearer JWT or access_token cookie ───────┐
   refresh_token cookie, authd /v1/refresh ─┤
                                            ▼
                   Authorization = service:proxyd bearer
@@ -61,6 +61,10 @@ The figure shows the order in `server.route` (`proxyd/main.go`). Each stage exis
 - **The hard-wired paths** stay in Go because a row cannot express them. `/pub/*` probes `PUB_REDIRECT_URL`, applies the `web_routes` rules and serves files from the web tree. `/priv/*` checks the scopes of the caller against the folder that owns the slot. `/` front-doors a mapped host.
 - **One read** of `proxyd_routes` serves the whole request, and proxyd keeps no copy of the table between two requests. The matched route names its own backend, so the auth policy and the backend come from the same read. The read is `objstore.ReadConsistent`: it reads the owner marker before and after the table and reads again when the version moved. A held replacement, a missing marker or a read error fails closed.
 - **The final catch-all** turns any unmatched path into a public URL. Every reserved prefix is dispatched above it, so the host redirect here cannot shadow `/dash`, `/chat` or any other surface on any host.
+
+### The browser session is two cookies
+
+authd's login sets the `refresh_token` cookie. proxyd verifies an `access_token` cookie like a bearer, in `tryAuth`, so `/chat/` and `/hook/` (which run `tryAuth` alone) identify a signed-in browser. The cookie holds the access JWT of authd (`accessTTL`, 15 minutes) and is `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax` and `Path=/`, and it expires with the JWT. Only when no bearer and no valid access cookie verify does `requireAuth` redeem the refresh cookie through authd. It then sets the new access cookie beside the rotated refresh cookie. A session therefore redeems the refresh token once per 15 minutes, and requests in flight with a valid access cookie never race for it. Two requests that both find the access cookie expired still race; authd's reuse detection then revokes the family. `/auth/logout` clears both cookies.
 
 ### A world's host redirects to its public slot
 

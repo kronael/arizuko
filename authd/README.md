@@ -178,7 +178,9 @@ Two of the six carry an invariant a column could not:
 - **A login answers with a redirect.** The OAuth callback sets the
   `refresh_token` cookie and redirects (303) to the return path, or to `/` or
   `/onboard`. It writes no token into the page; proxyd trades the cookie for
-  an access token.
+  an access token and keeps that token in the `access_token` cookie
+  (`proxyd/README.md` § The browser session is two cookies). Logout clears
+  both cookies.
 - **A link click carries the session as a cookie.** `?intent=link` names the
   account to link to from the bearer or, for a browser, from a live
   `refresh_token` cookie (not used, not revoked, not expired).
@@ -212,7 +214,7 @@ Two of the six carry an invariant a column could not:
   instance-global and a session is keyed by sub: no folder could contain
   either.
 - **Hardening.** Cookies carry `Secure` when `AUTH_BASE_URL` is HTTPS. The
-  refresh cookie is `HttpOnly`, `Path=/`, `SameSite=Lax`. Every provider
+  refresh and access cookies are `HttpOnly`, `Path=/`, `SameSite=Lax`. Every provider
   redirect carries a signed CSRF state and PKCE. Google takes an optional
   `GOOGLE_ALLOWED_EMAILS`, GitHub an optional `GITHUB_ALLOWED_ORG`. All
   providers converge on one `issueSession` path (`oauth.go`).

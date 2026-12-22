@@ -138,6 +138,10 @@ func subjectFromPayload(payload []byte) (Subject, error) {
 	}, nil
 }
 
+// AccessCookie names the HttpOnly cookie that carries the short-lived access
+// JWT: proxyd sets and reads it, authd clears it on logout.
+const AccessCookie = "access_token"
+
 // VerifyHTTP extracts a Bearer token from r and verifies it.
 func VerifyHTTP(r *http.Request, ks *KeySet) (Subject, error) {
 	hdr := r.Header.Get("Authorization")

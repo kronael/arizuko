@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/objstore"
 )
@@ -38,5 +39,19 @@ func TestLogoutReportsRevocationFailure(t *testing.T) {
 	if w.Code != http.StatusInternalServerError || w.Header().Get("Set-Cookie") != "" ||
 		w.Header().Get("Location") != "" {
 		t.Fatalf("logout status = %d, headers = %v", w.Code, w.Header())
+	}
+}
+
+func TestLogoutClearsBothCookies(t *testing.T) {
+	a := newTestAuthd(t, testDB(t))
+	o := &oauth{a: a}
+	w := httptest.NewRecorder()
+	o.logout(w, httptest.NewRequest("POST", "/auth/logout", nil))
+	cleared := map[string]bool{}
+	for _, c := range w.Result().Cookies() {
+		cleared[c.Name] = c.MaxAge < 0
+	}
+	if !cleared["refresh_token"] || !cleared[auth.AccessCookie] {
+		t.Fatalf("cleared cookies = %v", cleared)
 	}
 }

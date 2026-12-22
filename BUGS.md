@@ -201,30 +201,6 @@ shared one turn at a time.
   turn's effective topic (`TestPinnedWebFollowupWaitsBehindOlderRetry`,
   `TestPinnedWebStopAnswersInPinTopic`).
 
-## L1072 — two authenticated requests from one browser can redeem the same refresh cookie and sign the person out (2026-12-17, open — needs sign-off)
-
-proxyd redeems the refresh cookie through authd per request (`proxyd/main.go:939` `tryRefreshViaAuthd`). authd's
-`ClaimAndRotateRefresh` lets one caller win and treats the loser as reuse,
-revoking the whole family, including the winner's new token (`authd/server.go:296`;
-`authd/f36_test.go:148` asserts zero live tokens after a concurrent rotation).
-Any page that fires two authenticated requests at once on first entry can lose
-its login.
-
-Measured 2026-12-20: there is no access cookie, and `tryAuth` takes a bearer only, so every request
-of a browser session rotates the refresh token, not only the first after expiry. Any two requests in flight sign the
-person out, at any time. Three page loads traded the cookie three times; 25 requests left 26
-`refresh_tokens` rows for one login, because nothing deletes a spent token. `/chat/` and `/hook/` run
-`tryAuth` alone, so a signed-in browser is never identified there. An access cookie that proxyd sets and
-reads would cut the rotation to one per 15 minutes. The chat page now sends its stream request only after the first
-history read has answered, so it no longer starts that pair; other pages and
-clients still can.
-
-- **Severity:** high, correctness.
-- **Fix:** let authd accept the token it just rotated for a short grace window
-  and answer the loser with the winner's successor, or have proxyd serialize
-  refreshes per cookie. An auth-model change.
-- **Status:** open (needs sign-off)
-
 ## L1073 — an open chat stream outlives the revocation of the access that opened it (2026-12-17, open)
 
 `handleMeSSE` checks `mayFolder` once, the guest stream resolves its token once
@@ -1619,7 +1595,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 - `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
-- `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
 - `L1084` — a group's message count may miss web chat rows; record only.

@@ -102,7 +102,7 @@
 
 requireAuth
   AUTH_SECRET unset ──► 404
-  Bearer JWT, ES256 against authd's JWKS ──┐
+  Bearer JWT or access_token cookie ───────┐
   refresh_token cookie, authd /v1/refresh ─┤
                                            ▼
                   Authorization = service:proxyd bearer

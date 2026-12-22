@@ -356,7 +356,7 @@ func (o *oauth) snapshot(ctx context.Context, bareSub string) (scope []string, f
 	return snap.Scope, snap.Folder, true
 }
 
-// logout revokes the refresh token's family and clears the cookie.
+// logout revokes the refresh token's family and clears both cookies.
 func (o *oauth) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("refresh_token"); err == nil && c.Value != "" {
 		if row, found := o.a.st.RefreshTokenBySecret(c.Value); found {
@@ -368,10 +368,12 @@ func (o *oauth) logout(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: "refresh_token", Value: "", Path: "/",
-		MaxAge: -1, HttpOnly: true, Secure: o.secure, SameSite: http.SameSiteLaxMode,
-	})
+	for _, name := range []string{"refresh_token", auth.AccessCookie} {
+		http.SetCookie(w, &http.Cookie{
+			Name: name, Value: "", Path: "/",
+			MaxAge: -1, HttpOnly: true, Secure: o.secure, SameSite: http.SameSiteLaxMode,
+		})
+	}
 	http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 }
 

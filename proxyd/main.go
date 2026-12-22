@@ -862,8 +862,9 @@ func (s *server) groupsForSub(sub string) []string {
 }
 
 // tryAuth returns an identity-stamped request if the caller has a valid Bearer
-// JWT; otherwise nil. A refresh_token cookie is NOT an identity here — requireAuth
-// trades it for an access token. Bearer verify is ES256 only, against authd's JWKs.
+// JWT or access_token cookie; otherwise nil. A refresh_token cookie is NOT an
+// identity here — requireAuth trades it for an access token. Verify is ES256
+// only, against authd's JWKs.
 //
 // ES256 is the only algorithm accepted, and authd is its only signer. A shared
 // secret verified here would turn one AUTH_SECRET leak into arbitrary identity
@@ -872,10 +873,17 @@ func (s *server) tryAuth(r *http.Request) *http.Request {
 	if s.ks == nil {
 		return nil
 	}
-	if sub, err := auth.VerifyHTTP(r, s.ks); err == nil {
-		return s.setUserHeaders(r, sub.Sub, sub.Extra["name"], s.groupsForSub(sub.Sub))
+	sub, err := auth.VerifyHTTP(r, s.ks)
+	if err != nil {
+		c, cerr := r.Cookie(auth.AccessCookie)
+		if cerr != nil {
+			return nil
+		}
+		if sub, err = auth.VerifyToken(c.Value, s.ks); err != nil {
+			return nil
+		}
 	}
-	return nil
+	return s.setUserHeaders(r, sub.Sub, sub.Extra["name"], s.groupsForSub(sub.Sub))
 }
 
 func (s *server) handleAuth(w http.ResponseWriter, r *http.Request) {
@@ -908,7 +916,8 @@ func (s *server) tryRefreshViaAuthd(w http.ResponseWriter, r *http.Request) *htt
 		return nil
 	}
 	var result struct {
-		Token string `json:"token"`
+		Token     string    `json:"token"`
+		ExpiresAt time.Time `json:"expires_at"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || result.Token == "" {
 		return nil
@@ -919,6 +928,11 @@ func (s *server) tryRefreshViaAuthd(w http.ResponseWriter, r *http.Request) *htt
 	rr := r.Clone(r.Context())
 	rr.Header.Set("Authorization", "Bearer "+result.Token)
 	if sub, err := auth.VerifyHTTP(rr, s.ks); err == nil {
+		http.SetCookie(w, &http.Cookie{
+			Name: auth.AccessCookie, Value: result.Token, Path: "/",
+			Expires: result.ExpiresAt, HttpOnly: true,
+			Secure: auth.SecureRequest(r), SameSite: http.SameSiteLaxMode,
+		})
 		return s.setUserHeaders(r, sub.Sub, sub.Extra["name"], s.groupsForSub(sub.Sub))
 	}
 	return nil
