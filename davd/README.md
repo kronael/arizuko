@@ -18,9 +18,9 @@ browser or WebDAV client ──► proxyd /dav/ ──► davd:8080 /data
 | ----------------------------------------------------- | ------------------------------------------------------------------------- |
 | `/` and workspace paths                               | dufs directory UI and WebDAV methods on `/data`.                          |
 | `/dav/` on proxyd                                     | User-authenticated entry; proxyd strips the prefix and confines the path. |
-| `/health`, `/openapi.json`, `/metrics`, `/dash/davd/` | Not mounted by arizuko. Health probes use `/`.                            |
+| `/health`, `/openapi.json`, `/metrics`, `/dash/davd/` | Not mounted by arizuko. The healthcheck is a TCP connect to `:8080`.       |
 
-The image holds `dufs`, `wget` and CA certificates on alpine, so no arizuko code runs in it to serve a page. The dashd hub tile probes `GET /`.
+The image holds `dufs` and CA certificates on alpine, so no arizuko code runs in it to serve a page. The dashd hub tile probes `GET /`.
 
 There are no resreg resources, MCP tools, IPC sockets, or calls to routd or authd.
 Compose declares `depends_on: [routd]`; davd does not call routd.
@@ -44,20 +44,20 @@ The Dockerfile uses `sigoden/dufs:latest` and `alpine:3.20`; the repository does
 
 ## Health and failure diagnosis
 
-Docker probes `GET /` every 30 s, with a 3 s wget timeout, 5 s healthcheck timeout, and 10 s start period.
+Docker connects to `127.0.0.1:8080` with busybox `nc -z` every 30 s, with a 5 s timeout and a 10 s start period. A TCP connect leaves no dufs access line.
 Three failed probes mark the container unhealthy. The generated restart policy is `on-failure`.
 An unhealthy status alone does not restart a running container.
 
 A store or router outage does not stop an established dufs server from serving files.
 A missing, unreadable, full, or read-only mount causes file operations to fail at the backend.
 There is no arizuko retry queue or scheduler in this image.
-Inspect container health, dufs stderr, and proxyd access/auth failures when `/dav/` fails.
+Inspect container health, dufs stderr, and the proxyd request log when `/dav/` fails.
 There is no `obs.Setup`, OTLP export, or Prometheus instrumentation in the wrapper.
 
 ## Limits and source evidence
 
 The repository contains a Dockerfile and compose invocation, not dufs source or WebDAV integration tests.
-The health probe establishes index reachability; it does not test authenticated writes, group confinement, or disk capacity.
+The health probe establishes that dufs listens; it does not test authenticated writes, group confinement, or disk capacity.
 Live upstream WebDAV behavior is not verified by local documentation checks.
 
 Sources: [image](Dockerfile), [compose command](../compose/compose.go 'davdService'),

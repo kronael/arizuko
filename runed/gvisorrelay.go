@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 	"github.com/hashicorp/yamux"
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/egress"
+	"github.com/kronael/arizuko/obs"
 	"github.com/kronael/arizuko/runed/internal/turnwire"
 	"golang.org/x/sys/unix"
 )
@@ -74,7 +76,7 @@ func startGVisorRelay(ctx context.Context, socket *os.File, cfg relayConfig) (*g
 	}
 	cmd := exec.Command(self, gvisorRelayFlag)
 	cmd.ExtraFiles = []*os.File{childData, childControl, socket}
-	cmd.Env = []string{}
+	cmd.Env = []string{"LOG_LEVEL=" + os.Getenv("LOG_LEVEL")}
 	cmd.Stderr = os.Stderr
 	uid, _ := container.RunUID()
 	cmd.SysProcAttr = &syscall.SysProcAttr{
@@ -111,23 +113,24 @@ func GVisorRelayMain() (int, bool) {
 	if len(os.Args) != 2 || os.Args[1] != gvisorRelayFlag {
 		return 0, false
 	}
+	defer obs.Setup("runed", os.Getenv("ARIZUKO_INSTANCE"))()
 	if os.Geteuid() == 0 {
-		fmt.Fprintln(os.Stderr, "turn relay refuses root")
+		slog.Error("turn relay refuses root")
 		return 1, true
 	}
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
-		fmt.Fprintln(os.Stderr, "turn relay:", err)
+		slog.Error("turn relay", "err", err)
 		return 1, true
 	}
 	data, err := inheritedRelayConn(3, "turn-data")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "turn relay:", err)
+		slog.Error("turn relay", "err", err)
 		return 1, true
 	}
 	defer func() { _ = data.Close() }()
 	control, err := inheritedRelayConn(4, "turn-control")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "turn relay:", err)
+		slog.Error("turn relay", "err", err)
 		return 1, true
 	}
 	defer func() { _ = control.Close() }()
@@ -135,7 +138,7 @@ func GVisorRelayMain() (int, bool) {
 	socket := os.NewFile(5, "turn-mcp")
 	defer func() { _ = socket.Close() }()
 	if err := relayTurn(data, control, socket); err != nil {
-		fmt.Fprintln(os.Stderr, "turn relay:", err)
+		slog.Error("turn relay", "err", err)
 		return 1, true
 	}
 	return 0, true

@@ -328,7 +328,7 @@ func logging(next http.Handler, aud *audit.Audit) http.Handler {
 		sw := &chanlib.StatusWriter{ResponseWriter: w, Code: 200}
 		next.ServeHTTP(sw, r)
 		peer := clientIP(r)
-		slog.Info("request",
+		slog.Log(r.Context(), chanlib.RequestLevel(r, sw.Code), "request",
 			"method", r.Method, "path", r.URL.Path,
 			"status", sw.Code, "dur", time.Since(start).String(),
 			"actor_sub", r.Header.Get("X-User-Sub"),

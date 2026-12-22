@@ -242,7 +242,7 @@ func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request, src string
 	if _, err := io.CopyN(upstream, buffered, int64(buffered.Reader.Buffered())); err != nil {
 		return
 	}
-	slog.Info("allow connect", "src", src, "host", host)
+	slog.Debug("allow connect", "src", src, "host", host)
 	splice(client, upstream)
 }
 
@@ -277,12 +277,17 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request, src string) {
 		return
 	}
 	defer func() { _ = resp.Body.Close() }()
+	level := slog.LevelDebug
+	if resp.StatusCode >= 400 {
+		level = slog.LevelInfo
+	}
+	slog.Log(r.Context(), level, "allow http", "src", src, "host", host, "status", resp.StatusCode)
 	copyHeaders(w.Header(), resp.Header)
 	w.WriteHeader(resp.StatusCode)
 	if _, err := io.Copy(w, resp.Body); err != nil {
+		slog.Info("allow http aborted", "src", src, "host", host, "status", resp.StatusCode, "err", err)
 		panic(http.ErrAbortHandler)
 	}
-	slog.Info("allow http", "src", src, "host", host, "status", resp.StatusCode)
 }
 
 // writeDialError answers a request whose name passed but whose dial did not.

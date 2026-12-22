@@ -1280,7 +1280,7 @@ func davdService(app, flavor, dataDir string, env map[string]string) string {
 	var b strings.Builder
 	b.WriteString("  davd:\n")
 	fmt.Fprintf(&b, "    container_name: %s_davd_%s\n", app, flavor)
-	// sigoden/dufs wrapped in alpine, which adds wget for the healthcheck.
+	// sigoden/dufs wrapped in alpine, whose busybox nc runs the healthcheck.
 	b.WriteString("    image: arizuko-davd:latest\n")
 	b.WriteString("    profiles: ['davd']\n")
 	fmt.Fprintf(&b, "    volumes:\n      - %s/groups:/data\n", dataDir)
@@ -1291,7 +1291,8 @@ func davdService(app, flavor, dataDir string, env map[string]string) string {
 	b.WriteString("    command:\n")
 	b.WriteString("      - --port\n      - '8080'\n      - --allow-all\n      - /data\n")
 	b.WriteString("    healthcheck:\n")
-	b.WriteString("      test: ['CMD', 'wget', '-qO-', '--tries=1', '--timeout=3', 'http://127.0.0.1:8080/']\n")
+	// A TCP connect: an HTTP probe would put a dufs access line in the log every 30 s.
+	b.WriteString("      test: ['CMD', 'nc', '-z', '127.0.0.1', '8080']\n")
 	b.WriteString("      interval: 30s\n      timeout: 5s\n      retries: 3\n      start_period: 10s\n")
 	b.WriteString("    depends_on: [routd]\n")
 	b.WriteString("    restart: on-failure\n")

@@ -42,8 +42,17 @@ func LogMiddleware(next http.Handler) http.Handler {
 		start := time.Now()
 		sw := &StatusWriter{ResponseWriter: w, Code: 200}
 		next.ServeHTTP(sw, r)
-		slog.Info("request", "method", r.Method, "path", r.URL.Path,
+		slog.Log(r.Context(), RequestLevel(r, sw.Code), "request", "method", r.Method, "path", r.URL.Path,
 			"status", sw.Code, "dur", time.Since(start).String(),
 			"sub", r.Header.Get("X-User-Sub"))
 	})
+}
+
+// RequestLevel keeps a passing health probe at debug: the healthcheck asks
+// every 30 s, and at info its lines bury the requests that did work.
+func RequestLevel(r *http.Request, status int) slog.Level {
+	if r.URL.Path == "/health" && status >= 200 && status < 300 {
+		return slog.LevelDebug
+	}
+	return slog.LevelInfo
 }
