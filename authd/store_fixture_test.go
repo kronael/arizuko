@@ -68,20 +68,6 @@ func putItem(t *testing.T, s objstore.Store, entity, sort string, attrs map[stri
 	}
 }
 
-// mergeAttrs sets attributes on an item that already exists.
-func mergeAttrs(t *testing.T, s objstore.Store, entity, sort string, attrs map[string]string) {
-	t.Helper()
-	committed, err := s.GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: entity,
-		Key:   objstore.Key{Partition: authstore.Partition, Sort: sort},
-		Attrs: attrs,
-		Cond:  objstore.Cond{Item: objstore.ItemPresent},
-	}})
-	if err != nil || !committed {
-		t.Fatalf("update %s/%s: committed=%v err=%v", entity, sort, committed, err)
-	}
-}
-
 // activeKid is the kid the signing slot names, empty when no key holds it. The
 // slot IS the answer to "which key signs" — there is no per-key flag to count,
 // which is what makes two signers unrepresentable.
