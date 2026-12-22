@@ -340,8 +340,9 @@ func (s *Store) closeOrphanSessions(ctx context.Context, sp Spawn) error {
 	return nil
 }
 
-// DropSpawnsBefore deletes every spawn created before cutoff and answers how
-// many; it is what keeps the partition a window. The CUTOFF is the caller's,
+// DropSpawnsBefore deletes every ended spawn created before cutoff and answers
+// how many; it is what keeps the partition a window. Only a terminal row has an
+// expiry pointer, so history retention never revokes a live hold. The CUTOFF is the caller's,
 // not a retention this package computes: a test that waits seven days is one
 // nobody runs.
 func (s *Store) DropSpawnsBefore(ctx context.Context, cutoff time.Time) (int, error) {

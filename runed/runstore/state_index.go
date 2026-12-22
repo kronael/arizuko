@@ -14,10 +14,12 @@ type spawnIndex struct{}
 func (spawnIndex) Indexed(entity string) bool { return entity == Spawns }
 func (spawnIndex) Keys(_ string, it objstore.Item) []objstore.Key {
 	var keys []objstore.Key
-	if at, err := time.Parse(time.RFC3339Nano, it.Attrs[attrCreatedAt]); err == nil {
+	state, exists := it.Attrs[attrState]
+	held := exists && !slices.Contains(terminalStates, state)
+	if at, err := time.Parse(time.RFC3339Nano, it.Attrs[attrCreatedAt]); err == nil && !held {
 		keys = append(keys, objstore.DueIndexKey("spawns/expiry", core.TS(at), Spawns, it.Key))
 	}
-	if state, exists := it.Attrs[attrState]; exists && !slices.Contains(terminalStates, state) {
+	if held {
 		keys = append(keys, objstore.Key{Partition: "spawns/live", Sort: it.Key.Sort})
 		if it.Attrs[attrKind] == KindAgent {
 			keys = append(keys, objstore.Key{Partition: "spawns/live_agent", Sort: it.Key.Sort})
@@ -26,5 +28,5 @@ func (spawnIndex) Keys(_ string, it objstore.Item) []objstore.Key {
 	return keys
 }
 func (s *Store) MigrateStateIndexes(ctx context.Context) error {
-	return objstore.Reindex(ctx, s.s, "spawns-v1", []objstore.Query{{Entity: Spawns, Partition: spawnPartition}})
+	return objstore.Reindex(ctx, s.s, "spawns-v2", []objstore.Query{{Entity: Spawns, Partition: spawnPartition}})
 }

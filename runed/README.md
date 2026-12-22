@@ -450,7 +450,7 @@ The sandbox sees `/run/ipc/gated.sock`; the relay ends at routd's per-turn host 
 `StoreReach["runed"]` reaches only `runed`.
 `runed.spawns` holds claims and outcomes, `runed.session_log` holds session attempts, and `runed.audit_log` holds operator mutations.
 `PrepareOwner` also creates `resreg_scopes` for owner versioning.
-The hourly spawn sweep selects `state_index` expiry keys for records created more than seven days ago, in every state. `session_log` has no retention sweep.
+The hourly spawn sweep selects `state_index` expiry keys for records created more than seven days ago. Only a record in a terminal state carries an expiry key, so the sweep never deletes a live hold. `session_log` has no retention sweep.
 Startup reaps the selected runtime's resources and expires orphan spawn rows before accepting work.
 
 Turn records live under `RUNED_VM_DIR` (default `DATA_DIR/vms`), in its `gvisor/` subdirectory. Docker bind slots live under `DATA_DIR/gvisor-slots`.

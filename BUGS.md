@@ -28,23 +28,6 @@ hook JID has no effect on where or how its messages arrive.
   URL, and that every one of them reaches the folder recorded at mint.
 - **Status:** open (record only)
 
-## L1095 — the seven-day retention sweep deletes a live folder hold (2026-12-20, open — needs the owner's decision)
-
-`DropSpawnsBefore` (`runed/runstore/spawns.go`) deletes by `created_at` alone, and `runed/manager.go`
-admits a run into a folder from the live index. With a run timeout above seven days and a hold taken for
-an external job, the day-eight sweep deletes the live row and its pointers: the folder reads free while
-the holder works. Measured: the sweep deleted 1 row and the folder had 0 live holds, want 1. The default
-40-minute timeout never reaches it.
-
-A fix selects terminal rows from the expiry candidates and guards each delete on the terminal state
-read as well as the cutoff (about +6 −1). It breaks `runed/runstore/state_index_test.go:87`, which
-expects the sweep to delete a migrated running row (`legacy expiry=0 err=<nil>`).
-
-- **Severity:** medium, only for timeouts above seven days.
-- **Options:** (a) guard the delete on a terminal state and change that test; (b) keep history retention
-  authoritative and cap the run timeout below the retention.
-- **Status:** open (needs the owner)
-
 ## L1094 — approving a chat before its person pairs hides the row from the pairing observer (2026-12-20, open — needs the owner's decision)
 
 `onboarding.ApproveOnboarding` sets any row to `approved`, paired or not. The pairing observer in onbod
@@ -1634,7 +1617,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1095` — the seven-day retention sweep deletes a live folder hold when the timeout exceeds seven days; the owner decides the guard or the cap.
 - `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.

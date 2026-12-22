@@ -1586,8 +1586,6 @@ its own.
 - Pairing credentials expire ten minutes after mint. Expired queued greetings
   stop delivery; should a new generation start automatically or require the
   existing inbound/reprompt trigger?
-- Run retention currently deletes every state after seven days. Should active
-  spawns be exempt? This change preserves the existing all-state contract.
 
 ## Preserved contracts
 

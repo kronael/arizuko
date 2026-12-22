@@ -84,7 +84,7 @@ func TestSpawnIndexMigrationRunsOnce(t *testing.T) {
 	if n, err := s.LiveSpawnCount(t.Context()); err != nil || n != 1 {
 		t.Fatalf("legacy live=%d err=%v", n, err)
 	}
-	if n, err := s.DropSpawnsBefore(t.Context(), time.Now().Add(-7*24*time.Hour)); err != nil || n != 1 {
+	if n, err := s.DropSpawnsBefore(t.Context(), time.Now().Add(-7*24*time.Hour)); err != nil || n != 0 {
 		t.Fatalf("legacy expiry=%d err=%v", n, err)
 	}
 	c.rows = 0
@@ -117,5 +117,25 @@ func TestSpawnExpiryKeepsConcurrentReplacement(t *testing.T) {
 	_, _ = race.DropSpawnsBefore(t.Context(), time.Now().Add(-7*24*time.Hour))
 	if _, err := s.SpawnByRunID(t.Context(), "race"); err != nil {
 		t.Fatal("deleted replacement:", err)
+	}
+}
+func TestSpawnExpirySparesLiveHold(t *testing.T) {
+	s, _ := spawnFixture(t)
+	if _, err := s.s.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: Spawns, Key: spawnKey("hold"),
+		Attrs: map[string]string{attrCreatedAt: core.TS(time.Now().Add(-8 * 24 * time.Hour)), attrState: "running", attrKind: KindAgent, attrFolder: "demo"}}}); err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Now().Add(-7 * 24 * time.Hour)
+	if n, err := s.DropSpawnsBefore(t.Context(), cutoff); err != nil || n != 0 {
+		t.Fatalf("dropped=%d err=%v", n, err)
+	}
+	if n, err := s.LiveSpawnCount(t.Context()); err != nil || n != 1 {
+		t.Fatalf("live=%d err=%v", n, err)
+	}
+	if err := s.EndSpawn(t.Context(), "hold", "exited", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.DropSpawnsBefore(t.Context(), cutoff); err != nil || n != 1 {
+		t.Fatalf("after end dropped=%d err=%v", n, err)
 	}
 }
