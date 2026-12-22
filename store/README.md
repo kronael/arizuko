@@ -210,7 +210,7 @@ transitions resolve the stored coordinate, including append-order adjustments.
 Onboarding writes schedule greeting and notice generations, pairing
 acknowledgments, and due `onboarding_work` gate records. Admission uses keyed
 queues and today's quota, fenced by the owner version. Gate and admission
-changes wake affected work in the same batch. `onboarding-v1` and `pairings-v1`
+changes wake affected work in the same batch. `onboarding-v2` and `pairings-v1`
 backfill existing rows. Archives preserve generation and delivery metadata.
 
 Two cursors, `chats.agent_cursor` and `sessions.observed_cursor`, are copies of a

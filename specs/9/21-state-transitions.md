@@ -1144,7 +1144,7 @@ It removes empty/disabled work and schedules exhausted gates at UTC midnight.
 Admission commits against the observed owner version and queued-row state;
 acknowledgment also fences concurrent quota or configuration changes.
 
-`onboarding-v1` and `pairings-v1` backfill each owner's existing rows before its
+`onboarding-v2` and `pairings-v1` backfill each owner's existing rows before its
 workers start. Gate work and derived pointers are hot implementation state;
 the existing onboarding and gate REST/MCP resources remain the management API.
 The onboarding archive carries optional `work` attributes for prompt and notice

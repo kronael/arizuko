@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -400,5 +401,33 @@ func TestCreateWorldRetryFinishesAFailedSetup(t *testing.T) {
 		if _, err := os.Stat(slot); err != nil {
 			t.Errorf("the retry left %s missing: %v", slot, err)
 		}
+	}
+}
+
+func TestApprovedBeforePairingLetsThePersonIn(t *testing.T) {
+	db := testDB(t)
+	seedGate(t, db, "github:*", 1)
+	if err := acl.CreateUserProfile(db, "github:alice", "github:alice", "Alice"); err != nil {
+		t.Fatal(err)
+	}
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Sender: "telegram:user/1", Status: "awaiting_message"})
+	if err := onboarding.ApproveOnboarding(db, "telegram:1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := acl.AddMembership(db, "telegram:user/1", "github:alice", schema.PairingAddedBy); err != nil {
+		t.Fatal(err)
+	}
+	consumePairings(db, db, config{})
+
+	row := admission(t, db, "telegram:1")
+	if row.Status != "approved" || row.UserSub != "github:alice" {
+		t.Fatalf("row is (%s, %q), want (approved, github:alice)", row.Status, row.UserSub)
+	}
+	req := httptest.NewRequest("GET", "/onboard", nil)
+	req.Header.Set("X-User-Sub", "github:alice")
+	w := httptest.NewRecorder()
+	handleOnboard(w, req, db, db, config{})
+	if strings.Contains(w.Body.String(), "Invite Required") || !strings.Contains(w.Body.String(), "create_world") {
+		t.Errorf("approved person was not let in: %s", w.Body.String())
 	}
 }

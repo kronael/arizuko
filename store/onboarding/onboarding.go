@@ -565,6 +565,23 @@ func AdmitOnboarding(s *store.Store, jid, userSub string) error {
 	return setOnboarding(s, jid, "admit", map[string]string{schema.AttrOnbStatus: schema.StatusApproved, schema.AttrOnbUserSub: userSub, schema.AttrOnbAdmittedAt: schema.OnbodTS(time.Now())})
 }
 
+// PairApprovedOnboarding stamps the pairing's user_sub on a row the operator
+// approved before its person paired. The row stays approved.
+func PairApprovedOnboarding(s *store.Store, jid, userSub string) error {
+	key, err := onboardingKey(jid)
+	if err != nil {
+		return err
+	}
+	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
+		Op: objstore.Update, Entity: schema.Onboarding, Key: key,
+		Attrs: map[string]string{schema.AttrOnbUserSub: userSub},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{{Attr: schema.AttrOnbStatus, Op: objstore.Eq, Value: schema.StatusApproved}, {Attr: schema.AttrOnbUserSub, Op: objstore.Absent}}},
+	}); err != nil {
+		return fmt.Errorf("pair %s: %w", jid, err)
+	}
+	return nil
+}
+
 func setOnboarding(s *store.Store, jid, what string, attrs map[string]string) error {
 	key, err := onboardingKey(jid)
 	if err != nil {

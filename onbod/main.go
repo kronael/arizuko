@@ -394,7 +394,11 @@ func observePairings(xdb, obdb *store.Store, cfg config, awaiting []onboarding.O
 			if e.AddedBy != schema.PairingAddedBy {
 				continue
 			}
-			if err := admitJID(obdb, cfg, jid, e.Parent); err != nil {
+			admit := func() error { return admitJID(obdb, cfg, jid, e.Parent) }
+			if row.Status == schema.StatusApproved {
+				admit = func() error { return onboarding.PairApprovedOnboarding(obdb, jid, e.Parent) }
+			}
+			if err := admit(); err != nil {
 				slog.Error("admit paired sender", "jid", jid, "err", err)
 				return false
 			}

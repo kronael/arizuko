@@ -28,22 +28,6 @@ hook JID has no effect on where or how its messages arrive.
   URL, and that every one of them reaches the folder recorded at mint.
 - **Status:** open (record only)
 
-## L1094 — approving a chat before its person pairs hides the row from the pairing observer (2026-12-20, open — needs the owner's decision)
-
-`onboarding.ApproveOnboarding` sets any row to `approved`, paired or not. The pairing observer in onbod
-(`observePairings`) reads only rows still awaiting a pairing, so a row approved first is never queued.
-When the person pairs later, no gate runs for the chat and they get "Invite Required".
-
-A guard that refused a row with no `user_sub` fixed this, and `tests/onboarding_e2e_test.go`
-(`TestOnboardingEndToEnd`) pins the flow it broke: the operator approves an unpaired chat, then routes
-it by hand with `arizuko group add <jid> <folder>`. The guard was removed to keep that flow.
-
-- **Severity:** medium, a person is turned away after the operator approved their chat.
-- **Options:** (a) keep approve-then-route-by-hand and let the observer also pick up approved rows with
-  no `user_sub`; (b) refuse the approve until the chat pairs, and change the documented flow and the e2e
-  test; (c) leave it and document the order.
-- **Status:** open (needs the owner)
-
 ## L1089 — the web chat has no file from the agent to the person (2026-12-18, open — needs the owner's decision)
 
 `webCaps` has no `send_file`, so an agent cannot hand a file to a web chat. Plan-04 decision 5
@@ -1593,7 +1577,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.

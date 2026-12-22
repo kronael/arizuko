@@ -78,6 +78,9 @@ held view until someone claims it.
   spend cap could bound a turn for it.
 - **The link proves the person reads the chat and names no folder.** The
   folder comes later, from the person's own choice on `/onboard`.
+- **A chat the operator approved before its person paired is still observed.**
+  `observePairings` reads approved rows with no `user_sub` too and stamps the
+  pairing's `user_sub` on them; the row stays `approved` and no gate runs.
 - **The observer never writes a route.** `observePairings` advances the
   onboarding row only. The success page at `/pair/<token>` sends the person
   on with a static link to `/onboard` (`pairContinueURL`), because the world

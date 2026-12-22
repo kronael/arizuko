@@ -18,7 +18,7 @@ import (
 )
 
 func MigrateOnboardingIndexes(ctx context.Context, s *store.Store) error {
-	return objstore.Reindex(ctx, s.Obj(), "onboarding-v1", []objstore.Query{{Entity: schema.Onboarding, Partition: schema.OwnerOnbod}, {Entity: schema.OnboardingGates, Partition: schema.OwnerOnbod}, {Entity: schema.OnboardingWork, Partition: schema.OwnerOnbod}})
+	return objstore.Reindex(ctx, s.Obj(), "onboarding-v2", []objstore.Query{{Entity: schema.Onboarding, Partition: schema.OwnerOnbod}, {Entity: schema.OnboardingGates, Partition: schema.OwnerOnbod}, {Entity: schema.OnboardingWork, Partition: schema.OwnerOnbod}})
 }
 
 func indexedOnboarding(ctx context.Context, s *store.Store, partition string) ([]OnboardingRow, error) {

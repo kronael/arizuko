@@ -78,6 +78,9 @@ func onboardingIndexes(it objstore.Item) []objstore.Key {
 		add("queued_user", "", a[AttrOnbUserSub])
 	case StatusApproved:
 		add("approved_user", "", a[AttrOnbUserSub])
+		if a[AttrOnbUserSub] == "" && a[AttrOnbSender] != "" {
+			add("sender", "", a[AttrOnbSender])
+		}
 		if at := a[AttrOnbAdmittedAt]; at != "" && a[AttrOnbGate] != "" {
 			add("admitted", at, a[AttrOnbGate], strings.SplitN(at, "T", 2)[0])
 		}
