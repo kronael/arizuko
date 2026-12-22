@@ -239,6 +239,40 @@ another round in the same guest.
 After eight continuations without a new non-bot message in that topic,
 routd posts a stop notice. A new message resumes the work.
 
+## An interactive frame opens the harness's own terminal UI
+
+`arizuko ant` sends a frame with `interactive: true`
+([ARCHITECTURE.md](../ARCHITECTURE.md#a-terminal-session-runs-in-a-turns-sandbox-and-holds-the-folder)).
+`runInteractive` (`src/index.ts`) selects the harness as a turn does and calls
+`Harness.tui`. The harness writes its first-run files and gives its argv and
+env to `bridgeTty` (`src/tty.ts`). `bridgeTty` connects to
+`/run/ipc/gated.sock` and waits for the first `w` frame. It then starts the UI
+on a Bun pty of that size, in `/home/node`, with `TERM=xterm-256color`. When
+the socket closes, it sends the UI SIGTERM, then SIGKILL after 1 s. ant exits
+with the UI's exit code and calls neither `submit_turn` nor `submit_status`.
+
+| Harness | UI argv, with a stored session id |
+| --- | --- |
+| claude | `claude --resume <id>`, or `--session-id <id>` when the transcript is gone, then the `--model`, `--effort`, `--system-prompt-file`, `--add-dir` and `--agents` of a turn (`claudeOptions`) and `--strict-mcp-config` with no servers |
+| codex | `codex resume <id>` with the flags a turn shares (`codexFlags`) and `-c check_for_update_on_startup=false` |
+| pi | `pi --session-dir /home/node/.pi/sessions --session <id>` with the flags of a turn (`piFlags`), without `builtin:mcp` |
+
+Without a session id, each harness starts a fresh session.
+
+- **claude** gets `$CLAUDE_CONFIG_DIR/.claude.json`, which marks onboarding
+  done, the bypass warning accepted and `/home/node` trusted. With
+  `ANTHROPIC_API_KEY` set, the file approves the last 20 characters of the key.
+- **codex** gets `$CODEX_HOME/auth.json` with `OPENAI_API_KEY` or
+  `CODEX_API_KEY` when no `auth.json` is staged and no gateway is set. With
+  none of these, codex opens on its sign-in screen. Its hooks are written as
+  for a turn.
+- **pi** gets the agent dir of a turn: the models, the Codex login and the
+  retry settings. The login pi refreshed goes back when the UI ends.
+- The codex UI runs without `SYSTEM.md` and `PERSONA.md`: a codex turn carries
+  them inside its prompt, and the UI starts with no prompt.
+- A stored id the harness cannot open fails in the UI. A turn retries fresh,
+  and the UI does not.
+
 ## Contracts with the Go side
 
 Where Go produces a value and TypeScript reads it, a test reads both sources
@@ -252,6 +286,7 @@ and fails when either side moves. The contract tests check both sources in one a
 | provider refusal | `routd/api/v1.ProviderFailure` | `src/backend.ts` | `tests/contract_ant_test.go` `TestProviderFailureFieldsMatchAcrossLanguages` |
 | per-turn usage record | `routd/api/v1.ModelUsage` | `src/mcp.ts` `ModelUsage` | `tests/contract_ant_test.go` `TestModelUsageFieldsMatchAcrossLanguages` |
 | `submit_status` snapshot and reminder | `ipc.TurnStatus`, `ipc.TurnStatusAck` | `src/mcp.ts` | `tests/contract_ant_test.go` `TestSubmitStatusPayloadFieldsMatchAcrossLanguages`, `TestTurnStatusAckFieldsMatchAcrossLanguages` |
+| terminal frames | `cmd/arizuko/ant.go` `writeFrame`, `readFrame` | `src/tty.ts` `encodeFrame`, `decodeFrames` | both read `testdata/tty-frames.json`: `cmd/arizuko/ant_test.go` `TestFrameCodecFixture`, `src/tty.test.ts` "codec matches the shared fixture" |
 | `<status>` block grammar | `ipc.StatusBlock` (refused in a delivery text) | `src/index.ts` `STATUS_RE` (extracted from the turn's text) | `tests/contract_ant_test.go` `TestStatusBlockGrammarMatchesAcrossLanguages` |
 
 ## Folder layout (agent view)
@@ -312,6 +347,7 @@ ant/
   src/claude.ts          Claude Code harness driver + event normalization
   src/codex.ts, src/pi.ts  the other two harness drivers
   src/gateway.ts         the model-gateway pair every harness translates
+  src/tty.ts             the frame codec and pty bridge of an interactive frame
   CLAUDE.md              the resident file (§ The resident file)
   PERSONA.md             Default persona
   skills/                Stock skills

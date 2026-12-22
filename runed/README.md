@@ -32,8 +32,8 @@ runed does these jobs:
 
 ## Entities runed owns
 
-A live run of the same folder and topic, or a live hold of the folder, returns
-`busy=true`; routd retains the batch for refeed after the active run ends, then
+A live run of the same folder and topic, or a live hold or interactive run of
+the folder, returns `busy=true`; routd retains the batch for refeed after the active run ends, then
 dispatches it with its own turn identity. Two topics of one folder run at once.
 
 The `runed` owner is separate from routd. It owns `spawns`, `session_log` and `audit_log`. These tables hold runtime state that has no home in routd. They are not configuration that a manifest addresses, so `/openapi.json` exposes only the read path of `audit`.
@@ -230,14 +230,15 @@ Core is required. Package selection is an input to the renderer, outside the
 
 | Folder state                                  | Answer                                     | routd then                                  |
 | --------------------------------------------- | ------------------------------------------ | ------------------------------------------- |
-| a live spawn row of the same topic, or a hold | `busy`                                     | re-feeds the batch later, no cursor advance |
+| a live spawn row of the same topic, a hold or an interactive run | `busy`                                     | re-feeds the batch later, no cursor advance |
 | cap `MAX_CONCURRENT_AGENTS` full              | `busy`                                     | the same                                    |
 | topic idle, under the cap                     | a `spawns` row in `queued`, then the sandbox | waits for the outcome                       |
 
 - Admission uses store records; per-sandbox Docker and staging state lives in records on disk. Every admission decision reads live spawn pointers under one mutex for check and claim. A map in memory would lie after a restart: a folder would stay wedged, or the cap would reset. At boot, `ExpireOrphans` ends every row that a dead runed left live, as `exited` with outcome `error` and never `killed`, and first closes that spawn's open session history rows with result `error` (`runstore/spawns.go`).
 - `StartSpawn` takes the claim with a condition on `state='queued'`. When a `DELETE` kills the run, the run request returns its ID without an outcome or a busy signal, whether the runtime started or not. A `killed` row makes the folder read free, so a launch without this guard would put two sandboxes on one mount.
-- routd owns session lineage. It mints the id and sends it on the request. runed mints an id only for a request that carries none, which is an isolated task. `spawns.session_id` is an echo.
+- routd owns session lineage. It mints the id and sends it on the request. runed mints an id only for an agent request that carries none, which is an isolated task. `spawns.session_id` is an echo.
 - A hold reuses admission and adds no lock. `Manager.Hold` and `Manager.Run` call one `admit`, so a message that arrives during a hold gets `busy` and routd keeps the batch. `RUNED_RUN_TIMEOUT` ends a hold that nobody releases. A hold counts against no `MAX_CONCURRENT_AGENTS` slot, opens no `session_log` row and starts no sandbox.
+- An interactive run, a request with `interactive: true`, is the terminal session of `arizuko ant`. It claims the whole folder, as a hold does: runed refuses it while any spawn of the folder is live, and refuses every request for the folder while it is live. It counts against `MAX_CONCURRENT_AGENTS`, runs on the agent executor and gets a rendered frame, as an agent turn does. Unlike an agent turn, it opens no `session_log` row and gets no minted session id. Unlike a hold, it keeps its request context, so the folder frees when the caller goes.
 - Readiness is spawn success. There is no `/readyz` probe, because a probe on the spawn path adds a failure mode. `Manager.spawn` arms the one deadline from `RUNED_RUN_TIMEOUT`. The substrate keeps no timer. ant sends one checkpoint note at half the ceiling.
 
 ### The sandbox's turn, step by step
@@ -366,7 +367,7 @@ Every host path is the path that runed itself sees. runed stages the binds in it
 | `/run/arizuko/.claude/projects`                   | `<data>/groups/<folder>/.claude/projects/`                                          | RW                               | every turn: Claude sessions persist                 |
 | `/run/arizuko/.codex/sessions`, `/run/arizuko/.codex/archived_sessions` | `<data>/groups/<folder>/.codex/sessions/`, `.../archived_sessions/`     | RW                               | every turn: codex reads its rollouts here to resume |
 | `/run/arizuko/.claude/settings.json`              | `<data>/groups/<folder>/.claude/settings.json`                                      | RO                               | every turn                                          |
-| `/run/arizuko/.codex/auth.json`, `/run/arizuko/.codex/config.toml` | per-turn copy of `HOST_CODEX_DIR/<file>` in the ipc dir, run uid owns it, 0600/0400 | `auth.json` RW, `config.toml` RO | `HOST_CODEX_DIR` set, no model gateway              |
+| `/run/arizuko/.codex/auth.json`, `/run/arizuko/.codex/config.toml` | per-turn copy of `HOST_CODEX_DIR/<file>` in the ipc dir, run uid owns it, 0600/0400 | `auth.json` RW, `config.toml` RO | `HOST_CODEX_DIR` set, no model gateway; `config.toml` is not mounted for an interactive run |
 | `/opt/arizuko/ant`                                | `<data>/packages/core/`                                                             | RO                               | every turn                                          |
 | `/opt/arizuko/packages/<name>`                    | `<data>/packages/<name>/`                                                           | RO                               | selected package                                    |
 | `/run/arizuko/.claude/skills/<name>`              | effective selected skill                                                            | RO                               | no local `.disabled` marker                         |

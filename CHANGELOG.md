@@ -25,6 +25,15 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   folder claim no longer refuses a caller that holds the scope.
 - A runed restart closes the session history row of each interrupted run with
   result `error`.
+- `sudo arizuko ant [-i instance] <folder> [--topic|-T <topic>] [--harness <h>]`
+  opens the folder's harness, claude, codex or pi, in its terminal UI, inside
+  the gVisor sandbox a chat turn gets, in `/home/node`, resumed on the topic's
+  stored session. A topic with no stored session is refused, and `--harness`
+  opens a fresh session of that harness. The folder runs no turn while the UI
+  is open, and the UI has no arizuko tools. routd serves the run as
+  `POST /v1/interactive_runs`. runed runs it as the `interactive` kind, which
+  counts toward `MAX_CONCURRENT_AGENTS`. The `ant/ant` launcher is gone. The
+  ant image pins bun 1.4.5.
 - A signed-in person attaches up to five files to a message on the chat page
   (paperclip, shown when `MEDIA_ENABLED=true`). webd keeps each file for an hour
   and sends routd an `InboundAttachment` whose URL is `WEBD_URL/files/<id>`;

@@ -310,6 +310,42 @@ Sources: [ingest](routd/server.go#L394-L452), [channel registration](chanlib/cha
 [submission](routd/turns.go#L63-L191), [status lifecycle](routd/turn/status.go#L211),
 [status recovery](routd/turn/status.go#L598), [action audit](routd/social_audit.go#L1).
 
+### A terminal session runs in a turn's sandbox and holds the folder
+
+```
+arizuko ant, root on the host        relay                  ant in the sandbox
+bind ipc/<folder>/t-<hash>/gated.sock
+POST /v1/interactive_runs ─► routd ─► runed starts the sandbox as for a turn
+accept 1 ◄─────────────────────────── start-up dial, empty: dropped
+accept 2 ◄─────────────────────────── bridge ◄──────────── connect /run/ipc/gated.sock
+w rows cols ───────────────────────────────────────────────► start the TUI on a pty
+d bytes ◄──────────────────────────────────────────────────► d bytes
+close the socket ──────────────────────────────────────────► end the TUI, exit with its code
+POST returns the RunOutcome; remove the socket and the turn dir
+```
+
+`arizuko ant` opens the folder's harness in its terminal UI (TUI). routd builds
+the request with `runRequest`, the function a chat turn uses, so the sandbox
+gets the same mounts, env, egress and credentials. The request adds
+`interactive: true` and the topic's stored session. The CLI binds the turn's
+socket where routd binds it for a chat turn, so the relay carries terminal
+frames and runed's gVisor code stays the same. The socket carries no MCP, so
+the TUI has no arizuko tools. runed claims the whole folder, as a hold does:
+no chat turn of the folder starts until the TUI exits.
+
+The run ends when the TUI exits, the terminal closes, the CLI gets SIGINT,
+SIGHUP or SIGTERM, or `RUNED_RUN_TIMEOUT` passes. runed's reap then removes the
+container. A CLI killed with SIGKILL leaves its socket and turn dir (BUGS
+`L972`).
+
+A `d` frame is the byte `d`, a big-endian uint32 length and the terminal bytes.
+A `w` frame is the byte `w`, then big-endian uint16 rows and uint16 cols. The
+CLI sends one first, then one on each SIGWINCH.
+
+Sources: [CLI](cmd/arizuko/ant.go), [endpoint](routd/interactive.go),
+[admission](runed/manager.go#L146-L160), [pty bridge](ant/src/tty.ts),
+[frame fixture](ant/testdata/tty-frames.json).
+
 ## Core vs integrations
 
 `installed_packages` selects system packages and exact-folder packages.
@@ -492,7 +528,7 @@ The default instance directory is `/srv/data/arizuko_<instance>/`.
 | `<data_dir>/services/<name>.yml`                             | Installed compose fragment consumed by generation.                                                              |
 | `<data_dir>/packages/<name>/`                                | Current package payload and `arizuko.yml` manifest; selections and ownership live in `installed_packages`.      |
 | `<data_dir>/groups/<folder>/`                                | Persistent home, harness session files, diary, logs and attachments.                                      |
-| `<data_dir>/ipc/<folder>/gated.sock`                         | Routd's per-turn socket; stale sockets are removed at startup.                                                  |
+| `<data_dir>/ipc/<folder>/t-<hash>/gated.sock`                | A turn's socket: routd binds it for a chat turn, `arizuko ant` for a terminal session.                          |
 | `<data_dir>/web/pub/`, `<data_dir>/web/priv/`                | Published and authenticated files served by proxyd.                                                             |
 | `<data_dir>/store/teled/`                                    | Telegram update offset.                                                                                         |
 | `<data_dir>/store/whatsapp-auth/`, `<data_dir>/store/whapd/` | WhatsApp pairing state and persistent inbound/outbound ledgers.                                                 |

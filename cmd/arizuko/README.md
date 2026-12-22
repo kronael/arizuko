@@ -8,6 +8,7 @@ The CLI runs on the host of the instance. Every command except `talk` and `probe
 
 - `run`, `pair` and `status` call `docker compose`.
 - `apply` of a dump tar claims the run slot of each folder at runed, unless you pass `--stopped`.
+- `ant` runs as root and calls routd.
 
 ## Commands
 
@@ -78,6 +79,7 @@ Talking to an agent:
 
 - `arizuko send [-i NAME] <folder> [<message>] [--wait|-w | --stream|-S] [--stdin] [--from <sender>] [--topic|-T <topic>] [--token|-t <raw>]` injects a message into the queue of a folder. The topic keeps the conversation continuous. The default is operator-direct injection: it needs no chat token and posts the inbound to routd's `POST /v1/messages` on `web:<folder>` at `localhost:API_PORT`, with a `messages:write` bearer signed by authd's key, as `token issue bearer` mints. routd stores the row and runs the agent, and `--wait` or `--stream` prints its reply. With `--token` or `ARIZUKO_CHAT_TOKEN` set, the command posts to the public `/chat/<token>` endpoint as a caller who is not an operator.
 - `arizuko talk [@name] [-g|--group <folder>] [--thread <name>] [--prompt [text]] [--url U] [-t|--token T]` holds a conversation with the agent from a terminal. It takes no instance argument and opens no store. It posts to `<url>/mcp` (`list_groups` and `send`) and reads the round from `<url>/me/chats/<folder>/<thread>/sse`, both through the public proxyd URL, so it runs from a second machine. The config is `~/.config/arizuko/talk.toml`, and the command refuses it unless the mode is `0600`. At the top level, `url`, `token` and the optional `group` are the one chat, and a `[work]` section is `@work`. The precedence is the flag, then `@name`, then the top level, then `ARIZUKO_CHAT_URL` with `ARIZUKO_CHAT_TOKEN`, then an error that prints the file to write. `/quit` and `/exit` end the REPL; `--prompt` runs one turn, with the prompt inline or on stdin, sends the text literally, and is one iteration of the REPL loop and never a second send path. `--thread` defaults to the fixed literal `talk`. `-t` is the token in `talk`, as in `send` and `probe`. The token is an authd bearer and not a route token: a route token pins one JID and carries no identity, so `list_groups` could not list the destinations. proxyd stamps the identity of the bearer, and the folder grant decides the destination.
+- `sudo arizuko ant [-i NAME] <folder> [--topic|-T <topic>] [--harness <claude|codex|pi>]` opens the folder's harness in its terminal UI, inside the gVisor sandbox a chat turn gets, with cwd `/home/node`, resumed on the topic's stored session. The default topic is the main topic. A topic with no stored session is refused: one `arizuko send` creates it. `--harness` opens a fresh session of that harness and leaves the topic's session alone. While the UI is open, the folder runs no turn. A chat message of the attached topic waits in routd; one of another topic of the folder is refused as busy and spends its retry budget. The UI has no arizuko tools. stdin must be a terminal. The command posts to routd's `POST /v1/interactive_runs` with a `runs:run` bearer for `user:cli`, signed by authd's key. It exits 0 when the run ends `ok`, else 1 with runed's error or routd's refusal. [ARCHITECTURE.md](../../ARCHITECTURE.md#a-terminal-session-runs-in-a-turns-sandbox-and-holds-the-folder) draws the flow.
 
 **`send` and `talk` are two ways to reach an agent, and they are not interchangeable.**
 
@@ -111,6 +113,7 @@ Talking to an agent:
 - `packages.go` holds package source, asset, environment and scope helpers used by `package`.
 - `products.go` resolves a package source: the name of a service package the binary carries (`template/services/<name>`), `github.com/<owner>/<repo>[/<dir>][@<ref>]` fetched shallow at the ref with `<dir>` as the package root and the commit as the revision, an absolute path, or a `.tgz` archive (absolute path or http(s)). `package sync` resolves the recorded source through the same function. `resreg` owns the shared YAML schema.
 - `secret.go` holds `secret` and `user-secret`.
+- `ant.go` holds `ant`: the turn socket, the POST and the terminal bridge.
 - `send.go` holds `send` and the SSE reader (`openSSE`, `readSSE`, `handleSSEFrame`) that `talk` shares.
 - `talk.go` and `talk_config.go` hold the argument grammar of `talk`, its MCP and SSE turn, and the reader for `~/.config/arizuko/talk.toml`.
 - `store.go` holds `store enroll`, and `extenddb.go` holds its calls to the management API of ExtendDB.

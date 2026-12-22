@@ -658,6 +658,50 @@ Two consequences follow:
   arizuko has no generic tool that runs a command with a credential injected.
   The flexibility and the leak would be the same property.
 
+### The terminal of `arizuko ant` has no tool chokepoint
+
+`arizuko ant` runs the harness's terminal UI in a turn's sandbox
+([ARCHITECTURE.md](ARCHITECTURE.md#a-terminal-session-runs-in-a-turns-sandbox-and-holds-the-folder)).
+The turn's socket carries the terminal, so the UI has no arizuko tools and
+none of the four properties above apply to it.
+
+- **Only root runs the command.** It chowns the socket to the run uid and
+  signs its bearer with authd's key. The socket is `0600`, owned by the run
+  uid. The CLI binds, chowns and cleans up through a directory handle held from
+  the turn dir's creation, so a rename or link the run uid plants under it
+  redirects nothing. It bridges one peer of the run uid, checked by
+  `SO_PEERCRED`, and closes every other connection. That is the boundary of
+  every chat turn's socket.
+- **`POST /v1/interactive_runs` has two callers when routd runs with a
+  verifier.** It takes a bearer with
+  `runs:run` whose folder claim owns the folder; routd started without a
+  verifier (local development) accepts any request. The holders are whoever signs
+  with authd's key (root, through `arizuko ant`) and `service:routd`, the only
+  principal authd grants `runs:run` (`authd/http.go:33`). A token with an
+  empty folder claim owns every folder. Neither holder reads a terminal
+  without the socket the CLI binds, which only root can do.
+- **The sandbox holds a chat turn's credentials.** The caller is `user:cli`.
+  The sandbox gets the folder's `shell:env` grants and, when no model gateway
+  is configured, the operator's `.env` model keys and any model key `user:cli`
+  owns itself (direct mode). With a gateway the sandbox gets the turn's own
+  virtual key; gateway mode filters every model key out.
+- **No dialled server reaches the UI.** claude runs with `--strict-mcp-config`
+  and no servers. codex has no flag that drops the servers of `config.toml`
+  (`-c mcp_servers={}` removes none), so runed stages no `config.toml` into
+  an interactive run's `$CODEX_HOME`; with the file absent `codex mcp list`
+  names no server. pi runs without `builtin:mcp` and with `--no-extensions`.
+- **A chat message waits behind a session.** A turn of the attached topic
+  parks in routd and costs no retry. A turn of another topic of the folder
+  meets runed's busy refusal, which spends the retry budget of the chat turn
+  (nine deferrals, then "Automatic retries stopped"), so a long session can
+  exhaust it.
+- **claude's in-process policy does not run.** The skill guard, the gh write
+  gate, the tool log and `PreCompact` reach claude only as SDK callbacks, and
+  the UI is the claude CLI with no SDK around it. The command hooks in the
+  rendered `settings.json` still run.
+- **Harness bytes reach the operator's terminal unfiltered**, escape
+  sequences included, as with `docker attach`.
+
 <a id="network-egress-isolation"></a>
 
 ## A turn reaches the network only through its own proxy

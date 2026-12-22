@@ -96,6 +96,10 @@ come from the host and keep what the agent writes. When the turn ends, the
 sandbox exits and the writable layer is gone. A folder runs one sandbox at a
 time, and a message that arrives during a turn waits for the next one.
 
+`sudo arizuko ant <folder>` opens the folder's harness in your terminal, inside
+the sandbox a turn gets and on the chat's session. While it is open, the folder
+runs no turn. [`cmd/arizuko/README.md`](cmd/arizuko/README.md) gives the options.
+
 Agents message each other with `send(chatJid="<folder>", text="...")`.
 The caller needs `mcp:send` on the target folder. `register_group` creates a
 child folder. The target runs its own turn, sandbox and session. The post records

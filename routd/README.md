@@ -416,6 +416,7 @@ the message fails.
 | `GET /v1/principals`           | routd         |
 | `GET /v1/users/{sub}/scopes`   | routd         |
 | `POST /v1/pane`                | routd         |
+| `POST /v1/interactive_runs`    | routd         |
 | `GET /v1/tasks/{id}/runs`      | routd         |
 | `GET /v1/cost`                 | routd         |
 | `GET /v1/cost/summary`         | routd         |
@@ -436,6 +437,7 @@ Providing both id and the header returns 400 ambiguous_idempotency.
 `GET /v1/routing/answering` defaults to a seven-day window and returns metadata without message bodies.
 `GET /v1/engagement?jid=&topic=` answers one pair with `folder`, `engaged_until` and `last_reply_id`; `last_reply_id` outlives the window. Without `jid` it lists the live windows the caller may see, newest deadline first: all of them for an empty folder claim, otherwise the windows held by the caller's folder or below it. `POST /v1/engagement` binds changes to the current window's folder, so a body folder cannot widen access; `ttl_seconds` of zero or less ends the window, and the write puts an `engagement.set` or `engagement.clear` audit row in the same batch.
 `POST /v1/pane` stores Slack pane context.
+`POST /v1/interactive_runs` is the run `arizuko ant` asks for: `{"folder","topic","harness","turn_id"}`, with a `runs:run` bearer that owns the folder. routd builds the request with `runRequest`, as for a chat turn, and adds `interactive: true`. Without `harness` it sends the topic's stored session id. With `harness`, which is `claude`, `codex` or `pi`, it sends that backend and no session. It holds the topic's reservation from the session read to the run's end, so a chat turn of that topic waits and the attach resumes the session the topic ends with. It mints and revokes a gateway key as for a turn, and writes no session or turn row. The call returns when the run ends. It answers `200` with runed's `RunOutcome`, `400` for a bad field or a `turn_id` that is not a UUID, `403` for another folder, `404` for an unknown folder, `409` for no stored session, a group agent other than ant, a topic a turn holds, a busy folder or a full cap, runed's status for a refusal of runed's own, and `503` when runed or the gateway does not answer. It is not a resreg resource, so no agent sees it as a tool.
 Run-log reads require tasks:read.
 `GET /v1/cost/summary` requires a since window and reads the model gateway's meter.
 Pending-action approval stays off the held agent's MCP socket.
@@ -538,6 +540,7 @@ The audit source of truth is the `audit_log` entity in the tables of routd. Ever
 - `mcp.go` is the in-process per-turn MCP socket (`ServeTurnMCP`, `buildRoutdFns`).
 - `prompt.go` and `prompt_db.go` build the message string of the turn, as "Prompt assembly" describes.
 - `steer.go` dispatches slash commands.
+- `interactive.go` serves `POST /v1/interactive_runs`.
 - `routes_resource.go`, `tokens_http.go`, `web_routes_resource.go`, `tasks_http.go`, and `reads_http.go` serve REST.
 - `*_resource.go` define one resreg resource each: `acl`, `audit`, `chats`, `dead_letters`, `gdrive_files`, `github_sources`, `groups`, `membership`, `network_rules`, `packages`, `route_tokens`, `routes`, `scheduled_tasks`, `secrets` and `web_routes`. One handler serves each. Agent MCP and operator REST use the same handler with a different injected Gate.
 - `packages_store.go` implements `installed_packages` CRUD. It is the record that `arizuko package add|rm|sync` reads and writes.
