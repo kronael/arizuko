@@ -6,9 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/resreg/resources"
 )
@@ -144,24 +142,23 @@ func TestSigningKeysUnauthenticatedIs401(t *testing.T) {
 	}
 }
 
-// TestSigningKeysRefuseFolderClaim: signing keys are instance-global and the
-// table has no folder column, so a folder-bound caller has nothing that could
-// contain it. Serving it everything is the recorded cross-tenant list-all leak;
-// this asserts the 403 instead. Adversarial by construction — the token holds
-// the correct scope, so only the folder check can produce the refusal.
-func TestSigningKeysRefuseFolderClaim(t *testing.T) {
+// TestSigningKeysServeAnOperatorBearer: the CLI bearer carries a folder claim
+// and the signing_keys:read scope, which is what admits it. A folder token
+// without the scope gets 403 and no metadata.
+func TestSigningKeysServeAnOperatorBearer(t *testing.T) {
 	_, a := auditTestAuthd(t)
 	_, ts := newServer(t, a)
 
-	m, err := a.signMinted(auth.TokenClaims{
-		Sub: "service:dashd", Typ: "service", Scope: []string{"signing_keys:read"},
-	}, "acme", time.Minute)
-	if err != nil {
-		t.Fatal(err)
+	op := callerToken(t, a, "user:cli", []string{"signing_keys:read"}, "acme")
+	code, body := auditGET(t, ts.URL, "/v1/signing_keys", op)
+	if code != http.StatusOK || !strings.Contains(body, "ES256") {
+		t.Fatalf("operator bearer = %d, want 200 with key metadata: %s", code, body)
 	}
-	code, body := auditGET(t, ts.URL, "/v1/signing_keys", m.token)
+
+	other := callerToken(t, a, "user:bob", []string{"tasks:read", "acme/**"}, "acme")
+	code, body = auditGET(t, ts.URL, "/v1/signing_keys", other)
 	if code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403 for a folder-bound caller: %s", code, body)
+		t.Fatalf("status = %d, want 403 for a folder token without the scope: %s", code, body)
 	}
 	if strings.Contains(body, "ES256") {
 		t.Errorf("denied response leaked key metadata: %s", body)

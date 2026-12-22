@@ -75,21 +75,6 @@ it by hand with `arizuko group add <jid> <folder>`. The guard was removed to kee
   test; (c) leave it and document the order.
 - **Status:** open (needs the owner)
 
-## L1092 — the sessions and signing-keys resources admit no token (2026-12-20, open — needs the owner's decision)
-
-`GET /v1/sessions`, `DELETE /v1/sessions/{family_id}` and `GET /v1/signing_keys` answer 403 to every
-caller: no entry of `serviceGrants` holds `sessions:read`, `sessions:write` or `signing_keys:read`, and
-the bearer `arizuko token issue bearer` mints always carries a folder, which `instanceWideGate`
-refuses. Measured: 12 tokens, 403 for each. The dashboard calls the store in process, so a session can
-be revoked from a browser only. The code is `authd/sessions_resource.go`,
-`authd/signing_keys_resource.go`, `resreg/resources/sessions.go` and `resreg/resources/signing_keys.go`:
-232 lines, and 559 lines of tests (`authd/sessions_resource_test.go`, `authd/signing_keys_resource_test.go`).
-
-- **Severity:** low, an API nobody can call.
-- **Options:** (a) make it reachable for agents: one scope line on a principal that is instance-wide;
-  (b) delete the four files and their tests.
-- **Status:** open (needs the owner)
-
 ## L1089 — the web chat has no file from the agent to the person (2026-12-18, open — needs the owner's decision)
 
 `webCaps` has no `send_file`, so an agent cannot hand a file to a web chat. Plan-04 decision 5

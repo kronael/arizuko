@@ -90,10 +90,13 @@ Two of the six carry an invariant a column could not:
     lifecycle, the login families, and a per-login sign-out. Gated by the
     proxyd-stamped operator identity, not a bearer.
 
-  Like `audit:read`, these scopes are not reachable by a human bearer.
-  `signing_keys`/`sessions`
-  also refuse a folder-claimed caller outright: neither table has a
-  folder column, so there is no predicate that could contain one.
+  Like `audit:read`, these scopes are not reachable by a login token: its
+  scope list holds folder globs. An operator reaches them with a bearer from
+  `arizuko token <instance> issue bearer <folder> --scope sessions:read,sessions:write,signing_keys:read`
+  sent to authd's own listener (proxyd does not route `/v1/sessions` or
+  `/v1/signing_keys`). The bearer carries a folder claim, and the scope is the
+  authority: neither table has a folder column, so the claim narrows nothing.
+  A folder token without the scope gets 403.
   `serviceGrants` (`http.go`) is the whole per-principal scope map, and
   `service_dashd_test.go` bounds dashd's entry by name and by count.
   - `/auth/*` — configured OAuth login/callback/logout routes
@@ -266,8 +269,8 @@ operator revoke) and are served read-only at `GET /v1/audit`, which
   `oauth_identities` because no operation touches one without the other), plus
   `import.go` for the one-way move. A second driver changes nothing here.
 - `oauth.go` — OAuth provider dance → ES256 mint
-- `audit_resource.go` — the `GET /v1/audit` resreg mount, plus `scopeGate` /
-  `instanceWideGate`, the two gate builders every authd resource injects
+- `audit_resource.go` — the `GET /v1/audit` resreg mount, plus `scopeGate`, the
+  gate builder every authd resource injects
 - `signing_keys_resource.go` — `GET /v1/signing_keys`; the constant SELECT list
   in `authstore.SigningKeyMetadata` is what keeps key material off the wire
 - `sessions_resource.go` — `GET /v1/sessions` + the operator revoke

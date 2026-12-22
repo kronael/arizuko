@@ -130,7 +130,7 @@ export AUTH_BASE_URL=https://example.com
 
     <div class="callout"><strong>An ended session stops renewing, not the current token.</strong> The browser cannot get a new token and goes back to the login screen. A page that is already open keeps working for up to fifteen minutes, the lifetime of one token, and then stops. Short lifetimes replace a revocation list that every backend would have to check.</div>
 
-    <p>Reading the list and ending a session are separate permissions. So a dashboard that shows who is logged in cannot log anyone out because of that. No person can hold either permission. They are <code>resource:verb</code> permissions, and the permissions of a person are folder paths, so even the all-folders <code>**</code> does not match them. The only holder is the dashboard daemon, and its page is limited to operators, so two different mechanisms enforce the rule.</p>
+    <p>Reading the list and ending a session are separate permissions. So a dashboard that shows who is logged in cannot log anyone out because of that. No login can hold either permission. They are <code>resource:verb</code> permissions, and the permissions of a login are folder paths, so even the all-folders <code>**</code> does not match them. An operator holds them on a bearer from <code>arizuko token issue bearer</code>, sent to authd directly, and the dashboard daemon holds them for its operator-only page. A folder token without the permission gets 403.</p>
 
     <p>That page is <code>/dash/authd/</code>, described in <a href="dashd.html">components/dashd</a>. It shows both tables and puts a sign-out button on each live login.</p>
 

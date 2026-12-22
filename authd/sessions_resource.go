@@ -38,7 +38,7 @@ func (s *server) sessionsGate(x resreg.Execution, scope string, params map[strin
 	if x.Action.Mutates() {
 		verb = "write"
 	}
-	return instanceWideGate("sessions", verb)(x, scope, params)
+	return scopeGate("sessions", verb)(x, scope, params)
 }
 
 func (s *server) sessionsHandler(_ context.Context, x resreg.Execution) (any, error) {

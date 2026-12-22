@@ -62,21 +62,3 @@ func scopeGate(resource, verb string) func(resreg.Execution, string, map[string]
 		return nil
 	}
 }
-
-// instanceWideGate is scopeGate plus a refusal of any folder-claimed caller,
-// for the resources that have NOTHING to narrow by: a signing key is
-// instance-global and a session is keyed by `sub`. Defence in depth: a bearer
-// holding `sessions:write` has already proven it is not a human token.
-func instanceWideGate(resource, verb string) func(resreg.Execution, string, map[string]string) error {
-	scoped := scopeGate(resource, verb)
-	return func(x resreg.Execution, scope string, params map[string]string) error {
-		if err := scoped(x, scope, params); err != nil {
-			return err
-		}
-		if x.Caller.Folder != "" {
-			return resreg.Errorf(http.StatusForbidden,
-				"%s is instance-wide and cannot be narrowed to folder %q", resource, x.Caller.Folder)
-		}
-		return nil
-	}
-}

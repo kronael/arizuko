@@ -785,20 +785,21 @@ of `authd`:
 - `GET /v1/sessions` needs `sessions:read`.
 - `DELETE /v1/sessions/{family_id}` needs `sessions:write`.
 
-These scopes have the form resource and verb. No human bearer can hold them.
-Read and kill are separate scopes. A surface that shows the session table does
-not gain the ability to end a session. Both tables also refuse a caller that
-has a folder claim. A signing key is global to the instance, and a session is
-keyed by `sub`. No predicate could contain either, and serving such a caller
-everything would be the cross-tenant list-all leak.
+These scopes have the form resource and verb. No login token can hold them: its
+scope list holds folder globs. An operator holds them on a bearer from
+`arizuko token <instance> issue bearer`, which always carries a folder claim.
+The scope is the authority and the claim narrows nothing, because a signing key
+is global to the instance and a session is keyed by `sub`. A folder token
+without the scope gets 403. Read and kill are separate scopes. A surface that
+shows the session table does not gain the ability to end a session.
 
 Neither read can carry a credential. `priv_pem`, `pub_pem` and `token_hash`
 appear in no query and no response struct, and no raw refresh token is stored.
 A revoke ends the renewal. The access token that `authd` already issued lives
 out its own TTL of about 15 minutes. This is the short-TTL model and not a gap.
 No revocation list exists, because the verifiers stay offline. To log out a
-whole fleet, retire the active signing key. That action has no wire interface
-on purpose. See [`authd/README.md`](authd/README.md#keys-mints-and-logins).
+whole fleet, delete the signing-key slot item and restart the instance. That
+action has no wire interface on purpose. See [`authd/README.md`](authd/README.md#keys-mints-and-logins).
 
 **The access audit.** `proxyd` is the single ingress point for all HTTP
 traffic. It logs every request as a structured JSON line:

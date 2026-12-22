@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/audit"
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg/resources"
@@ -166,28 +165,55 @@ func TestSessionsReadScopeCannotRevoke(t *testing.T) {
 	}
 }
 
-// TestSessionsRefuseFolderClaim: refresh_tokens is keyed by `sub` and carries
-// no folder column, so a folder-bound caller cannot be contained. 403, not a
-// silent full listing.
-func TestSessionsRefuseFolderClaim(t *testing.T) {
-	_, a := auditTestAuthd(t)
+// TestSessionsServeAnOperatorBearer: the bearer `arizuko token issue bearer`
+// mints always carries a folder claim. Holding sessions:read and sessions:write
+// is the authority, so that bearer lists and revokes sessions over the API.
+func TestSessionsServeAnOperatorBearer(t *testing.T) {
+	db, a := auditTestAuthd(t)
 	_, ts := newServer(t, a)
-	if _, err := a.IssueRefresh("google:114alice", nil, ""); err != nil {
-		t.Fatal(err)
-	}
-
-	m, err := a.signMinted(auth.TokenClaims{
-		Sub: "service:dashd", Typ: "service", Scope: []string{"sessions:read"},
-	}, "acme", time.Minute)
+	raw, err := a.IssueRefresh("google:114alice", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, body := auditGET(t, ts.URL, "/v1/sessions", m.token)
+	fam := familyOf(t, db, raw)
+
+	tok := callerToken(t, a, "user:cli", []string{"sessions:read", "sessions:write"}, "acme")
+	code, body := auditGET(t, ts.URL, "/v1/sessions", tok)
+	if code != http.StatusOK || !strings.Contains(body, fam) {
+		t.Fatalf("operator bearer GET /v1/sessions = %d, want 200 listing %s: %s", code, fam, body)
+	}
+	if code, body := sessionsDELETE(t, ts.URL, "/v1/sessions/"+fam, tok); code != http.StatusOK {
+		t.Fatalf("operator bearer DELETE = %d, want 200: %s", code, body)
+	}
+	if _, live := liveFamilyRows(t, db, fam); live != 0 {
+		t.Fatalf("revoke left %d live row(s)", live)
+	}
+}
+
+// TestSessionsRefuseAFolderTokenWithoutTheScope: a folder-scoped token that is
+// not an operator's holds no sessions scope, so it reads and kills nothing.
+func TestSessionsRefuseAFolderTokenWithoutTheScope(t *testing.T) {
+	db, a := auditTestAuthd(t)
+	_, ts := newServer(t, a)
+	raw, err := a.IssueRefresh("google:114alice", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fam := familyOf(t, db, raw)
+
+	tok := callerToken(t, a, "user:bob", []string{"tasks:read", "acme/**"}, "acme")
+	code, body := auditGET(t, ts.URL, "/v1/sessions", tok)
 	if code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403 for a folder-bound caller: %s", code, body)
+		t.Fatalf("status = %d, want 403 for a folder token without sessions:read: %s", code, body)
 	}
 	if strings.Contains(body, "114alice") {
 		t.Errorf("denied response leaked a session: %s", body)
+	}
+	if code, body := sessionsDELETE(t, ts.URL, "/v1/sessions/"+fam, tok); code != http.StatusForbidden {
+		t.Fatalf("delete status = %d, want 403: %s", code, body)
+	}
+	if _, live := liveFamilyRows(t, db, fam); live != 1 {
+		t.Fatalf("a refused delete revoked the family: %d live rows", live)
 	}
 }
 
