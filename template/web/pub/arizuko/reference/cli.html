@@ -84,7 +84,7 @@ arizuko package add -i launch -g main github.com/kronael/arizuko/packages/strate
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
 
     <h3 id="run"><span class="sig">arizuko run [-i NAME]</span></h3>
-    <p>Generate the compose file (same path as <code>generate</code>), then <code>docker compose -f &lt;compose&gt; up --remove-orphans</code>. Foreground process; SIGINT propagates to the compose stack.</p>
+    <p>Generate the compose file (same path as <code>generate</code>), then <code>docker compose -f &lt;compose&gt; up --remove-orphans --no-color</code>. Foreground process; SIGINT propagates to the compose stack.</p>
     <p><strong>State touched:</strong> the same as <code>generate</code>, then docker state.</p>
     <pre><code>arizuko run -i demo</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>

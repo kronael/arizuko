@@ -818,7 +818,7 @@ Type=simple
 WorkingDirectory=/srv/data/arizuko_<name>
 ExecStartPre=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml down --remove-orphans
 ExecStartPre=/usr/bin/docker run --rm --pull=never -v /srv/data/arizuko_<name>:/srv/data/arizuko_<name> -v /var/run/docker.sock:/var/run/docker.sock <release-image> arizuko generate -i <name>
-ExecStart=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml up --remove-orphans
+ExecStart=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml up --remove-orphans --no-color
 ExecStop=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml down
 Restart=on-failure
 RestartSec=5

@@ -160,7 +160,7 @@ func auditCLI(s *store.Store, cmd string, args []string) {
 func cmdRun(args []string) {
 	args = need(args, 1, 1, "arizuko run [-i instance]")
 	outPath := generateCompose(mustInstanceDir(args[0]), args[0])
-	cmd := exec.Command("docker", "compose", "-f", outPath, "up", "--remove-orphans")
+	cmd := exec.Command("docker", "compose", "-f", outPath, "up", "--remove-orphans", "--no-color")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
