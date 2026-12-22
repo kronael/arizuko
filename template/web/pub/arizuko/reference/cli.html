@@ -105,7 +105,7 @@ arizuko package add -i launch -g main github.com/kronael/arizuko/packages/strate
     <p>These commands read and compare cold-tier resources as YAML. They never select packages: the <a href="#packages">package commands</a> do that, and the <a href="packages.html">packages reference</a> explains the package definition.</p>
 
     <h3 id="get"><span class="sig">arizuko get [-i NAME] &lt;resource&gt;</span></h3>
-    <p>Write the rows of one resource from the live store as YAML. Secret values do not leave the store. The output is a rows file that <code>apply</code> takes.</p>
+    <p>Write the rows of one resource from the live store as YAML. Secret values do not leave the store. The output is a rows file that <code>apply</code> takes, except for <code>turn_control</code>: it lists what waits to run, is read-only, and <code>apply</code> and <code>plan</code> refuse it.</p>
     <pre><code>arizuko get -i demo groups &gt; rows.yml</code></pre>
 
     <h3 id="plan"><span class="sig">arizuko plan [-i NAME] &lt;rows.yml&gt;</span></h3>

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store/schema"
@@ -52,6 +51,9 @@ func (s *Server) turnControlPostBuild(folder, caller string, authorize authorize
 }
 
 func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (any, error) {
+	if x.Action == resreg.ActionList {
+		return resources.ListTurnControl(ctx, s.db.Store)
+	}
 	control, _, err := turns.ReadTurnControl(ctx, s.db.Store)
 	if err != nil {
 		return nil, err
@@ -62,18 +64,6 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 	}
 	running = slices.DeleteFunc(running, func(tc turns.TurnContext) bool { return tc.State != schema.TurnPendingRetry })
 	switch x.Action {
-	case resreg.ActionList:
-		rows := []resources.TurnControlRow{}
-		if control.Holds(control.Folder) {
-			rows = append(rows, resources.TurnControlRow{Folder: control.Folder, Cause: control.Reason,
-				NextAttemptAt: core.TS(control.NextProbeAt)})
-		}
-		for _, tc := range running {
-			rows = append(rows, resources.TurnControlRow{TurnID: tc.TurnID, Folder: tc.Folder,
-				ChatJID: tc.ChatJID, Cause: tc.FailureCause, RetryCount: tc.RetryCount,
-				NextAttemptAt: core.TS(tc.NextAttemptAt)})
-		}
-		return rows, nil
 	case resreg.Action("retry"):
 		now := time.Now()
 		if s.loop != nil {

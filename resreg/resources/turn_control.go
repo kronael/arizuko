@@ -1,22 +1,53 @@
 package resources
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // TurnControlRow is one thing that waits to run. A row with a TurnID is a
 // deferred turn. The row without one is the instance breaker: an empty Folder
 // holds every folder, and Cause is the provider's reason for a provider hold.
 type TurnControlRow struct {
-	TurnID        string `db:"turn_id" json:"turn_id"`
-	Folder        string `json:"folder"`
-	ChatJID       string `json:"chat_jid"`
-	Cause         string `json:"cause"`
-	RetryCount    int    `json:"retry_count"`
-	NextAttemptAt string `json:"next_attempt_at"`
+	TurnID        string `db:"turn_id" yaml:"turn_id" json:"turn_id"`
+	Folder        string `yaml:"folder" json:"folder"`
+	ChatJID       string `yaml:"chat_jid" json:"chat_jid"`
+	Cause         string `yaml:"cause" json:"cause"`
+	RetryCount    int    `yaml:"retry_count" json:"retry_count"`
+	NextAttemptAt string `yaml:"next_attempt_at" json:"next_attempt_at"`
+}
+
+// ListTurnControl is the rows of the resource: the breaker while it holds, then
+// each turn waiting for a retry.
+func ListTurnControl(ctx context.Context, s *store.Store) ([]TurnControlRow, error) {
+	control, _, err := turns.ReadTurnControl(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	running, err := turns.RunningTurns(s)
+	if err != nil {
+		return nil, err
+	}
+	rows := []TurnControlRow{}
+	if control.Holds(control.Folder) {
+		rows = append(rows, TurnControlRow{Folder: control.Folder, Cause: control.Reason,
+			NextAttemptAt: core.TS(control.NextProbeAt)})
+	}
+	for _, tc := range running {
+		if tc.State == schema.TurnPendingRetry {
+			rows = append(rows, TurnControlRow{TurnID: tc.TurnID, Folder: tc.Folder,
+				ChatJID: tc.ChatJID, Cause: tc.FailureCause, RetryCount: tc.RetryCount,
+				NextAttemptAt: core.TS(tc.NextAttemptAt)})
+		}
+	}
+	return rows, nil
 }
 
 var TurnControlMCPNames = map[resreg.Action]string{

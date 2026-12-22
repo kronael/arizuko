@@ -61,6 +61,9 @@ func parseDocs(file string, data []byte) ([]parsedDoc, error) {
 		if serr != nil {
 			return nil, serr
 		}
+		if subsystem == "" {
+			return nil, fmt.Errorf("%s: a resource with no owner store cannot be applied", file)
+		}
 		out = append(out, parsedDoc{subsystem: subsystem, checksum: checksum, manifest: manifest})
 	}
 	return out, nil
@@ -336,13 +339,7 @@ func cmdGet(args []string) {
 		die("Failed: unknown resource %q", resource)
 	}
 	mustInstanceDir(instance)
-	stores := openSubsystemStores()
-	defer closeStores(stores)
-	st, ok := stores[r.DB]
-	if !ok {
-		die("Failed: resource %q has no configured owner subsystem %q", resource, r.DB)
-	}
-	frag, err := resreg.GetResource(resreg.On(st.Obj()), resource)
+	frag, err := getFragment(r)
 	if err != nil {
 		die("Failed: get %s: %v", resource, err)
 	}
@@ -351,4 +348,27 @@ func cmdGet(args []string) {
 		die("Failed: emit yaml: %v", err)
 	}
 	_, _ = os.Stdout.Write(out)
+}
+
+// getFragment opens only the store the resource lives in: an instance without
+// onboarding has no onbod store, and get turn_control must still work there.
+func getFragment(r *resreg.Resource) (map[string]any, error) {
+	db := r.DB
+	if r.Name == resources.TurnControlName {
+		db = resreg.SubsystemRoutd
+	}
+	if db == "" {
+		return nil, fmt.Errorf("resource %q has no owner store", r.Name)
+	}
+	st := mustOpen(db)
+	defer func() { _ = st.Close() }()
+	return fragment(st, r)
+}
+
+func fragment(st *store.Store, r *resreg.Resource) (map[string]any, error) {
+	if r.Name == resources.TurnControlName {
+		rows, err := resources.ListTurnControl(context.Background(), st)
+		return map[string]any{r.Name: rows}, err
+	}
+	return resreg.GetResource(resreg.On(st.Obj()), r.Name)
 }

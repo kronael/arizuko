@@ -72,7 +72,7 @@ Config and backup:
 - `arizuko apply [-i NAME] <dump.tar> [--force|-f] [--stopped]` restores a full dump. It claims the run slot of each folder at runed before it touches the tree of that folder, so an unreachable runed is fatal. `--stopped` asserts instead that the instance is down. The credential-bearing documents `route_tokens`, `invites` and `onboarding` restore only with `--force`, onto a target that is proven empty.
 - `arizuko apply [-i NAME] <rows.yml>` writes only the rows in the file, in the document format of `routd.yaml` and `onbod.yaml` in a dump. A row in the file replaces the whole stored row with the same key. A row the file does not name stays, and a resource the file does not mention stays. The command never deletes a row. The checksum in the file is not used. `--force` and `--stopped` apply to a dump only. Use `get` to read the full row first.
 - `arizuko plan [-i NAME] <rows.yml>` shows what `apply` of the same file would add or change, without a write. It also reports the missing-group refusal.
-- `arizuko get [-i NAME] <resource>` emits the live rows of one resource as a YAML fragment, which `apply` takes as a rows file and which round-trips to a no-op.
+- `arizuko get [-i NAME] <resource>` emits the live rows of one resource as a YAML fragment, which `apply` takes as a rows file and which round-trips to a no-op. `get turn_control` is computed from the routd store: the breaker and the turns waiting for a retry. It is read-only, and `apply` and `plan` refuse it.
 
 Talking to an agent:
 

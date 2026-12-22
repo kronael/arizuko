@@ -14,21 +14,21 @@ import (
 // codex account's and absent elsewhere: CreditsSpent is the balance drop
 // across the turn, so a turn on the same account that overlaps it lands in it.
 type TurnUsageRow struct {
-	Folder            string   `db:"folder" json:"folder"`
-	TurnID            string   `db:"turn_id" json:"turn_id"`
-	Model             string   `db:"model" json:"model"`
-	RecordedAt        string   `json:"recorded_at"`
-	Harness           string   `json:"harness"`
-	Metered           bool     `json:"metered"`
-	Input             int      `json:"input"`
-	Output            int      `json:"output"`
-	CacheRead         int      `json:"cache_read"`
-	CacheWrite        int      `json:"cache_write"`
-	CostCents         int      `json:"cost_cents"`
-	CreditsSpent      *float64 `json:"credits_spent,omitempty"`
-	CreditsBalance    *float64 `json:"credits_balance,omitempty"`
-	WindowUsedPercent *float64 `json:"window_used_percent,omitempty"`
-	PlanType          string   `json:"plan_type,omitempty"`
+	Folder            string   `db:"folder" yaml:"folder" json:"folder"`
+	TurnID            string   `db:"turn_id" yaml:"turn_id" json:"turn_id"`
+	Model             string   `db:"model" yaml:"model" json:"model"`
+	RecordedAt        string   `yaml:"recorded_at" json:"recorded_at"`
+	Harness           string   `yaml:"harness" json:"harness"`
+	Metered           bool     `yaml:"metered" json:"metered"`
+	Input             int      `yaml:"input" json:"input"`
+	Output            int      `yaml:"output" json:"output"`
+	CacheRead         int      `yaml:"cache_read" json:"cache_read"`
+	CacheWrite        int      `yaml:"cache_write" json:"cache_write"`
+	CostCents         int      `yaml:"cost_cents" json:"cost_cents"`
+	CreditsSpent      *float64 `yaml:"credits_spent,omitempty" json:"credits_spent,omitempty"`
+	CreditsBalance    *float64 `yaml:"credits_balance,omitempty" json:"credits_balance,omitempty"`
+	WindowUsedPercent *float64 `yaml:"window_used_percent,omitempty" json:"window_used_percent,omitempty"`
+	PlanType          string   `yaml:"plan_type,omitempty" json:"plan_type,omitempty"`
 }
 
 var TurnUsageMCPNames = map[resreg.Action]string{resreg.ActionList: "list_turn_usage"}
