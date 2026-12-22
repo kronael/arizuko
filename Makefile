@@ -32,7 +32,7 @@ DOCKER_TARGETS = $(addprefix docker-build-,arizuko $(DAEMONS))
 docker-build: $(DOCKER_TARGETS)
 
 docker-build-arizuko:
-	CGO_ENABLED=1 go build -o $(OUT)/arizuko ./cmd/arizuko/
+	CGO_ENABLED=0 go build -o $(OUT)/arizuko ./cmd/arizuko/
 
 $(addprefix docker-build-,$(DAEMONS)): docker-build-%:
 	$(MAKE) -C $* OUT=$(OUT) build
