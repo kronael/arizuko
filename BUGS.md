@@ -13,6 +13,68 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1101 — an ant guard test assumes `readdir` returns names in order; on tmpfs it does not (2026-12-19, open)
+
+`ant/src/guards.test.ts:121` asserts `fs.readdirSync(root)` is `['a-blocked', 'z-custom']`
+before it runs the hook. On tmpfs, the default `os.tmpdir()` here, `readdir` returns the newest
+entry first, so the test fails at its precondition and never reaches the quarantine.
+`scanSkills` reads `readdirSync` unsorted (`ant/src/guards.ts:88`), so the order the test wants
+to drive is the file system's.
+**Measured:** `ant/src/guards.test.ts` "a failed quarantine does not skip later writable skills",
+red at 4077799dbadd9163eaa827306d7d388158a38d45.
+
+- **Severity:** low, test.
+- **Proposal:** the test builds the order it needs instead of asserting it, or the scan sorts
+  its entries.
+- **Status:** open (record only)
+
+## L1100 — two `cmd/arizuko` tests depend on the user that runs them (2026-12-19, open)
+
+1. `TestChownStore_NonRootWarnsNotFatal` (`cmd/arizuko/create_test.go:20`) expects the chown to
+   uid 1000 to fail for any non-root runner. A runner that is uid 1000 chowns its own files,
+   so no warning comes and the test fails.
+2. `TestFetchGitTakesTheRefAndDirectory` (`cmd/arizuko/sources_test.go:100`) runs `git commit`
+   under the runner's global git config. With `commit.gpgsign=true` and no secret key, the
+   commit fails.
+
+**Measured:** (1) red at 4077799dbadd9163eaa827306d7d388158a38d45 as uid 1000; (2) red there only when the runner sets `commit.gpgsign=true`.
+
+- **Severity:** low, test.
+- **Proposal:** (1) skip when the runner is `containerUID`, as
+  `TestCreatePackagesWritableByContainer` checks it; (2) pass
+  `-c commit.gpgsign=false -c tag.gpgsign=false` in the test's `git` helper.
+- **Status:** open (record only)
+
+## L1099 — the egress tests fail where `localhost` resolves only to `::1`, and one then blocks the package until its timeout (2026-12-19, open)
+
+`asLocalhost` (`egress/proxy_test.go:64`) rewrites an `httptest` URL, which listens on
+`127.0.0.1`, to `localhost`. Where `localhost` resolves to `::1` only, as on this VM
+(`getent ahosts localhost`), the proxy dials `[::1]` and answers 502. Eleven tests fail:
+nine in `egress/connect_test.go` and `egress/proxy_test.go`, and
+`TestE2E_Case1_HTTPAllowed` and `TestE2E_Case3_HTTPSAllowed` in `egress/test`.
+`TestConnectionNamedHeadersAreNotForwarded` then waits on its origin's channel
+(`egress/proxy_test.go:306`), which no request reaches, so the package runs until `go test`
+kills it, 30 m by default.
+**Measured:** `go test ./egress/... -short -timeout 4m` at 4077799dbadd9163eaa827306d7d388158a38d45.
+
+- **Severity:** low, test.
+- **Proposal:** the tests address the origin at `127.0.0.1` through a resolver the test
+  controls, and the header test fails on a non-200 answer before it reads the channel.
+- **Status:** open (record only)
+
+## L1098 — routd spells `"web:"` in three places, and `TestSchemeLiteralsLiveHere` fails (2026-12-19, open)
+
+`routd/input_order.go:71`, `routd/steer.go:128` and `routd/steer.go:139` spell the `web:`
+scheme instead of calling `groupfolder.WebJID`, `JidFolder` or naming the site in
+`schemeLiteralKeepers` with its reason. The sites came with the web topic pin,
+44520d9a82d532d9ac129c5b2f811a9ba568afa8 and 0d2f08d2e02272fa281ca4da7cf47d373c77d4ba.
+**Measured:** `groupfolder/scheme_literal_test.go` `TestSchemeLiteralsLiveHere`, red at
+4077799dbadd9163eaa827306d7d388158a38d45.
+
+- **Severity:** low, duplication.
+- **Proposal:** each site goes through the groupfolder helper, or is a keeper with its reason.
+- **Status:** open (record only)
+
 ## L1097 — the webhooks page says each hook JID can have its own route, and `routd` never reads the route table for one (2026-12-20, open)
 
 `howto/webhooks.html` says each suffixed hook JID "can have its own route" (line 59) and that one
@@ -938,6 +1000,9 @@ also removes `t-*` dirs that have no live spawn. Do not add a second sweeper.
 **Regression:** a sweep test with one orphan `t-*` dir and one live `t-*` dir.
 The sweep removes only the orphan.
 **Severity:** low. The files are on the host, and no other turn mounts them.
+routd's startup sweep, `sweepOrphanSocks` (`routd/loop.go:292-305`), removes only
+`ipc/<folder>/gated.sock`, a path no turn binds, so it clears no `t-*` socket. An
+`arizuko ant` killed by SIGKILL leaves its `t-*` dir the same way.
 
 ## L973 — the eval checks drifted from the release in ten places, and three of the drifts hide a real failure (2026-11-29, open)
 
@@ -1577,6 +1642,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
