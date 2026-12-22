@@ -3,6 +3,7 @@ package safefs
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -165,6 +166,27 @@ func TestMkdirAllRefusesLinks(t *testing.T) {
 	}
 	if err := MkdirAll(root, filepath.Join(root, "..", "x"), 0o755, -1); err == nil {
 		t.Error("MkdirAll left the root")
+	}
+}
+
+// The pinned dir stays the one that was made after its name is renamed away.
+func TestMkdirAllPinHoldsTheDirectory(t *testing.T) {
+	root, home, _, _ := tree(t)
+	dir := filepath.Join(home, "t", "turn")
+	pin, err := MkdirAllPin(root, dir, 0o755, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pin.Close() //nolint:errcheck // test cleanup
+	moved := filepath.Join(home, "t", "moved")
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fmt.Sprintf("/proc/self/fd/%d/f", pin.Fd()), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(moved, "f")); err != nil {
+		t.Errorf("write through the pin missed the moved dir: %v", err)
 	}
 }
 

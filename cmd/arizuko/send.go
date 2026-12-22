@@ -119,19 +119,13 @@ func cmdSend(args []string) {
 func operatorInject(st *store.Store, dataDir, folder, sender, msg, topic string, follow bool) {
 	jid := groupfolder.WebJID(folder)
 	since := time.Now()
-	env, err := loadInstanceEnv(dataDir)
-	if err != nil {
-		die("Failed: load .env: %v", err)
-	}
-	if env["API_PORT"] == "" {
-		die("Failed: API_PORT not configured in %s/.env", dataDir)
-	}
+	base := routdURL(dataDir)
 	token, _, err := mintBearer(folder, sender, "",
 		[]string{"messages:write"}, time.Minute)
 	if err != nil {
 		die("Failed: mint bearer: %v", err)
 	}
-	routd := chanlib.NewRouterClient("http://localhost:" + env["API_PORT"])
+	routd := chanlib.NewRouterClient(base)
 	routd.SetServiceToken(func(context.Context) (string, error) { return token, nil })
 	m := chanlib.InboundMsg{ID: core.MsgID("cli"), ChatJID: jid, Sender: sender,
 		SenderName: sender, Content: msg, Topic: topic, Verb: "mention", Source: "cli"}
@@ -265,6 +259,17 @@ func handleSSEFrame(event, data string) int {
 		return 1
 	}
 	return -1
+}
+
+func routdURL(dataDir string) string {
+	env, err := loadInstanceEnv(dataDir)
+	if err != nil {
+		die("Failed: load .env: %v", err)
+	}
+	if env["API_PORT"] == "" {
+		die("Failed: API_PORT not configured in %s/.env", dataDir)
+	}
+	return "http://localhost:" + env["API_PORT"]
 }
 
 func loadInstanceEnv(dataDir string) (map[string]string, error) {

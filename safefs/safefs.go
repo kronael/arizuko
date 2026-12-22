@@ -145,21 +145,32 @@ func WriteFile(root, path string, data []byte, perm os.FileMode) error {
 // MkdirAll creates path and its missing parents beneath root, each by mkdirat
 // and a no-follow descent. owner >= 0 chowns each directory it creates.
 func MkdirAll(root, path string, perm os.FileMode, owner int) error {
-	rel, ok := Under(root, path)
-	if !ok {
-		return &os.PathError{Op: "safefs", Path: path, Err: fmt.Errorf("outside %s", root)}
-	}
-	cur, err := os.OpenFile(root, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	dir, err := MkdirAllPin(root, path, perm, owner)
 	if err != nil {
 		return err
 	}
+	return dir.Close()
+}
+
+// MkdirAllPin is MkdirAll that returns path as an O_PATH handle, held from the
+// mkdirat that made it: the caller's later operations on it by /proc/self/fd/<fd>
+// or by *at calls cannot be redirected by a rename or a link in a parent.
+func MkdirAllPin(root, path string, perm os.FileMode, owner int) (*os.File, error) {
+	rel, ok := Under(root, path)
+	if !ok {
+		return nil, &os.PathError{Op: "safefs", Path: path, Err: fmt.Errorf("outside %s", root)}
+	}
+	cur, err := os.OpenFile(root, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
 	if rel == "." {
-		return cur.Close()
+		return cur, nil
 	}
 	for _, part := range strings.Split(rel, "/") {
 		if part == ".." {
 			_ = cur.Close()
-			return &os.PathError{Op: "safefs", Path: path, Err: errors.New("dotdot")}
+			return nil, &os.PathError{Op: "safefs", Path: path, Err: errors.New("dotdot")}
 		}
 		fd := int(cur.Fd())
 		err := unix.Mkdirat(fd, part, uint32(perm.Perm()))
@@ -176,11 +187,11 @@ func MkdirAll(root, path string, perm os.FileMode, owner int) error {
 		}
 		_ = cur.Close()
 		if err != nil {
-			return &os.PathError{Op: "mkdir", Path: path, Err: unwrap(err)}
+			return nil, &os.PathError{Op: "mkdir", Path: path, Err: unwrap(err)}
 		}
 		cur = next
 	}
-	return cur.Close()
+	return cur, nil
 }
 
 func unwrap(err error) error {
