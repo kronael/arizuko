@@ -276,6 +276,47 @@ func TestExpireOrphansEndsOnlyTheLiveOnes(t *testing.T) {
 	}
 }
 
+// The worker exits after both start writes and returns no result, so nothing
+// closes its history row. A restart over the same tables ends that row beside
+// the spawn, and leaves a neighbour's row of another session open.
+func TestExpireOrphansClosesTheInterruptedSession(t *testing.T) {
+	d := newDriver(t)
+	ctx := t.Context()
+	worker := runstore.New(d)
+	if err := worker.CreateSpawn(ctx, runstore.Spawn{RunID: "r", Folder: "acme", State: "running", SessionID: "sa"}); err != nil {
+		t.Fatal(err)
+	}
+	interrupted, err := worker.OpenSession(ctx, "acme", "sa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	neighbour, err := worker.OpenSession(ctx, "acme", "sb")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	restarted := runstore.New(d)
+	if n, err := restarted.ExpireOrphans(ctx); err != nil || n != 1 {
+		t.Fatalf("ExpireOrphans = (%d, %v), want 1", n, err)
+	}
+	rows, err := restarted.RecentSessions(ctx, "acme", 10)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("history = %+v (%v), want 2 rows", rows, err)
+	}
+	for _, r := range rows {
+		switch r.ID {
+		case interrupted:
+			if r.EndedAt == "" || r.Result != "error" {
+				t.Errorf("the interrupted session reads back %+v, want ended with result error", r)
+			}
+		case neighbour:
+			if r.EndedAt != "" {
+				t.Errorf("a session of another id was closed: %+v", r)
+			}
+		}
+	}
+}
+
 // --- session_log ---
 
 // The history a folder reads back: newest first, opened by one write and closed

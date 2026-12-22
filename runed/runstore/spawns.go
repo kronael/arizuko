@@ -17,6 +17,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -299,6 +300,9 @@ func (s *Store) ExpireOrphans(ctx context.Context) (int, error) {
 	now := core.NowTS()
 	writes := make([]objstore.Write, 0, len(items))
 	for _, it := range items {
+		if err := s.closeOrphanSessions(ctx, spawnFrom(it)); err != nil {
+			return 0, err
+		}
 		writes = append(writes, objstore.Write{
 			Op: objstore.Update, Entity: Spawns, Key: it.Key,
 			Attrs: map[string]string{
@@ -308,6 +312,32 @@ func (s *Store) ExpireOrphans(ctx context.Context) (int, error) {
 		})
 	}
 	return s.applyInChunks(ctx, "expire the orphaned runs", writes)
+}
+
+// closeOrphanSessions ends the history rows an orphan's worker held the keys of
+// in memory: the spawn's folder and session, opened at or after the spawn. It
+// runs before the spawn is expired, so a recovery that fails here is retried.
+func (s *Store) closeOrphanSessions(ctx context.Context, sp Spawn) error {
+	if sp.SessionID == "" {
+		return nil
+	}
+	rows, err := s.s.Query(ctx, objstore.Query{
+		Entity: SessionLog, Partition: sp.Folder,
+		Key: objstore.KeyPredicate{Op: objstore.GeKey, Value: sessionIDAt(sp.CreatedAt, strings.Repeat("0", sessionSuffixHex))},
+		Where: []objstore.Cmp{
+			{Attr: attrSessSessionID, Op: objstore.Eq, Value: sp.SessionID},
+			{Attr: attrSessEndedAt, Op: objstore.Absent},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("read the orphaned sessions of %s: %w", sp.Folder, err)
+	}
+	for _, r := range rows {
+		if err := s.CloseSession(ctx, sp.Folder, r.Key.Sort, "error", "", 0); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DropSpawnsBefore deletes every spawn created before cutoff and answers how

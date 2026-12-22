@@ -28,20 +28,6 @@ hook JID has no effect on where or how its messages arrive.
   URL, and that every one of them reaches the folder recorded at mint.
 - **Status:** open (record only)
 
-## L1096 — a history row stays open when runed restarts mid-turn (2026-12-20, open — record only)
-
-`ExpireOrphans` (`runed/runstore/spawns.go`) ends the orphan spawn and leaves the same turn's session
-history row without `ended_at` or a result, because the worker held that row's key in memory.
-Measured on a fake that exits the worker after both start writes: 1 spawn recovered, `ended_at=""`,
-`result=""`. A crash between an already-committed `EndSpawn` and `CloseSession` leaves an open row with
-no live spawn to find it, and the fix below does not reach that interval.
-
-- **Severity:** low, history shows a finished turn as unfinished.
-- **Proposed fix:** during orphan recovery, query the agent folder's unended session rows with the
-  spawn's `session_id` at or after the spawn's creation, and close each before expiring the spawn so an
-  interrupted recovery retries. About 18 production lines; it works on existing rows.
-- **Status:** open (record only)
-
 ## L1095 — the seven-day retention sweep deletes a live folder hold (2026-12-20, open — needs the owner's decision)
 
 `DropSpawnsBefore` (`runed/runstore/spawns.go`) deletes by `created_at` alone, and `runed/manager.go`
@@ -1649,7 +1635,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1095` — the seven-day retention sweep deletes a live folder hold when the timeout exceeds seven days; the owner decides the guard or the cap.
-- `L1096` — runed restart leaves the session history row open; record only.
 - `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
