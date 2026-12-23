@@ -12,7 +12,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -243,7 +242,10 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 	if tc.State == schema.TurnDone && tc.RunReturned && result.Status == "pending" {
 		return false, nil
 	}
-	replied := messages.TurnHasBotReply(e.st, ReturnTarget(tc, tc.ChatJID), tc.TurnID)
+	replied, err := Delivered(e.st, tc)
+	if err != nil {
+		return false, err
+	}
 	providerOut := out
 	if provider {
 		providerOut.Outcome = runedv1.OutcomeError

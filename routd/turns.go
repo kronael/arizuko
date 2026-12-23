@@ -1,20 +1,17 @@
 package routd
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
-	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/obs"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/chats"
-	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -22,30 +19,6 @@ import (
 
 // deliverNudge is the one nudge text, shared by Stop hooks and turn submission.
 const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now (a like counts)."
-
-func (s *Server) turnDelivered(tc turns.TurnContext) (bool, error) {
-	target := turn.ReturnTarget(tc, tc.ChatJID)
-	if messages.TurnHasBotReply(s.db.Store, target, tc.TurnID) {
-		return true, nil
-	}
-	if tj := discordThreadJID(target, tc.Topic); tj != "" && messages.TurnHasBotReply(s.db.Store, tj, tc.TurnID) {
-		return true, nil
-	}
-	return audit.HasSuccessfulTurnAction(context.Background(), s.db.Obj(), tc.TurnID, tc.Folder, tc.StartedAt,
-		"message.like", "message.dislike", "message.edit", "message.delete", "message.pin", "message.unpin")
-}
-
-// discordThreadJID is the thread's own JID for a Discord turn whose topic is a
-// thread id: discd places a thread under its parent channel's JID with the
-// thread id as topic, while the agent replies to `discord:<guild>/<thread>`
-// (discd/bot.go chatAndTopic). Empty for any other turn.
-func discordThreadJID(jid, topic string) string {
-	guild, _, ok := strings.Cut(jid, "/")
-	if !ok || topic == "" || !strings.HasPrefix(guild, "discord:") {
-		return ""
-	}
-	return guild + "/" + topic
-}
 
 // gateway is the model gateway's client, or nil when the instance is not
 // metered. The Loop owns it because the mint brackets a dispatch; one
@@ -94,7 +67,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 	continuing := s.loop != nil && (req.TimedOut || req.Checkpoint && req.Status == "success")
 	if req.Status == "success" && !continuing {
 		var err error
-		delivered, err = s.turnDelivered(tc)
+		delivered, err = turn.Delivered(s.db.Store, tc)
 		if err != nil {
 			return ipc.TurnAck{}, err
 		}

@@ -422,7 +422,7 @@ func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
 
 // checkTurn's caller holds turn.Lock until it has acted on the decision.
 func (s *Server) checkTurn(tc turns.TurnContext) (ipc.TurnCheck, error) {
-	delivered, err := s.turnDelivered(tc)
+	delivered, err := turn.Delivered(s.db.Store, tc)
 	if err != nil {
 		return ipc.TurnCheck{}, err
 	}
@@ -551,7 +551,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		DefaultFolderForJID: func(jid string) string { return routes.DefaultFolderForJID(s.db.Store, jid) },
 		RouteTokenTarget:    s.db.RouteTokenTarget,
 		JIDRoutedToFolder: func(jid, folder string) bool {
-			if folder == t.folder && jid != "" && jid == discordThreadJID(t.chatJID, t.topic) {
+			if folder == t.folder && jid != "" && jid == turn.DiscordThreadJID(t.chatJID, t.topic) {
 				jid = t.chatJID
 			}
 			if t.chatJID != "" && jid == t.chatJID && folder == t.folder {
