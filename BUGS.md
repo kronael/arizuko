@@ -25,6 +25,16 @@ under a `turn_control` row whose `next_probe_at` is not the stored layout.
 - **Proposal:** name the refusing condition as `OpenTurnContext` does, and fail the pass.
 - **Status:** open (record only)
 
+## L1104 — a group-context scheduled turn renews engagement (2026-12-23, open)
+
+`store/chats/chat_reply_state.go` `RenewEngagement` and `ipc/ipc.go` `putOutboundRow` skip
+scheduled turns by the `timed-` prefix. A group-context task sends as `timed`, so its reply
+extends the chat's engagement window. Read from the code, not reproduced.
+
+- **Severity:** medium, unaddressed messages can start turns after a scheduled post.
+- **Fix:** use `core.IsScheduledSender` at both sites.
+- **Status:** open
+
 ## L1101 — an ant guard test assumes `readdir` returns names in order; on tmpfs it does not (2026-12-19, open)
 
 `ant/src/guards.test.ts:121` asserts `fs.readdirSync(root)` is `['a-blocked', 'z-custom']`
@@ -1654,6 +1664,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
+- `L1104` — a group-context scheduled turn renews engagement; record only.
 - `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
