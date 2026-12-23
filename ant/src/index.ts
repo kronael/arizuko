@@ -247,22 +247,27 @@ async function runAttempt(
             out.failed = frame.retryFresh || frame.terminal === true ? 'terminal' : 'retryable';
             out.failedReason = frame.text;
           }
-          delivering = true;
-          const ack = await deliver(turnID, {
-            status: frame.ok ? 'success' : frame.refused === 'safety' ? 'refused' : frame.refused ?? 'error',
-            newSessionId: out.sessionId,
-            error: frame.ok
-              ? undefined
-              : frame.retryFresh
-                ? 'harness could not complete the turn on a fresh session'
-                : frame.text || 'the harness failed this turn',
-            harness: harness.name,
-            models: frame.usage,
-            timedOut: frame.timedOut,
-            providerFailure: frame.providerFailure,
-          });
-          delivering = false;
-          if (ack?.nudge) out.nudge = ack.nudge;
+          // A submitted error closes the turn in routd. A retryable failure is
+          // left to the run's outcome, which retries it; a provider refusal is
+          // submitted because it holds the turn instead of closing it.
+          if (out.failed !== 'retryable' || frame.providerFailure) {
+            delivering = true;
+            const ack = await deliver(turnID, {
+              status: frame.ok ? 'success' : frame.refused === 'safety' ? 'refused' : frame.refused ?? 'error',
+              newSessionId: out.sessionId,
+              error: frame.ok
+                ? undefined
+                : frame.retryFresh
+                  ? 'harness could not complete the turn on a fresh session'
+                  : frame.text || 'the harness failed this turn',
+              harness: harness.name,
+              models: frame.usage,
+              timedOut: frame.timedOut,
+              providerFailure: frame.providerFailure,
+            });
+            delivering = false;
+            if (ack?.nudge) out.nudge = ack.nudge;
+          }
         }
       }
     }
@@ -270,15 +275,8 @@ async function runAttempt(
     // silence. Enforced here, at the one consumer, rather than trusting every
     // occupant.
     if (resultCount === 0 && !out.retryFresh) {
-      log('Harness produced no result frame, delivering an error turn');
       out.failed = 'retryable';
-      resultCount++;
-      delivering = true;
-      await deliver(turnID, {
-        status: 'error',
-        newSessionId: out.sessionId,
-        error: 'harness produced no result for this turn',
-      });
+      out.failedReason = 'harness produced no result for this turn';
     }
 
   } catch (err) {
@@ -452,8 +450,6 @@ async function main(): Promise<void> {
       log(`Session error on resume, retrying with fresh session (was: ${continuity})`);
       r = await runTurn(harness, prompt, undefined, containerInput, env, turnID);
     }
-    if (r.checkpoint) return;
-
     // The turn delivered no answer. Exit non-zero so runed reports the run
     // as failed and routd's own failure path runs — the one that retries,
     // marks the chat errored and tells the user.
@@ -470,14 +466,17 @@ async function main(): Promise<void> {
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
     log(`Agent error: ${errorMessage}`);
+    const code = failureExitCode(err);
     try {
-      await deliverTurn(turnID, {
-        status: 'error',
-        newSessionId: containerInput.sessionId,
-        error: errorMessage,
-      });
+      if (code === EXIT_TERMINAL) {
+        await deliverTurn(turnID, {
+          status: 'error',
+          newSessionId: containerInput.sessionId,
+          error: errorMessage,
+        });
+      }
     } finally {
-      process.exit(failureExitCode(err));
+      process.exit(code);
     }
   }
 }

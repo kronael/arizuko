@@ -698,6 +698,18 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
 		l.q.FinishTurn(l.channels, turnID, turn.EndFailed)
+		// A run that failed for good without submit_turn still owes the turn's
+		// readers a result. A stopped turn carries no failure cause.
+		if tc.FailureCause != "" {
+			failure := turn.RenderStatus(turn.Status{Phase: "final", Cause: tc.FailureCause})
+			first, err := turns.RecordTurnResult(l.db.Store, folder, turnID, "", "error", failure, turns.TurnUsage{})
+			if err != nil {
+				return err
+			}
+			if first {
+				l.publishRoundDone(tc.ChatJID, turnID, "error", failure)
+			}
+		}
 		return nil
 	}
 	end := turn.EndDone

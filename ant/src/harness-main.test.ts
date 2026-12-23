@@ -3,10 +3,10 @@ import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 
-async function run(doc?: string, mode?: string, callbackFail = false) {
+async function run(doc?: string, mode?: string, callbackFail = false, ceiling = '2400000') {
  const root = mkdtempSync(path.join(tmpdir(), 'harness-'));
  const env: Record<string, string> = { ...process.env as Record<string,string>, VOLUNTARY_FIXTURE_ROOT: root, VOLUNTARY_FIXTURE_SOURCE: import.meta.dir, ARIZUKO_BACKEND:'claude', ARIZUKO_MODEL:'default-model', ARIZUKO_EFFORT:'high' };
- env.ARIZUKO_QUERY_TIMEOUT_MS = '2400000';
+ env.ARIZUKO_QUERY_TIMEOUT_MS = ceiling;
  if (mode) env.VERDICT_FIXTURE = mode;
  if (callbackFail) env.VERDICT_CALLBACK_FAIL = '1';
  if (doc !== undefined) env.ARIZUKO_HARNESS = doc; else delete env.ARIZUKO_HARNESS;
@@ -40,22 +40,27 @@ test('missing prompt fails before starting a turn', async () => {
  expect(stderr).toContain('prompt must be a string');
 });
 
-/** Local and frame failures choose the process verdict and submit only once. */
+/** A retryable failure submits nothing, so the exit code alone reaches routd and it retries; a terminal one submits once. */
 test('failure verdict controls exit and submission', async () => {
- for (const [mode, code] of [['unknown', 1], ['transport', 1], ['opaque', 1], ['transient', 1], ['permanent', 78]] as const) {
+ for (const [mode, code, submits] of [['unknown', 1, 0], ['transport', 1, 0], ['opaque', 1, 0], ['transient', 1, 0], ['permanent', 78, 1]] as const) {
   const result = await run(undefined, mode);
   expect(result.code).toBe(code);
-  expect(result.output.match(/SUBMIT /g)).toHaveLength(1);
+  expect(result.output.match(/SUBMIT /g) ?? []).toHaveLength(submits);
  }
 });
 
-/** A failed callback cannot replace the original process verdict. */
-test('callback failure preserves the original verdict', async () => {
- for (const [mode, code] of [['unknown', 1], ['transport', 1], ['opaque', 1], ['transient', 1], ['permanent', 78]] as const) {
-  const result = await run(undefined, mode, true);
-  expect(result.code).toBe(code);
-  expect(result.output.match(/SUBMIT /g)).toHaveLength(1);
- }
+/** A retryable failure past the checkpoint ask still fails the process, so routd retries it. */
+test('late retryable failure exits as a failure', async () => {
+ const result = await run(undefined, 'late', false, '400');
+ expect(result.code).toBe(1);
+ expect(result.output).not.toContain('SUBMIT ');
+});
+
+/** A failed callback cannot replace a terminal process verdict. */
+test('callback failure preserves the terminal verdict', async () => {
+ const result = await run(undefined, 'permanent', true);
+ expect(result.code).toBe(78);
+ expect(result.output.match(/SUBMIT /g)).toHaveLength(1);
 });
 
 /** A failed submission ends a successful harness run without submitting twice. */

@@ -3,6 +3,7 @@ package routd
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -254,5 +256,89 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	}
 	if len(dl.sends) != 2 || dl.sends[0].text != "first answer" || dl.sends[1].text != "second answer" {
 		t.Fatalf("deliveries=%+v\n%s", dl.sends, outputs)
+	}
+}
+
+// The real entrypoint ends on a retryable harness failure and routd's retry
+// takes the turn: nothing it submitted has closed it.
+func TestRetryableFailureMainLeavesTurnToRetry(t *testing.T) {
+	bun, err := exec.LookPath("bun")
+	if err != nil {
+		t.Skip("bun is required for the entrypoint fixture")
+	}
+	source, err := filepath.Abs("../ant/src")
+	if err != nil {
+		t.Fatal(err)
+	}
+	preload, err := filepath.Abs("../ant/testdata/voluntary-main.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	ipcDir := filepath.Join(root, "ipc")
+	db := memDB(t)
+	var output []byte
+	runner := runnerFn(func(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		cmd := exec.CommandContext(ctx, bun, "--preload", preload, filepath.Join(source, "index.ts"))
+		cmd.Env = append(os.Environ(),
+			"VOLUNTARY_FIXTURE_ROOT="+root, "VOLUNTARY_FIXTURE_SOURCE="+source,
+			"VOLUNTARY_FIXTURE_SOCKET="+groupfolder.IpcSocket(groupfolder.TurnIpcDir(filepath.Join(ipcDir, "demo"), req.TurnID)),
+			"VOLUNTARY_FIXTURE_MODE=transient",
+			"ARIZUKO_QUERY_TIMEOUT_MS="+strconv.FormatInt(core.RunTimeout().Milliseconds(), 10))
+		cmd.Stdin = strings.NewReader(`{"prompt":"request","messageId":"` + req.TurnID + `","groupFolder":"demo","chatJid":"telegram:1"}`)
+		var runErr error
+		output, runErr = cmd.CombinedOutput()
+		if cmd.ProcessState.ExitCode() != 1 {
+			return runedv1.RunOutcome{}, fmt.Errorf("entrypoint exit: %v\n%s", runErr, output)
+		}
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "Guest exited with code 1"}, nil
+	})
+	loop := NewLoop(db, runner, LoopConfig{IpcDir: ipcDir, Channels: &recChannel{}})
+	loop.StopQueue()
+	srv := NewServer(db, loop, nil, nil, 0, "")
+	loop.BindServer(srv)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "demo"}})
+	if _, err := srv.ingestMessage(apiv1.Message{ID: "dropped", ChatJID: "telegram:1", Sender: "u1", Content: "request", Verb: "mention"}, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	appendAccepted(t, srv, "telegram:1")
+	if err := loop.processGroupMessages("telegram:1"); err != nil {
+		t.Fatal(err)
+	}
+	tc, _ := turns.TurnContextOf(db.Store, "dropped")
+	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || db.TurnResultRecorded("demo", "dropped") {
+		t.Fatalf("turn=%+v, want a pending first retry and no result\n%s", tc, output)
+	}
+}
+
+// A run that fails for good without submitting closes the turn for its readers:
+// one result, one round_done and one failure notice.
+func TestFailedRunWithoutSubmissionEndsRound(t *testing.T) {
+	db := memDB(t)
+	dl := &recChannel{}
+	runner := runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "Guest exited with code 1", Terminal: true}, nil
+	})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
+	loop.StopQueue()
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
+	if err := db.PutMessage(core.Message{ID: "lost", ChatJID: "slack:T/A/U", Sender: "u", Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := loop.processGroupMessages("slack:T/A/U"); err != nil {
+		t.Fatal(err)
+	}
+	result, err := turns.GetTurnResult(db.Store, "demo", "lost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != "error" || len(dl.roundDoneStatuses) != 1 || len(dl.sends) != 1 {
+		t.Fatalf("result=%q round_done=%q notices=%+v", result.Status, dl.roundDoneStatuses, dl.sends)
 	}
 }

@@ -35,6 +35,17 @@ extends the chat's engagement window. Read from the code, not reproduced.
 - **Fix:** use `core.IsScheduledSender` at both sites.
 - **Status:** open
 
+## L1105 — a failed attempt that routd retries leaves no usage record (2026-12-23, open)
+
+`ant/src/index.ts` `runAttempt` makes no `submit_turn` for a retryable failure, and
+`turn_results` holds one row per turn, so the model usage of that attempt reaches neither
+`turn_usage` nor the `agent self-reported model usage` log line. A metered instance still
+holds the cost at its gateway.
+
+- **Severity:** low, self-reported usage undercounts failed attempts.
+- **Proposal:** a usage record keyed by attempt, separate from the turn's outcome.
+- **Status:** open
+
 ## L1101 — an ant guard test assumes `readdir` returns names in order; on tmpfs it does not (2026-12-19, open)
 
 `ant/src/guards.test.ts:121` asserts `fs.readdirSync(root)` is `['a-blocked', 'z-custom']`
@@ -1665,6 +1676,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1104` — a group-context scheduled turn renews engagement; record only.
+- `L1105` — a retried attempt leaves no self-reported usage record; record only.
 - `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.

@@ -30,6 +30,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   failure.
 - A group-context scheduled prompt that starts with `/`, `#` or `@` goes to the
   agent. It no longer runs as a chat command.
+- A turn that fails for a retryable reason is retried. The harness no longer
+  submits an `error` result that closed the turn before routd could retry it.
 - The `turn finished` log line of a failed turn is a WARN that carries the
   error. A turn refused as not yet due logs `outcome=deferred`, not `error`.
 - Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`

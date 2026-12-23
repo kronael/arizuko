@@ -28,6 +28,9 @@ function adapter(name: string) { return { name, profile, run: async function* (t
   console.log('ADAPTER ' + JSON.stringify({name, model: turn.model, effort: turn.effort}));
   const mode = process.env.VERDICT_FIXTURE;
   if (mode === 'transport') throw Object.assign(new Error('connection reset'), { code: 'ECONNRESET' });
+  // Outlives half the run ceiling, so the failure lands after the checkpoint ask.
+  if (mode === 'late') await new Promise(resolve => setTimeout(resolve, 300));
+  if (mode === 'late') { yield { kind: 'result', ok: false }; return; }
   if (mode === 'unknown') throw new Error('unknown failure');
   if (mode === 'transient') yield { kind: 'result', ok: false, terminal: false };
   else if (mode === 'permanent') yield { kind: 'result', ok: false, terminal: true };
