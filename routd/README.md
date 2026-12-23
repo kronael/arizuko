@@ -79,7 +79,9 @@ only due pointers and their task keys. Pause, completion and deletion remove
 the due pointer; reschedule writes the next one. Startup migrates existing
 task rows once before starting the scheduler.
 The ID `sched-<taskID>@<scheduled-time>` keeps repeated fires identical.
-A failed one-time enqueue retains its scheduled time for retry.
+A one-time enqueue that fails for a passing reason keeps its scheduled time,
+stays `firing` through the retry backoff and is then retried. A refused enqueue,
+or the tenth failure, sets the task to `error`.
 One function reads a schedule that a person or an agent types, `core.ParseTaskSchedule`.
 An RFC 3339 time is a one-shot and carries its own `next_run`. Any other value must be a cron
 that `core.NextRun` accepts, and the store writes the `next_run` of a cron task.

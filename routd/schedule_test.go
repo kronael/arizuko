@@ -37,13 +37,10 @@ func TestScheduleTasks(t *testing.T) {
 	if once.Status != core.TaskCompleted {
 		t.Fatalf("once = %+v", once)
 	}
-	retry, _ := tasks.GetTask(db.Store, "retry")
-	if retry.Status != core.TaskActive || retry.NextRun == nil || !retry.NextRun.Equal(past) {
-		t.Fatalf("retry = %+v", retry)
-	}
-	cron, _ := tasks.GetTask(db.Store, "cron")
-	if cron.Status != core.TaskActive || cron.NextRun == nil || !cron.NextRun.After(time.Now()) {
-		t.Fatalf("cron = %+v", cron)
+	for _, id := range []string{"retry", "cron"} {
+		if got, _ := tasks.GetTask(db.Store, id); got.Status != core.TaskError {
+			t.Fatalf("%s with no prompt = %+v", id, got)
+		}
 	}
 	cronLogs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "cron", 10)
 	if len(cronLogs) != 1 || cronLogs[0].Status != "error" {
@@ -133,6 +130,88 @@ func TestScheduleRearmsAfterFailedWrite(t *testing.T) {
 	msgs, err := messages.MessagesSince(db.Store, "main", time.Time{})
 	if err != nil || len(msgs) != 1 || msgs[0].ID != "sched-recurring@"+past.Format(time.RFC3339) {
 		t.Fatalf("messages = %+v, %v", msgs, err)
+	}
+}
+
+// failInbound refuses every inbound write, the store failing under ingress.
+type failInbound struct {
+	objstore.Store
+}
+
+func (s failInbound) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	for _, w := range writes {
+		if w.Entity == schema.Inbound {
+			return false, errors.New("injected inbound failure")
+		}
+	}
+	return s.Store.GuardedBatch(ctx, checks, writes)
+}
+
+func TestScheduleRejectedOneShotStops(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	past := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	task := core.Task{ID: "invalid", Owner: "main", ChatJID: "web:main", NextRun: &past, Status: core.TaskActive}
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		srv.fireTasks()
+	}
+	got, _ := tasks.GetTask(db.Store, task.ID)
+	logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 10)
+	if got.Status != core.TaskError || len(logs) != 1 {
+		t.Fatalf("status = %q, attempts = %d", got.Status, len(logs))
+	}
+}
+
+func TestScheduleFailedOneShotBacksOff(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	past := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	task := core.Task{ID: "flaky", Owner: "main", ChatJID: "web:main", Prompt: "once", NextRun: &past, Status: core.TaskActive}
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	healthy := db.raw()
+	db.setRaw(failInbound{healthy})
+	// due ends the backoff wait, which the test does not sit through.
+	due := func() {
+		if pending, ok := srv.rearms[task.ID]; ok {
+			pending.at = time.Time{}
+			srv.rearms[task.ID] = pending
+		}
+	}
+	srv.fireTasks()
+	srv.fireTasks()
+	if logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 20); len(logs) != 1 {
+		t.Fatalf("attempts inside the backoff = %d", len(logs))
+	}
+	due()
+	srv.fireTasks()
+	if got := srv.backoff[task.ID]; got.Failures != 2 || time.Until(got.NextAt) <= 30*time.Second {
+		t.Fatalf("second backoff = %+v", got)
+	}
+	db.setRaw(healthy)
+	due()
+	srv.fireTasks()
+	appendAccepted(t, srv, "main")
+	got, _ := tasks.GetTask(db.Store, task.ID)
+	msgs, err := messages.MessagesSince(db.Store, "main", time.Time{})
+	if got.Status != core.TaskCompleted || err != nil || len(msgs) != 1 || msgs[0].ID != "sched-flaky@"+past.Format(time.RFC3339) {
+		t.Fatalf("task = %+v, messages = %+v, %v", got, msgs, err)
+	}
+
+	task.ID = "dead"
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	db.setRaw(failInbound{healthy})
+	for range 20 {
+		srv.fireTasks()
+		due()
+	}
+	got, _ = tasks.GetTask(db.Store, task.ID)
+	if logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 20); got.Status != core.TaskError || len(logs) != 10 {
+		t.Fatalf("status = %q, attempts = %d", got.Status, len(logs))
 	}
 }
 

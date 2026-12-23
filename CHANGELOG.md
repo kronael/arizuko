@@ -24,6 +24,10 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   holds a concurrency slot; runed retries the write at the next admission.
 - A scheduled task whose re-arm write fails is re-armed on a later tick. It no
   longer stays `firing` until a restart.
+- A scheduled task whose prompt routd refuses goes to `error` at once. A
+  one-shot whose enqueue fails for a passing reason retries on the turn retry
+  backoff, shows `firing` while it waits, and goes to `error` after the tenth
+  failure.
 - The `turn finished` log line of a failed turn is a WARN that carries the
   error. A turn refused as not yet due logs `outcome=deferred`, not `error`.
 - Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`
