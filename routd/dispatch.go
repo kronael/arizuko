@@ -713,16 +713,20 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			_ = chats.ClearChatErrored(l.db.Store, jid)
 		}
 	}
-	recorded := result.Status != "pending"
-
-	if out.Outcome == runedv1.OutcomeOK && !recorded && !messages.TurnHasBotReply(l.db.Store, chatJID, turnID) {
-		slog.Error("silent turn: clean run delivered nothing",
-			"folder", folder, "turn_id", turnID, "jid", chatJID)
-		obs.RecordSilentTurn(folder)
-		end = turn.EndFailed
-		current, _ := turns.TurnContextOf(l.db.Store, turnID)
-		if err := l.q.PublishStatus(current, turn.Status{Phase: "silent"}); err != nil {
+	if out.Outcome == runedv1.OutcomeOK && result.Status == "pending" {
+		delivered, err := turn.Delivered(l.db.Store, current)
+		if err != nil {
 			return err
+		}
+		if !delivered {
+			slog.Error("silent turn: clean run delivered nothing",
+				"folder", folder, "turn_id", turnID, "jid", chatJID)
+			obs.RecordSilentTurn(folder)
+			end = turn.EndFailed
+			current, _ := turns.TurnContextOf(l.db.Store, turnID)
+			if err := l.q.PublishStatus(current, turn.Status{Phase: "silent"}); err != nil {
+				return err
+			}
 		}
 	}
 	l.q.FinishTurn(l.channels, turnID, end)
