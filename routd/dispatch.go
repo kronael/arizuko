@@ -453,6 +453,22 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return turn.ErrBlocked
 	}
 	defer l.q.Release(workKey)
+	prior := ""
+	switch {
+	case saved == nil:
+		prior = l.db.GetAgentCursor(chatJID)
+	case firstAttempt(saved):
+		prior = saved.PriorCursor
+	}
+	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
+		if l.db.SessionID(folder, topic) != "" && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
+			slog.Info("session: resetting on idle expiry",
+				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
+			if err := chats.DeleteSession(l.db.Store, folder, topic); err != nil {
+				return err
+			}
+		}
+	}
 	ambientKeys, err := turn.MessageKeys(ambient)
 	if err != nil {
 		return err
@@ -539,21 +555,6 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			}
 		}
 	}()
-
-	prior := ""
-	switch {
-	case saved == nil:
-		prior = l.db.GetAgentCursor(chatJID)
-	case firstAttempt(saved):
-		prior = saved.PriorCursor
-	}
-	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(prior) {
-			slog.Info("session: resetting on idle expiry",
-				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
-			_ = chats.DeleteSession(l.db.Store, folder, topic)
-		}
-	}
 
 	l.emitSystemEvents(folder, topic, prior)
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
@@ -727,6 +728,13 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	l.q.FinishTurn(l.channels, turnID, end)
 	l.advanceObserved(folder, topic, observedMark)
 	return nil
+}
+
+// turnDone reports whether a turn ended already: a finished batch that is fed
+// again must not drop the session it opened.
+func (l *Loop) turnDone(turnID string) bool {
+	tc, ok := turns.TurnContextOf(l.db.Store, turnID)
+	return ok && tc.State == schema.TurnDone
 }
 
 func (l *Loop) forkParent(folder string, last core.Message) string {
