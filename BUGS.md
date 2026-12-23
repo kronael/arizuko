@@ -1168,7 +1168,6 @@ changes a documented contract, schema or cross-daemon flow:
 2. routd: one batch with two route destinations runs under one folder (`routd/dispatch.go:191`); split by destination changes the batch policy (`routd/README.md:89`).
    For a leading `@name` row the batch runs it in the newest row's folder and engages the chat there; `TestAtNameRowRunsInItsOwnFolder` proves it (skipped until sign-off).
 3. routd: a transient route-table failure consumes accepted input; retrying changes the drop-on-failure policy.
-4. routd: a failed scheduler rearm disables a task until restart; live recovery needs a claim-owner decision.
 5. routd: `/new` loses the source thread and identity; keeping them changes its topic-session policy.
 6. store: OAuth archives omit credential fields (schema).
 7. store: task error wrappers swallow errors (exported return contracts).

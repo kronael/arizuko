@@ -2,6 +2,7 @@ package routd
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -90,6 +92,47 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 	task, _ = tasks.GetTask(db.Store, task.ID)
 	if task.Status != core.TaskCompleted {
 		t.Fatalf("task = %+v", task)
+	}
+}
+
+// failOneRearm refuses the first write that returns a task to 'active'.
+type failOneRearm struct {
+	objstore.Store
+	failed bool
+}
+
+func (s *failOneRearm) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	for _, w := range writes {
+		if !s.failed && w.Entity == schema.ScheduledTasks && w.Attrs[schema.AttrTaskStatus] == core.TaskActive {
+			s.failed = true
+			return false, errors.New("injected re-arm failure")
+		}
+	}
+	return s.Store.GuardedBatch(ctx, checks, writes)
+}
+
+func TestScheduleRearmsAfterFailedWrite(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	past := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	task := core.Task{ID: "recurring", Owner: "main", ChatJID: "web:main", Prompt: "tick", Cron: "0 9 * * *", NextRun: &past, Status: core.TaskActive}
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	fault := &failOneRearm{Store: db.raw()}
+	db.setRaw(fault)
+	srv.fireTasks()
+	if !fault.failed || srv.schedule.Err == "" {
+		t.Fatalf("re-arm did not fail: state = %+v", srv.schedule)
+	}
+	srv.fireTasks()
+	got, _ := tasks.GetTask(db.Store, task.ID)
+	if got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.After(time.Now()) {
+		t.Fatalf("task = %+v", got)
+	}
+	appendAccepted(t, srv, "main")
+	msgs, err := messages.MessagesSince(db.Store, "main", time.Time{})
+	if err != nil || len(msgs) != 1 || msgs[0].ID != "sched-recurring@"+past.Format(time.RFC3339) {
+		t.Fatalf("messages = %+v, %v", msgs, err)
 	}
 }
 

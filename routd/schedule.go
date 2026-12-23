@@ -31,8 +31,15 @@ func (s *Server) ScheduleLoop(ctx context.Context) {
 }
 
 func (s *Server) fireTasks() {
+	if s.rearms == nil {
+		s.rearms = map[string]func() error{}
+	}
+	var rearmErr string
+	for id := range s.rearms {
+		s.rearm(id, &rearmErr)
+	}
 	due, err := tasks.DueTasks(s.db.Store, time.Now())
-	state := scheduleState{LastTick: time.Now(), Fired: len(due)}
+	state := scheduleState{LastTick: time.Now(), Fired: len(due), Err: rearmErr}
 	if err != nil {
 		state.Err = err.Error()
 		slog.Error("claim due tasks", "err", err)
@@ -59,14 +66,8 @@ func (s *Server) fireTasks() {
 		if status == "error" {
 			s.recordScheduleRun(task.ID, status, errorText, start, &state)
 		}
-		if err := tasks.RescheduleTask(s.db.Store, task.ID, retry); err != nil {
-			state.Err = err.Error()
-			if status == "error" {
-				slog.Error("task not restored to active; it stays claimed and no tick re-fires it", "task", task.ID, "jid", task.ChatJID, "err", err)
-			} else {
-				slog.Error("reschedule task", "task", task.ID, "err", err)
-			}
-		}
+		s.rearms[task.ID] = func() error { return tasks.RescheduleTask(s.db.Store, task.ID, retry) }
+		s.rearm(task.ID, &state.Err)
 		if status == "success" {
 			s.recordScheduleRun(task.ID, status, errorText, start, &state)
 		}
@@ -74,6 +75,17 @@ func (s *Server) fireTasks() {
 	s.scheduleMu.Lock()
 	s.schedule = state
 	s.scheduleMu.Unlock()
+}
+
+// rearm writes a claimed task's pending re-arm. A failed write stays pending and
+// the task stays 'firing', so a later tick writes it without firing again.
+func (s *Server) rearm(id string, errText *string) {
+	if err := s.rearms[id](); err != nil {
+		*errText = err.Error()
+		slog.Error("re-arm task; it stays claimed until a tick writes it", "task", id, "err", err)
+		return
+	}
+	delete(s.rearms, id)
 }
 
 func (s *Server) recordScheduleRun(id, status, errorText string, start time.Time, state *scheduleState) {

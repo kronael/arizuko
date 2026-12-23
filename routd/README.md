@@ -601,7 +601,7 @@ The message search index and channel registry are process-local and rebuild at s
 Boot recovers running contexts, pending status rows, stranded `firing` tasks, and orphan sockets.
 A failed store poll logs and leaves later ticks to retry. A route-table read error acts as a miss and can mark input unrouted.
 A runed transport failure leaves input for refeed; a busy response uses `pending_retry` and spends the execution retry budget.
-A schedule reschedule failure can leave a task claimed until startup recovery; grep `task not restored to active`.
+A failed re-arm write is retried each tick; grep `re-arm task`.
 Grep `claim due tasks`, `retry outbound: list pending`, `execution plane unreachable`, `channel auto-deregistered`, and `recover firing tasks`.
 HTTP 200 from `/health` proves process liveness, not store, model, adapter, or execution readiness.
 

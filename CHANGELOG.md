@@ -22,6 +22,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   breaker explains is an ERROR line and the retry backoff, not a silent hold.
 - A run whose end the store fails to record no longer leaves its chat busy or
   holds a concurrency slot; runed retries the write at the next admission.
+- A scheduled task whose re-arm write fails is re-armed on a later tick. It no
+  longer stays `firing` until a restart.
 - The `turn finished` log line of a failed turn is a WARN that carries the
   error. A turn refused as not yet due logs `outcome=deferred`, not `error`.
 - Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`

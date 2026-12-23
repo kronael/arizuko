@@ -43,9 +43,11 @@ type Verifier interface {
 type Server struct {
 	scheduleMu sync.Mutex
 	schedule   scheduleState
-	db         *DB
-	loop       *Loop
-	channels   turn.Channels
+	// rearms belongs to the ScheduleLoop goroutine.
+	rearms   map[string]func() error
+	db       *DB
+	loop     *Loop
+	channels turn.Channels
 	// turns is the engine of a Server built without a Loop; turnEngine picks.
 	turns       *turn.Engine
 	verify      Verifier
