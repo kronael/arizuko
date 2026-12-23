@@ -44,7 +44,7 @@ func (l *Loop) canSteer(chatJID string, msg core.Message, folder string, at bool
 	if IsSteerCommand(msg) {
 		return true
 	}
-	if !msg.BotMsg && !strings.HasPrefix(msg.Sender, "timed-") {
+	if !msg.BotMsg && !core.IsScheduledSender(msg.Sender) {
 		_, text := typedText(msg.Content)
 		if isStickyCommand(text) || rePrefixHash.MatchString(text) {
 			return true
@@ -82,7 +82,7 @@ func isStickyCommand(content string) bool {
 // the folder, so only a sender with access to the folder may set it; anyone
 // else is told so and the row is consumed.
 func (l *Loop) handleStickyCommand(chatJID string, msg core.Message, folder string) bool {
-	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || core.IsScheduledSender(msg.Sender) {
 		return false
 	}
 	_, content := typedText(msg.Content)
@@ -260,7 +260,7 @@ func (l *Loop) handleVerdictCommand(chatJID string, msg core.Message) bool {
 // never runs one: its sender is the person who triggered that turn, and the
 // agent must not act as them (BUGS L1018).
 func IsSteerCommand(msg core.Message) bool {
-	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || core.IsScheduledSender(msg.Sender) {
 		return false
 	}
 	head, _ := lookupCommand(msg.Content)
@@ -601,7 +601,7 @@ func (l *Loop) tryExternalRoute(chatJID string, msg core.Message, folder string,
 
 // handlePrefixLayer re-appends the stripped message under topic="#name".
 func (l *Loop) handlePrefixLayer(chatJID string, msg core.Message) bool {
-	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || core.IsScheduledSender(msg.Sender) {
 		return false
 	}
 	envelope, typed := typedText(msg.Content)

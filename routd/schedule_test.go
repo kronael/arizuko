@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
@@ -89,6 +90,32 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 	task, _ = tasks.GetTask(db.Store, task.ID)
 	if task.Status != core.TaskCompleted {
 		t.Fatalf("task = %+v", task)
+	}
+}
+
+// A scheduled prompt that reads like a chat command still goes to the agent.
+func TestScheduledPromptIsNoChatCommand(t *testing.T) {
+	for _, mode := range []string{"group", "isolated"} {
+		for _, prompt := range []string{"/ping", "#deploys", "#deploys report"} {
+			t.Run(mode+" "+prompt, func(t *testing.T) {
+				db, srv, runner := newTestRoutd(t)
+				if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+					t.Fatal(err)
+				}
+				past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+				task := core.Task{ID: "cmd", Owner: "demo", ChatJID: "demo", ContextMode: mode, Prompt: prompt, NextRun: &past, Status: core.TaskActive}
+				if err := tasks.CreateTask(db.Store, task); err != nil {
+					t.Fatal(err)
+				}
+				srv.fireTasks()
+				if err := srv.loop.processGroupMessages("demo"); err != nil {
+					t.Fatal(err)
+				}
+				if want := "sched-cmd@" + past.Format(time.RFC3339); runner.gotTurn != want {
+					t.Fatalf("turn = %q, want %q", runner.gotTurn, want)
+				}
+			})
+		}
 	}
 }
 

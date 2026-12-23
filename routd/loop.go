@@ -478,7 +478,7 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 	} else {
 
 		if head, _ := lookupCommand(last.Content); head == "/chatid" &&
-			!last.BotMsg && !strings.HasPrefix(last.Sender, "timed-") {
+			!last.BotMsg && !core.IsScheduledSender(last.Sender) {
 			l.ack(chatJID, chatJID)
 		}
 		if l.onboardingEnabled && l.onbod != nil {
