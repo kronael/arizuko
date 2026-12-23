@@ -400,12 +400,20 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		outcome := "success"
 		if errors.Is(rerr, turn.ErrBlocked) || errors.Is(rerr, errModelInputOrder) {
 			outcome = "blocked"
+		} else if errors.Is(rerr, turns.ErrTurnDeferred) {
+			outcome = "deferred"
 		} else if rerr != nil {
 			outcome = "error"
 		}
 		elapsed := time.Since(start)
 		obs.RecordTurn(folder, outcome, elapsed.Seconds())
-		slog.Info("turn finished", "folder", folder, "turn_id", turnID, "outcome", outcome, "duration_ms", elapsed.Milliseconds())
+		level := slog.LevelInfo
+		attrs := []any{"folder", folder, "turn_id", turnID, "outcome", outcome, "duration_ms", elapsed.Milliseconds()}
+		if outcome == "error" || outcome == "deferred" {
+			level = slog.LevelWarn
+			attrs = append(attrs, "err", rerr)
+		}
+		slog.Log(ctx, level, "turn finished", attrs...)
 		endSpan(rerr)
 	}()
 

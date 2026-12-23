@@ -13,6 +13,22 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1102 — any refused turn binding reports "turn is deferred", and its chat fails every pass (2026-12-23, open)
+
+`store/turns/turn_context.go` `OpenTurnContext` answers `ErrTurnDeferred` whenever the last
+conditional write is refused: a stored due time, but also a `turn_control` row that does not
+match the values routd read from it. `routd/dispatch.go` `processChat` then holds the chat and
+returns nil, so there is no ERROR line and no backoff, and every wake attempts it again.
+**Measured:** a `turn_control` row with `next_probe_at` `2026-12-01T00:00:00Z` (not the stored
+layout) makes every direct turn end that way and none run. No writer of such a row is known.
+On sloth, `turn_id` gh-d4f27d7f8-fbe2-11f1-8583-aa05b3aba33a ended `outcome:error` every 1-2 s;
+which condition refused it, and what woke the chat at that rate, are not known.
+
+- **Severity:** high, a chat stops being answered.
+- **Proposal:** after a refusal, read what refused. Only a stored due time is `ErrTurnDeferred`;
+  anything else returns an error that names the condition and takes the retry backoff.
+- **Status:** open
+
 ## L1101 — an ant guard test assumes `readdir` returns names in order; on tmpfs it does not (2026-12-19, open)
 
 `ant/src/guards.test.ts:121` asserts `fs.readdirSync(root)` is `['a-blocked', 'z-custom']`
@@ -1642,6 +1658,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1102` — a refused turn binding reads as "deferred" and the chat fails every pass; sign-off on naming the refusal and backing off.
 - `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
