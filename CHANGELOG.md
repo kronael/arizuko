@@ -18,6 +18,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   the newer Claude SDK. A group's harness setting still wins, then
   `ARIZUKO_DEFAULT_MODEL` for a group without one. A model gateway must allow
   `claude-opus-5-6`.
+- A refused turn binding that no stored due time, finished turn or newly opened
+  breaker explains is an ERROR line and the retry backoff, not a silent hold.
 - The `turn finished` log line of a failed turn is a WARN that carries the
   error. A turn refused as not yet due logs `outcome=deferred`, not `error`.
 - Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`
