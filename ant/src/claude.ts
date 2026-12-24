@@ -20,7 +20,7 @@ import { timeoutFrame, providerFailure, isBudgetRefusal, isProviderFailurePerman
 import { httpFailure } from '../../retry/retry.mjs';
 import type { Bridge, Frame, Harness, Turn } from './backend.js';
 import { modelGateway } from './gateway.js';
-import { AGENTS, DEFAULT_MODEL } from './agents.js';
+import { AGENTS, DEFAULT_EFFORT, DEFAULT_MODEL } from './agents.js';
 import { claudeConfigDir } from './harness-paths.js';
 
 const HOME = '/home/node';
@@ -207,14 +207,15 @@ function assistantNameFromSettings(dir: string): string | undefined {
 }
 
 // claudeOptions are the options a turn and the terminal UI share; the turn
-// passes them to the SDK, the TUI as flags. Absent effort means the CLI's own
+// passes them to the SDK, the TUI as flags. The default model runs at
+// DEFAULT_EFFORT; for a chosen model, absent effort means the CLI's own
 // default. The agents are the subagent types ant/skills dispatch to; without
 // them the dispatch silently runs at this turn's own model and effort (BUGS L77).
 function claudeOptions(turn: Turn) {
   const dirs = extraDirs(turn.env);
   return {
     model: turn.model || DEFAULT_MODEL,
-    effort: turn.effort as EffortLevel | undefined,
+    effort: (turn.effort || (turn.model ? undefined : DEFAULT_EFFORT)) as EffortLevel | undefined,
     systemPrompt: turn.systemPrompt,
     additionalDirectories: dirs.length > 0 ? dirs : undefined,
     agents: AGENTS,

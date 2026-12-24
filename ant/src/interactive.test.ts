@@ -48,10 +48,21 @@ function after(args: string[], flag: string) {
   return at < 0 ? undefined : args[at + 1];
 }
 
-test('Claude defaults to Opus 5.6 and delegates opus at xhigh', async () => {
+/** A turn that names no model runs Opus 5.6 at high effort, and the opus subagent is defined at xhigh. */
+test('claude defaults to Opus 5.6 at high and defines the opus agent at xhigh', async () => {
   const args = await argvOf(claudeHarness, turnIn(tmp()));
   expect(after(args, '--model')).toBe('claude-opus-5-6');
+  expect(after(args, '--effort')).toBe('high');
   expect(JSON.parse(after(args, '--agents')!).opus).toMatchObject({ model: 'claude-opus-5-6', effort: 'xhigh' });
+});
+
+/** A chosen effort wins over the default, and a chosen model without one keeps the CLI's own effort. */
+test('claude default effort yields to the turn', async () => {
+  const chosen = await argvOf(claudeHarness, { ...turnIn(tmp()), effort: 'low' });
+  expect(after(chosen, '--effort')).toBe('low');
+  const model = await argvOf(claudeHarness, { ...turnIn(tmp()), model: 'claude-sonnet-5' });
+  expect(after(model, '--model')).toBe('claude-sonnet-5');
+  expect(after(model, '--effort')).toBeUndefined();
 });
 
 /** A stored session id resumes under claude; the turn's SDK options become flags and no MCP server is added. */

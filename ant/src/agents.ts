@@ -1,10 +1,7 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 
-// Standard-context Opus is the platform default — subscription-covered, never
-// the 1M-context beta, which needs usage credits the subscription excludes.
-// Leaving model undefined lets the SDK pick a 1M-context model → "Usage credits
-// required for 1M context" on every turn.
 export const DEFAULT_MODEL = 'claude-opus-5-6';
+export const DEFAULT_EFFORT = 'high';
 
 function tier(model: string, effort: AgentDefinition['effort'], description: string): AgentDefinition {
   return {

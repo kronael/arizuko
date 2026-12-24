@@ -625,7 +625,10 @@ p.dim: Group {folder} · product {product}
 
 <form method=post action=/dash/groups/{folder}/settings>
   Agent:                  [text: ant or installed handler name]
-  Harness model:          [text: e.g. Claude Opus 5.6 (claude-opus-5-6) | Claude Sonnet 4.6 | Claude Haiku 4.5]
+  Harness backend:        [text: claude | codex | pi; required with a model or effort]
+  Harness model:          [text: model id, e.g. claude-opus-5-6]
+  Harness effort:         [text: low | medium | high | xhigh | max]
+  harness_default:        [checkbox] Use instance defaults — removes the harness setting
   open:                   [checkbox] open — sibling groups can see messages sent here
   observe_window_messages: [number input] max messages a sibling sees (0 = default 50)
   observe_window_chars:   [number input] max chars per observation (0 = default 2000)

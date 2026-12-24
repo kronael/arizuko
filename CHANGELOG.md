@@ -13,9 +13,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
-- Agents default to Opus 5.6 (`claude-opus-5-6`), and so does the `opus`
-  subagent. Rebuild the agent image: Opus 5.6 needs the newer Claude SDK. A
-  group model or `ARIZUKO_DEFAULT_MODEL` still wins.
+- Agents default to Opus 5.6 (`claude-opus-5-6`) at high effort, and the
+  `opus` subagent runs it at xhigh. Rebuild the agent image: Opus 5.6 needs
+  the newer Claude SDK. A group's harness setting still wins, then
+  `ARIZUKO_DEFAULT_MODEL` for a group without one. A model gateway must allow
+  `claude-opus-5-6`.
 - The `turn finished` log line of a failed turn is a WARN that carries the
   error. A turn refused as not yet due logs `outcome=deferred`, not `error`.
 - Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`
