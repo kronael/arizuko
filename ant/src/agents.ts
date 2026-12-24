@@ -1,7 +1,6 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 
 export const DEFAULT_MODEL = 'claude-opus-5-6';
-export const DEFAULT_EFFORT = 'high';
 
 function tier(model: string, effort: AgentDefinition['effort'], description: string): AgentDefinition {
   return {

@@ -53,11 +53,14 @@ test('claude defaults to Opus 5.6 at high and defines the opus agent at xhigh', 
   const args = await argvOf(claudeHarness, turnIn(tmp()));
   expect(after(args, '--model')).toBe('claude-opus-5-6');
   expect(after(args, '--effort')).toBe('high');
-  expect(JSON.parse(after(args, '--agents')!).opus).toMatchObject({ model: 'claude-opus-5-6', effort: 'xhigh' });
+  const { opus } = JSON.parse(after(args, '--agents')!);
+  expect(opus).toMatchObject({ model: 'claude-opus-5-6', effort: 'xhigh' });
 });
 
-/** A chosen effort wins over the default, and a chosen model without one keeps the CLI's own effort. */
+/** Opus 5.6 named by hand also runs at high; a chosen effort wins; another model keeps the CLI's own. */
 test('claude default effort yields to the turn', async () => {
+  const named = await argvOf(claudeHarness, { ...turnIn(tmp()), model: 'claude-opus-5-6' });
+  expect(after(named, '--effort')).toBe('high');
   const chosen = await argvOf(claudeHarness, { ...turnIn(tmp()), effort: 'low' });
   expect(after(chosen, '--effort')).toBe('low');
   const model = await argvOf(claudeHarness, { ...turnIn(tmp()), model: 'claude-sonnet-5' });
