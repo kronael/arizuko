@@ -20,7 +20,7 @@ import { timeoutFrame, providerFailure, isBudgetRefusal, isProviderFailurePerman
 import { httpFailure } from '../../retry/retry.mjs';
 import type { Bridge, Frame, Harness, Turn } from './backend.js';
 import { modelGateway } from './gateway.js';
-import { AGENTS } from './agents.js';
+import { AGENTS, DEFAULT_MODEL } from './agents.js';
 import { claudeConfigDir } from './harness-paths.js';
 
 const HOME = '/home/node';
@@ -86,11 +86,6 @@ export function isRateLimitRejected(raw: Record<string, unknown>): boolean {
 
 const MAX_QUEUE = 100;
 const STEER_POLL_MS = 500;
-// Standard-context Opus is the platform default — subscription-covered, never
-// the 1M-context beta, which needs usage credits the subscription excludes.
-// Leaving model undefined lets the SDK pick a 1M-context model → "Usage credits
-// required for 1M context" on every turn.
-const DEFAULT_MODEL = 'claude-opus-5';
 
 interface SDKUserMessage {
   type: 'user';

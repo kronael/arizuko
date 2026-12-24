@@ -625,7 +625,7 @@ p.dim: Group {folder} · product {product}
 
 <form method=post action=/dash/groups/{folder}/settings>
   Agent:                  [text: ant or installed handler name]
-  Model:                  [select: instance default | Claude Opus 4.7 | Claude Sonnet 4.6 | Claude Haiku 4.5]
+  Harness model:          [text: e.g. Claude Opus 5.6 (claude-opus-5-6) | Claude Sonnet 4.6 | Claude Haiku 4.5]
   open:                   [checkbox] open — sibling groups can see messages sent here
   observe_window_messages: [number input] max messages a sibling sees (0 = default 50)
   observe_window_chars:   [number input] max chars per observation (0 = default 2000)

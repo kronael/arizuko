@@ -48,6 +48,12 @@ function after(args: string[], flag: string) {
   return at < 0 ? undefined : args[at + 1];
 }
 
+test('Claude defaults to Opus 5.6 and delegates opus at xhigh', async () => {
+  const args = await argvOf(claudeHarness, turnIn(tmp()));
+  expect(after(args, '--model')).toBe('claude-opus-5-6');
+  expect(JSON.parse(after(args, '--agents')!).opus).toMatchObject({ model: 'claude-opus-5-6', effort: 'xhigh' });
+});
+
 /** A stored session id resumes under claude; the turn's SDK options become flags and no MCP server is added. */
 test('claude resumes a stored session whose transcript exists', async () => {
   const dir = tmp();
