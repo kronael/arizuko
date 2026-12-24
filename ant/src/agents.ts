@@ -1,5 +1,7 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 
+export const DEFAULT_MODEL = 'claude-opus-5-6';
+
 function tier(model: string, effort: AgentDefinition['effort'], description: string): AgentDefinition {
   return {
     description,
@@ -21,8 +23,8 @@ function role(skill: string, description: string, tools?: string[]): AgentDefini
 export const AGENTS: Record<string, AgentDefinition> = {
   fable: tier('fable', 'xhigh',
     'Fable 5 at xhigh effort — for hardest reasoning, architecture, and long-horizon agentic work.'),
-  opus: tier('claude-opus-5', 'xhigh',
-    'Opus 5 at xhigh effort — complex reasoning, design decisions, and multi-file architecture work.'),
+  opus: tier(DEFAULT_MODEL, 'xhigh',
+    'Opus 5.6 at xhigh effort — complex reasoning, design decisions, and multi-file architecture work.'),
   sonnet: tier('claude-sonnet-5', 'high',
     'Sonnet 5 at high effort — thinking-enabled workhorse for coding, exploration, pre-review, flagging, and template-heavy tasks.'),
   haiku: tier('haiku', 'low',
