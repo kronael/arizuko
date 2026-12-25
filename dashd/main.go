@@ -558,7 +558,7 @@ func (d *dash) handleTasks(w http.ResponseWriter, r *http.Request) {
 	pageTopFor(w, r, "Tasks")
 	_, _ = fmt.Fprint(w, `<p class="dim">Scheduled jobs. Auto-refreshes every 10s.</p>`)
 	_, _ = fmt.Fprint(w, `<table hx-get="/dash/tasks/x/list" hx-trigger="every 10s" hx-target="tbody" hx-swap="innerHTML">`+
-		`<thead><tr><th>ID</th><th>Group</th><th>Prompt</th><th>Cron</th><th>Status</th><th>Created</th><th>Next Run</th></tr></thead>`+
+		`<thead><tr><th>ID</th><th>Group</th><th>Prompt</th><th>Cron</th><th>Status</th><th>Works</th><th>Created</th><th>Next Run</th></tr></thead>`+
 		`<tbody>`)
 	d.writeTaskRows(r.Context(), w, allowed)
 	_, _ = fmt.Fprint(w, `</tbody></table>`)
@@ -584,23 +584,24 @@ func (d *dash) handleTasksPartial(w http.ResponseWriter, r *http.Request) {
 
 func (d *dash) writeTaskRows(ctx context.Context, w http.ResponseWriter, allowed auth.Policy) {
 
-	tasks, err := d.tasksViaRoutd(ctx)
+	rows, err := d.tasksViaRoutd(ctx)
 	if err != nil {
 		slog.Warn("tasks: read via routd", "err", err)
-		_, _ = fmt.Fprint(w, `<tr><td colspan=7 class="empty">could not reach routd for the task list</td></tr>`)
+		_, _ = fmt.Fprint(w, `<tr><td colspan=8 class="empty">could not reach routd for the task list</td></tr>`)
 		return
 	}
 	var n int
-	for _, t := range tasks {
+	for _, t := range rows {
 		if !visible(allowed, t.Owner) {
 			continue
 		}
 		if n >= taskPageSize {
 			break
 		}
-		dot := "dot-ok"
-		if t.Status != "active" {
-			dot = "dot-warn"
+		health, dot := taskHealth(t)
+		next := ""
+		if t.NextRun != nil {
+			next = t.NextRun.UTC().Format(time.RFC3339)
 		}
 		_, _ = fmt.Fprintf(w,
 			`<tr>`+
@@ -608,6 +609,7 @@ func (d *dash) writeTaskRows(ctx context.Context, w http.ResponseWriter, allowed
 				`<td>%s</td>`+
 				`<td title="%s">%s</td>`+
 				`<td><code>%s</code></td>`+
+				`<td>%s</td>`+
 				`<td><span class="dot %s"></span>%s</td>`+
 				`<td>%s</td>`+
 				`<td>%s</td>`+
@@ -616,14 +618,14 @@ func (d *dash) writeTaskRows(ctx context.Context, w http.ResponseWriter, allowed
 			esc(t.Owner),
 			esc(t.Prompt), esc(truncate64(t.Prompt)),
 			esc(t.Cron),
-			dot, esc(t.Status),
-			theme.AbbrTS(t.Created),
-			theme.AbbrTS(t.NextRun),
+			esc(t.Status), dot, esc(health),
+			theme.AbbrTS(t.Created.UTC().Format(time.RFC3339)),
+			theme.AbbrTS(next),
 		)
 		n++
 	}
 	if n == 0 {
-		_, _ = fmt.Fprint(w, `<tr><td colspan=7 class="empty">No scheduled tasks. `+
+		_, _ = fmt.Fprint(w, `<tr><td colspan=8 class="empty">No scheduled tasks. `+
 			`Ask the agent to schedule one (e.g. "remind me every morning at 8am").</td></tr>`)
 	}
 }

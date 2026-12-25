@@ -185,6 +185,7 @@ func TestSubmitTurnDecodeKeepsEveryField(t *testing.T) {
 		"checkpoint":       true,
 		"provider_failure": map[string]any{"reason": "rate_limit", "reset_at": "2026-11-08T13:00:00Z"},
 		"harness":          "codex",
+		"command":          map[string]any{"exit": 3, "changed": true, "seen": "3 ab"},
 		"models": map[string]any{
 			"gpt-5.5": map[string]any{"input": 10, "output": 20, "cache_read": 30, "cache_write": 40,
 				"cost_cents": 50, "credits_spent": 1.5, "credits_balance": 2.5,
@@ -222,6 +223,9 @@ func TestSubmitTurnDecodeKeepsEveryField(t *testing.T) {
 	}
 	if got.Harness != "codex" {
 		t.Error("harness dropped in decode — the usage record cannot say who ran the turn")
+	}
+	if got.Command == nil || got.Command.Exit != 3 || !got.Command.Changed || got.Command.Seen != "3 ab" {
+		t.Errorf("command decoded as %+v — a failed scheduled command reads as a good run", got.Command)
 	}
 	u := got.Models["gpt-5.5"]
 	if u.Input != 10 || u.Output != 20 || u.CacheRead != 30 || u.CacheWrite != 40 ||

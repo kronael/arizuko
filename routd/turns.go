@@ -154,6 +154,14 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		}
 		logTurnUsage(rows)
 		if !continuing {
+			turn.RecordTaskOutcome(s.db.Store, tc, req.Status, failure, req.Command)
+		} else if req.Command != nil && req.Command.Exit != 0 {
+			// The agent has not dealt with this change yet, so nothing is seen.
+			failed := *req.Command
+			failed.Seen = ""
+			turn.RecordTaskOutcome(s.db.Store, tc, req.Status, failure, &failed)
+		}
+		if !continuing {
 			s.turnEngine().FinishTurnLocked(s.channels, turnID, end)
 		}
 		if s.loop != nil {

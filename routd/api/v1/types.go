@@ -72,6 +72,16 @@ type TurnResult struct {
 	TimedOut        bool             `json:"timed_out"`
 	Checkpoint      bool             `json:"checkpoint"`
 	ProviderFailure *ProviderFailure `json:"provider_failure,omitempty"`
+	Command         *CommandOutcome  `json:"command,omitempty"`
+}
+
+// CommandOutcome is how a scheduled task's command ended. Seen is the exit code
+// and the output digest, which the next run's request carries back; Changed says
+// that it differs from the one this request carried.
+type CommandOutcome struct {
+	Exit    int    `json:"exit"`
+	Changed bool   `json:"changed"`
+	Seen    string `json:"seen"`
 }
 
 type ProviderFailure struct {

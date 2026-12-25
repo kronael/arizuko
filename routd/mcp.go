@@ -452,7 +452,7 @@ func (s *Server) mcpSubmitTurnAttempt(t ipc.TurnResult, attempt string) (ipc.Tur
 	req := apiv1.TurnResult{
 		TurnID: t.TurnID, SessionID: t.SessionID, Status: t.Status,
 		Error: t.Error, TimedOut: t.TimedOut, Checkpoint: t.Checkpoint, ProviderFailure: t.ProviderFailure,
-		Harness: t.Harness, Models: t.Models,
+		Harness: t.Harness, Models: t.Models, Command: t.Command,
 	}
 	return s.recordTurnResultAttempt(t.TurnID, attempt, req)
 }

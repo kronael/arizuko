@@ -58,26 +58,25 @@ func (s *Server) fireTasks() {
 	}
 	for _, task := range due {
 		start := time.Now()
-		next := task.NextRun.UTC().Format(time.RFC3339)
-		id := "sched-" + task.ID + "@" + next
+		id := core.ScheduledTurnID(task.ID, *task.NextRun)
 		sender := core.ScheduledSender
 		if task.ContextMode == "isolated" {
 			sender = core.IsolatedSenderPrefix + task.ID
 		}
 		_, err := s.ingestMessage(apiv1.Message{ID: id, ChatJID: task.Owner, ForwardedFrom: task.ChatJID, Sender: sender, Content: task.Prompt, Timestamp: task.NextRun.Unix()}, "service:routd", "")
-		status, errorText := "success", ""
+		status, errorText := tasks.RunQueued, ""
 		if err != nil {
-			status = "error"
+			status = tasks.RunError
 			errorText = err.Error()
 			state.Err = errorText
 			slog.Error("enqueue task message", "task", task.ID, "jid", task.ChatJID, "err", errorText)
 		}
-		if status == "error" {
+		if status == tasks.RunError {
 			s.recordScheduleRun(task.ID, status, errorText, start, &state)
 		}
 		s.rearms[task.ID] = s.rearmAfter(task, err)
 		s.rearm(task.ID, &state.Err)
-		if status == "success" {
+		if status == tasks.RunQueued {
 			s.recordScheduleRun(task.ID, status, errorText, start, &state)
 		}
 	}
@@ -95,7 +94,7 @@ func (s *Server) rearmAfter(task core.Task, err error) rearm {
 	backoff := s.backoff[task.ID]
 	delete(s.backoff, task.ID)
 	if err == nil || (task.Cron != "" && !retry.Next(0, retry.FromError(err, now), now, time.Time{}).Stop) {
-		return rearm{write: func() error { return tasks.RescheduleTask(s.db.Store, task.ID, "") }}
+		return rearm{write: func() error { return tasks.RescheduleTask(s.db.Store, task.ID) }}
 	}
 	backoff.Record(err, now, time.Time{})
 	if backoff.Stop {
@@ -136,7 +135,7 @@ func (s *Server) rearm(id string, errText *string) {
 }
 
 func (s *Server) recordScheduleRun(id, status, errorText string, start time.Time, state *scheduleState) {
-	if err := tasks.RecordTaskRun(s.db.Store, tasks.TaskRunLog{TaskID: id, Status: status, Error: errorText, DurationMS: time.Since(start).Milliseconds()}); err != nil {
+	if err := tasks.RecordTaskRun(s.db.Store, tasks.TaskRunLog{TaskID: id, RunAt: start, Status: status, Error: errorText, DurationMS: time.Since(start).Milliseconds()}); err != nil {
 		state.Err = err.Error()
 		slog.Error("task run log", "task", id, "err", err)
 	}

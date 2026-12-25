@@ -14,7 +14,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
@@ -75,21 +74,11 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	})
 
 	mux.HandleFunc("GET /v1/tasks", func(w http.ResponseWriter, r *http.Request) {
-		items, err := stubItems(r, db, schema.ScheduledTasks)
+		out, err := tasks.ListTasksChecked(store.NewOver(db), "", true)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		out := []resources.ScheduledTasksRow{}
-		for _, it := range items {
-			out = append(out, stubTaskRow(it))
-		}
-		slices.SortFunc(out, func(a, b resources.ScheduledTasksRow) int {
-			if a.Owner != b.Owner {
-				return strings.Compare(a.Owner, b.Owner)
-			}
-			return strings.Compare(a.ID, b.ID)
-		})
 		writeStubJSON(w, out)
 	})
 
@@ -328,22 +317,6 @@ func stubItems(r *http.Request, db objstore.Store, entity string) ([]objstore.It
 	return db.Query(r.Context(), objstore.Query{
 		Entity: entity, Partition: schema.OwnerRoutd,
 	})
-}
-
-// stubTaskRow renders one task item the way resreg's own entity read does: the
-// attributes as they are stored, with the coordinate as the id.
-func stubTaskRow(it objstore.Item) resources.ScheduledTasksRow {
-	return resources.ScheduledTasksRow{
-		ID:          it.Key.Sort,
-		Owner:       it.Attrs["owner"],
-		ChatJID:     it.Attrs["chat_jid"],
-		Prompt:      it.Attrs["prompt"],
-		Cron:        it.Attrs["cron"],
-		NextRun:     it.Attrs["next_run"],
-		Status:      it.Attrs["status"],
-		Created:     it.Attrs["created_at"],
-		ContextMode: it.Attrs["context_mode"],
-	}
 }
 
 func writeStubJSON(w http.ResponseWriter, v any) {

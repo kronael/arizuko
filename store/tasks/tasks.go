@@ -21,6 +21,12 @@ const (
 	attrTaskCron        = "cron"
 	attrTaskCreatedAt   = "created_at"
 	attrTaskContextMode = "context_mode"
+	attrTaskCommand     = "command"
+	attrTaskCommandSeen = "command_seen"
+	attrTaskLastQueued  = "last_queued"
+	attrTaskLastEnded   = "last_ended"
+	attrTaskLastStatus  = "last_status"
+	attrTaskLastError   = "last_error"
 )
 
 const TaskContextGroup = "group"
@@ -53,7 +59,13 @@ func taskFrom(it objstore.Item) core.Task {
 		Cron:        it.Attrs[attrTaskCron],
 		Status:      it.Attrs[schema.AttrTaskStatus],
 		ContextMode: it.Attrs[attrTaskContextMode],
+		Command:     it.Attrs[attrTaskCommand],
+		CommandSeen: it.Attrs[attrTaskCommandSeen],
+		LastStatus:  it.Attrs[attrTaskLastStatus],
+		LastError:   it.Attrs[attrTaskLastError],
 	}
+	t.LastQueued, _ = time.Parse(core.TSLayout, it.Attrs[attrTaskLastQueued])
+	t.LastEnded, _ = time.Parse(core.TSLayout, it.Attrs[attrTaskLastEnded])
 	t.Created, _ = time.Parse(core.TSLayout, it.Attrs[attrTaskCreatedAt])
 	if run, ok := schema.TaskNextRun(it); ok {
 		t.NextRun = &run
@@ -80,6 +92,7 @@ func taskAttrs(t core.Task) map[string]string {
 	schema.SetAttr(attrs, schema.AttrTaskOwner, t.Owner)
 	schema.SetAttr(attrs, attrTaskChatJID, t.ChatJID)
 	schema.SetAttr(attrs, attrTaskPrompt, t.Prompt)
+	schema.SetAttr(attrs, attrTaskCommand, t.Command)
 	schema.SetAttr(attrs, schema.AttrTaskStatus, t.Status)
 	schema.SetAttr(attrs, attrTaskCron, t.Cron)
 	if t.NextRun != nil {
@@ -150,15 +163,13 @@ func SetTaskStatus(s *store.Store, id, status string) error {
 }
 
 // RescheduleTask re-arms a fired task WITHOUT an audit_log row: the write half
-// of the scheduler. A non-empty
-// nextRun is stored verbatim (a retry of the same fire). An empty one is the
-// task's own cron read forward: the next instant for a recurring task, no
-// further run and status 'completed' for a one-shot, status 'error' for a cron
-// that will not parse. The write is CONDITIONAL on the task still being
+// of the scheduler. It reads the task's own cron forward: the next instant for a
+// recurring task, no further run and status 'completed' for a one-shot, status
+// 'error' for a cron that will not parse. The write is CONDITIONAL on the task still being
 // 'firing': a task deleted since the claim stays deleted, and a pause_task or a
 // reschedule_task written in the window between the claim and this re-arm is the
 // job's word and is not undone.
-func RescheduleTask(s *store.Store, id, nextRun string) error {
+func RescheduleTask(s *store.Store, id string) error {
 	t, ok, err := TaskByID(s, id)
 	if err != nil || !ok {
 		return err
@@ -173,10 +184,6 @@ func RescheduleTask(s *store.Store, id, nextRun string) error {
 		Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: schema.AttrTaskStatus, Op: objstore.Eq, Value: schema.TaskStatusFiring},
 		}},
-	}
-	if nextRun != "" {
-		w.Attrs[schema.AttrTaskNextRun] = nextRun
-		return writeRearm(s, w)
 	}
 	next, err := core.NextRun(t.Cron, core.Timezone())
 	switch {

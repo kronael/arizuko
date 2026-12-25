@@ -234,6 +234,9 @@ func (e *Engine) FinishTurnLocked(ch Channels, turnID string, end End) {
 		slog.Error("persist turn completion", "turn_id", turnID, "err", err)
 		return
 	}
+	if end == EndFailed {
+		e.recordFailedTask(tc)
+	}
 	if tc.StatusOwed == "final" || tc.StatusOwed == "stopped" {
 		return
 	}

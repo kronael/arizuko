@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
 )
@@ -423,6 +424,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	if !registered {
 		slog.Error("dispatch refused: unregistered group", "folder", folder, "jid", chatJID, "turn_id", turnID)
+		turn.RecordTaskOutcome(l.db.Store, turns.TurnContext{TurnID: turnID}, tasks.RunError, "the group is not registered", nil)
 		if err := l.q.PublishStatus(turns.TurnContext{TurnID: turnID, Folder: folder, ChatJID: chatJID, ReturnTo: last.ForwardedFrom, Topic: topic}, turn.Status{Phase: "setup"}); err != nil {
 			return err
 		}
@@ -951,7 +953,15 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 	if err != nil {
 		return runedv1.RunRequest{}, err
 	}
+	var task core.Task
+	if id := core.ScheduledTaskID(turnID); id != "" {
+		if task, _, err = tasks.TaskByID(l.db.Store, id); err != nil {
+			return runedv1.RunRequest{}, err
+		}
+	}
 	return runedv1.RunRequest{
+		Command:      task.Command,
+		CommandSeen:  task.CommandSeen,
 		Agent:        agent,
 		Packages:     packages,
 		ManagedFiles: managed,

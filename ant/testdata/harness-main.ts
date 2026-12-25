@@ -24,7 +24,8 @@ fixtureFS.renameSync = (from, to) => originalFS.renameSync(mapped(from) as strin
 mock.module('fs', () => ({ ...fixtureFS, default: fixtureFS }));
 
 const profile = { continuity: 'native', tools: 'mcp', guard: 'none', steering: 'between-turn', manual: 'rendered', status: 'streaming' };
-function adapter(name: string) { return { name, profile, run: async function* (turn: {model?: string; effort?: string}) {
+function adapter(name: string) { return { name, profile, run: async function* (turn: {model?: string; effort?: string; prompt: string}) {
+  if (turn.prompt !== 'test') console.log('PROMPT ' + JSON.stringify(turn.prompt));
   console.log('ADAPTER ' + JSON.stringify({name, model: turn.model, effort: turn.effort}));
   const mode = process.env.VERDICT_FIXTURE;
   if (mode === 'transport') throw Object.assign(new Error('connection reset'), { code: 'ECONNRESET' });
@@ -34,6 +35,7 @@ function adapter(name: string) { return { name, profile, run: async function* (t
   if (mode === 'unknown') throw new Error('unknown failure');
   if (mode === 'transient') yield { kind: 'result', ok: false, terminal: false };
   else if (mode === 'permanent') yield { kind: 'result', ok: false, terminal: true };
+  else if (mode === 'budget') yield { kind: 'result', ok: false, refused: 'budget', text: 'spent' };
   else if (mode === 'opaque') yield { kind: 'result', ok: false };
   else yield { kind: 'result', ok: true };
 } }; }
@@ -44,4 +46,14 @@ mock.module(path.join(source, 'mcp.ts'), () => ({
  MCP_SOCK: '/run/ipc/gated.sock',
  submitTurn: async (payload: unknown) => { console.log('SUBMIT ' + JSON.stringify(payload)); if (process.env.VERDICT_CALLBACK_FAIL) throw new Error('callback failed'); return {nudge: ''}; },
  submitStatus: async () => ({ remind: false }),
+}));
+
+const taskCommand = await import(path.join(source, 'task-command.ts'));
+const runTaskCommand = taskCommand.runTaskCommand;
+mock.module(path.join(source, 'task-command.ts'), () => ({
+ ...taskCommand,
+ runTaskCommand: (command: string, seen: string, env: Record<string, string>, home: string, deadline: number, policy: unknown[]) => {
+  originalFS.mkdirSync(mapped(home) as string, { recursive: true });
+  return runTaskCommand(command, seen, env, mapped(home), deadline, policy);
+ },
 }));

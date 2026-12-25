@@ -621,7 +621,7 @@
 
     <h3 id="schedule_task"><code>schedule_task</code></h3>
     <p>Create a scheduled prompt that fires against a target chat. <code>cron</code> accepts a 5-field cron expression, an integer millisecond interval, or an RFC3339 one-shot timestamp.</p>
-    <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/resreg/resources/scheduled_tasks.go#L51"><code>resreg/resources/scheduled_tasks.go:51</code></a> &middot; Grant action: <code>schedule_task</code> (delegated, not a default) &middot; Deduplicates against existing active tasks with same <code>(folder, cron, prompt)</code>. MCP only.</p>
+    <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/resreg/resources/scheduled_tasks.go#L51"><code>resreg/resources/scheduled_tasks.go:51</code></a> &middot; Grant action: <code>schedule_task</code> (delegated, not a default) &middot; Deduplicates against existing active tasks with same <code>(folder, cron, prompt, command)</code>. MCP only.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
       <tbody>
@@ -629,6 +629,7 @@
         <tr><td class="name">prompt</td><td class="type">string</td><td class="req req-y">yes</td><td>Prompt body delivered at fire time.</td></tr>
         <tr><td class="name">cron</td><td class="type">string</td><td class="req req-n">no</td><td>5-field cron, millis interval, or RFC3339 one-shot.</td></tr>
         <tr><td class="name">contextMode</td><td class="type">string</td><td class="req req-n">no</td><td><code>group</code> (default) or <code>isolated</code>.</td></tr>
+        <tr><td class="name">command</td><td class="type">string</td><td class="req req-n">no</td><td>Shell command that runs in the sandbox of the folder on every fire, without a model call. The prompt runs only when the output or the exit code differs from the last run, and gets both. A command task is always <code>isolated</code>.</td></tr>
       </tbody>
     </table>
     <p class="returns"><strong>Returns:</strong> JSON <code>{"taskId": "task-&lt;ms&gt;-&lt;uuid8&gt;"}</code>.</p>

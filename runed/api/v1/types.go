@@ -30,9 +30,14 @@ type RunRequest struct {
 	TriggerSender string          `json:"trigger_sender"` // engagement-skip policy only; NOT token identity
 	TurnID        string          `json:"turn_id"`        // triggering inbound id; echoed on callbacks
 	Harness       json.RawMessage `json:"harness,omitempty"`
-	Mounts        []types.Mount   `json:"mounts,omitempty"`
-	Interactive   bool            `json:"interactive,omitempty"` // a terminal on the session: holds the whole folder until the TUI ends
-	Isolated      bool            `json:"isolated"`              // timed-isolated:* runs: one-off container, no session persist
+	// Command is a scheduled task's shell command. The agent runtime runs it
+	// before the prompt and calls the model only when its outcome differs from
+	// CommandSeen.
+	Command     string        `json:"command,omitempty"`
+	CommandSeen string        `json:"command_seen,omitempty"`
+	Mounts      []types.Mount `json:"mounts,omitempty"`
+	Interactive bool          `json:"interactive,omitempty"` // a terminal on the session: holds the whole folder until the TUI ends
+	Isolated    bool          `json:"isolated"`              // timed-isolated:* runs: one-off container, no session persist
 	// Elevated is the operator /root elevation signal: routd sets it true ONLY
 	// for a turn an operator raised via /root (steer.go cmdRoot). The renderer
 	// turns it into tier 0: the /var/lib/groups mount and ARIZUKO_IS_ROOT=1. A

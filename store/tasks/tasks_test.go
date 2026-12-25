@@ -301,7 +301,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := RescheduleTask(s, id, ""); err != nil {
+		if err := RescheduleTask(s, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -319,17 +319,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 		t.Errorf("bad cron: status %q next_run %v, want error with none", bad.Status, bad.NextRun)
 	}
 
-	explicit := now.Add(time.Hour).Truncate(time.Second)
-	if err := SetTaskStatus(s, "rec", schema.TaskStatusFiring); err != nil {
-		t.Fatal(err)
-	}
-	if err := RescheduleTask(s, "rec", explicit.Format(time.RFC3339)); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := GetTask(s, "rec"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
-		t.Errorf("explicit: next_run %v, want %v", got.NextRun, explicit)
-	}
-	if err := RescheduleTask(s, "gone", ""); err != nil {
+	if err := RescheduleTask(s, "gone"); err != nil {
 		t.Errorf("a deleted task: %v, want nothing written and no error", err)
 	}
 	if _, ok := GetTask(s, "gone"); ok {
@@ -468,7 +458,7 @@ func TestRescheduleTask_OnlyReArmsAFiringTask(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := RescheduleTask(s, id, ""); err != nil {
+		if err := RescheduleTask(s, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -561,20 +551,6 @@ func TestTaskCRUD(t *testing.T) {
 		t.Fatal("next_run is nil")
 	}
 
-	past := now.Add(-time.Hour)
-	if err := SetTaskStatus(s, "t1", schema.TaskStatusFiring); err != nil {
-		t.Fatal(err)
-	}
-	if err := RescheduleTask(s, "t1", past.Format(time.RFC3339)); err != nil {
-		t.Fatal("RescheduleTask:", err)
-	}
-	got, ok = GetTask(s, "t1")
-	if !ok {
-		t.Fatal("task not found after update")
-	}
-	if got.NextRun == nil || got.NextRun.After(now) {
-		t.Fatal("next_run should be in the past after update")
-	}
 }
 
 func TestTaskGetNonexistent(t *testing.T) {

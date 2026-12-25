@@ -193,6 +193,34 @@ type Task struct {
 	Status      string // TaskActive | TaskPaused | TaskCompleted | TaskError
 	Created     time.Time
 	ContextMode string // "group" | "isolated"; default "group"
+	// Command is run in the folder's sandbox before the prompt. The agent runs
+	// only when its output or exit code differs from the last run.
+	Command string
+	// CommandSeen is the exit code and output digest of the last run whose change
+	// the agent has dealt with.
+	CommandSeen string `json:",omitempty"`
+
+	// LastQueued is the oldest fire with no end yet, or the last one; LastEnded,
+	// LastStatus and LastError are the last run that ended.
+	LastQueued time.Time `json:",omitzero"`
+	LastEnded  time.Time `json:",omitzero"`
+	LastStatus string    `json:",omitempty"`
+	LastError  string    `json:",omitempty"`
+}
+
+// ScheduledTurnID is the message id, and so the turn id, of one run of a task.
+func ScheduledTurnID(taskID string, due time.Time) string {
+	return "sched-" + taskID + "@" + due.UTC().Format(time.RFC3339)
+}
+
+// ScheduledTaskID answers the task a turn id names, or "" for another turn.
+func ScheduledTaskID(turnID string) string {
+	rest, ok := strings.CutPrefix(turnID, "sched-")
+	at := strings.LastIndexByte(rest, '@')
+	if !ok || at < 0 {
+		return ""
+	}
+	return rest[:at]
 }
 
 // PanePrompt is one suggested-prompt button (title shown on the button,

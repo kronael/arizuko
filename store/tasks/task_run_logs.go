@@ -38,7 +38,15 @@ const (
 	attrRunError      = "error"
 )
 
-// TaskRunLog is one recorded execution, as an operator and the agent read it.
+// The statuses a run log carries: queued when the scheduler hands the prompt to
+// the folder, then success or error when the turn ends.
+const (
+	RunQueued  = "queued"
+	RunSuccess = "success"
+	RunError   = "error"
+)
+
+// TaskRunLog is one recorded event of a task's run, as an operator and the agent read it.
 type TaskRunLog struct {
 	// ID is the run's position, which is its identity: a fixed-width instant
 	// and a suffix.
@@ -49,6 +57,10 @@ type TaskRunLog struct {
 	Status     string    `json:"status"`
 	Result     string    `json:"result,omitempty"`
 	Error      string    `json:"error,omitempty"`
+
+	// CommandSeen is the command outcome the agent has dealt with. It goes to the
+	// task and not to the log.
+	CommandSeen string `json:"-"`
 }
 
 // RunStamp assembles a run's position from a rendered instant and a suffix, so
@@ -103,38 +115,44 @@ func runInstant(at string) string {
 	return at[:schema.TsWidth]
 }
 
-// RecordTaskRun appends one execution; the scheduler is the producer. The
-// create REFUSES a collision, so two runs
-// stamped at one nanosecond with one suffix are loud rather than one lost run.
+// RecordTaskRun appends one event of a run and moves the task's own state in the
+// same batch, so the history and Health cannot disagree. A log outlives its task:
+// a task deleted under the write is read again as absent, and only the log lands.
 func RecordTaskRun(s *store.Store, l TaskRunLog) error {
-	at, err := runNowStamp()
-	if err != nil {
-		return err
+	for range 2 {
+		at, err := runNowStamp()
+		if err != nil {
+			return err
+		}
+		key, err := runLogKey(at)
+		if err != nil {
+			return err
+		}
+		attrs := map[string]string{}
+		schema.SetAttr(attrs, attrRunTask, l.TaskID)
+		schema.SetAttr(attrs, attrRunStatus, l.Status)
+		schema.SetAttr(attrs, attrRunResult, l.Result)
+		schema.SetAttr(attrs, attrRunError, l.Error)
+		if l.DurationMS != 0 {
+			attrs[attrRunDurationMS] = strconv.FormatInt(l.DurationMS, 10)
+		}
+		writes := []objstore.Write{{
+			Op: objstore.Put, Entity: schema.TaskRunLogs, Key: key, Attrs: attrs,
+			Cond: objstore.Cond{Item: objstore.ItemAbsent},
+		}}
+		state, err := taskStateWrites(s, l)
+		if err != nil {
+			return err
+		}
+		recorded, err := s.TryWriteEntities(context.Background(), nil, append(writes, state...)...)
+		if err != nil {
+			return fmt.Errorf("record a run of %s: %w", l.TaskID, err)
+		}
+		if recorded {
+			return nil
+		}
 	}
-	key, err := runLogKey(at)
-	if err != nil {
-		return err
-	}
-	attrs := map[string]string{}
-	schema.SetAttr(attrs, attrRunTask, l.TaskID)
-	schema.SetAttr(attrs, attrRunStatus, l.Status)
-	schema.SetAttr(attrs, attrRunResult, l.Result)
-	schema.SetAttr(attrs, attrRunError, l.Error)
-	if l.DurationMS != 0 {
-		attrs[attrRunDurationMS] = strconv.FormatInt(l.DurationMS, 10)
-	}
-	recorded, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: schema.TaskRunLogs, Key: key, Attrs: attrs,
-		Cond: objstore.Cond{Item: objstore.ItemAbsent},
-	})
-	if err != nil {
-		return fmt.Errorf("record a run of %s: %w", l.TaskID, err)
-	}
-	if !recorded {
-		return fmt.Errorf("record a run of %s: position %s is taken, so two runs were "+
-			"stamped at one instant with one suffix", l.TaskID, at)
-	}
-	return nil
+	return fmt.Errorf("record a run of %s: its position or its task moved under two writes", l.TaskID)
 }
 
 // runLogLimit clamps what a reader may ask for.
@@ -168,7 +186,7 @@ func FailedRunsSince(ctx context.Context, s *store.Store, since time.Time, limit
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: schema.TaskRunLogs, Partition: schema.OwnerRoutd,
 		Key:        objstore.KeyPredicate{Op: objstore.GeKey, Value: runFloor(since)},
-		Where:      []objstore.Cmp{{Attr: attrRunStatus, Op: objstore.Eq, Value: "error"}},
+		Where:      []objstore.Cmp{{Attr: attrRunStatus, Op: objstore.Eq, Value: RunError}},
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
@@ -191,4 +209,59 @@ func runLogsFrom(items []objstore.Item) []TaskRunLog {
 		out = append(out, runLogFrom(it))
 	}
 	return out
+}
+
+// taskStateWrites renders what an event changes on the task itself: the oldest
+// fire with no end yet, or the last end. Health reads these and no log, because a
+// busy task's rows would push a daily one out of any window.
+func taskStateWrites(s *store.Store, l TaskRunLog) ([]objstore.Write, error) {
+	t, ok, err := TaskByID(s, l.TaskID)
+	if err != nil || !ok || l.Status == RunQueued && t.LastQueued.After(t.LastEnded) {
+		return nil, err
+	}
+	key, err := taskKey(t.ID)
+	if err != nil {
+		return nil, err
+	}
+	w := objstore.Write{Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key, Attrs: map[string]string{},
+		Cond: objstore.Cond{Item: objstore.ItemPresent}}
+	if l.Status == RunQueued {
+		// The turn can end before this write: the fire's own instant stays before it.
+		w.Attrs[attrTaskLastQueued] = core.TS(l.RunAt)
+		return []objstore.Write{w}, nil
+	}
+	w.Attrs[attrTaskLastEnded], w.Attrs[attrTaskLastStatus] = core.NowTS(), l.Status
+	schema.SetAttr(w.Attrs, attrTaskCommandSeen, l.CommandSeen)
+	if l.Error == "" {
+		w.Remove = []string{attrTaskLastError}
+	} else {
+		w.Attrs[attrTaskLastError] = l.Error
+	}
+	return []objstore.Write{w}, nil
+}
+
+// overdue is how long a run may take, or a fire may be late, before Health says
+// that the task does not work.
+const overdue = 2 * time.Hour
+
+// Health says in one phrase whether t works. It starts with "ok" only when the
+// last run ended well, none hangs and the next is not late.
+func Health(t core.Task, now time.Time) string {
+	stamp := func(at time.Time) string { return at.UTC().Format(time.RFC3339) }
+	running := t.LastQueued.After(t.LastEnded)
+	switch {
+	case t.Status != core.TaskActive && t.Status != schema.TaskStatusFiring:
+		return "stopped: " + t.Status
+	case t.NextRun != nil && now.Sub(*t.NextRun) > overdue:
+		return "late: it was due " + stamp(*t.NextRun)
+	case running && now.Sub(t.LastQueued) > overdue:
+		return "failing: the run of " + stamp(t.LastQueued) + " never ended"
+	case running && t.LastEnded.IsZero():
+		return "running since " + stamp(t.LastQueued)
+	case t.LastEnded.IsZero():
+		return "no run yet"
+	case t.LastStatus != RunSuccess:
+		return "failing: " + stamp(t.LastEnded) + " " + t.LastError
+	}
+	return "ok, last run " + stamp(t.LastEnded)
 }

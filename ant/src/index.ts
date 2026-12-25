@@ -11,6 +11,8 @@ import { injectMcpEnv } from './mcp-servers.js';
 import { claudeConfigDir } from './harness-paths.js';
 import { bridgeTty } from './tty.js';
 import { Harness, HarnessConfigError, HarnessProfile, Turn, addUsage, parseHarness, selectHarness } from './backend.js';
+import { bindings } from './policy.js';
+import { renderTaskCommand, runTaskCommand, type TaskCommand } from './task-command.js';
 import { DEADLINE_TEXT, STEER_SPOOL, appendLines, nudgeProgress } from './spool.js';
 export { DEADLINE_TEXT } from './spool.js';
 
@@ -24,6 +26,8 @@ interface ContainerInput {
   systemMd?: string;
   persona?: string;
   interactive?: boolean;
+  command?: string;
+  commandSeen?: string;
 }
 
 interface ContainerOutput {
@@ -47,6 +51,11 @@ const MAX_STDIN_BYTES = 1024 * 1024;
 const PROCESS_STARTED = Date.now();
 const PROCESS_DEADLINE = PROCESS_STARTED + (Number(process.env.ARIZUKO_QUERY_TIMEOUT_MS) || Infinity);
 let processCheckpointed = false;
+// The scheduled task's command this process ran, reported with its submission.
+let taskCommand: TaskCommand | undefined;
+// The checkpoint note comes halfway from here to the deadline: a command's time
+// is not the agent's.
+let agentStarted = PROCESS_STARTED;
 
 // buildSystemPrompt renders the text layers the chassis owns (system MD, the
 // resident manual, persona). undefined means "no rendered text"
@@ -114,6 +123,7 @@ async function deliverTurn(turnID: string, output: ContainerOutput) {
     timed_out: output.timedOut,
     checkpoint: output.checkpoint,
     provider_failure: output.providerFailure,
+    command: taskCommand && { exit: taskCommand.exit, changed: taskCommand.changed, seen: taskCommand.seen },
   });
 }
 
@@ -197,7 +207,7 @@ async function runAttempt(
   deliver: (turnID: string, output: ContainerOutput) => Promise<TurnAck | void> = deliverTurn,
   sendStatus: typeof submitStatus = submitStatus,
   deadline = PROCESS_DEADLINE,
-  checkpointAt = (PROCESS_STARTED + deadline) / 2,
+  checkpointAt = (agentStarted + deadline) / 2,
 ): Promise<TurnResult> {
   const turn: Turn = {
     prompt,
@@ -313,7 +323,7 @@ export async function runTurn(
   sendStatus: typeof submitStatus = submitStatus,
   deadline = PROCESS_DEADLINE,
 ) {
-  const checkpointAt = ((deadline === PROCESS_DEADLINE ? PROCESS_STARTED : Date.now()) + deadline) / 2;
+  const checkpointAt = ((deadline === PROCESS_DEADLINE ? agentStarted : Date.now()) + deadline) / 2;
   let checkpointed = deadline === PROCESS_DEADLINE && processCheckpointed;
   const noteTimer = Number.isFinite(checkpointAt) && !checkpointed ? setTimeout(() => {
     checkpointed = true;
@@ -430,7 +440,7 @@ async function main(): Promise<void> {
     process.exit(code);
   }
 
-  const prompt = containerInput.prompt;
+  let prompt = containerInput.prompt;
 
   // The platform hands back the sessionId a continuity frame carried; it is a
   // valid token for the harness that minted it. The harness unpacks and validates
@@ -442,6 +452,18 @@ async function main(): Promise<void> {
       throw new HarnessConfigError('ARIZUKO_QUERY_TIMEOUT_MS must be a positive run ceiling');
     // Selected inside the delivering try: an unknown ARIZUKO_BACKEND fails this turn
     // loudly to the user, never a silent exit.
+    if (containerInput.command) {
+      const { command, commandSeen = '' } = containerInput;
+      taskCommand = await runTaskCommand(command, commandSeen, env, HOME, (PROCESS_STARTED + PROCESS_DEADLINE) / 2,
+        bindings({ home: HOME, turnID }).filter((row) => row.id !== 'completion'));
+      agentStarted = Date.now();
+      log(`Task command: exit=${taskCommand.exit} changed=${taskCommand.changed}`);
+      if (!taskCommand.changed) {
+        await deliverTurn(turnID, { status: 'success' });
+        return;
+      }
+      prompt = `${prompt}\n\n${renderTaskCommand(command, taskCommand)}`;
+    }
     const harness = selectFromEnv(env);
     log(`backend: ${harness.name}`);
     log(`Starting turn (continuity: ${continuity || 'fresh'})...`);

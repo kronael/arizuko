@@ -72,6 +72,10 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 	case tasksActionSchedule:
 		targetJid := x.Args.Str("targetJid")
 		contextMode := x.Args.Str("contextMode")
+		command := strings.TrimSpace(x.Args.Str("command"))
+		if command != "" {
+			contextMode = "isolated"
+		}
 		if contextMode != "isolated" {
 			contextMode = "group"
 		}
@@ -98,7 +102,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 
 		if cronStore != "" {
 			for _, t := range tasks.ListTasks(s.db.Store, targetFolder, false) {
-				if t.Status == core.TaskActive && t.Cron == cronStore && t.Prompt == prompt {
+				if t.Status == core.TaskActive && t.Cron == cronStore && t.Prompt == prompt && t.Command == command {
 					return map[string]any{"taskId": t.ID, "owner": targetFolder}, nil
 				}
 			}
@@ -107,7 +111,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		if err := tasks.CreateTaskInto(s.db.Store, x.Writes, core.Task{
 			ID: taskID, Owner: targetFolder, ChatJID: targetJid,
 			Prompt: prompt, Cron: cronStore, NextRun: nextRun,
-			Status: core.TaskActive, Created: time.Now(), ContextMode: contextMode,
+			Status: core.TaskActive, Created: time.Now(), ContextMode: contextMode, Command: command,
 		}, resreg.Errorf(http.StatusConflict, "scheduled task %q already exists", taskID)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

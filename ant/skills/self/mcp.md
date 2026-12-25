@@ -64,7 +64,7 @@ that judgment is yours.
 
 | Tool              | Description                                                                  |
 | ----------------- | ---------------------------------------------------------------------------- |
-| `schedule_task`   | Schedule recurring or one-time agent task                                    |
+| `schedule_task`   | Schedule a recurring or one-time task; `command` runs a script and wakes you on a change only |
 | `pause_task`      | Pause a scheduled task                                                       |
 | `resume_task`     | Resume a paused task                                                         |
 | `cancel_task`     | Cancel and delete a scheduled task                                           |
@@ -147,7 +147,7 @@ redirects/auth on top.
 | `get_thread`       | Read local DB rows for one (chat_jid, topic) thread                         |
 | `inspect_messages` | Read local DB rows for a JID (pagination: `before`, `limit`)                |
 | `inspect_routing`  | Routes + JID→folder + errored-message aggregate                             |
-| `inspect_tasks`    | Scheduled tasks + recent `task_run_logs` (pass `task_id` for runs)          |
+| `inspect_tasks`    | Scheduled tasks, `health` for each, and `task_run_logs` (pass `task_id`)    |
 | `inspect_session`  | Current session_id + recent `session_log` entries                           |
 | `inspect_identity` | Resolve a platform sender sub to its canonical identity and all claimed subs. Use to recognize a user across channels. |
 | `find_messages`    | Content search over recorded messages, newest first — all terms required, `"phrase"`, `-exclude`; no OR, wildcard or NEAR. Optional scope (chat_jid or folder subtree; default your folder). `complete: false` → call again with `before` = `searched_to` |

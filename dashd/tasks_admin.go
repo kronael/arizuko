@@ -15,7 +15,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/theme"
@@ -53,22 +52,23 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 
 	pageTopFor(w, r, "Task "+id, crumbs...)
 
-	dot := "dot-ok"
-	if task.Status != "active" {
-		dot = "dot-warn"
-	}
+	health, dot := taskHealth(task)
 
-	_, _ = fmt.Fprintf(w, `<table>%s%s%s%s%s%s%s%s</table>`,
+	_, _ = fmt.Fprintf(w, `<table>%s%s%s%s%s%s%s%s%s</table>`,
 		htmlDetail("ID", `<code>`+esc(id)+`</code>`),
 		htmlDetail("Group", esc(task.Owner)),
 		htmlDetail("Chat JID", `<code>`+esc(task.ChatJID)+`</code>`),
 		htmlDetail("Cron", `<code>`+esc(task.Cron)+`</code>`),
-		htmlDetail("Status", `<span class="dot `+dot+`"></span>`+esc(task.Status)),
+		htmlDetail("Status", esc(task.Status)),
+		htmlDetail("Works", `<span class="dot `+dot+`"></span>`+esc(health)),
 		htmlDetail("Created", theme.AbbrTS(task.Created.UTC().Format(time.RFC3339))),
 		htmlDetail("Next Run", theme.AbbrTS(nextRun)),
 		htmlDetail("Context Mode", esc(task.ContextMode)),
 	)
 
+	if task.Command != "" {
+		_, _ = fmt.Fprintf(w, `<h2>Command</h2><p class="dim">Runs on every fire. The prompt runs only when its outcome changes.</p><pre>%s</pre>`, esc(task.Command))
+	}
 	_, _ = fmt.Fprintf(w, `<h2>Prompt</h2><pre>%s</pre>`, esc(task.Prompt))
 
 	_, _ = fmt.Fprint(w, `<h2>Actions</h2><div class="form-inline-group">`)
@@ -105,10 +105,11 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 			theme.AbbrTS(run.RunAt.UTC().Format(time.RFC3339)),
 			esc(run.Status),
 			fmt.Sprintf(`%d ms`, run.DurationMS),
+			esc(run.Result),
 			esc(run.Error),
 		})
 	}
-	_, _ = fmt.Fprint(w, htmlTable([]string{"Run At", "Status", "Duration", "Error"}, logRows))
+	_, _ = fmt.Fprint(w, htmlTable([]string{"Run At", "Status", "Duration", "Result", "Error"}, logRows))
 
 	pageClose(w, r)
 }
@@ -238,8 +239,17 @@ func truncate64(s string) string {
 	return string(runes[:limit]) + "…"
 }
 
-func (d *dash) tasksViaRoutd(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
-	var tasks []resources.ScheduledTasksRow
+// taskHealth is a task's health phrase and the dot that shows it.
+func taskHealth(t core.Task) (health, dot string) {
+	health = tasks.Health(t, time.Now())
+	if strings.HasPrefix(health, "ok") {
+		return health, "dot-ok"
+	}
+	return health, "dot-warn"
+}
+
+func (d *dash) tasksViaRoutd(ctx context.Context) ([]core.Task, error) {
+	var tasks []core.Task
 	_, err := objstore.ReadConsistent(ctx, d.routd, schema.OwnerScope(schema.OwnerRoutd),
 		func(ctx context.Context) error {
 			var err error
@@ -252,8 +262,8 @@ func (d *dash) tasksViaRoutd(ctx context.Context) ([]resources.ScheduledTasksRow
 	return tasks, nil
 }
 
-func (d *dash) loadTasks(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
-	var rows []resources.ScheduledTasksRow
+func (d *dash) loadTasks(ctx context.Context) ([]core.Task, error) {
+	var rows []core.Task
 	err := d.readRoutd(ctx, "/v1/tasks", &rows)
 	return rows, err
 }

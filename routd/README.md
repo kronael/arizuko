@@ -73,7 +73,17 @@ startup / 60-second tick ──► DueTasks ──► ingress ──► run log 
 The task ticker runs once at startup and every 60 seconds in `schedule.go`.
 It calls `DueTasks`, then uses normal message ingress to enqueue each prompt
 at the task's owner folder. `forwarded_from` records the task's chat JID.
-It records the enqueue result and reschedules through the owning store.
+It logs the run as `queued` and reschedules through the owning store. When the
+turn ends, `turn.RecordTaskOutcome` logs `success` or `error` beside it; a turn
+that fails with no result of its own is logged in `FinishTurnLocked`. The task
+item keeps the last fire and the last end, and `tasks.Health` says from them
+whether the task works; `inspect_tasks` and `/dash/tasks/` show it.
+A task with a `command` carries it on the run request. The agent runtime
+(`ant/src/task-command.ts`) runs it in the sandbox before the prompt, under the
+policy rows of a Bash call, and ends the
+turn with no model call when the output and the exit code match `command_seen`
+on the task. routd stores that outcome when the turn that dealt with it ends in
+`success`, so a failed, refused or checkpointed turn leaves the change new.
 Task writes atomically maintain due-time and firing pointers. Each tick reads
 only due pointers and their task keys. Pause, completion and deletion remove
 the due pointer; reschedule writes the next one. Startup migrates existing

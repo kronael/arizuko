@@ -135,6 +135,7 @@ type TurnResult struct {
 	TimedOut        bool                    `json:"timed_out,omitempty"`
 	Checkpoint      bool                    `json:"checkpoint,omitempty"`
 	ProviderFailure *routv1.ProviderFailure `json:"provider_failure,omitempty"`
+	Command         *routv1.CommandOutcome  `json:"command,omitempty"`
 
 	// Harness names the occupant that ran the turn: claude, codex or pi.
 	Harness string `json:"harness,omitempty"`

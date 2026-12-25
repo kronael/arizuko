@@ -65,11 +65,10 @@ func TestFeature_Tasks(t *testing.T) {
 		now := time.Now()
 		past := now.Add(-time.Minute)
 		tasks.CreateTask(s, core.Task{ID: "t-resched", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "0 9 * * *", NextRun: &past, Status: "active", Created: now})
-		future := now.Add(24 * time.Hour).Format(time.RFC3339)
 		if err := tasks.SetTaskStatus(s, "t-resched", schema.TaskStatusFiring); err != nil {
 			t.Fatal(err)
 		}
-		if err := tasks.RescheduleTask(s, "t-resched", future); err != nil {
+		if err := tasks.RescheduleTask(s, "t-resched"); err != nil {
 			t.Fatal(err)
 		}
 		got, _ := tasks.GetTask(s, "t-resched")
@@ -111,7 +110,7 @@ func TestFeature_Tasks(t *testing.T) {
 		if err := tasks.SetTaskStatus(s, "t-oneshot", schema.TaskStatusFiring); err != nil {
 			t.Fatal(err)
 		}
-		if err := tasks.RescheduleTask(s, "t-oneshot", ""); err != nil {
+		if err := tasks.RescheduleTask(s, "t-oneshot"); err != nil {
 			t.Fatal(err)
 		}
 		if n := dueCount(t, s); n != 0 {

@@ -3,7 +3,7 @@ import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 
-async function run(doc?: string, mode?: string, callbackFail = false, ceiling = '2400000') {
+async function run(doc?: string, mode?: string, callbackFail = false, ceiling = '2400000', input: object = {}) {
  const root = mkdtempSync(path.join(tmpdir(), 'harness-'));
  const env: Record<string, string> = { ...process.env as Record<string,string>, VOLUNTARY_FIXTURE_ROOT: root, VOLUNTARY_FIXTURE_SOURCE: import.meta.dir, ARIZUKO_BACKEND:'claude', ARIZUKO_MODEL:'default-model', ARIZUKO_EFFORT:'high' };
  env.ARIZUKO_QUERY_TIMEOUT_MS = ceiling;
@@ -11,7 +11,7 @@ async function run(doc?: string, mode?: string, callbackFail = false, ceiling = 
  if (callbackFail) env.VERDICT_CALLBACK_FAIL = '1';
  if (doc !== undefined) env.ARIZUKO_HARNESS = doc; else delete env.ARIZUKO_HARNESS;
  const child = Bun.spawn(['bun', '--preload', path.join(import.meta.dir, '../testdata/harness-main.ts'), path.join(import.meta.dir, 'index.ts')], {env, stdin:'pipe', stdout:'pipe', stderr:'pipe'});
- child.stdin.write('{"prompt":"test","groupFolder":"team"}'); child.stdin.end();
+ child.stdin.write(JSON.stringify({ prompt: 'test', groupFolder: 'team', ...input })); child.stdin.end();
  const output = await new Response(child.stdout).text();
  return {output, code:await child.exited};
 }
@@ -68,4 +68,18 @@ test('successful result with failed submission fails the process once', async ()
  const result = await run(undefined, undefined, true);
  expect(result.code).toBe(1);
  expect(result.output.match(/SUBMIT /g)).toHaveLength(1);
+});
+
+/** A scheduled command reaches the model only when its outcome is new; every turn reports the outcome it compared. */
+test('a task command wakes the model on a change only', async () => {
+ const task = (command: string, commandSeen = '', mode?: string) => run(undefined, mode, false, '2400000', { command, commandSeen });
+ expect((await task('echo up', '', 'budget')).output).toContain('"status":"budget"');
+ const first = await task('echo up');
+ expect(first.output).toContain('PROMPT "test\\n\\n<task-command exit=\\"0\\">');
+ const seen = first.output.match(/"command":{"exit":0,"changed":true,"seen":"(0 [0-9a-f]{64})"}/)![1];
+ const same = await task('echo up', seen);
+ expect(same.code).toBe(0);
+ expect(same.output).not.toContain('ADAPTER ');
+ expect(same.output).toContain(`"status":"success","command":{"exit":0,"changed":false,"seen":"${seen}"}`);
+ expect((await task('echo up; exit 4', seen)).output).toContain('"command":{"exit":4,"changed":true');
 });
