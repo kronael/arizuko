@@ -196,6 +196,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   027 builds images that their runtime users can read.
 - runed's gVisor scratch UID is the constant 59999; `RUNED_GVISOR_SCRATCH_UID`
   is gone. Reserve UID and GID 59999 on a gVisor host.
+- Agents get the `pr-draft`, `gh-comment` and `gh-issue` skills, and a `gh`
+  command whose PR, issue or comment body fails their lint is refused with the
+  reasons.
 
 ## [v0.75.44] — 2026-12-07
 

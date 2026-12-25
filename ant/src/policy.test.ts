@@ -18,6 +18,7 @@ describe('the binding table is the whole capability surface', () => {
       ['reply-length', 'PreToolUse', 'mcp__arizuko__reply|mcp__arizuko__send'],
       ['skill-guard', 'PreToolUse', 'Write|Edit|MultiEdit'],
       ['gh-write-gate', 'PreToolUse', 'Bash'],
+      ['gh-text', 'PreToolUse', 'Bash'],
       ['tool-log-pre', 'PreToolUse', '*'],
       ['skill-rescan', 'PostToolUse', '*'],
       ['tool-log-post', 'PostToolUse', '*'],
@@ -101,6 +102,40 @@ test('codex runs reply length lint for reply and send, but not send_file', async
   }
   const file = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__send_file', tool_input: { caption: 'w '.repeat(81), text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
   expect(await runRows(lint, 'PreToolUse', file)).toEqual({ kind: 'allow' });
+});
+
+describe('a gh command whose body fails the lint is refused', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-text-'));
+  const hook = path.join(home, '.claude/hooks/gh_text_lint.py');
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.copyFileSync('hooks/gh_text_lint.py', hook);
+  const lint = codexRows(bindings({ home, turnID: 'turn-1' })).filter((row) => row.id === 'gh-text');
+  const table = '| Feature | Source | Tests | Docs |\n|---|---|---|---|\n| retry | +4 | +8 | +1 |\n';
+
+  function bash(command: string) {
+    const ev = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: '', session_id: '', cwd: home } as const;
+    return runRows(lint, 'PreToolUse', ev);
+  }
+  function create(body: string) {
+    fs.writeFileSync(path.join(home, 'body.md'), body);
+    return bash("gh pr create --title 'fix(x): Retry on 429' --body-file body.md");
+  }
+
+  /** The reasons of the lint reach the caller. */
+  test('a failing gh pr create is denied with the reasons', async () => {
+    const verdict = await create('This PR adds retries.\n\n| Test | Result |\n|---|---|\n| unit | ok |\n\nGenerated with [Claude Code](https://claude.com/claude-code)\n');
+    expect(verdict.kind).toBe('deny');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('banned attribution');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('open with **TL;DR:**');
+  });
+
+  test('a body in shape passes', async () => {
+    expect(await create(`\u{1F916} **TL;DR:** Retry a rate limit.\n\n${table}`)).toEqual({ kind: 'allow' });
+  });
+
+  test('a command that posts nothing is untouched', async () => {
+    expect(await bash('echo "This PR" && git status')).toEqual({ kind: 'allow' });
+  });
 });
 
 // The ceiling follows the message the turn answers and counts the whole turn

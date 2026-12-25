@@ -696,9 +696,9 @@ none of the four properties above apply to it.
   (nine deferrals, then "Automatic retries stopped"), so a long session can
   exhaust it.
 - **claude's in-process policy does not run.** The skill guard, the gh write
-  gate, the tool log and `PreCompact` reach claude only as SDK callbacks, and
-  the UI is the claude CLI with no SDK around it. The command hooks in the
-  rendered `settings.json` still run.
+  gate, the gh text lint, the tool log and `PreCompact` reach claude only as SDK
+  callbacks, and the UI is the claude CLI with no SDK around it. The command
+  hooks in the rendered `settings.json` still run.
 - **Harness bytes reach the operator's terminal unfiltered**, escape
   sequences included, as with `docker attach`.
 
