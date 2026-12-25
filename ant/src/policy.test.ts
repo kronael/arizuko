@@ -94,7 +94,7 @@ test('codex runs reply length lint for reply and send, but not send_file', async
   const lint = rows.filter((row) => row.id === 'reply-length');
   expect(lint).toHaveLength(1);
   for (const tool_name of ['mcp__arizuko__reply', 'mcp__arizuko__send']) {
-    const ev = { hook_event_name: 'PreToolUse', tool_name, tool_input: { text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
+    const ev = { hook_event_name: 'PreToolUse', tool_name, tool_input: { output_type: 'plain', text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
     const verdict = await runRows(lint, 'PreToolUse', ev);
     expect(verdict.kind).toBe('deny');
     expect(verdict.kind === 'deny' && verdict.reason).toContain('81 words / 1 lines');
@@ -128,7 +128,7 @@ describe('the reply ceiling follows the question', () => {
   async function reply(entries: object[], text: string) {
     const transcript = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'reply-turn-')), 's.jsonl');
     fs.writeFileSync(transcript, entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
-    const ev = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__reply', tool_input: { text }, tool_use_id: 'now', session_id: '', transcript_path: transcript } as const;
+    const ev = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__reply', tool_input: { output_type: 'plain', text }, tool_use_id: 'now', session_id: '', transcript_path: transcript } as const;
     return runRows(lint, 'PreToolUse', ev);
   }
   const statement = 'the deploy finished at noon and the dashboard shows every daemon green, the queue drained in four minutes and nobody reported a missing reply since the restart this morning today';
@@ -177,7 +177,7 @@ describe('the reply ceiling follows the question', () => {
     const first = await reply([question], words(31));
     const key = first.kind === 'deny' && first.reason.match(/override with ([0-9a-f]{8})$/)?.[1];
     expect(key).toBeTruthy();
-    expect(await reply([question], `override with ${key}\n${words(31)}`)).toEqual({ kind: 'rewrite', input: { text: words(31) } });
+    expect(await reply([question], `override with ${key}\n${words(31)}`)).toEqual({ kind: 'rewrite', input: { output_type: 'plain', text: words(31) } });
     expect((await reply([question], `override with ${key}\n${words(31)}`)).kind).toBe('deny');
   });
 });

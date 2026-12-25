@@ -41,7 +41,7 @@ action did not run, include any reviewer's note, and NEVER retry the call.
 | `quote`          | Republish on your feed with commentary (native only)                  |
 | `inject_message` | Inject a message into the store for a chat. It carries the sender of your current turn; you cannot set another sender. |
 
-To message another group, ALWAYS call `send(chatJid="<full group folder>", text="...")`.
+To message another group, ALWAYS call `send(chatJid="<full group folder>", output_type="plain", text="...")`.
 The `mcp:send` check uses the target folder. `role:member` covers `send`
 only to a platform chat routed to your folder or below it. A send to another
 group needs an explicit `mcp:send` grant on that folder; without one it
@@ -184,7 +184,7 @@ mcpc connect "$HOME/arizuko.mcp.json:arizuko" @s
 trap 'mcpc @s close' EXIT
 
 mcpc @s tools-list
-mcpc @s tools-call send chatJid:="telegram:<bot_id>/user/<user_id>" text:="hello"
+mcpc @s tools-call send chatJid:="telegram:<bot_id>/user/<user_id>" output_type:=plain text:="hello"
 mcpc @s tools-call send_voice chatJid:="telegram:<bot_id>/user/<user_id>" \
      text:="status update — all green"
 mcpc @s tools-call send_file chatJid:="discord:dm/<channel>" \

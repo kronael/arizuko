@@ -1029,6 +1029,10 @@ func decodePanePrompts(raw any) ([]core.PanePrompt, error) {
 	return out, nil
 }
 
+// OutputTypes are the kinds of reply an agent declares; ant/hooks/reply_lint.py
+// checks the text against the same list.
+var OutputTypes = []string{"plain", "factual", "correction", "decision"}
+
 var beforeArg = mcp.WithString("before",
 	mcp.Description("Optional RFC3339 timestamp upper bound, exclusive; never a message id."))
 
@@ -1323,10 +1327,13 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 	}
 
 	titleArg := mcp.WithString("title", mcp.Description("Short, descriptive thread title. Required to start a Discord thread; pass title if delivery refuses without it. On an existing thread, a title renames it; omit it to keep the name. Discord adds 🤖 and clamps to 100 characters."))
+	outputTypeArg := mcp.WithString("output_type", mcp.Required(), mcp.Enum(OutputTypes...),
+		mcp.Description("What the text is; a small check runs before delivery. factual: a claim or history answer the reader relies on, names its source or says \"unverified\". correction: names what you said wrong, what is true, and the source. decision: one recommendation or decision, with its source. plain: anything else (acknowledgement, question, progress, chat). For a group folder or #issues pass plain."))
 	registerRaw("send", "Send a notification or a message to an explicit chat or group folder. Each send to a group queues a turn in that group's session and workspace; include the return address in the text when an answer is needed. Group sends are not for progress reports. Use `reply` for answers and `send_file` for files. Sends to chats target the specified chat's main channel. `chatJid` `#issues` queues the text to the operator's issue-notice chats (no grant to them needed) and returns `delivered`, 0 when none is set. Returns the sent message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
+			outputTypeArg,
 			titleArg,
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -1375,6 +1382,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
+			outputTypeArg,
 			mcp.WithString("replyToId"),
 			titleArg,
 		},

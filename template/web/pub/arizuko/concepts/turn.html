@@ -130,7 +130,7 @@
     <p>A turn runs in one folder, and a folder has at most one live sandbox. To give work to a sub-agent on a second machine, an agent uses a second folder:</p>
     <ul>
       <li><code>register_group</code> creates a child folder and its first route. The caller needs a grant on <code>mcp:register_group</code> with a scope that covers the new folder. No count limits the children of a folder.</li>
-      <li><code>send(chatJid="&lt;folder&gt;", text="...")</code> writes an inbound message to the target folder. <code>routd</code> starts that folder's turn through <code>runed</code>. The target has its own sandbox and session. The post records the calling folder as its return address.</li>
+      <li><code>send(chatJid="&lt;folder&gt;", output_type="plain", text="...")</code> writes an inbound message to the target folder. <code>routd</code> starts that folder's turn through <code>runed</code>. The target has its own sandbox and session. The post records the calling folder as its return address.</li>
       <li>Every message carries <code>hops</code>, its distance in agent turns from a person or an external input. A group post or <code>inject_message</code> that would reach two hops is refused. So a person can ask A, A can ask B, and B answers on a platform chat. Two groups cannot start turns in each other in a loop.</li>
     </ul>
     <p>The parent turn and the child turn run at the same time, in two sandboxes. <code>MAX_CONCURRENT_AGENTS</code>, default 5, caps the live agents of the whole instance. Scheduled tasks hold at most one of those slots. Past the cap, the turn waits in <code>routd</code>.</p>
