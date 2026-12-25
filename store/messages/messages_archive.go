@@ -33,6 +33,7 @@ type ArchiveMessageRow struct {
 	ReplyToID     string `json:"reply_to_id,omitempty"`
 	ReplyToText   string `json:"reply_to_text,omitempty"`
 	ReplyToSender string `json:"reply_to_sender,omitempty"`
+	ReplyToThread string `json:"reply_to_thread,omitempty"`
 	Topic         string `json:"topic,omitempty"`
 	Title         string `json:"title,omitempty"`
 	RoutedTo      string `json:"routed_to,omitempty"`
@@ -170,6 +171,7 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		ReplyToID:       it.Attrs[attrMsgReplyToID],
 		ReplyToText:     it.Attrs[attrMsgReplyToText],
 		ReplyToSender:   it.Attrs[attrMsgReplyToSender],
+		ReplyToThread:   it.Attrs[attrMsgReplyToThread],
 		Topic:           it.Attrs[attrMsgTopic],
 		Title:           it.Attrs[attrMsgTitle],
 		RoutedTo:        it.Attrs[AttrMsgRoutedTo],
@@ -325,7 +327,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 		ID: m.ID, ChatJID: m.ChatJID, Sender: m.Sender, Name: m.SenderName,
 		Content: m.Content, Timestamp: t, FromMe: m.IsFromMe, BotMsg: m.IsBotMessage,
 		ForwardedFrom: m.ForwardedFrom, ReplyToID: m.ReplyToID, ReplyToText: m.ReplyToText,
-		ReplyToSender: m.ReplyToSender, Topic: m.Topic, Title: m.Title, RoutedTo: m.RoutedTo, Verb: m.Verb,
+		ReplyToSender: m.ReplyToSender, ReplyToThread: m.ReplyToThread, Topic: m.Topic, Title: m.Title, RoutedTo: m.RoutedTo, Verb: m.Verb,
 		Attachments: m.Attachments, Source: m.Source, TurnID: m.TurnID,
 		PlatformID: m.PlatformID, ChatName: m.ChatName, Errored: m.Errored,
 		LinkContext: m.LinkContext,

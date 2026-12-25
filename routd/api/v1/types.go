@@ -17,7 +17,8 @@ type Message struct {
 	ReplyTo       string `json:"reply_to"`
 	ReplyToText   string `json:"reply_to_text"`
 	ReplyToSender string `json:"reply_to_sender"`
-	ForwardedFrom string `json:"forwarded_from"` // delegation return-address (routd/README.md)
+	ReplyToThread string `json:"reply_to_thread"` // the parent's thread, when it stands on another surface
+	ForwardedFrom string `json:"forwarded_from"`  // delegation return-address (routd/README.md)
 	Topic         string `json:"topic"`
 	Verb          string `json:"verb"`     // default message; like|dislike|edit|delete|...
 	Reaction      string `json:"reaction"` // emoji for verb=like

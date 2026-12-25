@@ -33,10 +33,10 @@ func TestReplyExcerptReadsBack(t *testing.T) {
 	}
 }
 
-// TestIngestFillsReplyExcerptFromStoredParent: only teled sends reply_to_text;
-// on sloth 1966 of 2069 replies named a parent routd already stored. Ingest
-// fills sender + a bounded excerpt from that row, keeps an adapter-supplied
-// excerpt, and still promotes a reply to a bot row to verb=mention.
+// TestIngestFillsReplyExcerptFromStoredParent: on sloth 1966 of 2069 replies
+// named a parent routd already stored. Ingest takes the sender from that row and
+// a bounded excerpt where the adapter sent none, and still promotes a reply to a
+// bot row to verb=mention.
 func TestIngestFillsReplyExcerptFromStoredParent(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
@@ -74,12 +74,45 @@ func TestIngestFillsReplyExcerptFromStoredParent(t *testing.T) {
 		t.Fatalf("bot parent by platform_id: text=%q sender=%q verb=%q", text, sender, verb)
 	}
 	post("r3", "human", "adapter excerpt")
-	if text, sender, _ := stored("r3"); text != "adapter excerpt" || sender != "" {
+	if text, sender, _ := stored("r3"); text != "adapter excerpt" || sender != "Alice" {
 		t.Fatalf("adapter excerpt overwritten: text=%q sender=%q", text, sender)
 	}
 	post("r4", "never-stored", "")
 	if text, sender, _ := stored("r4"); text != "" || sender != "" {
 		t.Fatalf("unknown parent invented an excerpt: text=%q sender=%q", text, sender)
+	}
+}
+
+// A Discord reply stays on the surface the person typed it on, and its row names
+// the parent's surface only when the two differ. The thread's own starter message
+// is not a crossing. A reaction carries no surface, so it takes the parent's.
+func TestDiscordReplyKeepsItsSurface(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	h := srv.Handler()
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Match: "platform=discord", Target: "demo"}}})
+	const jid = "discord:g/c1"
+	now := time.Now().UTC()
+	_ = db.PutMessage(core.Message{ID: "in-thread", ChatJID: jid, Sender: "discord:user/1", Content: "a", Timestamp: now, Topic: "th-7"})
+	_ = db.PutMessage(core.Message{ID: "at-root", ChatJID: jid, Sender: "discord:user/1", Content: "b", Timestamp: now})
+
+	for _, c := range []struct{ id, verb, topic, replyTo, parentThread, wantTopic string }{
+		{"root-to-thread", "message", "", "in-thread", "th-7", ""},
+		{"root-to-thread-mention", "mention", "", "in-thread", "th-7", ""},
+		{"thread-to-root", "message", "th-7", "at-root", core.RootThread, "th-7"},
+		{"thread-to-unstored", "message", "th-7", "gone", "th-9", "th-7"},
+		{"thread-to-thread", "message", "th-7", "in-thread", "", "th-7"},
+		{"reaction", "like", "", "in-thread", "", "th-7"},
+	} {
+		in := apiv1.Message{ID: c.id, ChatJID: jid, Sender: "discord:user/2", Content: "r",
+			Verb: c.verb, Topic: c.topic, ReplyTo: c.replyTo, ReplyToThread: c.parentThread}
+		if rec := doJSON(t, h, "POST", "/v1/messages", "", in); rec.Code != 200 {
+			t.Fatalf("ingest %s=%d %s", c.id, rec.Code, rec.Body.String())
+		}
+		appendAccepted(t, srv, jid)
+		if m := msgByID(t, db, jid, c.id); m.Topic != c.wantTopic || m.ReplyToThread != c.parentThread {
+			t.Errorf("%s: topic=%q reply_to_thread=%q, want %q and %q", c.id, m.Topic, m.ReplyToThread, c.wantTopic, c.parentThread)
+		}
 	}
 }
 

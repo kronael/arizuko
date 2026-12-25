@@ -53,6 +53,7 @@ type InboundMsg struct {
 	ReplyTo       string              `json:"reply_to,omitempty"`
 	ReplyToText   string              `json:"reply_to_text,omitempty"`
 	ReplyToSender string              `json:"reply_to_sender,omitempty"`
+	ReplyToThread string              `json:"reply_to_thread,omitempty"` // the parent's thread id, or core.RootThread, when it stands on another surface
 	Attachments   []InboundAttachment `json:"attachments,omitempty"`
 	// Reaction carries the source emoji when Verb is "like" or "dislike"
 	// triggered by an inbound reaction event. Empty for content messages.

@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -47,22 +48,23 @@ func (l *Loop) appendInbound(ctx context.Context, row messages.InboundRow, route
 		verb = "message"
 	}
 	// The parent settles three things: a reply with no topic inherits the
-	// parent's (BEFORE promotion, so the thread-participation check sees it); a
-	// reply with no excerpt gets the parent's sender and text; a reply to a bot
-	// row is a mention.
+	// parent's (BEFORE promotion, so the thread-participation check sees it),
+	// except a Discord post, whose adapter always names its thread; the stored
+	// parent names the sender, and the text where the adapter sent none; a reply
+	// to a bot row is a mention.
 	var parent core.Message
 	hasParent := false
 	if m.ReplyTo != "" {
 		parent, hasParent = messages.MessageByID(l.db.Store, m.ChatJID, m.ReplyTo)
 	}
-	if m.Topic == "" && hasParent {
+	discordPost := core.JidPlatform(m.ChatJID) == "discord" &&
+		(verb == "message" || verb == "mention")
+	if m.Topic == "" && hasParent && !discordPost {
 		m.Topic = parent.Topic
 	}
-	if m.ReplyToText == "" && hasParent {
-		m.ReplyToText, m.ReplyToSender = parent.Content, parent.Name
-		if parent.Name == "" {
-			m.ReplyToSender = parent.Sender
-		}
+	if hasParent {
+		m.ReplyToSender = cmp.Or(parent.Name, parent.Sender)
+		m.ReplyToText = cmp.Or(m.ReplyToText, parent.Content)
 	}
 	m.ReplyToText = truncate(m.ReplyToText, replyExcerptChars)
 	// A message addresses the bot when the bot wrote it or it mentions the bot.

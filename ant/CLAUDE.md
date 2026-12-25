@@ -68,6 +68,8 @@ When the user replies to a specific message, a `<reply-to>` sits as a sibling he
 <message id="3325" ...>...</message>
 ```
 
+On Discord, `thread="<id>"` or `thread="root"` on `<reply-to>` means the parent stands on another surface than the message. Your `reply` goes where the person wrote; restate what they need from the other surface.
+
 The pointer is the user's load-bearing intent — they address *that* message, not whatever you last said; anchor your reply to it.
 
 Emoji reactions arrive the same way: `verb="like"` (or `"dislike"`) with the emoji as body and `<reply-to>` pointing at the reacted message — acknowledgement of the parent, not a new turn.

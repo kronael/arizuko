@@ -83,7 +83,7 @@
     <p>A route with the query flag <code>?engaged</code> fires a turn while the pair is engaged and stores the row as observed otherwise. It matches any verb and never addresses the agent. This row lets CI results continue an open pull request conversation:</p>
     <pre><code>arizuko route -i demo add 'chat_jid=github:o/r/pr/* verb=check_run' 'team/reviewer?engaged#{jid}' --seq 50</code></pre>
     <p>Write the row above the <code>?observe</code> fallback. A reply in the turn that the row starts renews the window, so CI that keeps arriving while the agent keeps replying holds the conversation open. The default routes carry no <code>?engaged</code> row.</p>
-    <p>The fragment chooses the topic used for the engagement check. <code>#{jid}</code> keeps each GitHub conversation in its own topic. <code>#{thread}</code> uses the native thread, including reply-topic inheritance. Without a fragment, routing keeps the native thread and sticky topic. An explicit fragment overrides the sticky topic.</p>
+    <p>The fragment chooses the topic used for the engagement check. <code>#{jid}</code> keeps each GitHub conversation in its own topic. <code>#{thread}</code> uses the native thread, including reply-topic inheritance. A Discord message keeps the surface it was written on. Without a fragment, routing keeps the native thread and sticky topic. An explicit fragment overrides the sticky topic.</p>
 
     <h2>A reply in a Slack channel opens a thread</h2>
     <p>The reply of the bot to a mention in a channel opens a Slack thread on the message of the user. The engagement window then attaches to that thread. Later replies in the thread engage the bot automatically and stay in the thread, so the main channel stays clear.</p>

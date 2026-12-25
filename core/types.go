@@ -33,6 +33,7 @@ type Message struct {
 	ReplyToID      string
 	ReplyToText    string
 	ReplyToSender  string
+	ReplyToThread  string // the parent's thread, or RootThread, when the reply was posted on another surface
 	PlatformID     string // platform-native message ID (Slack TS, Telegram msg_id, etc.) for outbound messages
 	Topic          string
 	Title          string
@@ -46,6 +47,9 @@ type Message struct {
 	LinkContext    string // route-token context snapshotted at ingest (ROUTING.md); rendered as <link-context> in the prompt
 	Hops           int    // agent turns between this row and the last person or external input; 0 for a person, a channel or a scheduled task
 }
+
+// RootThread is the ReplyToThread of a parent on the channel root.
+const RootThread = "root"
 
 // AddressesBot reports whether the bot wrote the message or it mentions the bot.
 func (m Message) AddressesBot() bool { return m.BotMsg || m.Verb == "mention" }

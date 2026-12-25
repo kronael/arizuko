@@ -256,8 +256,8 @@ flag selects the mode, and the fragment selects only the topic.
 | `?issues`   | trigger, and mark this chat as the destination of agent issue notices and new onboarding requests; put it on private chats only |
 
 The fragment is a topic template. `{jid}` is the full chat JID; `{thread}` is
-the adapter's thread value, including reply-topic inheritance. Plain text pins
-a fixed topic. No fragment means `{thread}`, with normal sticky-topic behavior
+the adapter's thread value, including reply-topic inheritance; a Discord post
+keeps the surface it was written on. Plain text pins a fixed topic. No fragment means `{thread}`, with normal sticky-topic behavior
 unchanged. An explicit fragment overrides the sticky topic. `folder#observe`
 therefore triggers a topic named `observe`; topic names have no reserved words.
 The rendered topic applies to engagement, observation, batching and sessions.
