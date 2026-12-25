@@ -1,14 +1,17 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"html/template"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/theme"
@@ -43,7 +46,7 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(theme.Crumb("onbod") + `<h1>onbod</h1>`)
 	if len(gates) == 0 {
 		b.WriteString(`<p>No gate is configured, so nobody waits for approval and an approval creates no world. ` +
-			`Send the person an invite, or add a gate with <code>/gate add</code>.</p>`)
+			`Send the chat a link with <strong>send invite</strong> on its row, or add a gate with <code>/gate add</code>.</p>`)
 	}
 	if len(rows) == 0 {
 		b.WriteString(`<p class="empty">Nobody is waiting for approval.</p>`)
@@ -62,7 +65,7 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprint(w, theme.Shell(r, "Onboarding queue", "/dash/services/", true, template.HTML(b.String())))
 }
 
-// actionForms renders the approve/deny/reprompt buttons for one row; approve only
+// actionForms renders the invite form and the approve/deny/reprompt buttons for one row; approve only
 // where an approval changes something. Each is a
 // same-origin POST to a dash mutation shim. Deny is .btn-danger (drops the row;
 // the JID restarts onboarding on its next message). All HTML form POSTs — no JS.
@@ -72,12 +75,17 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 // link on its own (onbod/README.md). It resets the row completely, admission verdict
 // included, so this row goes back to the start of the queue.
 func actionForms(jid string, canApprove bool) string {
-	e := esc(jid)
+	e := esc(url.PathEscape(jid))
 	approve := ""
 	if canApprove {
 		approve = fmt.Sprintf(`<form class="form-inline" method="POST" action="/dash/onbod/approve/%s"><button type="submit">approve</button></form> `, e)
 	}
-	return approve + fmt.Sprintf(
+	invite := fmt.Sprintf(
+		`<form class="form-inline" method="POST" action="/dash/onbod/invite/%s">`+
+			`<input name="target_glob" value="/" size="10" required aria-label="invite target" `+
+			`title="a folder to join, parent/ to create under, / for a new world"> `+
+			`<button type="submit">send invite</button></form> `, e)
+	return invite + approve + fmt.Sprintf(
 		`<form class="form-inline" method="POST" action="/dash/onbod/deny/%s"><button type="submit" class="btn-danger">deny</button></form> `+
 			`<form class="form-inline" method="POST" action="/dash/onbod/reprompt/%s"><button type="submit" class="btn-secondary">reprompt</button></form>`,
 		e, e)
@@ -104,6 +112,28 @@ func (a *admin) handleDashDeny(w http.ResponseWriter, r *http.Request) {
 
 func (a *admin) handleDashReprompt(w http.ResponseWriter, r *http.Request) {
 	a.dashAction(w, r, "reprompt", func(jid string) error { return onboarding.RepromptOnboarding(a.st, jid) })
+}
+
+// handleDashInvite sends the row's chat an invite under the operator's own
+// authority, the writer the /v1 invite action uses.
+func (a *admin) handleDashInvite(w http.ResponseWriter, r *http.Request) {
+	if !auth.RequireWrite(w, r, a.ks, "onbod") {
+		return
+	}
+	jid := r.PathValue("jid")
+	_, _, err := a.inviteWaiting(r.Context(), jid, strings.TrimSpace(r.FormValue("target_glob")),
+		auth.BareSub(r.Header.Get("X-User-Sub")), nil)
+	if err != nil {
+		slog.Error("dash: invite", "jid", jid, "err", err)
+		status := http.StatusInternalServerError
+		var he *resreg.HandlerError
+		if errors.As(err, &he) {
+			status = he.Code
+		}
+		http.Error(w, err.Error(), status)
+		return
+	}
+	http.Redirect(w, r, "/dash/onbod/", http.StatusSeeOther)
 }
 
 func (a *admin) dashAction(w http.ResponseWriter, r *http.Request, action string, write func(jid string) error) {

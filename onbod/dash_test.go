@@ -55,8 +55,10 @@ func TestDashOperatorRendersQueue(t *testing.T) {
 	if !strings.Contains(body, "telegram:user/42") {
 		t.Fatalf("page missing seeded row: %s", body)
 	}
-	if !strings.Contains(body, "/dash/onbod/approve/") {
-		t.Fatalf("page missing approve action: %s", body)
+	for _, action := range []string{"approve", "deny", "reprompt", "invite"} {
+		if !strings.Contains(body, `action="/dash/onbod/`+action+`/telegram:user%2F42"`) {
+			t.Errorf("the %s form does not escape the slash of the chat id: %s", action, body)
+		}
 	}
 	if err := onboarding.ApproveOnboarding(a.st, "telegram:user/42"); err != nil {
 		t.Fatal(err)

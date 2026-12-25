@@ -19,7 +19,7 @@ func seedRedemption(t *testing.T, s *store.Store, userSub, glob string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := RedemptionWrite(userSub, at, glob, "")
+	w, err := RedemptionWrite(userSub, at, glob, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

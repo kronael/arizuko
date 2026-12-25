@@ -421,3 +421,22 @@ func TestConsumeInviteRecordsRedeemers(t *testing.T) {
 		t.Errorf("export lost the redeemers: %+v", rows)
 	}
 }
+
+// A restored chat invite that lost its chat would be a plain bearer link.
+func TestImportInvitesKeepsTheChatBinding(t *testing.T) {
+	s := storetest.OpenMem(t)
+	defer s.Close()
+	row := ArchiveInviteRow{Ref: schema.TokenRef("tok"), TargetGlob: "/", IssuedBySub: "cli",
+		IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 1,
+		ChatJID: "telegram:user/42", Sender: "telegram:42"}
+	if _, err := ImportInvites(t.Context(), s, []ArchiveInviteRow{row}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetInvite(s, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ChatJID != row.ChatJID || got.Sender != row.Sender {
+		t.Errorf("binding = (%q, %q), want (%q, %q)", got.ChatJID, got.Sender, row.ChatJID, row.Sender)
+	}
+}

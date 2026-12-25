@@ -198,6 +198,13 @@ account owner performs, the browser confirm at `POST /pair/<token>`, see `webd/p
 consequence in one sentence. The write carries a double-submit CSRF token, see `auth/csrf.go`. `GET` has no side effects, because chat platforms unfurl
 links, and an unfurl bot must not spend a pairing.
 
+An invite that onbod sends to a waiting chat (`onbod/README.md`) writes the
+same edge at `POST /invite/<token>`, after a confirm page that names the
+channel identity and states the same consequence. Its link also gives access,
+and it stays valid until it is used, revoked or expired. In a group chat every
+member can read it, and the first to accept it is paired with the identity of
+the sender who was waiting.
+
 Two things are not a defence. The ten-minute lifetime is not a defence, because
 a minter mints again on demand. The place where the URL is pasted is not a
 defence either, because the token names the JID that it binds. Moving the URL

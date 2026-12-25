@@ -431,3 +431,31 @@ func TestApprovedBeforePairingLetsThePersonIn(t *testing.T) {
 		t.Errorf("approved person was not let in: %s", w.Body.String())
 	}
 }
+
+// A person who holds an invite names the world at once, also while another chat
+// of theirs waits in the queue.
+func TestAnInviteGoesBeforeTheQueue(t *testing.T) {
+	g := newInviteRig(t)
+	seedGateRow(t, g.obdb, "google:", 10, true)
+	if _, err := onboarding.InsertOnboarding(g.obdb, "telegram:user/77", "telegram:user/77"); err != nil {
+		t.Fatal(err)
+	}
+	if err := onboarding.QueueOnboarding(g.obdb, "telegram:user/77", "google:alice", "google:"); err != nil {
+		t.Fatal(err)
+	}
+	page := func() string {
+		return g.serve(httptest.NewRequest("GET", "/onboard", nil), "google:alice").Body.String()
+	}
+	if strings.Contains(page(), `name="username"`) {
+		t.Fatal("a queued person without an invite sees the name form")
+	}
+	if w := g.invite(waitingJID, "/"); w.Code != http.StatusOK {
+		t.Fatalf("invite action: %d %s", w.Code, w.Body.String())
+	}
+	if w := g.serve(acceptRequest(g.token()), "google:alice"); w.Code != http.StatusSeeOther {
+		t.Fatalf("accept: %d %s", w.Code, w.Body.String())
+	}
+	if body := page(); !strings.Contains(body, `name="username"`) {
+		t.Fatalf("the invite waits behind the queue: %s", body)
+	}
+}

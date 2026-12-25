@@ -84,6 +84,18 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 	return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
 }
 
+func parseExpiry(args resreg.Args) (*time.Time, error) {
+	s := args.Str("expires_at")
+	if s == "" {
+		return nil, nil
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return nil, resreg.Errorf(http.StatusBadRequest, "expires_at: %v", err)
+	}
+	return &t, nil
+}
+
 // bufferInvite mints an invite onto resreg's write set. The mint's RULES are
 // invites.MintInvite's — target_glob required and folder-validated (trailing
 // slash = subworld-create mode, which skips folder validation), max_uses
@@ -101,13 +113,9 @@ func bufferInvite(st *store.Store, ws *store.WriteSet,
 	if issuedBySub == "" {
 		issuedBySub = "onbod"
 	}
-	var expiresAt *time.Time
-	if s := args.Str("expires_at"); s != "" {
-		t, err := time.Parse(time.RFC3339, s)
-		if err != nil {
-			return invites.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "expires_at: %v", err)
-		}
-		expiresAt = &t
+	expiresAt, err := parseExpiry(args)
+	if err != nil {
+		return invites.Invite{}, "", err
 	}
 	inv, token, err := invites.MintInvite(args.Str("target_glob"), issuedBySub,
 		int(args.Int("max_uses")), expiresAt)

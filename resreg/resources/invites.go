@@ -22,6 +22,8 @@ type InvitesRow struct {
 	MaxUses     int      `db:"max_uses"       yaml:"max_uses"               json:"max_uses"`
 	UsedCount   int      `db:"used_count"     yaml:"used_count"             json:"used_count"`
 	Redeemers   []string `db:"redeemers,json" yaml:"-"                      json:"redeemers,omitempty"`
+	ChatJID     string   `db:"chat_jid"       yaml:"chat_jid,omitempty"     json:"chat_jid,omitempty"`
+	Sender      string   `db:"sender"         yaml:"sender,omitempty"       json:"sender,omitempty"`
 }
 
 // InvitesEndpoints is the single declaration onbod's mounted handler and the

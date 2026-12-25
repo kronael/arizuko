@@ -47,6 +47,8 @@ type Invite struct {
 	MaxUses     int
 	UsedCount   int
 	Redeemers   []string // every user who used a slot, restored slots included
+	ChatJID     string   // the waiting chat the invite was sent to
+	Sender      string   // that chat's channel identity, which accepting pairs
 }
 
 // ErrInviteUnavailable is returned by ConsumeInvite when the token is
@@ -64,6 +66,8 @@ const (
 	attrInvMaxUses     = "max_uses"
 	attrInvUsedCount   = "used_count"
 	attrInvRedeemers   = "redeemers"
+	attrInvChatJID     = "chat_jid"
+	attrInvSender      = "sender"
 )
 
 // inviteKey is the coordinate of one invite.
@@ -94,6 +98,8 @@ func inviteFrom(it objstore.Item) (*Invite, error) {
 		IssuedBySub: it.Attrs[attrInvIssuedBySub],
 		MaxUses:     maxUses,
 		UsedCount:   usedCount,
+		ChatJID:     it.Attrs[attrInvChatJID],
+		Sender:      it.Attrs[attrInvSender],
 	}
 	if inv.Redeemers, err = redeemersFrom(it); err != nil {
 		return nil, err
@@ -147,6 +153,8 @@ func invitePut(inv Invite) (objstore.Write, error) {
 	schema.SetAttr(attrs, schema.AttrInvTargetGlob, inv.TargetGlob)
 	schema.SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
 	schema.SetAttr(attrs, schema.AttrInvIssuedAt, schema.OnbodTS(inv.IssuedAt))
+	schema.SetAttr(attrs, attrInvChatJID, inv.ChatJID)
+	schema.SetAttr(attrs, attrInvSender, inv.Sender)
 	if inv.ExpiresAt != nil {
 		attrs[schema.AttrInvExpiresAt] = schema.OnbodTS(*inv.ExpiresAt)
 	}
@@ -444,7 +452,7 @@ func consumeInvite(s *store.Store, token, userSub string) (*Invite, error) {
 		if err != nil {
 			return nil, err
 		}
-		w, err := RedemptionWrite(userSub, at, inv.TargetGlob, inv.IssuedBySub)
+		w, err := RedemptionWrite(userSub, at, inv.TargetGlob, inv.IssuedBySub, inv.ChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -484,6 +492,8 @@ type ArchiveInviteRow struct {
 	MaxUses     int      `yaml:"max_uses"`
 	UsedCount   int      `yaml:"used_count"`
 	Redeemers   []string `yaml:"redeemers,omitempty"`
+	ChatJID     string   `yaml:"chat_jid,omitempty"`
+	Sender      string   `yaml:"sender,omitempty"`
 }
 
 // ArchiveInvitePut renders one archive row as the item that stores it, through
@@ -502,6 +512,8 @@ func ArchiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
 	schema.SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
 	schema.SetAttr(attrs, schema.AttrInvIssuedAt, r.IssuedAt)
 	schema.SetAttr(attrs, schema.AttrInvExpiresAt, r.ExpiresAt)
+	schema.SetAttr(attrs, attrInvChatJID, r.ChatJID)
+	schema.SetAttr(attrs, attrInvSender, r.Sender)
 	if err := setRedeemers(attrs, r.Redeemers); err != nil {
 		return objstore.Write{}, err
 	}
@@ -540,6 +552,8 @@ func readArchiveInvites(ctx context.Context, s *store.Store) ([]ArchiveInviteRow
 			MaxUses:     maxUses,
 			UsedCount:   usedCount,
 			Redeemers:   redeemers,
+			ChatJID:     it.Attrs[attrInvChatJID],
+			Sender:      it.Attrs[attrInvSender],
 		})
 	}
 	return out, nil

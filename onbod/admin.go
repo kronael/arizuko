@@ -17,6 +17,10 @@ type admin struct {
 	// st is every question this face asks of onbod's own tables, wherever they
 	// live: openOwned picked the endpoint or the file before this was built.
 	st *store.Store
+	// xdb is routd's store: routes and the ACL an invite is checked against,
+	// and the queue its link is delivered through.
+	xdb         *store.Store
+	authBaseURL string
 
 	ks *auth.KeySet // authd JWKS; nil (AUTHD_URL unset, e.g. local-dev) → open, like routd's nil verifier
 }
@@ -35,7 +39,7 @@ func toInviteJSON(inv invites.Invite) resources.InvitesRow {
 	out := resources.InvitesRow{
 		Ref: inv.Ref, TargetGlob: inv.TargetGlob, IssuedBySub: inv.IssuedBySub,
 		IssuedAt: inv.IssuedAt.Format(time.RFC3339), MaxUses: inv.MaxUses, UsedCount: inv.UsedCount,
-		Redeemers: inv.Redeemers,
+		Redeemers: inv.Redeemers, ChatJID: inv.ChatJID, Sender: inv.Sender,
 	}
 	if inv.ExpiresAt != nil {
 		out.ExpiresAt = inv.ExpiresAt.Format(time.RFC3339)

@@ -111,7 +111,8 @@ The picker offers only folders where the caller holds `admin` (`adminFolders`), 
 
 `insertRoute` is onbod's only `routes` writer. It stamps `added_by` with the
 caller's sub and `added_via` with the act: `picker` when the person chose,
-`sole_world` when onbod routed to the only world the person administers. The
+`sole_world` when onbod routed to the only world the person administers,
+`invite` when the person accepted an invite sent to that chat. The
 provenance is a column on the row and not an audit row, because onbod's
 audit log and routd's are different tables.
 
@@ -162,6 +163,35 @@ was not created, onbod puts the redemption back. When the row exists and the
 directory setup failed, the redemption stays spent: the person resubmits the
 form and onbod finishes that world.
 
+### An invite to a waiting chat
+
+A chat with an `onboarding` row and no route takes one operator action:
+`POST /v1/onboarding/{jid}/invite`, the **send invite** form on its
+`/dash/onbod/` row, or `invite_create` with `chat_jid` in a `/root` turn. All three need the
+issuer to hold the grant the invite gives. onbod mints a single-use invite that
+records the chat and its sender, and queues the link into that chat as a
+platform message, which opens no engagement window. When the message cannot be
+queued, onbod revokes the invite and answers 502. An unknown chat answers 404
+and a routed one 409.
+
+```
+operator: send invite ──► chat: https://<host>/invite/<token>
+  │ the person opens it, signs in
+  ▼
+GET   confirm page naming the chat identity, writes nothing
+POST  sender already linked to another account ──► 409, invite unspent
+      else: spend a use, approve the admission row, write the pairing edge
+  │
+  ├─ join: grant admin, route the chat
+  └─ create: the person names the world on /onboard, onbod routes the chat
+  ▼
+chat: "Workspace <folder> is ready — reply here to start."
+```
+
+The chat gets the default route `platform=<p> room=<id>` even when the person already
+administers another world. A use and its redemption are put back when the
+pairing write fails.
+
 ## Responsibilities
 
 - Read due greeting generations; commit the pairing credential and outbound
@@ -185,7 +215,8 @@ form and onbod finishes that world.
 edges with `added_by='pairing'` in routd's transaction. `unpair` can remove
 those identity edges after its authority check. onbod mints the pairing link
 and observes the result; it is
-not in the redemption path.
+not in that link's redemption path. Accepting an invite sent to a chat writes
+the same edge from onbod (`onboarding.Pair`).
 
 **Greeting cadence.** A due prompt starts one delivery generation. `prompted_at`
 records that start; pending delivery remains durable until acknowledged or expired. The re-arm
@@ -318,13 +349,13 @@ rather than panicking. Do not remove this nil-check.
 
 | Resource           | REST endpoints                                                                                                                         | MCP surface                                                                                                                                       |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onboarding`       | `POST`, `GET /v1/onboarding`; `POST /v1/onboarding/{jid}/approve`, `POST /v1/onboarding/{jid}/reprompt`, `DELETE /v1/onboarding/{jid}` | Catalog names `onboarding.create`, `onboarding.list`, `onboarding.approve`, `onboarding.reprompt`, `onboarding.delete`; no agent socket in onbod. |
+| `onboarding`       | `POST`, `GET /v1/onboarding`; `POST /v1/onboarding/{jid}/approve`, `.../reprompt`, `.../invite`, `DELETE /v1/onboarding/{jid}` | Catalog names `onboarding.create`, `onboarding.list`, `onboarding.approve`, `onboarding.reprompt`, `onboarding.delete`, `onboarding.invite`; no agent socket in onbod. |
 | `onboarding_gates` | `GET /v1/gates`; `PUT`, `DELETE /v1/gates/{gate}`                                                                                      | No derived tools; routd's hand-authored gate tools federate here.                                                                                 |
 | `invites`          | `POST`, `GET /v1/invites`; `DELETE /v1/invites/{ref}`                                                                                  | No derived tools; routd's hand-authored invite tools federate here.                                                                               |
 | `audit`            | `GET /v1/audit`                                                                                                                        | No onbod agent socket.                                                                                                                            |
 
 The public browser routes are `GET`, `POST /onboard` and `GET`, `POST /invite/{token}`.
-The operator page uses `GET /dash/onbod/` and `POST /dash/onbod/approve/{jid}`, `/dash/onbod/deny/{jid}`, `/dash/onbod/reprompt/{jid}`.
+The operator page uses `GET /dash/onbod/` and `POST /dash/onbod/approve/{jid}`, `/dash/onbod/deny/{jid}`, `/dash/onbod/reprompt/{jid}`, `/dash/onbod/invite/{jid}`.
 `GET /health`, `GET /openapi.json`, and optional `GET /metrics` are public.
 No MCP or IPC listener runs here; routd owns the agent tool socket.
 

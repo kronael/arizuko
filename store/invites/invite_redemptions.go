@@ -35,6 +35,8 @@ import (
 // in the same nanosecond.
 const redemptionSuffixHex = 8
 
+const attrRedemptionChatJID = "chat_jid"
+
 // RedemptionStampWidth is the width of a redemption's position. Exported
 // because the move that carries these rows builds one from a legacy row's id.
 const RedemptionStampWidth = schema.TsWidth + 1 + redemptionSuffixHex
@@ -45,6 +47,7 @@ const RedemptionStampWidth = schema.TsWidth + 1 + redemptionSuffixHex
 type Redemption struct {
 	TargetGlob string
 	IssuedBy   string
+	ChatJID    string // the chat the new world is routed to
 	at         string
 }
 
@@ -97,6 +100,7 @@ func LatestRedemption(ctx context.Context, s *store.Store, userSub string) (Rede
 	return Redemption{
 		TargetGlob: items[0].Attrs[schema.AttrRedemptionGlob],
 		IssuedBy:   items[0].Attrs["issued_by_sub"],
+		ChatJID:    items[0].Attrs[attrRedemptionChatJID],
 		at:         items[0].Key.Sort,
 	}, true, nil
 }
@@ -122,7 +126,7 @@ func SpendRedemption(ctx context.Context, s *store.Store, userSub string, r Rede
 // RestoreRedemption puts back a redemption SpendRedemption took for a world
 // that was not created.
 func RestoreRedemption(ctx context.Context, s *store.Store, userSub string, r Redemption) error {
-	w, err := RedemptionWrite(userSub, r.at, r.TargetGlob, r.IssuedBy)
+	w, err := RedemptionWrite(userSub, r.at, r.TargetGlob, r.IssuedBy, r.ChatJID)
 	if err != nil {
 		return err
 	}
@@ -135,7 +139,7 @@ func RestoreRedemption(ctx context.Context, s *store.Store, userSub string, r Re
 
 // RedemptionWrite renders the item a consumed subgroup invite records, so the
 // live path and the move build one shape.
-func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, error) {
+func RedemptionWrite(userSub, at, targetGlob, issuedBy, chatJID string) (objstore.Write, error) {
 	key, err := redemptionKey(userSub, at)
 	if err != nil {
 		return objstore.Write{}, err
@@ -143,6 +147,7 @@ func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, 
 	attrs := map[string]string{}
 	schema.SetAttr(attrs, schema.AttrRedemptionGlob, targetGlob)
 	schema.SetAttr(attrs, "issued_by_sub", issuedBy)
+	schema.SetAttr(attrs, attrRedemptionChatJID, chatJID)
 	return objstore.Write{
 		Op: objstore.Put, Entity: schema.InviteRedemptions, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},

@@ -172,7 +172,7 @@ func newOnbodMux(xdb, obdb *store.Store, cfg config, ks *auth.KeySet) *http.Serv
 	mux.HandleFunc("GET /invite/{token}", invite)
 	mux.HandleFunc("POST /invite/{token}", invite)
 
-	adm := &admin{st: obdb, ks: ks}
+	adm := &admin{st: obdb, xdb: xdb, authBaseURL: cfg.authBaseURL, ks: ks}
 	adm.mountOnboarding(mux)
 	adm.mountInvites(mux)
 	adm.mountGates(mux)
@@ -182,6 +182,7 @@ func newOnbodMux(xdb, obdb *store.Store, cfg config, ks *auth.KeySet) *http.Serv
 	mux.HandleFunc("POST /dash/onbod/approve/{jid}", stripUnsigned(adm.handleDashApprove))
 	mux.HandleFunc("POST /dash/onbod/deny/{jid}", stripUnsigned(adm.handleDashDeny))
 	mux.HandleFunc("POST /dash/onbod/reprompt/{jid}", stripUnsigned(adm.handleDashReprompt))
+	mux.HandleFunc("POST /dash/onbod/invite/{jid}", stripUnsigned(adm.handleDashInvite))
 	if obs.MetricsEnabled() {
 		mux.Handle("GET /metrics", obs.MetricsHandler())
 	}
@@ -482,6 +483,10 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 			`<p class="dim">Reload in a moment. Nothing was changed.</p>`))
 		return
 	}
+	if _, invited := latestRedemption(obdb, userSub); invited {
+		renderUsernamePicker(w, username, csrf)
+		return
+	}
 	queued, isQueued, err := onboarding.QueuedAdmission(obdb, userSub)
 	if err != nil {
 		slog.Error("queued-admission lookup", "user", userSub, "err", err)
@@ -491,10 +496,6 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 		return
 	}
 
-	if _, invited := latestRedemption(obdb, userSub); invited {
-		renderUsernamePicker(w, username, csrf)
-		return
-	}
 	if mayCreateFirstWorld(db, obdb, userSub) {
 		renderUsernamePicker(w, username, csrf)
 		return
@@ -740,6 +741,12 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 			break
 		}
 	}
+	if created && redemption.ChatJID != "" {
+		routed := routeInvited(db, redemption.ChatJID, folder, userSub)
+		if routed && writeErr == nil {
+			announceReady(db, redemption.ChatJID, folder)
+		}
+	}
 	if err := writeErr; err != nil {
 		slog.Error("create world: db tx", "folder", folder, "err", err)
 		if invited && !created {
@@ -959,6 +966,13 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store,
 		return
 	}
 
+	if r.Method == http.MethodPost && inv.ChatJID != "" {
+		if err := onboarding.CheckPairing(db, inv.Sender, userSub); err != nil {
+			renderPairingFailure(w, userSub, err)
+			return
+		}
+	}
+
 	row := acl.InviteGrantRow(inv.TargetGlob)
 	row.Principal = userSub
 	version, err := checkIssuer(db, inv.IssuedBySub, []core.ACLRow{row})
@@ -970,7 +984,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store,
 		renderPage(w, "Invitation Expired", template.HTML("<p>The invitation no longer grants access.</p>"))
 		return
 	}
-	if !strings.HasSuffix(inv.TargetGlob, "/") && auth.Authorize(db, auth.Caller{Principal: userSub}, "admin", inv.TargetGlob, nil) {
+	if inv.ChatJID == "" && !strings.HasSuffix(inv.TargetGlob, "/") && auth.Authorize(db, auth.Caller{Principal: userSub}, "admin", inv.TargetGlob, nil) {
 		http.Redirect(w, r, "/onboard", http.StatusSeeOther)
 		return
 	}
@@ -992,6 +1006,15 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store,
 
 	target := consumed.TargetGlob
 
+	if consumed.ChatJID != "" {
+		if err := pairInvited(db, obdb, consumed, userSub); err != nil {
+			slog.Error("pair invited chat; rolling back consume", "user", userSub, "jid", consumed.ChatJID, "err", err)
+			restoreInvite(r.Context(), obdb, token, userSub, target)
+			renderPairingFailure(w, userSub, err)
+			return
+		}
+	}
+
 	if !strings.HasSuffix(target, "/") {
 		if perr := acl.AddACLRow(db, row, version); perr != nil {
 
@@ -1007,10 +1030,87 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store,
 		}
 	}
 
+	if consumed.ChatJID != "" && !strings.HasSuffix(target, "/") && routeInvited(db, consumed.ChatJID, target, userSub) {
+		announceReady(db, consumed.ChatJID, target)
+	}
+
 	slog.Info("invite accepted", "token_hash", chanlib.ShortHash(token),
 		"target_glob", target, "user", userSub)
 
 	http.Redirect(w, r, "/onboard", http.StatusSeeOther)
+}
+
+// pairInvited binds the invited chat's sender to userSub. The admission row
+// is approved first, so the pairing tick finds nothing to queue or refuse, and
+// takes userSub last, so a failed pairing leaves userSub unadmitted.
+func pairInvited(db, obdb *store.Store, inv *invites.Invite, userSub string) error {
+	if err := onboarding.ApproveOnboarding(obdb, inv.ChatJID); err != nil {
+		return err
+	}
+	if err := onboarding.Pair(db, inv.Sender, userSub); err != nil {
+		return err
+	}
+	return onboarding.PairApprovedOnboarding(obdb, inv.ChatJID, userSub)
+}
+
+// restoreInvite returns a consumed use, with the redemption a subgroup invite
+// recorded under it.
+func restoreInvite(ctx context.Context, obdb *store.Store, token, userSub, target string) {
+	err := invites.RestoreInvite(obdb, token)
+	if r, held := latestRedemption(obdb, userSub); held && strings.HasSuffix(target, "/") {
+		_, serr := invites.SpendRedemption(ctx, obdb, userSub, r)
+		err = errors.Join(err, serr)
+	}
+	if err != nil {
+		slog.Error("invite rollback FAILED", "token_hash", chanlib.ShortHash(token), "err", err)
+	}
+}
+
+// routeInvited gives an unrouted invited chat its default route, and reports
+// whether this call wrote it. A failure leaves the chat to /onboard, which
+// routes a paired chat that has none.
+func routeInvited(db *store.Store, jid, folder, userSub string) bool {
+	match := "platform=" + core.JidPlatform(jid) + " room=" + core.JidRoom(jid)
+	table, err := routes.RouteTable(db)
+	if err == nil {
+		if len(jidRoutes(table, jid)) > 0 {
+			return false
+		}
+		err = insertRoute(db, match, folder, userSub, routeViaInvite)
+	}
+	if err != nil {
+		slog.Error("route invited chat", "jid", jid, "target", folder, "err", err)
+		return false
+	}
+	slog.Info("route added", "match", match,
+		"target", folder, "sub", userSub, "via", routeViaInvite)
+	return true
+}
+
+func announceReady(db *store.Store, jid, folder string) {
+	if err := queueToChat(context.Background(), db, jid, "onboarding-ready",
+		"Workspace "+folder+" is ready — reply here to start."); err != nil {
+		slog.Error("queue ready notice", "jid", jid, "err", err)
+	}
+}
+
+// queueToChat queues one platform message, which opens no engagement window.
+func queueToChat(ctx context.Context, db *store.Store, jid, kind, text string) error {
+	_, err := feeds.PutOutboundOnce(ctx, db, core.Message{ID: core.MsgID(kind), ChatJID: jid,
+		Timestamp: time.Now().UTC(), Sender: messages.SystemSender, BotMsg: true, Content: text})
+	return err
+}
+
+func renderPairingFailure(w http.ResponseWriter, userSub string, err error) {
+	if errors.Is(err, onboarding.ErrPairingConflict) {
+		slog.Warn("invite: identity already linked elsewhere", "sub", userSub)
+		renderStatus(w, http.StatusConflict, "That chat account is already linked",
+			template.HTML("<p>It belongs to a different account. Unlink it there first, then open this invite link again.</p>"))
+		return
+	}
+	slog.Error("invite pairing", "sub", userSub, "err", err)
+	renderStatus(w, http.StatusInternalServerError, "Setup Failed",
+		template.HTML("<p>We couldn't finish setting up your access. Please try the invite link again.</p>"))
 }
 
 func renderInviteUsed(w http.ResponseWriter) {
@@ -1031,6 +1131,10 @@ func renderInviteConfirm(w http.ResponseWriter, r *http.Request, inv *invites.In
 		gives = "lets you create a new world"
 	default:
 		gives = fmt.Sprintf(`lets you create a workspace under <code>%s</code>`, esc(parent))
+	}
+	if inv.ChatJID != "" {
+		gives += fmt.Sprintf(`, and links the channel identity <code>%s</code> to your account: `+
+			`<strong>anyone who controls that account will be able to act as you</strong>`, esc(inv.Sender))
 	}
 	renderPage(w, "Accept this invitation?", template.HTML(fmt.Sprintf(`<p>You are signed in as <strong>%s</strong>.</p>
 <p>Accepting %s.</p>
@@ -1256,6 +1360,7 @@ func userOwnsMatch(db, obdb *store.Store, sub, match string) bool {
 const (
 	routeViaPicker    = "picker"
 	routeViaSoleWorld = "sole_world"
+	routeViaInvite    = "invite"
 )
 
 func insertRoute(db *store.Store, match, target, sub, via string) error {

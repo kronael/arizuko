@@ -30,6 +30,7 @@ func TestOnbodOpenAPI_AdvertisesOnlyWhatItMounts(t *testing.T) {
 		"POST /v1/invites",
 		"POST /v1/onboarding",
 		"POST /v1/onboarding/{jid}/approve",
+		"POST /v1/onboarding/{jid}/invite",
 		"POST /v1/onboarding/{jid}/reprompt",
 		"PUT /v1/gates/{gate}",
 	})

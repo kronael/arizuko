@@ -138,37 +138,61 @@ func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 		return "", err
 	}
 
-	// One parent per channel identity. Role parents are excluded: a JID may
-	// hold a pairing edge and a role membership at once (4e831f10). The rule
-	// is about what pairing may write, so it is enforced here and not by a
-	// table constraint.
-	parents, err := acl.MembershipParents(s.Obj())(ctx, jid)
-	if err != nil {
-		return "", fmt.Errorf("read existing parent of %s: %w", jid, err)
-	}
-	for _, p := range parents {
-		if strings.HasPrefix(p, "role:") {
-			continue
-		}
-		if p != parentSub {
-			return "", ErrPairingConflict
-		}
-	}
-
-	// THE EDGE AND THE TOKEN GO IN ONE BATCH, under the cycle guard. The token
-	// delete is the only guarded write in it, so a false is the token being
-	// spent between the read above and this write (BUGS L256).
-	spent, err := acl.AddEdgeWith(ctx, s, jid, parentSub, schema.PairingAddedBy, "", objstore.Write{
+	// THE EDGE AND THE TOKEN GO IN ONE BATCH. The token delete is the only
+	// guarded write in it, so a false is the token being spent between the read
+	// above and this write (BUGS L256).
+	spent, err := pair(ctx, s, jid, parentSub, objstore.Write{
 		Op: objstore.Delete, Entity: schema.RouteTokens, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 	if err != nil {
-		return "", fmt.Errorf("consume pairing token: %w", err)
+		return "", err
 	}
 	if !spent {
 		return "", ErrPairingUnavailable
 	}
 	return jid, nil
+}
+
+// CheckPairing answers ErrPairingConflict when the channel identity already
+// belongs to an account other than parentSub.
+func CheckPairing(s *store.Store, sender, parentSub string) error {
+	// One parent per channel identity. Role parents are excluded: a JID may
+	// hold a pairing edge and a role membership at once (4e831f10). The rule
+	// is about what pairing may write, so it is enforced here and not by a
+	// table constraint.
+	parents, err := acl.MembershipParents(s.Obj())(context.Background(), sender)
+	if err != nil {
+		return fmt.Errorf("read existing parent of %s: %w", sender, err)
+	}
+	for _, p := range parents {
+		if !strings.HasPrefix(p, "role:") && p != parentSub {
+			return ErrPairingConflict
+		}
+	}
+	return nil
+}
+
+// Pair binds sender to parentSub for a consent given without a pairing token.
+func Pair(s *store.Store, sender, parentSub string) error {
+	_, err := pair(context.Background(), s, sender, parentSub)
+	return err
+}
+
+// pair is the one writer of a pairing edge. It commits against the version the
+// one-parent check read, so two accounts cannot both take one identity.
+func pair(ctx context.Context, s *store.Store, sender, parentSub string, also ...objstore.Write) (bool, error) {
+	at, err := objstore.ReadConsistent(ctx, s.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
+		return CheckPairing(s, sender, parentSub)
+	})
+	if err != nil {
+		return false, err
+	}
+	ok, err := acl.AddEdgeWith(ctx, s, sender, parentSub, schema.PairingAddedBy, at, also...)
+	if err != nil {
+		return false, fmt.Errorf("pair %s: %w", sender, err)
+	}
+	return ok, nil
 }
 
 // UnpairInto buffers the deletion of ONE acl_membership edge on the caller's
