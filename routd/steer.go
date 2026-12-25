@@ -126,7 +126,7 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message, folder stri
 // webReplyID is the row an answer to msg replies to on a web chat, so webd
 // files the answer in the conversation that sent it; other chats take none.
 func webReplyID(chatJID string, msg core.Message) string {
-	if strings.HasPrefix(chatJID, "web:") {
+	if core.JidPlatform(chatJID) == "web" {
 		return msg.ID
 	}
 	return ""
@@ -137,7 +137,7 @@ func webReplyID(chatJID string, msg core.Message) string {
 // same access to the folder as webd's signed-in door (auth.MayInteract), so a
 // guest, a sender without access and a denied sender hold none.
 func (l *Loop) mayPin(chatJID, folder, sender string) bool {
-	if !strings.HasPrefix(chatJID, "web:") {
+	if core.JidPlatform(chatJID) != "web" {
 		return true
 	}
 	ok, err := auth.MayInteract(l.db.Store, sender, folder)

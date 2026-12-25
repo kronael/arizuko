@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -68,7 +67,7 @@ func (l *Loop) oldestModelInput(folder, workKey, topic string, first core.Messag
 // saved turn of another effective topic in the same web chat does not order
 // this input.
 func siblingWebTopic(tc turns.TurnContext, chatJID, topic string) bool {
-	return strings.HasPrefix(chatJID, "web:") && tc.ChatJID == chatJID && tc.Topic != topic
+	return core.JidPlatform(chatJID) == "web" && tc.ChatJID == chatJID && tc.Topic != topic
 }
 
 func modelInputBefore(a, b core.Message) bool {

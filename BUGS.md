@@ -125,19 +125,6 @@ kills it, 30 m by default.
   controls, and the header test fails on a non-200 answer before it reads the channel.
 - **Status:** open (record only)
 
-## L1098 — routd spells `"web:"` in three places, and `TestSchemeLiteralsLiveHere` fails (2026-12-19, open)
-
-`routd/input_order.go:71`, `routd/steer.go:128` and `routd/steer.go:139` spell the `web:`
-scheme instead of calling `groupfolder.WebJID`, `JidFolder` or naming the site in
-`schemeLiteralKeepers` with its reason. The sites came with the web topic pin,
-44520d9a82d532d9ac129c5b2f811a9ba568afa8 and 0d2f08d2e02272fa281ca4da7cf47d373c77d4ba.
-**Measured:** `groupfolder/scheme_literal_test.go` `TestSchemeLiteralsLiveHere`, red at
-4077799dbadd9163eaa827306d7d388158a38d45.
-
-- **Severity:** low, duplication.
-- **Proposal:** each site goes through the groupfolder helper, or is a keeper with its reason.
-- **Status:** open (record only)
-
 ## L1097 — the webhooks page says each hook JID can have its own route, and `routd` never reads the route table for one (2026-12-20, open)
 
 `howto/webhooks.html` says each suffixed hook JID "can have its own route" (line 59) and that one
@@ -1667,7 +1654,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
-- `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
+- `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
