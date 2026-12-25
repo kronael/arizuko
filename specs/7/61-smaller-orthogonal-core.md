@@ -172,10 +172,10 @@ The recursive `auth/` count includes `surrogate/` and the 33-line `authtest/`
 support file. Surrogate credential exchange is a separate concern from user login.
 The recursive `authd/` count includes its owned `authstore/`.
 
-The six files that the retired `proxyd-cut` spec (git history) measured total **1,388 lines today**:
+The six files that the retired `proxyd-cut` spec (git history) measured total **1,388 lines** at that commit:
 `auth/oauth.go` 416, `authd/oauth.go` 429, `auth/es256.go` 224,
 `auth/jwks.go` 196, `authd/sessions_resource.go` 79, and
-`authd/signing_keys_resource.go` 44. `authd/dex.go` remains **126 lines**.
+`authd/signing_keys_resource.go` 44. `authd/dex.go` was **126 lines** there.
 The four evaluator files total **1,072 lines**: `auth/authorize.go` 684,
 `auth/acl.go` 107, `auth/delegate.go` 199, and `auth/scope.go` 82.
 
@@ -197,7 +197,7 @@ Neither number is a net deletion promise.
 If new evidence justifies a mandatory broker, delete the native exchange/userinfo
 functions, callback wrappers, and provider-specific login wiring.
 Use the existing Dex callback and the existing `dispatch` path.
-The 126-line Dex client already exists, so do not subtract it as newly added code.
+The Dex client in `authd/oidc.go` already exists, so do not subtract it as newly added code.
 Measure the actual patch after preserving the shared logic and adding required admission checks.
 
 Keep signed CSRF state, PKCE cookies, safe returns, identity linking, scope snapshots,
