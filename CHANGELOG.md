@@ -13,6 +13,59 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- A Discord reply carries its parent's author and text, a reply to a later
+  chunk of a long message included.
+- A Discord reply stays on the surface where the person wrote it: a reply from
+  the channel root to a thread message is answered at the root. The prompt marks
+  the crossing with `thread="<id>"` or `thread="root"` on `<reply-to>`.
+- A folder may set the mode of its own default route, `?observe` included, and
+  re-write or narrow a match it already holds. An agent with `set_routes` can
+  make its channel mention-only.
+- `network_allow` and `network_deny` say when the rule takes effect: from the
+  folder's next turn.
+- The history tools return `coverage`, which says what their rows leave out,
+  and refuse a `before` that is not a timestamp.
+- The `learn` agent records platform faults in `~/issues.md`, and a subagent's
+  entry is announced to the main agent, which can send it.
+- A `/root` send into another world's chat no longer opens an engagement window
+  there, and a turn's status line stays out of a chat that belongs to another
+  world. A scheduled task opens no window in either context mode.
+- With a web host configured, every invite link is a full https link:
+  `invite_create`, `/invite`, `arizuko invite create` and the dashboard. `/invite` names the group it leads to.
+- A `/root` turn lists and revokes every invite.
+- `/dash/onbod/` offers Approve only where an approval changes something.
+- `list_acl` shows every row whose scope covers the folder, glob rows included.
+- A REST tool with an unset credential answers `credential not set: <KEY>` and
+  sends no request.
+- A shared Telegram contact shows its name, phone and user id; a location shows
+  its coordinates, and a venue its name and address.
+- A `/root` turn creates a top-level world with `register_group`; no other turn
+  can.
+- Creating a world says when its own web host has no DNS record or no valid
+  certificate: `register_group`, `arizuko group add` and the dashboard, and the
+  onbod log for a world a person creates.
+- `arizuko group add` for a Discord guild chat writes its two routes. The chat
+  answers mentions only.
+- A group's own line for a packaged skill has a place: `## Skill notes` in the
+  group's `CLAUDE.md`. `learn` writes a repair to a packaged skill there.
+- `reply` and `send` take a required `output_type`: `plain`, `factual`,
+  `correction` or `decision`. A small check runs before delivery: a factual
+  reply names its source, a correction says what was wrong, a decision report
+  states one recommendation. A missing or unknown type is refused.
+- A scheduled task can carry a `command`. It runs in the folder's sandbox on
+  every fire, and the agent runs only when its output or exit code changes, so
+  a quiet check costs no model call.
+- The run log of a scheduled task tells the truth: `queued` when it fires, then
+  `success` or `error` when its turn ends. `inspect_tasks` and `/dash/tasks/`
+  say for each task whether it works, is late, fails or has stopped.
+- An operator invites a waiting chat in one step: **send invite** on
+  `/dash/onbod/`, or `invite_create` with `chat_jid` in a `/root` turn. The
+  chat gets one link.
+  The person signs in, accepts, names the world, and the same chat then talks
+  to the new world's agent.
+- An invite link opens a confirm page and is used only when the person accepts,
+  so a link preview no longer uses it up. A world that is not created gives the
+  invite back. `/dash/invites/` shows who used each invite.
 - Agents default to Opus 5.6 (`claude-opus-5-6`) at high effort, and the
   `opus` subagent runs it at xhigh. Rebuild the agent image: Opus 5.6 needs
   the newer Claude SDK. A group's harness setting still wins, then

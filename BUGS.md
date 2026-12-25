@@ -13,13 +13,41 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1107 — a Discord reply to a later chunk of a long bot message shows no parent (2026-12-25, open)
+## L1132 — an `@name` turn in a sibling group cannot reply in the chat that called it (2026-12-25, open — needs sign-off)
 
-`discd/bot.go` `onMessage` sends only the parent's id, never `m.ReferencedMessage`. routd stores the FIRST chunk's platform id, so a reply to chunk 2 finds no row and renders `sender="unknown"` with no text.
+`ROUTING.md` promises that `@killer` in a chat routed to `sloth/discord` runs in `sloth/killer`, and
+that the group then answers there. `ipc/ipc.go` `authorizeJID` admits a chat only when its route
+targets the folder or a descendant, so every `reply` of that turn answers "chat … belongs to folder
+sloth/discord, not in subtree of sloth/killer". Measured on 2026-12-25 with a turn of
+`sloth/killer` on a chat routed to `sloth/discord?observe`.
 
 - **Severity:** medium, correctness.
-- **Fix:** fill `ReplyToSender` and `ReplyToText` as `teled` does; the stored parent still names the sender.
-- **Status:** open
+- **Options:** (a) a turn may answer its own chat when both folders share a world; (b) drop the
+  sibling lookup, so `@name` reaches descendants only.
+- **Default if nothing is decided:** the refusal stands.
+- **Status:** open — needs sign-off, because (a) widens the messaging containment.
+
+## L1133 — runed's admission counts a run as ended while the dashboard shows it live (2026-12-25, open)
+
+When `EndSpawn` fails, `runed/manager.go` keeps the end in `m.unrecorded` and admits the next run of
+that folder. The dashboard and the run API read the store row, which stays `running` until the next
+admission retries the write. So liveness has two readers with two answers. Found by review; not
+measured on an instance.
+
+- **Severity:** low, traceability.
+- **Fix:** retry the write on a timer, so the store row is right without a new turn.
+- **Status:** open — record only.
+
+## L1134 — onbod's route picker writes `room=<id>` with no platform (2026-12-25, open)
+
+`onbod/main.go` writes and matches `room=<id>` for a chat the person links at `/onboard`
+(`userOwnsMatch`, the first-route branch and the picker). Two adapters with one room id share the
+route: `telegram:user/42` and `email:user/42` both match `room=user/42`. A chat linked by an invite
+gets `platform=<p> room=<id>`. Found by review; no live pair of equal ids is known.
+
+- **Severity:** low, correctness.
+- **Fix:** write both predicates, and rewrite the stored rows in one migration.
+- **Status:** open — record only, because it rewrites live routes.
 
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
@@ -29,189 +57,20 @@ The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `delive
 - **Fix:** on the instance, count the bot rows and `mcp-*` ids of both dates: two ids means two calls.
 - **Status:** open
 
-## L1109 — no page states Telegram's bot-to-bot rule, and the teled page says the opposite (2026-12-25, open)
+## L1127 — a world rename has no web or chat trigger (2026-12-25, open — needs sign-off)
 
-`components/teled.html` says teled passes messages from other bots through. Telegram delivers them only with Bot-to-Bot Communication Mode on in @BotFather, and the bot an admin or with privacy mode off.
-
-- **Severity:** low, docs. No test — docs.
-- **Fix:** state it in `teled/README.md` and on the page.
-- **Status:** open
-
-## L1110 — a folder cannot change the mode of its default route (2026-12-25, open)
-
-`routd/routes_resource.go` `isSelfDefault` accepts only a seq-0 target equal to the bare folder, so `set_routes` refuses `<folder>?observe`, and `matchOwned` refuses to re-write a glob match the folder already holds. The agent has no path to a mention-only channel.
-
-- **Severity:** medium, correctness.
-- **Fix:** compare the target's folder, and let a folder re-write or narrow a match it already holds.
-- **Status:** open
-
-## L1111 — `network_allow` answers `allowed: true` while the running turn stays denied (2026-12-25, open)
-
-The allowlist is read once, when `routd/dispatch.go` `runRequest` starts a sandbox; the result does not say so.
-
-- **Severity:** medium, correctness.
-- **Fix:** return when the rule takes effect.
-- **Status:** open
-
-## L1112 — no scheduled task runs a command without a model, and a stopped job stays invisible (2026-12-25, open)
-
-A task is only a prompt. A prompt that says "run the script, then stay silent" did nothing for 16 days while its log said `success` (`L472`).
-
-- **Severity:** medium, design.
-- **Fix:** a command task that wakes the agent on a state change.
-- **Status:** open
-
-## L1113 — the oracle skill's auth check passes on a dead codex token (2026-12-25, open)
-
-`ant/skills/oracle/SKILL.md` gates on `codex login status`, which reads the login file and never the server; `codex exec` then fails with 401.
-
-- **Severity:** low, correctness. No test — skill text.
-- **Fix:** let the real call decide, and name its 401.
-- **Status:** open
-
-## L1114 — a subagent's append to `~/issues.md` is announced to the subagent, which cannot send (2026-12-25, open)
-
-`ant/hooks/issues_notify.py` runs on a subagent's tool calls too and moves `~/.issues_seen`, so the parent never sees the growth. The `learn` agent has no MCP tools, and its skill has no issue step.
-
-- **Severity:** medium, correctness.
-- **Fix:** leave the lines unread while the hook input names an `agent_id`; add the step.
-- **Status:** open
-
-## L1115 — a group cannot add its own routing line to a packaged skill (2026-12-25, open)
-
-`runed/mounts.go` mounts package skills read-only, and no overlay exists.
+Only `cmd/arizuko/group_rename.go` renames, with the instance stopped by hand. No online trigger is
+safe today. The rename rewrites rows of every daemon, and `store/schema/owner_reach.go` gives dashd
+only `onbod` and `routd`, and routd only itself. `runed/manager.go` `Manager.Hold` stops new turns of
+one folder; nothing stops routd's ingest and scheduler, onbod, davd and the adapters for a subtree,
+and `renameApplyBatch` aborts on any row that a live writer changed.
 
 - **Severity:** low, design.
-- **Fix:** one extension point for a group's text on a packaged skill.
-- **Status:** open
-
-## L1116 — history tools do not say what they left out (2026-12-25, open)
-
-`inspect_messages`, `get_thread` and the cache fallback of `fetch_history` return rows with no word on coverage, so an agent read a partial store as "no such record". A `before` that is not a string is dropped without an error.
-
-- **Severity:** medium, correctness.
-- **Fix:** return the coverage beside the rows; refuse a `before` that is no timestamp.
-- **Status:** open
-
-## L1117 — no check of a reply against the kind of answer it claims to be (2026-12-25, open)
-
-`ant/hooks/reply_lint.py` checks length only.
-
-- **Severity:** low, design.
-- **Fix:** an output type the agent declares, with a small check set per type.
-- **Status:** open
-
-## L1118 — the packaged skills cite `pr-draft` and `gh-comment`, which are not shipped (GitHub issue 4) (2026-12-25, open)
-
-An agent that opens a PR has no body rules, and no hook lints a `gh` call.
-
-- **Severity:** medium, correctness.
-- **Fix:** ship the three GitHub skills and the lint.
-- **Status:** open
-
-## L1119 — a `/root` send opens an engagement window in another world's chat (2026-12-25, open)
-
-`ipc/ipc.go` `putOutboundRow` renews engagement for the sending folder on every delivered row. A `/root` turn passes `authorizeJID` by its bypass, and `routd/loop.go` `routedFolder` lets the engaged folder win, so the person's next message runs in a folder that may not answer.
-
-- **Severity:** high, correctness.
-- **Fix:** renew only where the folder may answer without the bypass.
-- **Status:** open
-
-## L1120 — a turn posts its status line into a chat it may not answer (2026-12-25, open)
-
-`routd/turn/status.go` `ApplyStatus` checks mute and capability, never the containment `reply` obeys, so a person saw another world's progress text.
-
-- **Severity:** high, correctness.
-- **Fix:** give status and notices the containment of `reply`.
-- **Status:** open
-
-## L1121 — `invite_list` and `invite_revoke` miss the invites of a `/root` turn (2026-12-25, open)
-
-A `/root` turn stores the person as issuer, and both reads filter on `agent:<folder>`.
-
-- **Severity:** medium, correctness.
-- **Fix:** read the invites the caller may see.
-- **Status:** open
-
-## L1122 — invite links are incomplete (2026-12-25, open)
-
-`invite_create` joins the raw `WEB_HOST`, `/invite` answers a bare token, and the CLI prints a token. No page names the target of `/invite [N]`.
-
-- **Severity:** medium, correctness.
-- **Fix:** one full https link everywhere, from `core.PublicBaseURL`.
-- **Status:** open
-
-## L1123 — no operator action delivers an invite to a person who waits (2026-12-25, open)
-
-`send` refuses a chat with no route, so only a `/root` turn reaches the person, who then still needs a second link to pair the chat.
-
-- **Severity:** medium, design.
-- **Fix:** one action that sends one link, which ends in the same chat.
-- **Status:** open
-
-## L1124 — `/dash/onbod/` offers Approve where approval creates nothing (2026-12-25, open)
-
-`onbod/dash.go` `actionForms` ignores the gates; with none, `mayCreateFirstWorld` is false. `components/onbod.html` also names a 60 s poll; the code polls every 10 s.
-
-- **Severity:** low, correctness.
-- **Fix:** offer it only where it works; one interval.
-- **Status:** open
-
-## L1125 — the setup docs omit a second sign-in provider and `WEB_VHOST_ALIASES` (2026-12-25, open)
-
-An instance with GitHub sign-in only excludes people without an account, and the entry-host alias stands in no setup page.
-
-- **Severity:** low, docs. No test — docs.
-- **Fix:** state both beside the invite and web-host steps.
-- **Status:** open
-
-## L1126 — no `/root` path creates a top-level world (2026-12-25, open)
-
-`routd/groups_resource.go` refuses a folder without a slash for an elevated caller.
-
-- **Severity:** low, design.
-- **Fix:** let an elevated operator create one.
-- **Status:** open
-
-## L1127 — a world rename has no web or chat trigger (2026-12-25, open)
-
-Only `cmd/arizuko/group_rename.go` renames, with the writers stopped by hand.
-
-- **Severity:** low, design.
-- **Fix:** a trigger that keeps the engine.
-- **Status:** open
-
-## L1128 — world creation does not say whether the world's host works (2026-12-25, open)
-
-`container` `WebPresenceFor` builds the host name; nothing checks its DNS or certificate.
-
-- **Severity:** low, design.
-- **Fix:** report both at creation.
-- **Status:** open
-
-## L1129 — `list_acl` hides the glob rows that cover the folder (2026-12-25, open)
-
-`routd/acl_resource.go` keeps only rows whose scope equals the folder, while the evaluator matches globs.
-
-- **Severity:** medium, correctness.
-- **Fix:** filter with the evaluator's matcher.
-- **Status:** open
-
-## L1130 — a connector tool with no credential answers the upstream's 401 (2026-12-25, open)
-
-`ipc` `CallExtTool` sends the request with whatever secret resolved.
-
-- **Severity:** low, correctness.
-- **Fix:** answer `credential not set: <KEY>` before the call.
-- **Status:** open
-
-## L1131 — a shared Telegram contact or location arrives as a bare placeholder (2026-12-25, open)
-
-`teled/bot.go` `extractMedia` drops the name, phone, user id and coordinates.
-
-- **Severity:** medium, correctness.
-- **Fix:** render them.
-- **Status:** open
+- **Options:** (a) a subtree write fence in every daemon, plus a host job that holds the journal and
+  drives the engine; (b) keep the rename offline, and let the CLI stop and start the instance and
+  build the inventory file itself.
+- **Default if nothing is decided:** offline, by hand. (b) is the smaller step.
+- **Status:** open — needs sign-off.
 
 ## L1103 — a refused claim of a saved turn ends the replay with no error (2026-12-23, open)
 
@@ -224,16 +83,6 @@ under a `turn_control` row whose `next_probe_at` is not the stored layout.
 - **Severity:** medium, a saved turn never runs and no line says why.
 - **Proposal:** name the refusing condition as `OpenTurnContext` does, and fail the pass.
 - **Status:** open (record only)
-
-## L1104 — a group-context scheduled turn renews engagement (2026-12-23, open)
-
-`store/chats/chat_reply_state.go` `RenewEngagement` and `ipc/ipc.go` `putOutboundRow` skip
-scheduled turns by the `timed-` prefix. A group-context task sends as `timed`, so its reply
-extends the chat's engagement window. Read from the code, not reproduced.
-
-- **Severity:** medium, unaddressed messages can start turns after a scheduled post.
-- **Fix:** use `core.IsScheduledSender` at both sites.
-- **Status:** open
 
 ## L1105 — a failed attempt that routd retries leaves no usage record (2026-12-23, open)
 
@@ -669,20 +518,6 @@ sizes, `qemuhost.go` memory checks), `specs/9/21-state-transitions.md`
 - **Fix:** rebase each onto `runed/gvisor.go`, or retire it.
 - **Status:** open — needs sign-off.
 
-## L1039 — an invite redemption is spent before its world exists (2026-12-16, open)
-
-`handleCreateWorld` in `onbod/main.go` spends the redemption
-(`invites.SpendRedemption` deletes the row) before the world write (`container.CreateGroup`, in
-`writeWorld`) and `acl.RecordPerson`. Any of those can still fail, and the person
-holds no world and no redemption. The create form reads the person's latest
-remaining redemption (`store/invites/invite_redemptions.go:82-104`), so a retry
-spends the next one when the person holds a second.
-
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** spend the redemption in the same batch as the world write, or after
-  it succeeds.
-- **Status:** open (record only)
-
 ## L1040 — `arizuko dump` writes no invite redemptions and no onboarding work (2026-12-16, open)
 
 `archiveSecretsDoc` carries `Invites` and `Onboarding` only
@@ -693,18 +528,6 @@ routd runtime tables; these are onbod's.
 
 - **Severity:** medium, correctness. Read, not run; no test yet.
 - **Fix:** export and import both entities beside `Invites`.
-- **Status:** open (record only)
-
-## L1041 — `arizuko group add` for a Discord guild chat leaves the group without its routes (2026-12-16, open)
-
-It writes the group row, then a route with `Seq: -1`
-(the `group add` case of `cmdGroup` in `cmd/arizuko/main.go`). `padSeq` refuses a negative seq
-(`store/routes/routes.go:91-94`), so `PutRouteRow` fails, `die` runs and the
-group stays with no route.
-
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** a non-negative seq for the mention row, or write the group and its
-  routes in one batch.
 - **Status:** open (record only)
 
 ## ✅ FIXED 2026-12-16 2f7eb60f6ee5097583ad3672e6961167231c8819 L1042 — proxyd accepted the route mode `operator` and enforced it as `user` (2026-12-16)
@@ -901,16 +724,6 @@ reply renews only the turn's topic `""` (`ipc/ipc.go:757-772`). A plain
 `message` that rode the channel's window therefore roots a bot-started thread
 that `AddressesBot` (`routd/inbound.go:74-81`) rejects, and the fix would stop
 the agent answering in its own thread. The owner picks the test.
-
-## L1023 — a reply to a channel-root message can land in the parent's thread, away from the person (2026-12-06, open — proposal: prompt format)
-
-**Measured** (sloth issue `thread-root-reply-split`, reopened: the reply-excerpt
-fix did not touch thread placement): `<reply-to>` carries no thread
-(`router/router.go:70-85`), and `routd/inbound.go:56-58` gives a channel-root
-reply its parent's thread. The answer can land in a thread the person is not
-reading.
-**Proposal:** store the parent's topic and render it on `<reply-to>`. It
-changes the prompt format every harness reads, so it waits for sign-off.
 
 ## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
 
@@ -1277,13 +1090,6 @@ drift was found with a control in this pass.
 query that the incident samples above make fail. Follow the `wisdom` skill when
 you change the skill files.
 **Type:** docs and tooling, one concern: the eval check file.
-
-## Append to L472 (count trend, not a new entry)
-
-2026-11-29 krons: 11 `task_run_logs` rows say `success` at 02:00:32–33. One of
-those turns, rhias/trip, failed on the org spend limit at 02:05:35 (exit 1). Four
-turns, fiu, krons/content, rhias/nemo and happy, did not dispatch until
-13:07–13:11. Check 7 passed on all 11.
 
 ## L955 — the spec checker rejects the repository's lifecycle and index forms (2026-11-26, open — needs sign-off)
 
@@ -1874,33 +1680,12 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1107` — a Discord reply to a later chunk of a long bot message shows no parent; fix in progress.
-- `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; fix in progress.
-- `L1109` — no page states Telegram's bot-to-bot rule, and the teled page says the opposite; fix in progress.
-- `L1110` — a folder cannot change the mode of its default route; fix in progress.
-- `L1111` — `network_allow` answers `allowed: true` while the running turn stays denied; fix in progress.
-- `L1112` — no scheduled task runs a command without a model, and a stopped job stays invisible; fix in progress.
-- `L1113` — the oracle skill's auth check passes on a dead codex token; fix in progress.
-- `L1114` — a subagent's append to `~/issues.md` is announced to the subagent, which cannot send; fix in progress.
-- `L1115` — a group cannot add its own routing line to a packaged skill; fix in progress.
-- `L1116` — history tools do not say what they left out; fix in progress.
-- `L1117` — no check of a reply against the kind of answer it claims to be; fix in progress.
-- `L1118` — the packaged skills cite `pr-draft` and `gh-comment`, which are not shipped (GitHub issue 4); fix in progress.
-- `L1119` — a `/root` send opens an engagement window in another world's chat; fix in progress.
-- `L1120` — a turn posts its status line into a chat it may not answer; fix in progress.
-- `L1121` — `invite_list` and `invite_revoke` miss the invites of a `/root` turn; fix in progress.
-- `L1122` — invite links are incomplete; fix in progress.
-- `L1123` — no operator action delivers an invite to a person who waits; fix in progress.
-- `L1124` — `/dash/onbod/` offers Approve where approval creates nothing; fix in progress.
-- `L1125` — the setup docs omit a second sign-in provider and `WEB_VHOST_ALIASES`; fix in progress.
-- `L1126` — no `/root` path creates a top-level world; fix in progress.
-- `L1127` — a world rename has no web or chat trigger; fix in progress.
-- `L1128` — world creation does not say whether the world's host works; fix in progress.
-- `L1129` — `list_acl` hides the glob rows that cover the folder; fix in progress.
-- `L1130` — a connector tool with no credential answers the upstream's 401; fix in progress.
-- `L1131` — a shared Telegram contact or location arrives as a bare placeholder; fix in progress.
+- `L1132` — an `@name` turn in a sibling group cannot reply; widen the containment inside one world, or drop the sibling lookup.
+- `L1133` — runed admits a new run while the dashboard still shows the last one live; record only.
+- `L1134` — onbod's route picker names no platform, so two adapters with one room id share a route; record only.
+- `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
+- `L1127` — a world rename from the web or chat: a write fence in every daemon (a), or a CLI that drives the offline steps itself (b).
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
-- `L1104` — a group-context scheduled turn renews engagement; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
 - `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
@@ -1916,9 +1701,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.
 - `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
-- `L1039` — an invite redemption is spent before its world exists; record only.
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
-- `L1041` — `arizuko group add` for a Discord guild chat leaves the group without its routes; record only.
 - `L1045` — proxyd stamps any verified bearer as the person and reloads the account's whole policy; record only.
 - `L1046` — dashd's services hub cannot read proxyd's routes; record only.
 - `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
@@ -1929,7 +1712,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
-- `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — onbod's test-only open mode (about 15 production lines); items 1 and 2 shipped.
@@ -1950,7 +1732,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L816` — gitd loses GitHub webhooks while the store is unreachable; retention lives in that store; proposal, needs sign-off.
 - `L803` — morha repeats recovery reports and replies to an old GitHub comment; cause unmeasured.
 - `L804` — Codex topic forks do not inherit the parent's model context; observed messages remain available.
-- `L796` — a silent cron script costs a full agent turn (macrohype-monitor, 48 turns a week); owner chose a command task with no model call; where the command runs needs sign-off.
 - `L721` — group handoffs bounced for an hour; verify bounded turns after deployment with group sends and progress guidance.
 - `L715` — A1/A2: trusted GitHub sender and source-owner binding; proposal, needs sign-off.
 - `L686` — decide whether to retire the four duplicated top-level creative skill names; proposal, needs sign-off.
@@ -1991,8 +1772,6 @@ line; none can be answered from the code.
 - `L570` — may routd steer rows into a running turn? Adds a verb to the
   runed boundary; today's Sloth Codex turn ran 3,568 seconds without the reported stop message reaching it.
 - `L571` — measure a two-sender batch under a `{sender}` route.
-- `L472` — must a scheduled turn state its own success or failure, and may
-  the run log stop calling a queued prompt a success?
 - `L249`, `L159` — proposals, each costed in its entry.
 - `L167`, `L200` — proposals too. `L200` and `L133` were re-measured
   2026-09-21 and each came back narrower than filed.
@@ -2822,30 +2601,6 @@ The turn dispatched at 23:18:53 (`gh-c6727910528`) replies to old comment
 - **Status:** open — record only; agent behavior and platform cause are not
   isolated. Related to L721's repeated group handoffs; a shared cause is
   unmeasured. No test — ops; no reproducible platform defect measured.
-
-## L796 — a silent cron script costs a full agent turn (2026-11-09, open)
-
-MEASURED 2026-11-09: sloth `sloth/trading` task `macrohype-monitor`
-(`0 */3 * * *`, isolated) ran 48 agent turns between 2026-11-02 and
-2026-11-09 (`journalctl -u arizuko_sloth`, "dispatch run" with trigger
-`timed-isolated:macrohype-monitor`). Its prompt only runs `macrohype` and
-posts nothing unless the script exits non-zero.
-
-- **Severity:** medium — model credits spent on a script runner.
-- **Owner decision 2026-11-09:** "Run it without an agent": a task kind that
-  runs a command in the folder with no model call; the agent runs only when
-  the command exits non-zero.
-- **Rejected build 2026-11-09:** `1bb91c8a9` (worktree `l796`, not merged)
-  ran `sh -c <command>` inside routd, and the agent-facing `schedule_task`
-  tool accepted `command`. Any agent could then run code as routd, outside
-  its VM, next to the stores and tokens; the run also held `scheduleMu` up to
-  60 s. The command must run inside the group's own sandbox.
-- **Owner question:** where does the command run — (a) a guest run with no
-  model through runed (widens the runed port: needs an approved plan), or
-  (b) operator-only commands from a fixed host allowlist, never from the
-  group folder. Agents never set a command in either option.
-- **Status:** open — proposal, needs sign-off
-
 
 ## L715 — tenant GitHub ingress needs trusted sender and source-owner binding (2026-11-08, proposal — needs sign-off)
 
@@ -3783,7 +3538,7 @@ that mapping. `post` does not use the mapping.
 The last24h audit finds twelve scheduled prompts with the expected `routed_to`
 and `is_observed=1`, but no turn. `timed/split.go::fireSplit` sends an ordinary
 message; `routd/loop.go::resolveFolder` applies observe-only chat routing.
-Enqueue success does not mean execution; the run-log issue is separately L472.
+Enqueue success does not mean execution; the run log records the outcome when the turn ends.
 No test — design; stored rows and turn absence establish the missed executions.
 **Fixed with option (a):** `timed` addresses the task's owner folder and
 carries the task chat as `forwarded_from`; the turn runs in the owner and
@@ -4343,33 +4098,6 @@ daemon B.
   branch of `POST /v1/tokens` ignores a requested `audience`.
 - **Dead fields after (c):** `Subject.Aud` (`auth/jwks.go`) and authd's copies of
   it are always empty once a verifier refuses a non-empty `aud`; left in place.
-
-## L472 — PROPOSED: a scheduled run logs "success" when its message is queued, so a turn that did nothing reads green (2026-10-20, open — needs sign-off)
-
-FOUND 2026-10-20 by the owner: an agent's own audit of its schedules found the
-isolated cron runs green since 2026-08-17, each exiting in about 250 ms with no
-work done, because every one hit the org weekly spend cap. The weekly biotech
-refresh froze at 2026-08-17 while its log stayed green.
-
-Measured in the code at `f506ed9b`: `timed/split.go:251` calls
-`r.runlog(ctx, t.ID, "success", "", …)` right after `r.enqueue` returns, and
-`timed/split.go:209` writes `error` only when the ENQUEUE fails. The run log
-(`store/tasks/task_run_logs.go` `RecordTaskRun`, behind `POST /v1/tasks/runlog`)
-therefore records that routd accepted the prompt, never what the turn did. A
-spend-cap abort, a model error, or an agent that answers "nothing to do" all
-log the same `success`.
-
-Proposal, modelled on the host's own Stop hook that refuses to end a reply
-without an answer: a turn started by a scheduled task must end with an explicit
-outcome — `success` or `failure` plus a one-line reason — that the agent
-states. routd writes that outcome to the task's run log against the fire's id.
-A task turn that ends without one, including a turn the spend cap or a crash
-cut short, logs `failure: no outcome`. The enqueue write becomes `queued`, not
-`success`.
-
-- **Status:** open — needs sign-off. It adds a field to the turn result and
-  changes what the run log means, so it is a contract change. The rename of the
-  enqueue status alone is small and could ship first.
 
 ## L469 — CUZK browser runs outside the agent sandbox (2026-10-19, open)
 
