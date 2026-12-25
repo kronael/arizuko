@@ -157,7 +157,7 @@ func main() {
 	}
 	connBaseURL := strings.TrimRight(os.Getenv("AUTH_BASE_URL"), "/")
 	if connBaseURL == "" {
-		connBaseURL = strings.TrimRight(os.Getenv("WEB_HOST"), "/")
+		connBaseURL = core.PublicBaseURL(os.Getenv("WEB_HOST"))
 	}
 
 	mux := http.NewServeMux()

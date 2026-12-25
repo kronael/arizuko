@@ -84,7 +84,7 @@ type RoutdFns struct {
 	// observe_group cross-folder subscriptions (ROUTING.md).
 	AddGroupWatcher    func(observer, source string) error
 	RemoveGroupWatcher func(observer, source string) error
-	AcceptURLBase      string // base URL where /invite/<token> is served (e.g. https://app.example.com)
+	AcceptURLBase      string // the web host that serves /invite/<token>, with or without a scheme
 	GroupsDir          string
 
 	// Web-presence discovery (ipc/README.md get_web_presence). WebHost is the
@@ -2112,7 +2112,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				out["expires_at"] = inv.ExpiresAt.Format(time.RFC3339)
 			}
 			if routd.AcceptURLBase != "" {
-				out["accept_url"] = strings.TrimRight(routd.AcceptURLBase, "/") + "/invite/" + inv.Token
+				out["accept_url"] = core.InviteURL(routd.AcceptURLBase, inv.Token)
 			}
 			slog.Info("invite_create", "folder", folder, "target_glob", targetGlob, "max_uses", maxUses)
 			return toolJSON(out)

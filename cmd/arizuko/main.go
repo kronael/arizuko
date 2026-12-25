@@ -857,7 +857,11 @@ func cmdInvite(args []string) {
 			die("Failed: %v", err)
 		}
 		auditCLI(s, "invite create", []string{glob})
-		fmt.Printf("token: %s\n", rawToken)
+		env, err := loadInstanceEnv(mustInstanceDir(instance))
+		if err != nil {
+			slog.Warn("invite link has no host: the instance .env could not be read", "err", err)
+		}
+		fmt.Printf("link: %s\n", core.InviteURL(env["WEB_HOST"], rawToken))
 		fmt.Printf("target_glob: %s\n", inv.TargetGlob)
 		fmt.Printf("max_uses: %d\n", inv.MaxUses)
 		if inv.ExpiresAt != nil {

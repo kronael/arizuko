@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/invites"
@@ -162,10 +163,7 @@ func (d *dash) handleInviteCreate(w http.ResponseWriter, r *http.Request) {
 	// redirecting back to the list. connBaseURL is the configured public base
 	// (AUTH_BASE_URL, then WEB_HOST); unset → the relative path, which the
 	// operator prefixes with their own host.
-	link := "/invite/" + rawToken
-	if d.connBaseURL != "" {
-		link = d.connBaseURL + link
-	}
+	link := core.InviteURL(d.connBaseURL, rawToken)
 	pageTopFor(w, r, "Invite created")
 	_, _ = fmt.Fprint(w, htmlBanner("ok", "Invite created for "+targetGlob+". Copy the link now — it is not shown again."))
 	_, _ = fmt.Fprintf(w, `<p><code>%s</code></p>`, esc(link))

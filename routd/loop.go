@@ -89,6 +89,7 @@ type Loop struct {
 
 	onboardingEnabled   bool
 	onboardingPlatforms []string
+	webHost             string
 }
 
 // SetOnbodClient wires the onbod federation for the /invite + /gate commands.
@@ -137,6 +138,10 @@ type LoopConfig struct {
 	OnboardingEnabled   bool
 	OnboardingPlatforms []string
 
+	// WebHost is the instance's web host (WEB_HOST), for the invite links chat
+	// commands answer.
+	WebHost string
+
 	// EngagementTTL (ENGAGEMENT_TTL) is the window an @name delegation opens for
 	// its target; zero opens none.
 	EngagementTTL time.Duration
@@ -173,6 +178,7 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 
 		onboardingEnabled:   cfg.OnboardingEnabled,
 		onboardingPlatforms: cfg.OnboardingPlatforms,
+		webHost:             cfg.WebHost,
 		engagementTTL:       cfg.EngagementTTL,
 	}
 	l.q = turn.New(turn.Config{MaxConcurrent: cfg.MaxAgents}, db.Store, loopHost{l})

@@ -482,6 +482,7 @@ func TestCmdInviteFederated(t *testing.T) {
 	loop.channels = dl
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
+	loop.webHost = "demo.example"
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
 	_ = addMembership(db, "u", "role:operator", "test")
 
@@ -489,8 +490,8 @@ func TestCmdInviteFederated(t *testing.T) {
 	if len(fo.created) != 1 || fo.created[0] != "root/" {
 		t.Fatalf("CreateInvite calls = %v, want [root/]", fo.created)
 	}
-	if got := lastAck(t, dl); !strings.Contains(got, "tok-123") || strings.Contains(got, "onbod") {
-		t.Fatalf("/invite ack=%q want the token, not a federation stub", got)
+	if got, want := lastAck(t, dl), "Invite to a new group under root, for 5 use(s): https://demo.example/invite/tok-123"; got != want {
+		t.Fatalf("/invite ack=%q want %q", got, want)
 	}
 }
 

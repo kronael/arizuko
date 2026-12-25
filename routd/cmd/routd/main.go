@@ -219,6 +219,7 @@ func main() {
 		// A route miss federates an onboarding insert to onbod when enabled.
 		OnboardingEnabled:   core.EnvOr("ONBOARDING_ENABLED", "false") == "true",
 		OnboardingPlatforms: core.ParseCSV(os.Getenv("ONBOARDING_PLATFORMS")),
+		WebHost:             webHost,
 		// Inbound media enrichment (download + Whisper transcription); unset
 		// MEDIA_ENABLED leaves it off. The MEDIA_* defaults mirror
 		// core.LoadConfig, which runed reads for the agent's media config.

@@ -394,3 +394,9 @@ func PublicBaseURL(webHost string) string {
 		return "https://" + host
 	}
 }
+
+// InviteURL is the link that redeems an invite token at the instance's web host;
+// with no host configured it is the bare path.
+func InviteURL(webHost, token string) string {
+	return PublicBaseURL(webHost) + "/invite/" + token
+}

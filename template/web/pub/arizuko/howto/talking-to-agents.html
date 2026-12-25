@@ -76,7 +76,7 @@
           <tr><td><code>/stop</code></td><td>any sender</td><td>Stops the active turn of the folder. The next message starts a new sandbox.</td></tr>
           <tr><td><code>/status</code></td><td>operator</td><td>Counts of channels, groups, active turns, errored chats and active tasks.</td></tr>
           <tr><td><code>/root &lt;msg&gt;</code></td><td>operator</td><td>Runs <code>&lt;msg&gt;</code> in this chat as one root turn. Every grant check passes for that message only. The reply comes to this chat.</td></tr>
-          <tr><td><code>/invite [N]</code></td><td>operator</td><td>Makes an invite link through <code>onbod</code>. <code>N</code> is the maximum number of uses, default 1.</td></tr>
+          <tr><td><code>/invite [N]</code></td><td>operator</td><td>Replies with an invite link. The person who follows it makes a new group under the folder of this chat. <code>N</code> is the maximum number of uses, default 1.</td></tr>
           <tr><td><code>/gate list|add|rm|enable|disable</code></td><td>operator</td><td>Manages the onboarding gates in <code>onbod</code>. <code>/gate add &lt;spec&gt; &lt;N&gt;</code> admits <code>N</code> users a day.</td></tr>
           <tr><td><code>/approve &lt;id&gt; [note]</code></td><td>admin of the folder</td><td>Approves a held tool call. The agent then runs the call.</td></tr>
           <tr><td><code>/reject &lt;id&gt; [note]</code></td><td>admin of the folder</td><td>Rejects a held tool call.</td></tr>

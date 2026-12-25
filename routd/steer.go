@@ -449,7 +449,8 @@ func (l *Loop) cmdInvite(chatJID, folder, arg, sender string) {
 		l.ack(chatJID, "Failed to create invite.")
 		return
 	}
-	l.ack(chatJID, "Invite link token: "+inv.Token)
+	l.ack(chatJID, fmt.Sprintf("Invite to a new group under %s, for %d use(s): %s",
+		folder, maxUses, core.InviteURL(l.webHost, inv.Token)))
 }
 
 // cmdGate manages the onboarding gates via onbod's /v1/gates, operator-only.
