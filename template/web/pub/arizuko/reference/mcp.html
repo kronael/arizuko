@@ -328,7 +328,7 @@
         <tr><td class="name">before</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 cursor.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source, cap}</code>. <code>source</code> is <code>platform</code> / <code>platform-capped</code> / <code>cache-only</code> / <code>unsupported</code> / <code>cache</code>; <code>messages</code> rendered by <code>router.FormatMessages</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source, cap, coverage}</code>. <code>coverage</code> says what the rows leave out: read it before you call a record missing. <code>source</code> is <code>platform</code> / <code>platform-capped</code> / <code>cache-only</code> / <code>unsupported</code> / <code>cache</code>; <code>messages</code> rendered by <code>router.FormatMessages</code>.</p>
 
     <h3 id="get_thread"><code>get_thread</code></h3>
     <p>Return rows from the message store scoped to one thread (chat_jid + topic). Use when a chat fans out into per-topic conversations (Telegram forum topics, web-chat topics).</p>
@@ -342,7 +342,7 @@
         <tr><td class="name">before</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 cursor.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db"}</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db", coverage}</code>.</p>
 
     <h3 id="inspect_messages"><code>inspect_messages</code></h3>
     <p>Return rows from the message store for one <code>chat_jid</code>, including outbound/bot rows and errored entries. Use for routing/delivery audits or to verify what the store recorded.</p>
@@ -355,7 +355,7 @@
         <tr><td class="name">before</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 cursor.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db"}</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db", coverage}</code>.</p>
 
     <h3 id="find_messages"><code>find_messages</code></h3>
     <p>A search of the recorded messages by content, newest first. <code>query</code> is words and all of them must appear: <code>budget review</code> needs both. A <code>"quoted phrase"</code> matches those words adjacent and in order; a leading <code>-</code> excludes a word or a phrase. There is no <code>OR</code>, no <code>prefix*</code> wildcard and no <code>NEAR</code>. Use to find a past message by what it said. Not for whole-chat scroll (<code>inspect_messages</code>), single-thread slices (<code>get_thread</code>), or platform-truth fallback (<code>fetch_history</code>).</p>

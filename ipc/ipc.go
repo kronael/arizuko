@@ -1018,16 +1018,44 @@ func decodePanePrompts(raw any) ([]core.PanePrompt, error) {
 	return out, nil
 }
 
+var beforeArg = mcp.WithString("before",
+	mcp.Description("Optional RFC3339 timestamp upper bound, exclusive; never a message id."))
+
 func parseBefore(req mcp.CallToolRequest) (time.Time, error) {
-	s := req.GetString("before", "")
-	if s == "" {
+	return parseInstantArg(req, "before")
+}
+
+func parseInstantArg(req mcp.CallToolRequest, name string) (time.Time, error) {
+	v := req.GetArguments()[name]
+	if v == nil || v == "" {
 		return time.Time{}, nil
 	}
+	s, _ := v.(string)
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid before timestamp: %w", err)
+		return time.Time{}, fmt.Errorf("%s %v is not an RFC3339 timestamp such as "+
+			"2026-01-31T09:00:00Z; pass a message's `time`, never its id", name, v)
 	}
 	return t, nil
+}
+
+// historyCoverage is what a history result does not show. An agent once read
+// rows of a partial store as proof that a record did not exist.
+func historyCoverage(source string, count, limit int) string {
+	covered := "every message the platform returned for this range"
+	switch source {
+	case "platform":
+	case "platform-capped":
+		covered = "only what the platform's cap allows; older messages can exist"
+	case "unsupported":
+		covered = "nothing: this platform has no history to read; try inspect_messages"
+	default:
+		covered = "only messages this instance stored; the platform can hold others, so a missing record is not proof that it does not exist"
+	}
+	if count >= limit {
+		covered += fmt.Sprintf(". The limit of %d is reached: for older rows, call again with before=oldest", limit)
+	}
+	return covered
 }
 
 // StatusBlock matches one block of the turn's progress grammar, the one ant
@@ -2160,19 +2188,20 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				"count":    len(msgs),
 				"oldest":   oldest,
 				"source":   "local-db",
+				"coverage": historyCoverage("local-db", len(msgs), limitVal),
 			})
 		}
 		srv.AddTool(mcp.NewTool("inspect_messages",
 			mcp.WithDescription("Return rows from the store for one chat_jid, including outbound/bot rows and errored entries. Use for routing/delivery audits or to verify what the store recorded. Not for conversation context before replying (fetch_history), and not for one-thread-only history when the chat fans out into topics (get_thread) — this shows DB truth for the whole chat."),
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithNumber("limit"),
-			mcp.WithString("before"),
+			beforeArg,
 		), inspectMessages)
 	}
 
 	if db.FindMessages != nil {
 		srv.AddTool(mcp.NewTool("find_messages",
-			mcp.WithDescription("Search recorded messages by content, newest first. `query` is words, and ALL of them must appear: `budget review` needs both. \"In double quotes\" matches that exact phrase; a leading `-` excludes (`budget -draft`). There is no OR, no `prefix*` wildcard and no NEAR. `scope` is one chat_jid (contains ':') or a folder subtree (no ':'); without it the search covers your own folder. A message that reached no folder is found only with its chat_jid as scope. `sender` exact-matches the sender; `since` is an RFC3339 lower bound. Returns `limit` hits (default 20, max 200), each with chat_jid, sender, timestamp and a content snippet with «» around each hit. One call reads at most 20,000 messages: `complete: false` means older messages are not searched yet, so call again with `before` set to the returned `searched_to`. Say a message does not exist only after `complete: true`. Use to find a past message by content. Not for whole-chat scroll (inspect_messages), single-thread slices (get_thread), or platform-truth fallback (fetch_history)."),
+			mcp.WithDescription("Search recorded messages by content, newest first. `query` is words, and ALL of them must appear: `budget review` needs both. \"In double quotes\" matches that exact phrase; a leading `-` excludes (`budget -draft`). There is no OR, no `prefix*` wildcard and no NEAR. `scope` is one chat_jid (contains ':') or a folder subtree (no ':'); without it the search covers your own folder. A message that reached no folder is found only with its chat_jid as scope. `sender` exact-matches the sender; `since` is an RFC3339 lower bound. Returns `limit` hits (default 20, max 200), each with chat_jid, sender, timestamp and a content snippet with «» around each hit. One call reads at most 20,000 messages: `complete: false` means older messages are not searched yet, so call again with `before` set to the returned `searched_to`. Say a message does not exist only after `complete: true`, and then only of messages this instance stored; the platform can hold others (fetch_history). Use to find a past message by content. Not for whole-chat scroll (inspect_messages), single-thread slices (get_thread), or platform-truth fallback (fetch_history)."),
 			mcp.WithString("query", mcp.Required(),
 				mcp.Description("Words to find, all required; \"quoted\" for an exact phrase; -word to exclude. No OR, no wildcard, no NEAR.")),
 			mcp.WithString("scope",
@@ -2194,6 +2223,11 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			sender := strings.TrimSpace(req.GetString("sender", ""))
 			since := strings.TrimSpace(req.GetString("since", ""))
 			before := strings.TrimSpace(req.GetString("before", ""))
+			for _, bound := range []string{"since", "before"} {
+				if _, err := parseInstantArg(req, bound); err != nil {
+					return toolErr("find_messages: " + err.Error())
+				}
+			}
 			limitVal := req.GetInt("limit", 20)
 			if limitVal <= 0 || limitVal > 200 {
 				limitVal = 20
@@ -2249,7 +2283,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithString("topic", mcp.Required()),
 			mcp.WithNumber("limit"),
-			mcp.WithString("before"),
+			beforeArg,
 		), func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chat_jid", "")
 			if jid == "" {
@@ -2283,6 +2317,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				"count":    len(msgs),
 				"oldest":   oldest,
 				"source":   "local-db",
+				"coverage": historyCoverage("local-db", len(msgs), limitVal),
 			})
 		})
 	}
@@ -2292,7 +2327,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			mcp.WithDescription("Read conversation history from the channel adapter; stores nothing. Use to reconstruct context before replying, especially on first contact or after a reset_session. Falls back to the local message log if the adapter is down. Not for DB/routing audits (inspect_messages) or single-thread slices (get_thread)."),
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithNumber("limit"),
-			mcp.WithString("before"),
+			beforeArg,
 		), func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chat_jid", "")
 			if jid == "" {
@@ -2323,6 +2358,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				"oldest":   oldest,
 				"source":   h.Source,
 				"cap":      h.Cap,
+				"coverage": historyCoverage(h.Source, len(h.Messages), limitVal),
 			})
 		})
 	}

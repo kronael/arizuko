@@ -2,13 +2,16 @@ package ipc
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	routv1 "github.com/kronael/arizuko/routd/api/v1"
 )
 
 // --- numArg helper ---
@@ -307,6 +310,59 @@ func TestServeMCP_FetchHistory_AccessDenied(t *testing.T) {
 }
 
 // --- fetch_history happy path ---
+
+// Every history tool refuses a `before` that is no timestamp, a numeric message
+// id included, and says what its rows do not cover.
+func TestHistoryToolsStateTheirBoundsAndCoverage(t *testing.T) {
+	sock := t.TempDir() + "/gated.sock"
+	source := "platform"
+	rows := []core.Message{{ID: "m1", ChatJID: "telegram:123", Content: "hi", Timestamp: time.Now()}}
+	stop, err := ServeMCP(sock, RoutdFns{
+		FetchPlatformHistory: func(string, time.Time, int) (PlatformHistory, error) {
+			return PlatformHistory{Source: source, Messages: rows}, nil
+		},
+	}, StoreFns{
+		MessagesBefore:   func(string, time.Time, int) ([]core.Message, error) { return rows, nil },
+		MessagesByThread: func(string, string, time.Time, int) ([]core.Message, error) { return rows, nil },
+		FindMessages: func(context.Context, routv1.FindRequest) (routv1.FindResponse, error) {
+			return routv1.FindResponse{}, nil
+		},
+	}, "root", true, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+
+	args := func(extra map[string]any) map[string]any {
+		all := map[string]any{"chat_jid": "telegram:123", "topic": "t1", "query": "x"}
+		maps.Copy(all, extra)
+		return all
+	}
+	for _, tool := range []string{"inspect_messages", "get_thread", "fetch_history", "find_messages"} {
+		for _, before := range []any{"4242", float64(4242)} {
+			if _, e := callTool(t, sock, tool, args(map[string]any{"before": before})); !strings.Contains(e, "RFC3339") {
+				t.Errorf("%s before=%v answered %q, want a refusal that names RFC3339", tool, before, e)
+			}
+		}
+	}
+	if _, e := callTool(t, sock, "find_messages", args(map[string]any{"since": float64(4242)})); !strings.Contains(e, "since 4242 is not") {
+		t.Errorf("a numeric since answered %q", e)
+	}
+	for _, c := range []struct{ tool, source, want string }{
+		{"inspect_messages", "", "not proof"},
+		{"get_thread", "", "not proof"},
+		{"fetch_history", "cache", "not proof"},
+		{"fetch_history", "platform-capped", "cap"},
+		{"fetch_history", "platform", "every message the platform returned"},
+	} {
+		source = c.source
+		got, e := callTool(t, sock, c.tool, args(map[string]any{"limit": 1}))
+		coverage, _ := got["coverage"].(string)
+		if e != "" || !strings.Contains(coverage, c.want) || !strings.Contains(coverage, "before=oldest") {
+			t.Errorf("%s from %q: coverage=%q err=%q", c.tool, c.source, coverage, e)
+		}
+	}
+}
 
 func TestServeMCP_FetchHistory_HappyPath(t *testing.T) {
 	dir := t.TempDir()
