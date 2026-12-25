@@ -939,6 +939,16 @@ func WebPresenceFor(folder, webHost, hostingDomain string, aliases map[string]st
 	}
 }
 
+// unsetSecret names the first declared credential that did not resolve.
+func unsetSecret(declared []string, resolved map[string]string) string {
+	for _, key := range declared {
+		if resolved[key] == "" {
+			return key
+		}
+	}
+	return ""
+}
+
 // authorizeJID is the MESSAGING containment (5/33-paths-roles: kept as route-ownership, separate
 // from the acl magnitude gate). It prevents a sub-folder agent from dispatching to a
 // JID owned by a sibling: the jid's routing target must be the caller's folder or a
@@ -1243,6 +1253,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 						if rerr != nil {
 							return mcp.NewToolResultError(rerr.Error()), nil
 						}
+						if missing := unsetSecret(tool.Connector.Secrets, secrets); missing != "" {
+							return mcp.NewToolResultError("credential not set: " + missing), nil
+						}
 					}
 					return CallConnectorTool(ctx, tool, req.GetArguments(), secrets)
 				})
@@ -1269,6 +1282,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 					secrets, rerr = db.ResolveConnectorSecrets(folder, tool.LocalName, needed)
 					if rerr != nil {
 						return mcp.NewToolResultError(rerr.Error()), nil
+					}
+					if missing := unsetSecret(needed, secrets); missing != "" {
+						return mcp.NewToolResultError("credential not set: " + missing), nil
 					}
 				}
 				// The 401 retry hook (SECURITY.md). nil when the host wires no
