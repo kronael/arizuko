@@ -95,6 +95,8 @@ A failed initial Telegram authentication exits before the HTTP listener starts.
 
 Advertised verbs: text, file, voice, typing, post, forward, edit, reaction, delete, pin, buttons, and thread IDs.
 `quote` and `dislike` return hints. Use a negative emoji with `like`.
+Telegram delivers another bot's group messages only when Bot-to-Bot Communication Mode is on in `@BotFather`, and
+this bot is an admin or has privacy mode off ([Telegram: bot features](https://core.telegram.org/bots/features)).
 The Bot API supplies no history fetch; routd serves stored history.
 A task targeting a permanently dead Telegram chat still requires an operator decision ([BUGS L159](../BUGS.md)).
 Bot API behavior and live credentials are not verified by local documentation checks.
