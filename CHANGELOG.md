@@ -15,6 +15,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 - A Discord reply carries its parent's author and text, a reply to a later
   chunk of a long message included.
+- A group that `@name` calls answers in the chat that called it, although the
+  chat's route names a sibling group of the same world.
 - A Discord reply stays on the surface where the person wrote it: a reply from
   the channel root to a thread message is answered at the root. The prompt marks
   the crossing with `thread="<id>"` or `thread="root"` on `<reply-to>`.

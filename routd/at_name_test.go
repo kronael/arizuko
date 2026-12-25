@@ -1,12 +1,16 @@
 package routd
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func atLoop(t *testing.T, folders ...string) (*DB, *Loop) {
@@ -226,5 +230,45 @@ func TestAtName_EnvelopeDoesNotHideThePrefix(t *testing.T) {
 	if len(runs) != 1 || !strings.Contains(runs[0].batch, "[github o/r#1 comment]") || !strings.Contains(runs[0].batch, "look") ||
 		strings.Contains(runs[0].batch, "@killer") {
 		t.Fatalf("runs = %+v", rr.runs)
+	}
+}
+
+// The turn an @name starts answers the chat that called it, though the chat's
+// route names a sibling. It reaches no other chat of the sibling, and a turn of
+// another world is refused even in its own chat.
+func TestAtName_TurnAnswersTheChatThatCalledIt(t *testing.T) {
+	const jid, other = "discord:g/c1", "discord:g/c2"
+	for _, c := range []struct {
+		folder, to string
+		ok         bool
+	}{
+		{"sloth/killer", jid, true},
+		{"sloth/killer", other, false},
+		{"rival/killer", jid, false},
+	} {
+		db := memDB(t)
+		for _, folder := range []string{"sloth/discord", c.folder} {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := routes.PutRouteRow(db.Store, core.Route{Match: "platform=discord", Target: "sloth/discord?observe"}); err != nil {
+			t.Fatal(err)
+		}
+		grantMCPTools(t, db, c.folder, "reply")
+		if _, err := turns.OpenTurnContext(db.Store, "t1", c.folder, "", jid, "u1", "", nil); err != nil {
+			t.Fatal(err)
+		}
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
+		ipcDir := filepath.Join(t.TempDir(), "ipc", "x")
+		stop, err := srv.ServeTurnMCP(turnMCP{folder: c.folder, chatJID: jid, turnID: "t1", trigger: "u1"}, ipcDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, refused := callToolOverSock(t, groupfolder.IpcSocket(ipcDir), "reply", map[string]any{"chatJid": c.to, "text": "done", "output_type": "plain"})
+		stop()
+		if (refused == "") != c.ok {
+			t.Errorf("%s to %s: %q, want allowed=%v", c.folder, c.to, refused, c.ok)
+		}
 	}
 }

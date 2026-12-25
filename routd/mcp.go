@@ -575,7 +575,14 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			}
 			return s.db.JIDRoutableToFolder(jid, folder)
 		},
-		JIDRoutableToFolder: s.db.JIDRoutableToFolder,
+		JIDRoutableToFolder: func(jid, folder string) bool {
+			// An @name runs a turn in a group that no route of the chat names. It
+			// answers the chat that called it, inside one world only.
+			if jid != "" && jid == t.chatJID && folder == t.folder && turn.SameWorld(folder, routes.DefaultFolderForJID(s.db.Store, jid)) {
+				return true
+			}
+			return s.db.JIDRoutableToFolder(jid, folder)
+		},
 		MessagesBefore: func(jid string, before time.Time, limit int) ([]core.Message, error) {
 			return s.db.MessagesBefore(jid, beforeStr(before), limit)
 		},

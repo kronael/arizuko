@@ -13,20 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1132 — an `@name` turn in a sibling group cannot reply in the chat that called it (2026-12-25, open — needs sign-off)
-
-`ROUTING.md` promises that `@killer` in a chat routed to `sloth/discord` runs in `sloth/killer`, and
-that the group then answers there. `ipc/ipc.go` `authorizeJID` admits a chat only when its route
-targets the folder or a descendant, so every `reply` of that turn answers "chat … belongs to folder
-sloth/discord, not in subtree of sloth/killer". Measured on 2026-12-25 with a turn of
-`sloth/killer` on a chat routed to `sloth/discord?observe`.
-
-- **Severity:** medium, correctness.
-- **Options:** (a) a turn may answer its own chat when both folders share a world; (b) drop the
-  sibling lookup, so `@name` reaches descendants only.
-- **Default if nothing is decided:** the refusal stands.
-- **Status:** open — needs sign-off, because (a) widens the messaging containment.
-
 ## L1135 — CI on `main` stops at `bun install` and runs no check (2026-12-25, open)
 
 `.github/workflows/ci.yml:28` runs `bun install` in the repository root, which has no `package.json`:
@@ -66,21 +52,6 @@ The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `delive
 - **Severity:** medium, correctness. Reported from a deployment, not reproduced.
 - **Fix:** on the instance, count the bot rows and `mcp-*` ids of both dates: two ids means two calls.
 - **Status:** open
-
-## L1127 — a world rename has no web or chat trigger (2026-12-25, open — needs sign-off)
-
-Only `cmd/arizuko/group_rename.go` renames, with the instance stopped by hand. No online trigger is
-safe today. The rename rewrites rows of every daemon, and `store/schema/owner_reach.go` gives dashd
-only `onbod` and `routd`, and routd only itself. `runed/manager.go` `Manager.Hold` stops new turns of
-one folder; nothing stops routd's ingest and scheduler, onbod, davd and the adapters for a subtree,
-and `renameApplyBatch` aborts on any row that a live writer changed.
-
-- **Severity:** low, design.
-- **Options:** (a) a subtree write fence in every daemon, plus a host job that holds the journal and
-  drives the engine; (b) keep the rename offline, and let the CLI stop and start the instance and
-  build the inventory file itself.
-- **Default if nothing is decided:** offline, by hand. (b) is the smaller step.
-- **Status:** open — needs sign-off.
 
 ## L1103 — a refused claim of a saved turn ends the replay with no error (2026-12-23, open)
 
@@ -1690,12 +1661,10 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1132` — an `@name` turn in a sibling group cannot reply; widen the containment inside one world, or drop the sibling lookup.
 - `L1135` — CI stops at `bun install` and runs no check; push the one-line fix with a `workflow` token.
 - `L1133` — runed admits a new run while the dashboard still shows the last one live; record only.
 - `L1134` — onbod's route picker names no platform, so two adapters with one room id share a route; record only.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
-- `L1127` — a world rename from the web or chat: a write fence in every daemon (a), or a CLI that drives the offline steps itself (b).
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
 - `L1098`, `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: routd's `"web:"` literals, egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
@@ -3861,6 +3830,13 @@ The social adapters bskyd, twitd and linkd were the only ones that implemented
 decided on 2026-12-16 to drop the verb: the tool, `POST /repost`, the `repost`
 capability and the grant default are gone. An outside HTTP adapter that
 advertises `repost` is no longer called for it.
+
+## 📋 RECORD L1127 — a group rename has no web or chat trigger: by design, it stays an offline host command (2026-12-25, not a defect)
+
+A rename rewrites rows of every daemon, and `renameApplyBatch` aborts on any row that a live writer
+changed. `Manager.Hold` stops the turns of one folder only. An online rename would need a write fence
+in every daemon for an operation that is rare. The host command keeps a journal and can roll back:
+`cmd/arizuko/README.md` § Offline group rename. Ruled 2026-12-25 on the owner's delegation.
 
 ## 📋 RECORD L524 — a message the running turn answered gets its own turn: by design, the turn READ the row, routd never delivered it (2026-10-22, closed)
 
