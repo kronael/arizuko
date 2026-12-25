@@ -689,6 +689,10 @@ These settings are optional:
 # Required only for the web interface and OAuth login
 WEB_HOST=myhost.example.com
 
+# A host for the documentation: docs.example.com/<path> opens /pub/arizuko/<path>.
+# The form is <host>=<world>, comma-separated; the host needs DNS and a certificate.
+# WEB_VHOST_ALIASES=docs.example.com=arizuko
+
 # `arizuko create` writes these. Change them only for a reason.
 # AUTH_SECRET=...
 # SECRETS_KEY=...
