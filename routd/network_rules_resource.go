@@ -73,7 +73,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		slog.Info("egress allowed", "folder", folder, "host", host)
-		return map[string]any{"allowed": true, "folder": folder, "host": host}, nil
+		return map[string]any{"allowed": true, "folder": folder, "host": host, "effective": networkEffective}, nil
 
 	case networkActionDeny:
 		folder := networkTargetFolder(x.Args, x.Caller.Folder)
@@ -86,10 +86,14 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		slog.Info("egress denied", "folder", folder, "host", host)
-		return map[string]any{"denied": true, "folder": folder, "host": host}, nil
+		return map[string]any{"denied": true, "folder": folder, "host": host, "effective": networkEffective}, nil
 	}
 	return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
 }
+
+// networkEffective is part of the allow and deny results: runRequest reads the
+// allowlist once, when a sandbox starts.
+const networkEffective = "from the folder's next turn; a running turn, its subagents and its browser keep the old list"
 
 // networkTargetFolder resolves the folder a rule applies to: the `folder` arg,
 // else the socket folder. Shared by the Gate and the handler so they cannot
