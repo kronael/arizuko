@@ -230,6 +230,11 @@ func TestDeadDexLeavesGoogleWorking(t *testing.T) {
 			t.Fatalf("Dex %s: Google login = %d: %s", when, rec.Code, rec.Body.String())
 		}
 		if when == "hung" {
+			select {
+			case <-done:
+				t.Fatal("Google waited until the hung Dex request ended")
+			default:
+			}
 			release()
 			<-done
 		}

@@ -3,6 +3,8 @@ package main
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -121,7 +123,12 @@ func oidcLogin(t *testing.T, f *fakeIssuer, provider string, start, callback htt
 		cb.AddCookie(c)
 	}
 	out := httptest.NewRecorder()
+	f.tokenReq = nil
 	callback(out, cb)
+	verifier := sha256.Sum256([]byte(f.tokenReq.Get("code_verifier")))
+	if f.tokenReq != nil && base64.RawURLEncoding.EncodeToString(verifier[:]) != loc.Query().Get("code_challenge") {
+		t.Errorf("the code verifier %q does not match the challenge", f.tokenReq.Get("code_verifier"))
+	}
 	return out
 }
 
