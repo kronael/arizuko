@@ -487,14 +487,14 @@ func cmdGroup(args []string) {
 		// without firing the agent.
 		if strings.HasPrefix(jid, "discord:") && !strings.HasPrefix(jid, "discord:dm/") {
 			if _, err := routes.PutRouteRow(s, core.Route{
-				Seq:    -1,
+				Seq:    0,
 				Match:  "room=" + core.JidRoom(jid) + " verb=mention",
 				Target: folder,
 			}); err != nil {
 				die("Failed: add route: %v", err)
 			}
 			if _, err := routes.PutRouteRow(s, core.Route{
-				Seq:    0,
+				Seq:    1,
 				Match:  "room=" + core.JidRoom(jid),
 				Target: folder + "?observe",
 			}); err != nil {
