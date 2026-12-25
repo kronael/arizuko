@@ -754,25 +754,26 @@
     <h2 id="invites">invites</h2>
 
     <h3 id="invite_create"><code>invite_create</code></h3>
-    <p>Issue an invite token granting access to a path glob. The recipient accepts via <code>/invite/&lt;token&gt;</code> and gets an <code>acl(admin, target_glob)</code> row. The agent's authority must cover <code>target_glob</code> &mdash; you cannot issue access you do not have.</p>
+    <p>Issue an invite token granting access to a path glob. The recipient accepts via <code>/invite/&lt;token&gt;</code> and gets an <code>acl(admin, target_glob)</code> row. The agent's authority must cover <code>target_glob</code> &mdash; you cannot issue access you do not have. With <code>chat_jid</code>, in a <code>/root</code> turn only, a chat that awaits onboarding gets the link itself; accepting it pairs the chat and routes it, and the answer carries <code>accept_url</code> and no token.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L2118"><code>ipc/ipc.go:2118</code></a> &middot; Grant action: <code>invite_create</code> &middot; Issued by <code>agent:&lt;folder&gt;</code>.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
       <tbody>
         <tr><td class="name">target_glob</td><td class="type">string</td><td class="req req-y">yes</td><td>Path glob the invite confers access to.</td></tr>
-        <tr><td class="name">max_uses</td><td class="type">number</td><td class="req req-n">no</td><td>Default 1; min 1.</td></tr>
+        <tr><td class="name">max_uses</td><td class="type">number</td><td class="req req-n">no</td><td>Default 1; min 1. Must be 1 with <code>chat_jid</code>.</td></tr>
+        <tr><td class="name">chat_jid</td><td class="type">string</td><td class="req req-n">no</td><td>Waiting chat that gets the link.</td></tr>
         <tr><td class="name">expires_at</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 timestamp.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{token, target_glob, max_uses, expires_at?, accept_url?}</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{ref, target_glob, max_uses, token?, expires_at?, accept_url?}</code>. An invite sent to a chat has no <code>token</code>.</p>
 
     <h3 id="invite_list"><code>invite_list</code></h3>
-    <p>List the invites this agent has issued: reference, target glob, expiry and use count. The raw token is never readable again. Read-only; shows only this folder's invites. Use to audit outstanding invites before revoking. REST twin: <code>GET /v1/invites</code>.</p>
+    <p>List the invites this agent has issued: reference, target glob, expiry and use count. The raw token is never readable again. Read-only; shows only this folder's invites, and every invite in a <code>/root</code> turn. Use to audit outstanding invites before revoking. REST twin: <code>GET /v1/invites</code>.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L2174"><code>ipc/ipc.go:2174</code></a> &middot; Grant action: <code>invite_list</code> &middot; Scoped to <code>issued_by="agent:&lt;folder&gt;"</code>; no caller-supplied folder arg.</p>
     <p class="returns"><strong>Params:</strong> none. <strong>Returns:</strong> JSON <code>{"invites": [{ref, target_glob, max_uses, used_count, expires_at?}, ...]}</code>.</p>
 
     <h3 id="invite_revoke"><code>invite_revoke</code></h3>
-    <p>Revoke an invite that you issued, so nobody can redeem it. You can revoke only invites of your own folder. <code>invite_list</code> gives the reference. REST twin: <code>DELETE /v1/invites/{ref}</code>.</p>
+    <p>Revoke an invite that you issued, so nobody can redeem it. You can revoke only invites of your own folder, and any invite in a <code>/root</code> turn. <code>invite_list</code> gives the reference. REST twin: <code>DELETE /v1/invites/{ref}</code>.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L2201"><code>ipc/ipc.go:2201</code></a> &middot; Grant action: <code>invite_revoke</code> &middot; <code>auth.Authorize</code> re-run with the caller's folder as the scope; ownership enforced in routd closure.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>

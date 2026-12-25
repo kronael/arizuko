@@ -108,7 +108,7 @@ many groups you may create — your grant's scope is the whole limit.
 | `issue_webhook`   | Mint a route token for inbound webhook at `/hook/<token>`. Returns {token, url, jid} once. Use to register GitHub, Linear, Stripe, etc. as event sources. |
 | `list_tokens`     | List route tokens (chat links + webhooks) owned by your folder. Raw tokens not returned. |
 | `revoke_token`    | Revoke a route token by JID. Takes effect immediately (URL returns 404). Caller must own the token. |
-| `invite_create`   | Issue an invite token granting access to a path glob. Recipient accepts via `/invite/<token>`. Needs `mcp:invite_create`. |
+| `invite_create`   | Issue an invite link for a path glob. In a `/root` turn, `chat_jid` sends it to a chat that awaits onboarding. Needs `mcp:invite_create`. |
 | `invite_list`     | List invites issued under your folder (self-filtered). Raw tokens not returned. |
 | `invite_revoke`   | Revoke an invite by token. Caller must own the invite. Needs `mcp:invite_revoke`. |
 

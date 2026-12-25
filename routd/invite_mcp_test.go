@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -55,13 +56,13 @@ func TestBuildRoutdFns_InviteCreateList(t *testing.T) {
 	if err := acl.PutACLRow(db.Store, core.ACLRow{Principal: "folder:demo", Action: "mcp:*", Scope: "demo/**", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fns.CreateInvite("demo/sub", 1, &exp); err == nil {
+	if _, err := fns.CreateInvite("demo/sub", "", 1, &exp); err == nil {
 		t.Fatal("invite without grant option succeeded")
 	}
 	if err := acl.PutACLRow(db.Store, core.ACLRow{Principal: "folder:demo", Action: "admin", Scope: "demo/**", Effect: "allow", GrantOption: true}); err != nil {
 		t.Fatal(err)
 	}
-	inv, err := fns.CreateInvite("demo/sub", 1, &exp)
+	inv, err := fns.CreateInvite("demo/sub", "", 1, &exp)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
@@ -90,7 +91,7 @@ func TestBuildRoutdFns_InviteNoOnbod(t *testing.T) {
 	srv := NewServer(db, NewLoop(db, &recRunner{}, LoopConfig{}), nil, nil, 0, "")
 	fns := srv.buildRoutdFns(turnMCP{folder: "demo"})
 
-	if _, err := fns.CreateInvite("demo/", 1, nil); err == nil {
+	if _, err := fns.CreateInvite("demo/", "", 1, nil); err == nil {
 		t.Fatalf("CreateInvite with nil onbod should error")
 	}
 	if _, err := fns.ListInvites("agent:demo"); err == nil {
@@ -111,16 +112,27 @@ func TestInviteElevatedUsesSender(t *testing.T) {
 	loop.SetOnbodClient(fo)
 	srv := NewServer(db, loop, nil, nil, 0, "")
 	turn := turnMCP{folder: "demo", trigger: "github:op"}
-	if _, err := srv.buildRoutdFns(turn).CreateInvite("demo/", 1, nil); err == nil {
+	if _, err := srv.buildRoutdFns(turn).CreateInvite("demo/", "", 1, nil); err == nil {
 		t.Fatal("unelevated invite succeeded")
 	}
+	// A waiting chat belongs to no folder: the full grant on demo reaches none.
+	if err := acl.PutACLRow(db.Store, core.ACLRow{Principal: "folder:demo", Action: "admin", Scope: "demo/**", Effect: "allow", GrantOption: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.buildRoutdFns(turn).CreateInvite("demo/", "telegram:user/9", 1, nil); err == nil || len(fo.created) != 0 {
+		t.Fatalf("a folder turn invited a waiting chat: err=%v calls=%v", err, fo.created)
+	}
 	turn.elevated = true
-	inv, err := srv.buildRoutdFns(turn).CreateInvite("demo/", 1, nil)
+	inv, err := srv.buildRoutdFns(turn).CreateInvite("demo/", "", 1, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if inv.IssuedBySub != "github:op" {
 		t.Fatalf("issuer = %q", inv.IssuedBySub)
+	}
+	sent, err := srv.buildRoutdFns(turn).CreateInvite("demo/", "telegram:user/9", 1, nil)
+	if err != nil || sent.AcceptURL == "" || sent.IssuedBySub != "github:op" || !slices.Contains(fo.created, "telegram:user/9 demo/") {
+		t.Fatalf("invite to a chat: %+v %v, onbod saw %v", sent, err, fo.created)
 	}
 }
 

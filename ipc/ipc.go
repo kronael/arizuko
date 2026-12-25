@@ -69,7 +69,7 @@ type RoutdFns struct {
 	ForkTopic            func(folder, parent, child string, force bool) error
 	InjectMessage        func(jid, content, senderName string) (string, error)
 	FetchPlatformHistory func(jid string, before time.Time, limit int) (PlatformHistory, error)
-	CreateInvite         func(targetGlob string, maxUses int, expiresAt *time.Time) (InviteInfo, error)
+	CreateInvite         func(targetGlob, chatJID string, maxUses int, expiresAt *time.Time) (InviteInfo, error)
 	ListInvites          func(issuedBy string) ([]InviteInfo, error)
 	RevokeInvite         func(ref string) error
 	SubmitTurn           func(folder string, t TurnResult) (TurnAck, error)
@@ -169,6 +169,8 @@ type InviteInfo struct {
 	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
 	MaxUses     int        `json:"max_uses"`
 	UsedCount   int        `json:"used_count"`
+	// AcceptURL answers an invite sent to a waiting chat, which returns no Token.
+	AcceptURL string `json:"accept_url,omitempty"`
 }
 
 // PlatformHistory is the decoded channel-side history response surfaced to
@@ -2076,11 +2078,12 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		})
 
 	registerRaw("invite_create",
-		"Issue an invite token for a path glob. A join grants admin on target_glob. A trailing slash permits a new folder below that path. The recipient accepts at /invite/<token>. Deliver the token now. invite_list returns only its ref. The issuer needs admin with the grant option over the access the invite grants. The issuer's authority is checked at creation and redemption.",
+		"Issue an invite token for a path glob. A join grants admin on target_glob. A trailing slash permits a new folder below that path. The recipient accepts at /invite/<token>. With chat_jid, only in a /root turn, a chat that awaits onboarding gets the link itself, single-use, and accepting it pairs that chat and routes it. Without chat_jid, deliver the token now. invite_list returns only its ref. The issuer needs admin with the grant option over the access the invite grants. The issuer's authority is checked at creation and redemption.",
 		[]mcp.ToolOption{
 			mcp.WithString("target_glob", mcp.Required()),
 			mcp.WithNumber("max_uses"),
 			mcp.WithString("expires_at"),
+			mcp.WithString("chat_jid", mcp.Description("A chat awaiting onboarding that gets the link.")),
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			if routd.CreateInvite == nil {
@@ -2094,6 +2097,10 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				return toolErr(err.Error())
 			}
 			maxUses := max(req.GetInt("max_uses", 1), 1)
+			chatJID := req.GetString("chat_jid", "")
+			if chatJID != "" && maxUses > 1 {
+				return toolErr("an invite sent to a chat is single-use: omit max_uses")
+			}
 			var expiresAt *time.Time
 			if exp := req.GetString("expires_at", ""); exp != "" {
 				t, err := time.Parse(time.RFC3339, exp)
@@ -2102,7 +2109,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				}
 				expiresAt = &t
 			}
-			inv, err := routd.CreateInvite(targetGlob, maxUses, expiresAt)
+			inv, err := routd.CreateInvite(targetGlob, chatJID, maxUses, expiresAt)
 			if err != nil {
 				emitSys("invite_create", folder, callerSub,
 					map[string]any{"target_glob": targetGlob, "max_uses": maxUses}, err)
@@ -2111,7 +2118,6 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			emitSys("invite_create", folder, callerSub,
 				map[string]any{"target_glob": targetGlob, "max_uses": maxUses}, nil)
 			out := map[string]any{
-				"token":       inv.Token,
 				"ref":         inv.Ref,
 				"target_glob": inv.TargetGlob,
 				"max_uses":    inv.MaxUses,
@@ -2119,8 +2125,13 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if inv.ExpiresAt != nil {
 				out["expires_at"] = inv.ExpiresAt.Format(time.RFC3339)
 			}
-			if routd.AcceptURLBase != "" {
-				out["accept_url"] = core.InviteURL(routd.AcceptURLBase, inv.Token)
+			switch {
+			case chatJID != "":
+				out["accept_url"] = inv.AcceptURL
+			case routd.AcceptURLBase != "":
+				out["token"], out["accept_url"] = inv.Token, core.InviteURL(routd.AcceptURLBase, inv.Token)
+			default:
+				out["token"] = inv.Token
 			}
 			slog.Info("invite_create", "folder", folder, "target_glob", targetGlob, "max_uses", maxUses)
 			return toolJSON(out)

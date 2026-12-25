@@ -233,7 +233,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			}
 			return s.submitStatus(status)
 		},
-		CreateInvite: func(targetGlob string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
+		CreateInvite: func(targetGlob, chatJID string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
 			oc := s.onbodClient()
 			if oc == nil {
 				return ipc.InviteInfo{}, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
@@ -244,6 +244,13 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			issuedBySub := "agent:" + t.folder
 			if t.elevated {
 				issuedBySub = t.trigger
+			}
+			// A waiting chat belongs to no folder yet, so no folder's grant covers it.
+			if chatJID != "" && !t.elevated {
+				return ipc.InviteInfo{}, fmt.Errorf("an invite to a waiting chat needs a /root turn")
+			}
+			if chatJID != "" {
+				return oc.InviteOnboarding(chatJID, targetGlob, issuedBySub, expiresAt)
 			}
 			return oc.CreateInvite(targetGlob, issuedBySub, maxUses, expiresAt)
 		},

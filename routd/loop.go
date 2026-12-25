@@ -511,7 +511,7 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 }
 
 func (l *Loop) noticeOnboarding(chatJID, sender string) {
-	text := fmt.Sprintf("New onboarding request: %s in chat %s. Approve or deny it on the onbod dashboard, /dash/onbod/.", sender, chatJID)
+	text := fmt.Sprintf("New onboarding request: %s in chat %s. Send it an invite, approve or deny it on the onbod dashboard, /dash/onbod/, or invite it with invite_create chat_jid.", sender, chatJID)
 	if _, err := l.db.QueueIssueNotice(text); err != nil {
 		slog.Warn("onboarding notice", "jid", chatJID, "err", err)
 	}
