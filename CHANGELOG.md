@@ -13,6 +13,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Google sign-in verifies Google's signed ID token, bound to the sign-in by a
+  nonce, on the same code as Dex. It no longer calls the userinfo endpoint,
+  and accounts, settings and routes are unchanged.
+- `GOOGLE_ALLOWED_EMAILS` guards Dex sign-in too: with a list set, Dex must
+  send a verified address that matches. authd asks Dex for the `email` scope.
 - Agents default to Opus 5.6 (`claude-opus-5-6`) at high effort, and the
   `opus` subagent runs it at xhigh. Rebuild the agent image: Opus 5.6 needs
   the newer Claude SDK. A group's harness setting still wins, then

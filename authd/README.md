@@ -219,11 +219,22 @@ Two of the six carry an invariant a column could not:
   `GOOGLE_ALLOWED_EMAILS`, GitHub an optional `GITHUB_ALLOWED_ORG`. All
   providers converge on one `issueSession` path (`oauth.go`).
 
+## Google and Dex logins are OIDC
+
+One path serves both (`oidc.go`): discovery on first use, kept per issuer, so
+authd boots with an issuer down and a hung one does not block the other. The
+authorize URL and the code exchange go through `golang.org/x/oauth2` with
+PKCE. go-oidc verifies the ID token, and its `nonce` must be the SHA-256 of
+this sign-in's state. Google's issuer is `https://accounts.google.com`; the
+principal is `google:<sub>`. For both, `GOOGLE_ALLOWED_EMAILS` admits only a matching
+`email` claim with `email_verified`. GitHub and Discord sign-in read their
+own user APIs (`auth/oauth.go`).
+
 ## Dex is an upstream broker, not a replacement
 
 `DEX_ISSUER` and `DEX_CLIENT_ID` mount `/auth/dex` beside the native
 providers; unset leaves authd unchanged. authd asks for the scope `openid
-profile federated:id` (`dexScope`, `authd/dex.go`), verifies the ID token
+profile email federated:id` (`dexScope`, `authd/oidc.go`), verifies the ID token
 and maps its `federated_claims` to `<connector_id>:<user_id>`. The
 connector id in Dex's configuration is the principal namespace, and authd
 keeps no allowlist of connectors. A login with no `federated_claims` fails.
@@ -271,6 +282,7 @@ operator revoke) and are served read-only at `GET /v1/audit`, which
   `oauth_identities` because no operation touches one without the other), plus
   `import.go` for the one-way move. A second driver changes nothing here.
 - `oauth.go` — OAuth provider dance → ES256 mint
+- `oidc.go` — Google and Dex: discovery, code exchange, ID token verification
 - `audit_resource.go` — the `GET /v1/audit` resreg mount, plus `scopeGate`, the
   gate builder every authd resource injects
 - `signing_keys_resource.go` — `GET /v1/signing_keys`; the constant SELECT list
@@ -300,7 +312,7 @@ Keys and refresh credentials persist in the remote store; authd owns no local ke
 The other daemons fetch JWKS or exchange their service key. proxyd forwards browser login and refresh calls here.
 
 There is no scheduled key rotation or refresh-token cleanup goroutine. Expiry checks happen on requests and key load.
-The grants HTTP client has a 10 s timeout; the Dex discovery/token client has a 15 s timeout.
+The grants HTTP client has a 10 s timeout; the OIDC discovery, key and token client has a 15 s timeout.
 Shutdown allows 5 s. A grants 5xx fails login or refresh rather than treating the person as ungranted.
 A store setup or initial signer failure exits. A running signer reads its key from the store for each token, so a mint fails while the store does not answer, and `/v1/keys` answers 503.
 Cached verifier keys can serve existing tokens during an authd outage, within token and key validity.
@@ -312,7 +324,7 @@ Tests cover signer, refresh lineage, identity linking, service-token exchange, a
 Local documentation checks do not verify live provider redirects or revocation propagation through every verifier cache.
 
 Sources: [boot](main.go), [mux and service grants](http.go), [signer](server.go),
-[OAuth](oauth.go), [Dex](dex.go), [store entities](authstore/authstore.go), [store reach](../store/schema/owner_reach.go).
+[OAuth](oauth.go), [OIDC](oidc.go), [store entities](authstore/authstore.go), [store reach](../store/schema/owner_reach.go).
 
 ## OAuth route patterns
 

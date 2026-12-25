@@ -217,7 +217,7 @@ Measure idle memory, login latency, broker outage behavior, and the net reposito
 Prove Google verified-email/glob admission, GitHub organization admission and login-based
 principals, Discord snowflake principals, account linking, and the same arizuko claims.
 The native checks are `authd/oauth.go:219` and `:245`.
-The current Dex claims reader at `authd/dex.go:107` does not read email verification.
+The Dex claims reader, `dexCallback` in `authd/oidc.go`, admits by the same verified-email list as Google.
 Do not remove an admission rule merely to make the deletion larger.
 Without new evidence and an owner decision, retain the optional broker.
 

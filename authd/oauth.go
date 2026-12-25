@@ -12,12 +12,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"html/template"
 
-	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
@@ -32,9 +30,8 @@ type oauth struct {
 	secure bool
 	grants GrantsFetcher
 
-	// dex is discovered on first use (dexProvider), never at mount.
-	dexMu sync.Mutex
-	dex   *oidc.Provider
+	// One per issuer: a hung discovery at one does not block the other.
+	google, dex oidcIssuer
 }
 
 // registerOAuth mounts /auth/* on mux, per configured provider (authd/README.md
@@ -129,6 +126,9 @@ func (o *oauth) redirect(provider string) http.HandlerFunc {
 			"&state=" + url.QueryEscape(state) +
 			"&code_challenge=" + url.QueryEscape(challenge) +
 			"&code_challenge_method=S256"
+		if provider == "google" || provider == "dex" {
+			dst += "&nonce=" + oidcNonce(state)
+		}
 		http.Redirect(w, r, dst, http.StatusTemporaryRedirect)
 	}
 }
@@ -167,10 +167,12 @@ func (o *oauth) consumeReturn(w http.ResponseWriter, r *http.Request) string {
 func (o *oauth) authorizeURL(provider string) (string, error) {
 	cb := auth.AuthBaseURL(o.cfg) + "/auth/" + provider + "/callback"
 	switch provider {
-	case "google":
-		return "https://accounts.google.com/o/oauth2/v2/auth?client_id=" +
-			url.QueryEscape(o.cfg.GoogleClientID) + "&redirect_uri=" + url.QueryEscape(cb) +
-			"&response_type=code&scope=openid%20email%20profile", nil
+	case "google", "dex":
+		conf, _, err := o.oidcClient(provider)
+		if err != nil {
+			return "", err
+		}
+		return conf.AuthCodeURL(""), nil
 	case "github":
 		return "https://github.com/login/oauth/authorize?client_id=" +
 			url.QueryEscape(o.cfg.GitHubClientID) + "&redirect_uri=" + url.QueryEscape(cb) +
@@ -179,8 +181,6 @@ func (o *oauth) authorizeURL(provider string) (string, error) {
 		return "https://discord.com/api/oauth2/authorize?client_id=" +
 			url.QueryEscape(o.cfg.DiscordClientID) + "&redirect_uri=" + url.QueryEscape(cb) +
 			"&response_type=code&scope=identify", nil
-	case "dex":
-		return o.dexAuthorizeURL(cb)
 	}
 	return "", nil
 }
@@ -221,14 +221,19 @@ func (o *oauth) providerLogin(w http.ResponseWriter, r *http.Request, provider s
 }
 
 func (o *oauth) googleCallback(w http.ResponseWriter, r *http.Request) {
-	o.providerLogin(w, r, "google", func(ctx context.Context, code, verifier string) (string, string, bool, error) {
-		tok, err := auth.ExchangeGoogle(ctx, o.cfg, code, verifier)
+	o.providerLogin(w, r, "google", func(_ context.Context, code, verifier string) (string, string, bool, error) {
+		idToken, err := o.oidcIDToken(r, "google", code, verifier)
 		if err != nil {
 			return "", "", false, err
 		}
-		sub, name, email, verified, err := auth.FetchGoogleUser(ctx, tok)
-		allowed := o.cfg.GoogleAllowedEmails
-		return sub, name, allowed == "" || verified && auth.MatchEmailAllowlist(email, allowed), err
+		var claims struct {
+			emailClaims
+			Name string `json:"name"`
+		}
+		if err := idToken.Claims(&claims); err != nil {
+			return "", "", false, fmt.Errorf("google id_token: claims: %w", err)
+		}
+		return idToken.Subject, claims.Name, o.admits(claims.emailClaims), nil
 	})
 }
 

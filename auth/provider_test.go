@@ -55,8 +55,6 @@ func stubProvider(t *testing.T, status int, body string) *capturedReq {
 func providerCfg() *core.Config {
 	return &core.Config{
 		AuthBaseURL:     "https://krons.fiu.wtf/",
-		GoogleClientID:  "g-id",
-		GoogleSecret:    "g-secret",
 		GitHubClientID:  "gh-id",
 		GitHubSecret:    "gh-secret",
 		DiscordClientID: "d-id",
@@ -65,7 +63,7 @@ func providerCfg() *core.Config {
 }
 
 // The provider compares redirect_uri against what it has registered, byte for
-// byte. A trailing slash left on AUTH_BASE_URL produces "…//auth/google/callback"
+// byte. A trailing slash left on AUTH_BASE_URL produces "…//auth/discord/callback"
 // and every login fails with redirect_uri_mismatch — which is why AuthBaseURL
 // trims and why it is asserted rather than assumed.
 func TestAuthBaseURLTrimsTrailingSlashes(t *testing.T) {
@@ -82,30 +80,6 @@ func TestAuthBaseURLTrimsTrailingSlashes(t *testing.T) {
 	}
 }
 
-func TestExchangeGoogleSendsTheRegisteredCallbackAndThePKCEVerifier(t *testing.T) {
-	got := stubProvider(t, 200, `{"access_token":"ya29.token"}`)
-
-	tok, err := ExchangeGoogle(context.Background(), providerCfg(), "the-code", "the-verifier")
-	if err != nil {
-		t.Fatalf("ExchangeGoogle: %v", err)
-	}
-	if tok != "ya29.token" {
-		t.Errorf("token = %q", tok)
-	}
-	if want := "https://krons.fiu.wtf/auth/google/callback"; got.form.Get("redirect_uri") != want {
-		t.Errorf("redirect_uri = %q, want %q", got.form.Get("redirect_uri"), want)
-	}
-	if got.form.Get("code_verifier") != "the-verifier" {
-		t.Error("the PKCE verifier was not forwarded; the provider rejects the exchange")
-	}
-	if got.form.Get("grant_type") != "authorization_code" {
-		t.Errorf("grant_type = %q", got.form.Get("grant_type"))
-	}
-	if got.form.Get("client_secret") != "g-secret" || got.form.Get("code") != "the-code" {
-		t.Errorf("secret or code missing from the exchange: %v", got.form)
-	}
-}
-
 // An empty verifier means "this flow did not use PKCE". Sending
 // code_verifier= empty is not the same thing and some providers reject it.
 func TestExchangeOmitsCodeVerifierWhenThereIsNone(t *testing.T) {
@@ -113,7 +87,6 @@ func TestExchangeOmitsCodeVerifierWhenThereIsNone(t *testing.T) {
 		name string
 		call func(*core.Config) error
 	}{
-		{"google", func(c *core.Config) error { _, e := ExchangeGoogle(context.Background(), c, "x", ""); return e }},
 		{"github", func(c *core.Config) error { _, e := ExchangeGitHub(context.Background(), c, "x", ""); return e }},
 		{"discord", func(c *core.Config) error { _, e := ExchangeDiscord(context.Background(), c, "x", ""); return e }},
 	} {
@@ -134,7 +107,6 @@ func TestExchangeOmitsCodeVerifierWhenThereIsNone(t *testing.T) {
 // successful login.
 func TestExchangesFailClosedOnABlankOrErroredToken(t *testing.T) {
 	exchanges := map[string]func(*core.Config) (string, error){
-		"google":  func(c *core.Config) (string, error) { return ExchangeGoogle(context.Background(), c, "x", "") },
 		"github":  func(c *core.Config) (string, error) { return ExchangeGitHub(context.Background(), c, "x", "") },
 		"discord": func(c *core.Config) (string, error) { return ExchangeDiscord(context.Background(), c, "x", "") },
 	}
@@ -186,10 +158,6 @@ func TestUserinfoCallsCarryOnlyTheBearer(t *testing.T) {
 		body string
 		call func() error
 	}{
-		{"google", `{"sub":"1","email_verified":true}`, func() error {
-			_, _, _, _, e := FetchGoogleUser(context.Background(), "the-token")
-			return e
-		}},
 		{"github", `{"login":"octocat"}`, func() error {
 			_, _, e := FetchGitHubUser(context.Background(), "the-token")
 			return e
@@ -210,7 +178,7 @@ func TestUserinfoCallsCarryOnlyTheBearer(t *testing.T) {
 			if len(got.form) != 0 {
 				t.Errorf("a userinfo GET carried a form body: %v", got.form)
 			}
-			for _, secret := range []string{"g-secret", "gh-secret", "d-secret"} {
+			for _, secret := range []string{"gh-secret", "d-secret"} {
 				if strings.Contains(got.urlStr, secret) {
 					t.Errorf("a client secret reached the userinfo URL: %s", got.urlStr)
 				}
@@ -226,10 +194,6 @@ func TestUserinfoRejectsAnIdentityWithNoSubject(t *testing.T) {
 		name, body string
 		call       func() error
 	}{
-		{"google without a sub", `{"name":"Alice","email":"a@b.c"}`, func() error {
-			_, _, _, _, e := FetchGoogleUser(context.Background(), "t")
-			return e
-		}},
 		{"github without a login", `{"name":"Alice"}`, func() error {
 			_, _, e := FetchGitHubUser(context.Background(), "t")
 			return e
@@ -251,7 +215,6 @@ func TestUserinfoRejectsAnIdentityWithNoSubject(t *testing.T) {
 
 func TestUserinfoRejectsANon200(t *testing.T) {
 	calls := map[string]func() error{
-		"google":  func() error { _, _, _, _, e := FetchGoogleUser(context.Background(), "t"); return e },
 		"github":  func() error { _, _, e := FetchGitHubUser(context.Background(), "t"); return e },
 		"discord": func() error { _, _, e := FetchDiscordUser(context.Background(), "t"); return e },
 	}
@@ -262,34 +225,6 @@ func TestUserinfoRejectsANon200(t *testing.T) {
 				t.Error("a 401 from userinfo was treated as a successful identification")
 			}
 		})
-	}
-}
-
-// email_verified gates whether an address may be trusted against the operator
-// allowlist. Defaulting it to true would let anyone claim any address.
-func TestFetchGoogleUserPassesEmailVerifiedThrough(t *testing.T) {
-	for _, verified := range []bool{true, false} {
-		body := `{"sub":"1","name":"Alice","email":"a@b.c","email_verified":false}`
-		if verified {
-			body = `{"sub":"1","name":"Alice","email":"a@b.c","email_verified":true}`
-		}
-		stubProvider(t, 200, body)
-		sub, name, email, got, err := FetchGoogleUser(context.Background(), "t")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != verified {
-			t.Errorf("email_verified = %v, want %v", got, verified)
-		}
-		if sub != "1" || name != "Alice" || email != "a@b.c" {
-			t.Errorf("claims mangled: %q %q %q", sub, name, email)
-		}
-	}
-
-	// Absent means not verified.
-	stubProvider(t, 200, `{"sub":"1","email":"a@b.c"}`)
-	if _, _, _, verified, err := FetchGoogleUser(context.Background(), "t"); err != nil || verified {
-		t.Errorf("a missing email_verified must read as false, got %v (err %v)", verified, err)
 	}
 }
 

@@ -168,6 +168,7 @@ func TestOAuthSessionGrantsDownFailsClosed(t *testing.T) {
 func TestOAuthRedirectStateRoundTrips(t *testing.T) {
 	db := testDB(t)
 	a := newTestAuthd(t, db)
+	newFakeGoogle(t)
 	cfg := &core.Config{AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example", GoogleClientID: "gid"}
 	o := newOAuth(t, a, cfg, nil)
 
@@ -177,7 +178,7 @@ func TestOAuthRedirectStateRoundTrips(t *testing.T) {
 		t.Fatalf("redirect status %d", rec.Code)
 	}
 	loc := rec.Header().Get("Location")
-	if !strings.Contains(loc, "accounts.google.com") || !strings.Contains(loc, "code_challenge_method=S256") {
+	if !strings.HasPrefix(loc, googleIssuer+"/") || !strings.Contains(loc, "code_challenge_method=S256") {
 		t.Fatalf("redirect URL missing provider/PKCE: %s", loc)
 	}
 	// Re-present the state cookie + state param to the callback prologue.
@@ -447,6 +448,7 @@ func jsonField(t *testing.T, body []byte, key string) string {
 func TestOAuthRedirectCarriesAuthReturnCookie(t *testing.T) {
 	db := testDB(t)
 	a := newTestAuthd(t, db)
+	newFakeGoogle(t)
 	cfg := &core.Config{AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example", GoogleClientID: "gid"}
 	o := newOAuth(t, a, cfg, nil)
 
@@ -491,6 +493,7 @@ func TestOAuthRedirectCarriesAuthReturnCookie(t *testing.T) {
 func TestOAuthRedirectClearsAuthReturnCookie(t *testing.T) {
 	db := testDB(t)
 	a := newTestAuthd(t, db)
+	newFakeGoogle(t)
 	cfg := &core.Config{AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example", GoogleClientID: "gid"}
 	o := newOAuth(t, a, cfg, nil)
 
