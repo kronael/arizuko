@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -31,8 +32,19 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	gates, err := loadGates(a.st)
+	if err != nil {
+		slog.Error("dash: load gates", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
 	var b strings.Builder
 	b.WriteString(theme.Crumb("onbod") + `<h1>onbod</h1>`)
+	if len(gates) == 0 {
+		b.WriteString(`<p>No gate is configured, so nobody waits for approval and an approval creates no world. ` +
+			`Send the person an invite, or add a gate with <code>/gate add</code>.</p>`)
+	}
 	if len(rows) == 0 {
 		b.WriteString(`<p class="empty">Nobody is waiting for approval.</p>`)
 	} else {
@@ -41,7 +53,7 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(&b,
 				`<tr><td>%s</td><td>%s</td><td>%s</td><td class="dim">%s</td><td>%s</td></tr>`,
 				esc(row.JID), esc(row.Status), esc(theme.OrDash(row.Gate)),
-				theme.AbbrTS(row.Created), actionForms(row.JID))
+				theme.AbbrTS(row.Created), actionForms(row.JID, len(gates) > 0 && row.Status != schema.StatusApproved))
 		}
 		b.WriteString(`</tbody></table>`)
 	}
@@ -50,7 +62,8 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprint(w, theme.Shell(r, "Onboarding queue", "/dash/services/", true, template.HTML(b.String())))
 }
 
-// actionForms renders the approve/deny/reprompt buttons for one row. Each is a
+// actionForms renders the approve/deny/reprompt buttons for one row; approve only
+// where an approval changes something. Each is a
 // same-origin POST to a dash mutation shim. Deny is .btn-danger (drops the row;
 // the JID restarts onboarding on its next message). All HTML form POSTs — no JS.
 //
@@ -58,13 +71,16 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 // to re-greet: a chat that messages again past onboarding.PairingTTL gets a fresh
 // link on its own (onbod/README.md). It resets the row completely, admission verdict
 // included, so this row goes back to the start of the queue.
-func actionForms(jid string) string {
+func actionForms(jid string, canApprove bool) string {
 	e := esc(jid)
-	return fmt.Sprintf(
-		`<form class="form-inline" method="POST" action="/dash/onbod/approve/%s"><button type="submit">approve</button></form> `+
-			`<form class="form-inline" method="POST" action="/dash/onbod/deny/%s"><button type="submit" class="btn-danger">deny</button></form> `+
+	approve := ""
+	if canApprove {
+		approve = fmt.Sprintf(`<form class="form-inline" method="POST" action="/dash/onbod/approve/%s"><button type="submit">approve</button></form> `, e)
+	}
+	return approve + fmt.Sprintf(
+		`<form class="form-inline" method="POST" action="/dash/onbod/deny/%s"><button type="submit" class="btn-danger">deny</button></form> `+
 			`<form class="form-inline" method="POST" action="/dash/onbod/reprompt/%s"><button type="submit" class="btn-secondary">reprompt</button></form>`,
-		e, e, e)
+		e, e)
 }
 
 // handleDashApprove/Deny/Reprompt are the dash mutation shims: they call the SAME
