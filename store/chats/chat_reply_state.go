@@ -168,12 +168,12 @@ type EngagementTurn struct {
 
 // RenewEngagement extends a delivered answer's window unless its turn started
 // before an explicit disengage. The source conversation also gates replies
-// that create a thread. Timed turns never renew engagement.
+// that create a thread. A scheduled turn never renews engagement.
 func RenewEngagement(s *store.Store, tc EngagementTurn, jid, topic, folder string, until time.Time) error {
 	if tc.StartedAt.IsZero() {
 		return fmt.Errorf("renew engagement: turn %q has no dispatch time", tc.TurnID)
 	}
-	if strings.HasPrefix(tc.Trigger, "timed-") {
+	if core.IsScheduledSender(tc.Trigger) {
 		return nil
 	}
 	key, err := ReplyStateKey(jid, topic)

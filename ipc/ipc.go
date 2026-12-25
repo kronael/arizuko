@@ -223,6 +223,8 @@ type StoreFns struct {
 
 	// CurrentTriggerSender is the sender that triggered the active turn.
 	CurrentTriggerSender string
+	// Elevated: a /root turn, whose sends pass gateJID for every chat.
+	Elevated bool
 
 	// CurrentTopic is the effective topic of the active turn.
 	CurrentTopic string
@@ -767,14 +769,14 @@ func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, 
 	if platformID != "" && db.SetLastReply != nil {
 		_ = db.SetLastReply(jid, topic, platformID, folder)
 	}
-	// ROUTING.md — engagement bump shares ONE policy across the three write sites.
-	// timed-* triggers skip the bump; the trigger sender for the active turn is
-	// exposed via StoreFns.CurrentTriggerSender so MCP honours the same skip
-	// without plumbing per-call context through the socket.
-	if platformID != "" && db.BumpEngagement != nil && routd.EngagementTTL > 0 {
-		if !strings.HasPrefix(db.CurrentTriggerSender, "timed-") {
-			_ = db.BumpEngagement(jid, turnTopic, folder, time.Now().Add(routd.EngagementTTL))
-		}
+	// ROUTING.md — engagement bump shares ONE policy across the three write sites:
+	// a scheduled turn opens no window, and neither does a /root send into a chat
+	// this folder may not answer, because the window would route the person's next
+	// message here.
+	if platformID != "" && db.BumpEngagement != nil && routd.EngagementTTL > 0 &&
+		!core.IsScheduledSender(db.CurrentTriggerSender) &&
+		(!db.Elevated || authorizeJID(auth.Resolve(folder), "engage", jid, db) == nil) {
+		_ = db.BumpEngagement(jid, turnTopic, folder, time.Now().Add(routd.EngagementTTL))
 	}
 	if msgID == "" {
 		msgID = core.MsgID("mcp")

@@ -164,3 +164,34 @@ func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
 		t.Fatal("backend changed another folder's route ownership")
 	}
 }
+
+// A /root send reaches a chat of another world and leaves its engagement alone,
+// so the person's next message still runs in that world.
+func TestRootSendOpensNoWindowInAnotherWorld(t *testing.T) {
+	db := memDB(t)
+	const foreign, own = "slack:T/THEIRS", "slack:T/OURS"
+	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + foreign, Target: "theirs"}, {Match: "chat_jid=" + own, Target: "ours"}})
+	for _, folder := range []string{"ours", "theirs"} {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "ours", "", own, "user", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	srv := NewServer(db, nil, &recChannel{pid: "p"}, nil, time.Hour, "")
+	ipcDir := filepath.Join(t.TempDir(), "ipc")
+	stop, err := srv.ServeTurnMCP(turnMCP{folder: "ours", chatJID: own, turnID: "t1", trigger: "user", elevated: true}, ipcDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	for jid, want := range map[string]bool{foreign: false, own: true} {
+		if _, e := callToolOverSock(t, groupfolder.IpcSocket(ipcDir), "send", map[string]any{"chatJid": jid, "text": "hello"}); e != "" {
+			t.Fatalf("send to %s: %s", jid, e)
+		}
+		if _, live := db.Engaged(jid, ""); live != want {
+			t.Errorf("%s engaged = %v after a /root send, want %v", jid, live, want)
+		}
+	}
+}

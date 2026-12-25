@@ -596,6 +596,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		},
 		EngagedFolder:        func(jid, topic string) string { f, _ := s.db.Engaged(jid, topic); return f },
 		CurrentTriggerSender: t.trigger,
+		Elevated:             t.elevated,
 		CurrentTopic:         t.topic,
 		CurrentTurnID:        t.turnID,
 		// ResolveConnectorSecrets narrows to the connector's declared secrets=

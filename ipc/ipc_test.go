@@ -617,14 +617,19 @@ func TestServeMCP_Engagement_UnroutedChatDenied(t *testing.T) {
 	}
 }
 
-// ROUTING.md — recordOutbound
-// writes last_reply for every conversational outbound but skips the engagement
-// bump when the turn's trigger sender is timed-* (scheduled / autonomous
-// broadcasts must not extend engagement).
-func TestRecordOutbound_TimedSkipsEngagement(t *testing.T) {
+// ROUTING.md — recordOutbound writes last_reply for every conversational
+// outbound. It opens an engagement window only for a turn a person started, in a
+// chat the folder may answer without the /root bypass.
+func TestRecordOutbound_EngagesOnlyWhereTheFolderMayAnswer(t *testing.T) {
 	var lastReplyWrites, bumps int
 	mkDB := func(triggerSender string) StoreFns {
 		return StoreFns{
+			DefaultFolderForJID: func(jid string) string {
+				if jid == "tg:2" {
+					return "other"
+				}
+				return "world"
+			},
 			SetLastReply: func(jid, topic, replyID, folder string) error {
 				lastReplyWrites++
 				return nil
@@ -634,6 +639,7 @@ func TestRecordOutbound_TimedSkipsEngagement(t *testing.T) {
 				return nil
 			},
 			CurrentTriggerSender: triggerSender,
+			Elevated:             true,
 		}
 	}
 	routd := RoutdFns{EngagementTTL: 10 * time.Minute}
@@ -645,15 +651,16 @@ func TestRecordOutbound_TimedSkipsEngagement(t *testing.T) {
 		t.Fatalf("user turn: writes=%d bumps=%d, want 1/1", lastReplyWrites, bumps)
 	}
 
-	// Timed-triggered turn: bump skipped, last_reply still written.
-	lastReplyWrites, bumps = 0, 0
-	db = mkDB("timed-isolated-abc")
-	recordOutbound(routd, db, "tg:1", "hi", "plat-2", "world", "")
-	if lastReplyWrites != 1 {
-		t.Fatalf("timed turn: SetLastReply writes=%d, want 1", lastReplyWrites)
-	}
-	if bumps != 0 {
-		t.Fatalf("timed turn: bumps=%d, want 0 (timed-* must not engage)", bumps)
+	for name, c := range map[string]struct{ sender, jid string }{
+		"isolated task":        {core.IsolatedSenderPrefix + "abc", "tg:1"},
+		"group-context task":   {core.ScheduledSender, "tg:1"},
+		"another world's chat": {"user:42", "tg:2"},
+	} {
+		lastReplyWrites, bumps = 0, 0
+		recordOutbound(routd, mkDB(c.sender), c.jid, "hi", "plat-2", "world", "")
+		if lastReplyWrites != 1 || bumps != 0 {
+			t.Errorf("%s: writes=%d bumps=%d, want 1/0", name, lastReplyWrites, bumps)
+		}
 	}
 
 	// Empty platformID (failed send): neither write fires.
