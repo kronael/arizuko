@@ -434,7 +434,15 @@ func (f *fakeOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int, ex
 	f.created = append(f.created, targetGlob)
 	return ipc.InviteInfo{Token: "tok-123", TargetGlob: targetGlob, IssuedBySub: issuedBySub, MaxUses: maxUses, ExpiresAt: expiresAt}, nil
 }
-func (f *fakeOnbod) ListInvites(issuedBy string) ([]ipc.InviteInfo, error) { return f.listed, nil }
+func (f *fakeOnbod) ListInvites(issuedBy string) ([]ipc.InviteInfo, error) {
+	var out []ipc.InviteInfo
+	for _, inv := range f.listed {
+		if issuedBy == "" || inv.IssuedBySub == "" || inv.IssuedBySub == issuedBy {
+			out = append(out, inv)
+		}
+	}
+	return out, nil
+}
 func (f *fakeOnbod) RevokeInviteByRef(ref string) error {
 	f.revoked = append(f.revoked, ref)
 	return nil

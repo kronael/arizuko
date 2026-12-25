@@ -252,6 +252,11 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			if oc == nil {
 				return nil, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
 			}
+			// An elevated turn mints under the person, and holds every grant:
+			// it reads the whole list.
+			if t.elevated {
+				issuedBy = ""
+			}
 			return oc.ListInvites(issuedBy)
 		},
 		RevokeInvite: func(ref string) error {
@@ -260,7 +265,11 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 				return fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
 			}
 			// onbod's DELETE is ref-only, so confirm the ref is among THIS
-			// folder's invites: an agent must not revoke another folder's.
+			// folder's invites: an agent must not revoke another folder's. An
+			// elevated turn revokes any.
+			if t.elevated {
+				return oc.RevokeInviteByRef(ref)
+			}
 			owned, err := oc.ListInvites("agent:" + t.folder)
 			if err != nil {
 				return err

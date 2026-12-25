@@ -123,3 +123,25 @@ func TestInviteElevatedUsesSender(t *testing.T) {
 		t.Fatalf("issuer = %q", inv.IssuedBySub)
 	}
 }
+
+// An elevated turn mints under the person, so it reads and revokes every invite;
+// a folder's own turn keeps to the folder's.
+func TestInviteElevatedListsAndRevokesEveryInvite(t *testing.T) {
+	db := memDB(t)
+	fo := &fakeOnbod{listed: []ipc.InviteInfo{
+		{Ref: "by-agent", IssuedBySub: "agent:demo"}, {Ref: "by-person", IssuedBySub: "github:op"},
+	}}
+	loop := NewLoop(db, &recRunner{}, LoopConfig{})
+	loop.SetOnbodClient(fo)
+	srv := NewServer(db, loop, nil, nil, 0, "")
+	for elevated, want := range map[bool]int{false: 1, true: 2} {
+		fo.revoked = nil
+		fns := srv.buildRoutdFns(turnMCP{folder: "demo", trigger: "github:op", elevated: elevated})
+		if got, err := fns.ListInvites("agent:demo"); err != nil || len(got) != want {
+			t.Errorf("elevated=%v lists %+v err=%v, want %d", elevated, got, err, want)
+		}
+		if err := fns.RevokeInvite("by-person"); (err == nil) != elevated || (len(fo.revoked) == 1) != elevated {
+			t.Errorf("elevated=%v revoke err=%v revoked=%v", elevated, err, fo.revoked)
+		}
+	}
+}
