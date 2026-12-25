@@ -373,6 +373,57 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 	}
 }
 
+// A folder sets the mode of its own default route, a platform-wide one included:
+// a mention row over an observe row answers mentions only. A row that takes more
+// than the folder's held rows give it is refused.
+func TestRoutesMCP_FolderSetsItsDefaultMode(t *testing.T) {
+	db := memDB(t)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "ops"})
+	doSetRoutes(t, db, []core.Route{
+		{Seq: 0, Match: "platform=slack", Target: "hq"},
+		{Seq: 3, Match: "platform=discord", Target: "ops"},
+	})
+	grantMCPTools(t, db, "hq", routeToolNames...)
+	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
+	set := func(routes string) string {
+		t.Helper()
+		_, e := callToolOverSock(t, sock, "set_routes", map[string]any{"routes": routes})
+		return e
+	}
+
+	if e := set(`[{"seq":0,"match":"platform=slack","target":"hq?observe"}]`); e != "" {
+		t.Fatalf("observe default refused: %s", e)
+	}
+	if e := set(`[{"seq":0,"match":"platform=slack","target":"ops?observe"}]`); e == "" {
+		t.Fatal("a target outside the folder was accepted")
+	}
+	if e := set(`[{"seq":0,"match":"platform=slack verb=mention","target":"hq"},{"seq":1,"match":"platform=slack","target":"hq?observe"}]`); e != "" {
+		t.Fatalf("mention-only default refused: %s", e)
+	}
+	for name, routes := range map[string]string{
+		"a wider match":           `[{"seq":0,"match":"platform=slack verb=mention","target":"hq"},{"seq":1,"match":"platform=*","target":"hq"}]`,
+		"another folder's chats":  `[{"seq":0,"match":"platform=slack verb=mention","target":"hq"},{"seq":1,"match":"platform=discord","target":"hq"}]`,
+		"an earlier, wider row":   `[{"seq":0,"match":"platform=slack","target":"hq"}]`,
+		"no seq-0 row for itself": `[{"seq":1,"match":"platform=slack","target":"hq?observe"}]`,
+	} {
+		if e := set(routes); e == "" {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	doSetRoutes(t, db, []core.Route{
+		{Seq: 0, Match: "platform=slack", Target: "hq?observe"},
+		{Seq: 3, Match: "platform=discord", Target: "ops"},
+	})
+	if e := set(`[{"seq":0,"match":"platform=slack verb=mention","target":"hq"},{"seq":1,"match":"platform=slack","target":"hq?observe"}]`); e != "" {
+		t.Fatalf("mention-only over an observed default refused: %s", e)
+	}
+	table, err := routes.RouteTable(db.Store)
+	if err != nil || len(table) != 3 {
+		t.Fatalf("table=%+v err=%v, want the mention row, the observe row and ops", table, err)
+	}
+}
+
 // TestRoutesMCP_DeleteSelfDefaultRefused: the delete side of the self-default guard
 // — a folder can't delete its own seq-0 default route.
 func TestRoutesMCP_DeleteSelfDefaultRefused(t *testing.T) {
