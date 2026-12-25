@@ -155,3 +155,18 @@ func TestGroupCreatePage_ASetupFailureSaysTheGroupExists(t *testing.T) {
 		}
 	}
 }
+
+// A new world whose own host does not open says so, and is created all the same.
+func TestGroupCreatePageNamesAHostThatDoesNotOpen(t *testing.T) {
+	d, routd := splitAdminDash(t, "alice@x")
+	t.Setenv("DATA_DIR", t.TempDir())
+	t.Setenv("HOSTING_DOMAIN", "invalid")
+	w := httptest.NewRecorder()
+	newMux(d).ServeHTTP(w, adminReq("POST", "/dash/groups/new", "folder=acme", "alice@x"))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "acme.invalid") || !strings.Contains(w.Body.String(), "/pub/acme/") {
+		t.Fatalf("POST create = %d %s, want the host named and the /pub path", w.Code, w.Body.String())
+	}
+	if !hasFolder(t, routd, "acme") {
+		t.Fatal("the world was not created")
+	}
+}

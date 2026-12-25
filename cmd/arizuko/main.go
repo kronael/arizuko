@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
@@ -506,6 +507,13 @@ func cmdGroup(args []string) {
 			die("Failed: add route: %v", err)
 		}
 		fmt.Printf("added group %s -> %s\n", jid, folder)
+		if env, err := loadInstanceEnv(dataDir); err == nil {
+			problem := container.WorldHostProblem(context.Background(), folder, ipc.WebPresenceFor(folder, "",
+				strings.TrimSuffix(env["HOSTING_DOMAIN"], "."), groupfolder.ParseVhostAliases(env["WEB_VHOST_ALIASES"])).CanonicalHost)
+			if problem != "" {
+				fmt.Fprintf(os.Stderr, "warning: %s; the world's pages are at /pub/%s/\n", problem, folder)
+			}
+		}
 
 	case "rm":
 		folder, force, err := parseGroupRm(args[2:])

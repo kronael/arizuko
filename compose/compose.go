@@ -174,13 +174,14 @@ var daemonKeys = map[string][]string{
 		// from secrets.EnvProfileKeys in writeEnvFiles (BUGS M1).
 	},
 	// onbod reads AUTH_BASE_URL (redirect base + cookie Secure flag) and
-	// nothing else from the auth block.
+	// nothing else from the auth block. The vhost pair names a new world's host.
 	"onbod": {
 		"AUTH_BASE_URL",
 		"ONBOARDING_ENABLED",
 		"ONBOARDING_GREETING",
 		"ONBOARD_POLL_INTERVAL", "ONBOD_LISTEN_ADDR",
 		"AUTHD_URL",
+		"HOSTING_DOMAIN", "WEB_VHOST_ALIASES",
 	},
 	// dashd verifies proxyd's transit bearer against authd's JWKS and presents
 	// service:dashd on the whapd re-pair proxy. AUTH_SECRET keys the
@@ -193,6 +194,8 @@ var daemonKeys = map[string][]string{
 		// with the same key routd reads with; without it every user secret was
 		// written in plaintext (BUGS S2).
 		"SECRETS_KEY",
+		// Group creation reports whether the new world's own host opens.
+		"HOSTING_DOMAIN", "WEB_VHOST_ALIASES",
 	},
 	// webd + proxyd present a service:<daemon> token as the channel proof for
 	// the X-User-* headers they forward; proxyd reads AUTH_SECRET as its

@@ -121,9 +121,9 @@ World, agent and session are words for folder shapes, and none is a table. A
 world owns nothing of its own: its roster is the `acl` rows on `<world>/**`
 and their members, its vhost derives from the name, and its secrets resolve by
 folder ancestry. A `worlds` table would be a second path beside each of those.
-An agent cannot create a world: a top-level `register_group` from the agent
-socket answers "worlds are CLI-only" (`routd/groups_resource.go`). The CLI
-creates one, and onbod creates one for a person admitted through an enabled
+An agent creates a world only in a `/root` turn: `register_group` refuses a
+top-level folder to every other one (`routd/groups_resource.go`). The CLI and
+the dashboard create one, and onbod creates one for a person admitted through an enabled
 gate or holding an invite to `/`. A world has no grant root of its own:
 `role:operator` holds every action on `**`, and a per-world root is a scoped
 `acl` row.

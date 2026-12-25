@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/obs"
@@ -743,6 +744,10 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 
 	slog.Info("world created", "folder", folder, "parent", parent, "user", userSub)
+	if problem := container.WorldHostProblem(r.Context(), folder, ipc.WebPresenceFor(folder, "",
+		strings.TrimSuffix(os.Getenv("HOSTING_DOMAIN"), "."), groupfolder.ParseVhostAliases(os.Getenv("WEB_VHOST_ALIASES"))).CanonicalHost); problem != "" {
+		slog.Warn("the new world's own web host does not open; /pub/<world>/ does", "folder", folder, "problem", problem)
+	}
 
 	http.Redirect(w, r, "/onboard", http.StatusSeeOther)
 }

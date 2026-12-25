@@ -905,7 +905,7 @@ type WebPresence struct {
 
 // WebPresenceFor computes a folder's web presence from the instance host config.
 // derivedHost = <folder>.<hostingDomain> when hostingDomain set, else "".
-// aliasHost = the first host in aliases whose world == folder, else "".
+// aliasHost = the first host by name in aliases whose world == folder, else "".
 // canonicalHost prefers the alias, then the derived host, then webHost.
 // pubPath/privateBaseURL are path-based and always work regardless of vhosting.
 func WebPresenceFor(folder, webHost, hostingDomain string, aliases map[string]string) WebPresence {
@@ -915,9 +915,8 @@ func WebPresenceFor(folder, webHost, hostingDomain string, aliases map[string]st
 	}
 	alias := ""
 	for h, w := range aliases {
-		if w == folder {
+		if w == folder && (alias == "" || h < alias) {
 			alias = h
-			break
 		}
 	}
 	canonical := webHost
