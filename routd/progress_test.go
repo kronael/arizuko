@@ -290,6 +290,48 @@ func TestProgress_DelegatedTurnEditsAtTheReturnTarget(t *testing.T) {
 	}
 }
 
+// A turn posts no progress and no failure notice into a chat that routes give to
+// another world. A sibling group of the chat's world, a delegation and a chat no
+// route names keep their line.
+func TestStatusStaysInsideTheTurnsWorld(t *testing.T) {
+	const jid = "slack:T/C/U"
+	for name, c := range map[string]struct {
+		target, returnTo string
+		want             bool
+	}{
+		"another world":           {"other/desk", "", false},
+		"another world, observed": {"other?observe", "", false},
+		"a folder per sender":     {"{sender}", "", true},
+		"same world":              {"demo/sibling", "", true},
+		"no route":                {"", "", true},
+		"delegated":               {"other/desk", jid, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dl := &recChannel{}
+			db := memDB(t)
+			srv := NewServer(db, nil, dl, nil, 0, "")
+			if c.target != "" {
+				doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: c.target}})
+			}
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", c.returnTo, nil); err != nil {
+				t.Fatal(err)
+			}
+			tc, _ := turns.TurnContextOf(db.Store, "t1")
+			for _, status := range []turn.Status{{Phase: "progress", Text: "working"}, {Phase: "silent"}} {
+				if err := srv.turnEngine().ApplyStatus(dl, tc, jid, status); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := len(dl.sends) > 0; got != c.want {
+				t.Fatalf("status sent=%v, want %v: %+v", got, c.want, dl.sends)
+			}
+		})
+	}
+}
+
 func TestProgress_IsTheOnlyProgressWriter(t *testing.T) {
 	files := routdSources(t)
 	for _, banned := range []struct {

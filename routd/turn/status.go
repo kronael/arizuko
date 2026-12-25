@@ -424,6 +424,11 @@ func (e *Engine) ApplyStatus(ch Channels, tc turns.TurnContext, jid string, stat
 	if status.Phase == "cleared" && (!exists || row.StatusPhase == "cleared") {
 		return nil
 	}
+	if !exists && tc.ReturnTo == "" && inAnotherWorld(e.st, tc.Folder, place.JID) {
+		slog.Warn("status line withheld: the chat belongs to another world",
+			"turn_id", tc.TurnID, "folder", tc.Folder, "jid", place.JID, "phase", status.Phase)
+		return nil
+	}
 	if !exists {
 		row = core.Message{ID: fmt.Sprintf("status-%x", sha256.Sum256([]byte(tc.TurnID+"\x00"+place.JID))), ChatJID: place.JID, Timestamp: time.Now(), Sender: tc.Folder, FromMe: true, BotMsg: true, Verb: VerbStatus, TurnID: tc.TurnID, RoutedTo: tc.Folder, Topic: place.Topic()}
 	}

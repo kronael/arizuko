@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -59,4 +60,13 @@ func PlaceDelivery(st *store.Store, tc turns.TurnContext, jid, explicitThread st
 		}
 	}
 	return p, nil
+}
+
+// inAnotherWorld reports whether routes give jid to another world and folder's
+// own takes no message of it. An agent of folder is refused every delivery there,
+// so its status line stays out too.
+func inAnotherWorld(st *store.Store, folder, jid string) bool {
+	owner, _, _ := strings.Cut(routes.DefaultFolderForJID(st, jid), "/")
+	world, _, _ := strings.Cut(folder, "/")
+	return owner != "" && owner != world && !routes.RoutableToFolder(st, jid, world)
 }
