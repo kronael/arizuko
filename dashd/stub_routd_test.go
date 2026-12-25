@@ -369,6 +369,7 @@ func stubOnbod(t *testing.T, db objstore.Store) string {
 				"issued_at":     inv.IssuedAt.Format(time.RFC3339),
 				"max_uses":      inv.MaxUses,
 				"used_count":    inv.UsedCount,
+				"redeemers":     inv.Redeemers,
 			}
 			if inv.ExpiresAt != nil {
 				row["expires_at"] = inv.ExpiresAt.Format(time.RFC3339)

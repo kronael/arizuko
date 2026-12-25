@@ -269,3 +269,28 @@ func TestInviteWritesRefuseWithoutTheOnbodStore(t *testing.T) {
 		}
 	}
 }
+
+func TestInvitesPageNamesWhoRedeemed(t *testing.T) {
+	db := testDBWithInvites(t)
+	s := store.NewOver(db)
+	_, token, err := invites.CreateInvite(s, "carol", "github:operator", 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invites.ConsumeInviteNoGrant(s, token, "github:invitee"); err != nil {
+		t.Fatal(err)
+	}
+	d := &dash{routd: db, onbod: db, routdURL: stubRoutd(t, db), onbodURL: stubOnbod(t, db)}
+	mux := http.NewServeMux()
+	d.registerRoutes(mux)
+
+	req := httptest.NewRequest("GET", "/dash/invites/", nil)
+	req.Header.Set("X-User-Sub", "github:operator")
+	req.Header.Set("X-User-Groups", `["**"]`)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	if body := w.Body.String(); !strings.Contains(body, "github:invitee") {
+		t.Errorf("list does not name the redeemer: %s", body)
+	}
+}

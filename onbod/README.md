@@ -144,6 +144,9 @@ token. `target_glob` decides the mode (`invites.MintInvite`,
   top-level world.
 - **`**` is refused\*\*, because it is not a valid folder.
 
+Each use adds the caller to the invite's `redeemers` list, which
+`GET /v1/invites` and `/dash/invites/` show. A restored use keeps the name.
+
 onbod checks the issuer's current authority before consuming an invite.
 It checks again before an invited folder writes its grants. These checks use
 `CheckGrant`; the rule write proves the returned policy version.

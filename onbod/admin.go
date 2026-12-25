@@ -35,6 +35,7 @@ func toInviteJSON(inv invites.Invite) resources.InvitesRow {
 	out := resources.InvitesRow{
 		Ref: inv.Ref, TargetGlob: inv.TargetGlob, IssuedBySub: inv.IssuedBySub,
 		IssuedAt: inv.IssuedAt.Format(time.RFC3339), MaxUses: inv.MaxUses, UsedCount: inv.UsedCount,
+		Redeemers: inv.Redeemers,
 	}
 	if inv.ExpiresAt != nil {
 		out.ExpiresAt = inv.ExpiresAt.Format(time.RFC3339)

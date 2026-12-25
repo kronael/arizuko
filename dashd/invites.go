@@ -79,11 +79,12 @@ func (d *dash) handleInvites(w http.ResponseWriter, r *http.Request) {
 				theme.AbbrTS(inv.IssuedAt),
 				esc(expires),
 				fmt.Sprintf("%d / %d", inv.UsedCount, inv.MaxUses),
+				esc(theme.OrDash(strings.Join(inv.Redeemers, ", "))),
 				revokeBtn,
 			}
 		}
 		_, _ = fmt.Fprint(w, htmlTable(
-			[]string{"Ref", "Target", "Issued by", "Issued", "Expires", "Uses", ""},
+			[]string{"Ref", "Target", "Issued by", "Issued", "Expires", "Uses", "Redeemed by", ""},
 			tableRows,
 		))
 	}
