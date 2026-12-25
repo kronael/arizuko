@@ -37,7 +37,7 @@ itself.
    proposed skill text: approve, reject or modify.
 5. An agent that misused a tool, broke a rule its manual states, or hit a
    platform fault is a platform issue, not a skill: append one entry to
-   `~/issues.md` in the `arizuko-issue` format, with the transcript and the
+   `~/issues.md` in the entry form of `issues`, with the transcript and the
    tool call as evidence. The main agent is told of the new lines and sends
    them; the learn agent needs no `send`.
 6. Write only what was approved, per `wisdom`: a new skill under

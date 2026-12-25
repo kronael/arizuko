@@ -1,6 +1,6 @@
 ---
 name: eval
-description: Operational health and post-deploy gates for a running arizuko instance — the 23 checks, the error census, and the live-agent `anteval --smoke` gate. NOT for code review (use /code-review), NOT for logging a bug you already found (use /bugs).
+description: Operational health and post-deploy gates for a running arizuko instance — the 23 checks, the error census, and the live-agent `anteval --smoke` gate. NOT for code review (use /code-review), NOT for logging a bug you already found (use /issues).
 when_to_use: /eval, eval krons, eval sloth, check the instance, is the fleet healthy, agent stuck, cursor stalled, circuit breaker open, container timed out, errored messages, no reply from the agent, after a deploy, after a restart, before a tag, post-deploy gates, anteval, anteval --smoke, agent capability eval, error census, skill seeding, dispatch discovery, solve wiring, store serves what the daemons declare
 ---
 
@@ -31,7 +31,7 @@ For every ERROR/WARN across journald and `audit_log`:
    construction (`~/.claude/CLAUDE.md` System-change discipline): fail loud to
    the user, retry only transient (remote/DB-busy) errors, amend the ORIGINAL
    mechanism — never a symptom patch, never a parallel path.
-4. **Record + sign-off** — write each proposal to `BUGS.md` (`/bugs` format);
+4. **Record + sign-off** — write each proposal to `BUGS.md` (`/issues` form);
    the user signs off BEFORE any ship. NEVER auto-fix or auto-commit.
 5. **Track over time** — error counts ARE the metric. A good redesign drives a
    whole class to zero across successive evals; re-run to confirm it's gone.

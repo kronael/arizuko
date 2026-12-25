@@ -196,7 +196,7 @@ This project overrides `~/.claude/CLAUDE.md`'s "record, never fix on
 discovery". Here a finding is not done when it is written down. The order is
 fixed:
 
-1. **Record it properly first** — a `BUGS.md` entry in the `/bugs` format, with
+1. **Record it properly first** — a `BUGS.md` entry in the `/issues` form, with
    the measurement that found it. The entry is what a fix is checked against,
    so writing it after the fix lets the fix define the bug.
 2. **Spawn ONE sub to fix it, immediately.** Brief it by goal, give it the
@@ -206,8 +206,8 @@ fixed:
 3. **Verify the diff yourself.** A sub's success report is not evidence. Read
    the diff, run the test, and mutate it: a test that passes its own mutation
    proves nothing.
-4. **Mark `✅ FIXED` with the SHA, then prune to `.diary/`** in the same pass,
-   per `/bugs` Lifecycle. An entry that is fixed and still in the queue makes
+4. **Mark `✅ FIXED` with the SHA, then prune to `.diary/`** in the same
+   pass. An entry that is fixed and still in the queue makes
    the queue lie about what needs a person.
 
 **Three things still stop at step 1**, and they are the reason this rule is not

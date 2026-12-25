@@ -24,7 +24,7 @@ func TestCorePackageShipsPolicyHooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, guest := range []string{"/hooks/" + replyHook, "/hooks/" + ghTextHook, "/skills/pr-draft", "/skills/gh-comment", "/skills/gh-issue"} {
+	for _, guest := range []string{"/hooks/" + replyHook, "/hooks/" + ghTextHook, "/skills/pr-draft", "/skills/gh-comment", "/skills/issues"} {
 		if mount := findMount(turn.Mounts, gvisorClaudeDir+guest); mount == nil || !mount.RO {
 			t.Errorf("not mounted read-only at %s%s", gvisorClaudeDir, guest)
 		}

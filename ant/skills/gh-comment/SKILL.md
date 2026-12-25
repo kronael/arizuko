@@ -5,7 +5,7 @@ description: >
   threads. USE for "post review findings on the PR", "comment on the PR",
   "reply to the review thread", "resolve the thread", pending review conflict,
   a line outside the diff, re-review request. NOT for a PR description (use
-  pr-draft) or an issue (use gh-issue).
+  pr-draft) or an issue (use issues).
 user-invocable: false
 ---
 

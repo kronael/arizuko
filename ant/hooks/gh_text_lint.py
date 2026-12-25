@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lint text bound for GitHub: a PR body, an issue body or a review comment.
 
-The pr-draft, gh-issue and gh-comment skills are the rules; this is the part of
+The pr-draft, issues and gh-comment skills are the rules; this is the part of
 them a program can check. The `gh-text` row of ant/src/policy.ts runs it with no
 arguments: it reads a PreToolUse event on stdin and denies a `gh` command whose
 body fails.
@@ -41,7 +41,7 @@ class Problem:
 
 ROBOT = '\U0001f916'
 TLDR = '**TL;DR:**'
-SKILL = {Kind.PR: 'pr-draft', Kind.ISSUE: 'gh-issue', Kind.COMMENT: 'gh-comment'}
+SKILL = {Kind.PR: 'pr-draft', Kind.ISSUE: 'issues', Kind.COMMENT: 'gh-comment'}
 MAX_CHARS = {Kind.PR: 1000, Kind.ISSUE: 3000, Kind.COMMENT: 240}
 MAX_LEAD = 400
 MAX_TITLE = 72

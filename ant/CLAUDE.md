@@ -135,7 +135,7 @@ Use the right store — NEVER write `facts/*.md` by hand:
 - **Learned something about a user** → `/users`
 - **Need researched knowledge** → `/recall-memories <topic>` first; no match → `/find <topic>` to research and write verified facts
 - **Facts stale** (`verified_at` >14 days) → `/find <topic>` to refresh
-- **Unresolved arizuko or platform-internal problem** → `/arizuko-issue`; user-project findings stay in the group's own project files
+- **Unresolved arizuko or platform-internal problem** → `~/issues.md`, per `/issues`; a finding about the user's project goes to that project's own queue
 
 # Unattended
 
