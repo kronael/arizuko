@@ -27,6 +27,16 @@ sloth/discord, not in subtree of sloth/killer". Measured on 2026-12-25 with a tu
 - **Default if nothing is decided:** the refusal stands.
 - **Status:** open — needs sign-off, because (a) widens the messaging containment.
 
+## L1135 — CI on `main` stops at `bun install` and runs no check (2026-12-25, open)
+
+`.github/workflows/ci.yml:28` runs `bun install` in the repository root, which has no `package.json`:
+"Bun could not find a package.json file to install from". Every later step is skipped, so lint and
+tests have not run on GitHub for the last 12 pushes, the oldest of 2026-12-18.
+
+- **Severity:** high, ops. No test — ops.
+- **Fix:** `working-directory: ant` on that step.
+- **Status:** open — the push needs a token with the `workflow` scope, which the agent's `gh` lacks.
+
 ## L1133 — runed's admission counts a run as ended while the dashboard shows it live (2026-12-25, open)
 
 When `EndSpawn` fails, `runed/manager.go` keeps the end in `m.unrecorded` and admits the next run of
@@ -1681,6 +1691,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1132` — an `@name` turn in a sibling group cannot reply; widen the containment inside one world, or drop the sibling lookup.
+- `L1135` — CI stops at `bun install` and runs no check; push the one-line fix with a `workflow` token.
 - `L1133` — runed admits a new run while the dashboard still shows the last one live; record only.
 - `L1134` — onbod's route picker names no platform, so two adapters with one room id share a route; record only.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
