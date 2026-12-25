@@ -7,6 +7,8 @@ reaches you instead.
 - `/stop` — stop the agent turn of the conversation (topic) it is sent in
 - `/ping` — status check
 - `/chatid` — show chat JID
+- `/link` — in a direct message: a page that links this chat account to the
+  person's web account (`/dash/profile/` lists and drops them)
 - `/root <message>` — run this turn root-privileged (operator `**` only)
 
 When asked for help, mention these.

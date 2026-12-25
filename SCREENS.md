@@ -89,7 +89,7 @@ Identity badge always right-aligned in nav: `{name} ◆` (operator) or
 ├── /dash/proxyd/               proxyd route table (operator only)
 ├── /dash/channels/whatsapp/pair  WhatsApp re-pair (QR/code) (operator only)
 ├── /dash/memory/                Agent memory file browser
-├── /dash/profile/               Account ID + add-a-provider + secrets
+├── /dash/profile/               Linked accounts + add one + secrets
 ├── /dash/me/secrets             Per-user capability-secret CRUD (GITHUB_TOKEN, etc.)
 ├── /dash/me/env                 Per-user env-profile key CRUD (ANTHROPIC_API_KEY, etc.)
 └── /dash/me/connections         Per-user surrogate OAuth connections (connect/disconnect)
@@ -1036,7 +1036,7 @@ paths return 403.
 
 #### Purpose
 
-Show current identity, linked OAuth accounts, and option to link more.
+Show the logins and chat accounts that act as the caller, and add or drop one.
 
 #### User stories
 
@@ -1044,37 +1044,40 @@ Show current identity, linked OAuth accounts, and option to link more.
   account I'm logged in as.
 - As a user, I want to link a second OAuth provider so I can sign in via
   multiple methods.
+- As a user, I want my WhatsApp or Telegram account to act as me, and to stop
+  that when I lose the phone.
 
 #### Layout
 
 ```
 h1: Profile
-p.dim: Your account and the providers you can add to it.
+p.dim: Your account, and the logins and chat accounts that act as you.
 
 [table: field | value]
   Your account ID  {sub (code)}
   Name             {name}        (if set)
 
-[section: Add a provider]
-  [oauth-btn: Link Google]    (hidden for the signed-in sub's own provider)
-  [oauth-btn: Link GitHub]
-  [oauth-btn: Link Discord]
-  p.empty: All known providers already linked.  (if none to add)
-```
+[section: Linked accounts]
+  [table: platform | id]         logins from authd, chat accounts from acl_membership
+    [button: Unlink]             (chat accounts only)
 
-Providers: Google, GitHub, Discord. Each button omitted when
-that provider's prefix already appears in the canonical or linked sub list.
+[section: Add a login]           (absent when every provider is linked)
+  [oauth-btn: Link {provider}]   (one per provider with no linked login)
+
+[section: Add a chat account]
+  Send /link to the bot in a direct message; it answers with a link.
+```
 
 #### Actions
 
 - Link provider → GET /auth/{provider}?intent=link&return=/dash/profile/
   → OAuth flow → redirects back with new sub linked
+- Unlink → confirm → POST /dash/profile/unlink. A login has no unlink.
 
 #### Edge cases / empty states
 
 - No X-User-Sub: banner-err "no identity — sign in via proxyd"
-- No linked accounts: table empty (no empty-state message — just no rows)
-- All providers linked: "All known providers already linked."
+- authd does not answer: only the login of this session is listed
 
 ---
 

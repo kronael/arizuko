@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -218,6 +219,7 @@ var steerCommands = map[string]steerCommand{
 	"/status": func(l *Loop, chat, folder, _ string, msg core.Message) { l.cmdStatus(chat, folder, msg.Sender) },
 	"/root":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdRoot(chat, folder, arg, msg.Sender) },
 	"/invite": func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdInvite(chat, folder, arg, msg.Sender) },
+	"/link":   func(l *Loop, chat, _, _ string, msg core.Message) { l.cmdLink(chat, msg.Sender) },
 	"/gate":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdGate(chat, folder, arg, msg.Sender) },
 }
 
@@ -451,6 +453,39 @@ func (l *Loop) cmdInvite(chatJID, folder, arg, sender string) {
 	}
 	l.ack(chatJID, fmt.Sprintf("Invite to a new group under %s, for %d use(s): %s",
 		folder, maxUses, core.InviteURL(l.webHost, inv.Token)))
+}
+
+// cmdLink answers with the page that links the sender's chat identity to a web
+// account. The sender wrote the command, so no grant is asked; the account side
+// consents on the page. In a group anyone could open the link first and take the
+// identity, so only a direct chat gets one.
+func (l *Loop) cmdLink(chatJID, sender string) {
+	switch core.JidPlatform(sender) {
+	case "", "web", "hook", "anon":
+		l.ack(chatJID, "This chat has no platform account to link.")
+		return
+	}
+	base := core.PublicBaseURL(l.webHost)
+	if base == "" {
+		l.ack(chatJID, "This instance has no web host, so there is no page to link on.")
+		return
+	}
+	isGroup, err := chats.ChatIsGroup(l.db.Store, chatJID)
+	if err == nil && isGroup {
+		l.ack(chatJID, "Send /link to me in a direct message.")
+		return
+	}
+	var token string
+	if err == nil {
+		token, err = onboarding.IssuePairingLink(context.Background(), l.db.Store, sender, "")
+	}
+	if err != nil {
+		slog.Warn("cmdLink: mint failed", "jid", chatJID, "sender", sender, "err", err)
+		l.ack(chatJID, "Failed to create the link.")
+		return
+	}
+	l.ack(chatJID, fmt.Sprintf("Open this within %d minutes to link this chat to your account: %s/pair/%s",
+		int(onboarding.PairingTTL.Minutes()), base, token))
 }
 
 // cmdGate manages the onboarding gates via onbod's /v1/gates, operator-only.

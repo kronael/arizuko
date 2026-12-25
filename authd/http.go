@@ -60,7 +60,7 @@ var serviceGrants = map[string][]string{
 		"pending_actions:read", "pending_actions:write",
 		"dead_letters:read", "dead_letters:write",
 		"turn_control:read", "turn_control:write",
-		"tasks:read", "messages:read", "acl:read",
+		"tasks:read", "messages:read", "acl:read", "identity:read",
 	},
 }
 

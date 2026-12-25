@@ -40,6 +40,7 @@ These commands are handled by the gateway — the agent never receives them. The
 | `/stop`      | Halt the active container immediately.                                                          |
 | `/ping`      | Check the gateway is alive — responds with pong.                                                |
 | `/chatid`    | Returns your current chat ID.                                                                   |
+| `/link`      | In a direct message: a page that links this chat account to your web account.                   |
 | `/file`      | `put` upload, `get` download, `ls` list workspace.                                              |
 
 ```

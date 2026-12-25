@@ -219,6 +219,7 @@ with `added_by='pairing'`, never role membership.
 Only a platform identity can be paired. `issue_pairing_link` refuses a JID that
 starts with `anon:`, `web:` or `hook:`, see `pairingTargetFolder` in `routd/route_tokens_resource.go`. `anon:<ip-hash>` names whoever holds the
 address next. `web:` and `hook:` name a public endpoint and not a person.
+The `/link` command applies the same rule to the sender.
 Pairing never merges two accounts. It links one channel identity to one
 account. Two people can race to redeem one link, and only one can win, because
 the token delete is conditional. The batch of the loser, with its edge, is

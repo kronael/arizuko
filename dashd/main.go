@@ -293,6 +293,7 @@ func (d *dash) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /dash/groups/{folder...}", g(d.dispatchGroupsGet))
 	mux.HandleFunc("GET /dash/memory/", g(d.handleMemory))
 	mux.HandleFunc("GET /dash/profile/", g(d.handleProfile))
+	mux.HandleFunc("POST /dash/profile/unlink", g(d.handleProfileUnlink))
 	mux.HandleFunc("PUT /dash/memory/", g(d.handleMemoryWrite))
 	mux.HandleFunc("DELETE /dash/memory/", g(d.handleMemoryDelete))
 	mux.HandleFunc("GET /dash/tasks/x/list", g(d.handleTasksPartial))
@@ -435,7 +436,7 @@ func (d *dash) handlePortal(w http.ResponseWriter, r *http.Request) {
 		}
 		tiles = append(tiles, t)
 	}
-	tiles = append(tiles, portalTile{Href: "/dash/profile/", Label: "profile", Desc: "account and API keys"})
+	tiles = append(tiles, portalTile{Href: "/dash/profile/", Label: "profile", Desc: "linked accounts and API keys"})
 
 	pageShell(w, r, brandName)
 	if err := portalTmpl.Execute(w, struct {

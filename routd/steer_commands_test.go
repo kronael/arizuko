@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -874,5 +875,42 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 	}
 	if strings.Contains(out, "the secret question") {
 		t.Errorf("the log copied message content:\n%s", out)
+	}
+}
+
+// /link gives the sender a page that binds their own chat identity, in a direct
+// chat only: in a group another member could open it first.
+func TestCmdLink(t *testing.T) {
+	db, loop, _ := recLoop(t)
+	dl := &recChannel{}
+	loop.channels = dl
+	loop.webHost = "demo.example"
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	send := func(jid, sender string) string {
+		t.Helper()
+		msg := core.Message{ID: core.MsgID("m"), ChatJID: jid, Sender: sender, Content: "/link", Timestamp: time.Now().UTC()}
+		if !loop.handleCommand(jid, msg, "demo") {
+			t.Fatal("/link not consumed")
+		}
+		return lastAck(t, dl)
+	}
+
+	got := send("telegram:user/42", "telegram:user/42")
+	_, token, ok := strings.Cut(got, "https://demo.example/pair/")
+	if !ok {
+		t.Fatalf("/link ack=%q want a pairing link", got)
+	}
+	if jid, err := onboarding.RedeemPairing(db.Store, token, "google:alice"); err != nil || jid != "telegram:user/42" {
+		t.Fatalf("the link binds %q (%v)", jid, err)
+	}
+
+	if err := chats.SetChatIsGroup(db.Store, "telegram:group/7", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := send("telegram:group/7", "telegram:user/42"); strings.Contains(got, "/pair/") {
+		t.Errorf("a group got a link: %q", got)
+	}
+	if got := send("web:demo", "web:guest"); strings.Contains(got, "/pair/") {
+		t.Errorf("a web sender got a link: %q", got)
 	}
 }

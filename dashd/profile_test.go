@@ -1,11 +1,14 @@
 package main
 
 import (
-	"github.com/kronael/arizuko/store/acl"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // user_profiles is routd-owned (routd/migrations 0011 + 0025); dashd reads it
@@ -61,50 +64,59 @@ func TestProfile_HidesOwnProviderOffersRest(t *testing.T) {
 	}
 }
 
-// The portal tile may promise no more than the page delivers. handleProfile
-// reads the caller's own sub and nothing else, so a tile advertising the
-// accounts linked to it sends the reader after a list nothing can render
-// (BUGS P2).
-func TestPortalProfileTilePromisesOnlyWhatProfileShows(t *testing.T) {
-	db := routdDB(t)
-	d := &dash{routd: db, routdURL: stubRoutd(t, db)}
+// The page lists every login and chat account that acts as the caller, offers the
+// logins that are missing, and drops a chat account of the caller's own only.
+func TestProfile_LinkedAccounts(t *testing.T) {
+	authd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"identity":{"id":"google:alice","name":"Alice"},"subs":["google:alice","github:7"]}`))
+	}))
+	t.Cleanup(authd.Close)
+	d := profileTestDB(t)
+	d.authdURL = authd.URL
+	d.svc = func(context.Context) (string, error) { return "t", nil }
+	s := d.routdStore()
+	for child, parent := range map[string]string{"telegram:user/42": "google:alice", "whatsapp:9": "google:bob"} {
+		if err := onboarding.Pair(s, child, parent); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := acl.AddMembership(s, "folder:demo", "google:alice", "manifest"); err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	d.registerRoutes(mux)
-
-	req := httptest.NewRequest("GET", "/dash/", nil)
-	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, req)
-	if w.Code != 200 {
-		t.Fatalf("status = %d", w.Code)
-	}
-	if body := w.Body.String(); strings.Contains(body, "linked accounts") {
-		t.Error(`portal tile promises "linked accounts"; /dash/profile/ shows none`)
-	}
-}
-
-// Exactly one provider is hidden — the caller's own — and an unrecognised
-// prefix hides none, so the list is non-empty on every render and the page
-// has no all-linked state to write. A filter that could empty it must say
-// what the page shows instead (BUGS P2).
-func TestProfile_ProviderListIsNeverEmpty(t *testing.T) {
-	cases := map[string]int{"unknown:zed": len(supportedProviders)}
-	for _, p := range supportedProviders {
-		cases[p.prefix+"alice"] = len(supportedProviders) - 1
-	}
-	for sub, want := range cases {
-		if want < 1 {
-			t.Fatalf("sub %q wants %d buttons; the arithmetic changed", sub, want)
-		}
-		d := profileTestDB(t)
-		seedAuthUser(t, d, sub, "Alice")
-		mux := http.NewServeMux()
-		d.registerRoutes(mux)
-		req := httptest.NewRequest("GET", "/dash/profile/", nil)
-		req.Header.Set("X-User-Sub", sub)
+	do := func(method, path, form string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-User-Sub", "google:alice")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
-		if got := strings.Count(w.Body.String(), "intent=link"); got != want {
-			t.Errorf("sub %q: %d link buttons, want %d", sub, got, want)
+		return w
+	}
+
+	body := do("GET", "/dash/profile/", "").Body.String()
+	for _, want := range []string{"github:7", "telegram:user/42", "/auth/discord?intent=link", "<code>/link</code>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %q", want)
 		}
+	}
+	for _, not := range []string{"whatsapp:9", "folder:demo", "/auth/github?intent=link"} {
+		if strings.Contains(body, not) {
+			t.Errorf("the page shows %q", not)
+		}
+	}
+	for _, id := range []string{"whatsapp%3A9", "folder%3Ademo"} {
+		if w := do("POST", "/dash/profile/unlink", "identity="+id); w.Code != http.StatusNotFound {
+			t.Errorf("unlink %s = %d, want 404", id, w.Code)
+		}
+	}
+	if w := do("POST", "/dash/profile/unlink", "identity=telegram%3Auser%2F42"); w.Code != http.StatusSeeOther {
+		t.Fatalf("unlink = %d: %s", w.Code, w.Body.String())
+	}
+	if got := acl.Members(s, "google:alice"); len(got) != 1 || got[0] != "folder:demo" {
+		t.Errorf("members after the unlink = %v, want the manifest edge only", got)
+	}
+	if got := acl.Members(s, "google:bob"); len(got) != 1 {
+		t.Errorf("another account lost its chat: %v", got)
 	}
 }

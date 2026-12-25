@@ -248,7 +248,7 @@ Typical deploy reaches dashd through `proxyd` at `/dash/`.
 - `me_connections.go` — the surrogate-OAuth "Connect &lt;provider&gt;" dance.
 - `packages_page.go` — installed-packages read view (`/dash/packages/`).
 - `invites.go` — invite list + create + revoke (operator-only).
-- `profile.go` — the caller's account id + provider link buttons.
+- `profile.go` — the logins and chat accounts that act as the caller; add a login, unlink a chat account.
 - `html_helpers.go` — table, banner, flash and link helpers.
 
 ## What it does not do
@@ -311,6 +311,7 @@ The table transcribes the mux patterns; the auth rules above apply to each surfa
 | `GET /dash/groups/{folder...}`                 | dashd |
 | `GET /dash/memory/`                            | dashd |
 | `GET /dash/profile/`                           | dashd |
+| `POST /dash/profile/unlink`                    | dashd |
 | `PUT /dash/memory/`                            | dashd |
 | `DELETE /dash/memory/`                         | dashd |
 | `GET /dash/tasks/x/list`                       | dashd |

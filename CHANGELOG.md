@@ -15,6 +15,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 - A Discord reply carries its parent's author and text, a reply to a later
   chunk of a long message included.
+- People link their own accounts online: `/dash/profile/` lists the logins and
+  the chat accounts that act as them, and drops a chat account. `/link` to the
+  bot in a direct message answers with the page that adds one.
 - WhatsApp can be linked online: `/dash/channels/whatsapp/pair` gives a code for
   the phone. The dashboard was refused by whapd, and a finished pairing needed a
   restart. A link that works stays up until the phone accepts the new code.

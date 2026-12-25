@@ -92,6 +92,10 @@ makes a channel identity, such as `telegram:user/123`, resolve to the account
 of the person who confirms. This is the only way that an anonymous channel user
 gets any authority.
 
+`/link` in a direct message answers the sender with such a link for their own
+identity. In a group it answers with no link, because another member could open
+it first.
+
 Each lookup checks the kind. Delivery accepts only `route`, and redemption
 accepts only `pair`, so neither token works as the other. The agent mints a
 pairing link in the chat with `issue_pairing_link`, which exists only as an MCP
