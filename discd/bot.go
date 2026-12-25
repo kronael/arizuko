@@ -210,12 +210,7 @@ func (b *bot) onMessage(_ *discordgo.Session, m *discordgo.MessageCreate) {
 	if isGroup && b.isMentioned(m) {
 		verb = "mention"
 	}
-	var replyTo string
-	if m.MessageReference != nil {
-		replyTo = m.MessageReference.MessageID
-	}
-
-	if err := b.rc.SendMessage(chanlib.InboundMsg{
+	im := chanlib.InboundMsg{
 		ID:          m.ID,
 		ChatJID:     jid,
 		Sender:      "discord:user/" + m.Author.ID,
@@ -224,11 +219,17 @@ func (b *bot) onMessage(_ *discordgo.Session, m *discordgo.MessageCreate) {
 		Verb:        verb,
 		Timestamp:   m.Timestamp.Unix(),
 		Topic:       topic,
-		ReplyTo:     replyTo,
 		Attachments: atts,
 		IsGroup:     isGroup,
 		ChatName:    chatName,
-	}); err != nil {
+	}
+	if m.MessageReference != nil {
+		im.ReplyTo = m.MessageReference.MessageID
+	}
+	if r := m.ReferencedMessage; r != nil && r.Author != nil {
+		im.ReplyToSender, im.ReplyToText = r.Author.Username, r.Content
+	}
+	if err := b.rc.SendMessage(im); err != nil {
 		slog.Error("deliver failed", "jid", jid, "err", err)
 		return
 	}
