@@ -1868,7 +1868,6 @@ reads those words now.
   allow-only listing. Same class as `F5`, on a path that returns file bytes.
 - `L495` — `forward` checks the target chat and never the source message; on
   Telegram the source chat rides inside the argument.
-- `L492` — dashd's re-pair page presents `service:dashd` and whapd admits only
   `service:routd`: let whapd admit dashd on `/v1/pair/*`, or route through routd.
 - `L497` — a group's `open` flag has no reader: wire it into the observed
   window or delete the flag, the tool and the form.
@@ -3619,28 +3618,6 @@ owner's call.
   `.env` and a restart of compose generation; (b) move provider client
   credentials into the folder-secret store `dashd` already writes. **Default if
   nothing is decided:** only GitHub works from `.env`; the others stay inert.
-
-## L492 — dashd's WhatsApp re-pair page presents `service:dashd` and whapd admits only `service:routd`, so the page cannot pair (2026-10-20, open)
-
-FOUND 2026-10-20 by the docs fold. `dashd/channels.go:150` posts to whapd
-`/v1/pair/start` through `bearerCall`, which presents dashd's own service token
-(`dashd/engagement_page.go:202-207`; sub `service:dashd`). The comment at
-`dashd/channels.go:16-18` says "whapd verifies it". `whapd/src/server.ts:233-238`
-gates every route after `/health` with `verifyRoutd`, and
-`whapd/src/auth.ts:130` accepts `payload.sub === 'service:routd'` only
-(`CallerRoutd`, `:19`: "routd is the only principal that drives an adapter").
-With a verifier wired (`AUTHD_URL` set), every pair start from the page
-answers 401 "invalid service token" and the page shows "pair-start failed". Relevant to `L63` (krons whapd needs a re-pair): the page built for a re-pair
-cannot perform one.
-
-**Fix:** whapd admits `service:dashd` on `/v1/pair/*` only, or the page goes
-through routd. A change to which principal may drive an adapter is an auth
-change. No test yet — this pass records only.
-
-- **Status:** open — needs sign-off. **Options:** (a) whapd accepts
-  `service:dashd` on `/v1/pair/start` and `/v1/pair/status`; (b) dashd calls a
-  routd verb that forwards. **Default if nothing is decided:** the page stays
-  dead and `whapd`'s own `--pair` start-up flag is the only path.
 
 ## L493 — a deny row never subtracts from `/priv`, because proxyd gates it on the allow-only `UserScopes` listing (2026-10-20, open — needs sign-off)
 
@@ -6916,7 +6893,7 @@ and its isolation boundaries. A teardown of what anteval makes on krons is not t
 
 `arizuko_whapd_krons` is `Restarting` continuously. Known cause: the WhatsApp
 link is gone and the pairing must be re-established from the user's phone
-(pairing-code path, not QR — the recipe is in the whapd pairing memory). Not a
+(open `/dash/channels/whatsapp/pair` once an image with the 2026-12-25 pairing fix runs). Not a
 code defect; recorded so the fleet's one permanently-red container has an entry
 rather than being treated as normal.
 

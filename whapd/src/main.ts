@@ -17,7 +17,12 @@ import {
   verifyRoutd,
   type RoutdVerifier,
 } from './auth.js';
-import { WhapdBot, authDirHasCreds, type SocketBuilder } from './bot.js';
+import {
+  WhapdBot,
+  adoptCreds,
+  authDirHasCreds,
+  type SocketBuilder,
+} from './bot.js';
 import { RouterClient } from './client.js';
 import { DedupLedger } from './dedup.js';
 import { InboundLedger } from './retain.js';
@@ -79,16 +84,16 @@ function backupCreds(dir: string): void {
       fs.copyFileSync(creds, `${dir}/creds.json.bak`);
   } catch {}
 }
-async function makeSocket(): Promise<{
+async function makeSocket(dir = authDir): Promise<{
   s: WASocket;
   saveCreds: () => Promise<void>;
 }> {
-  fs.mkdirSync(authDir, { recursive: true });
-  recoverCredsIfEmpty(authDir);
-  const { state, saveCreds: rawSave } = await useMultiFileAuthState(authDir);
+  fs.mkdirSync(dir, { recursive: true });
+  recoverCredsIfEmpty(dir);
+  const { state, saveCreds: rawSave } = await useMultiFileAuthState(dir);
   const saveCreds = async () => {
     await rawSave();
-    backupCreds(authDir);
+    backupCreds(dir);
   };
   const { version } = await fetchLatestWaWebVersion({}).catch(() => ({
     version: undefined,
@@ -151,44 +156,34 @@ async function pairOnce(phone?: string): Promise<void> {
   });
 }
 let sock: WASocket | null = null;
+// A code pairs only an identity that is new, so the flow starts from an empty
+// directory of its own, inside authDir so that adopting it is a rename.
+const pairDir = `${authDir}/pairing`;
 const pairSocketBuilder: SocketBuilder = async (phone) => {
-  const { s, saveCreds } = await makeSocket();
-  let codeResolve: (v: string) => void;
-  let codeReject: (e: unknown) => void;
-  const codePromise = new Promise<string>((res, rej) => {
-    codeResolve = res;
-    codeReject = rej;
+  fs.rmSync(pairDir, { recursive: true, force: true });
+  const { s, saveCreds } = await makeSocket(pairDir);
+  const codePromise = new Promise<string>((resolve, reject) => {
+    setTimeout(() => s.requestPairingCode(phone).then(resolve, reject), 3000);
   });
-  let openResolve: () => void;
-  let openReject: (e: unknown) => void;
-  const openPromise = new Promise<void>((res, rej) => {
-    openResolve = res;
-    openReject = rej;
-  });
-  setTimeout(async () => {
-    try {
-      const code = await s.requestPairingCode(phone);
-      codeResolve(code);
-    } catch (e) {
-      codeReject(e);
-    }
-  }, 3000);
-  s.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect } = update;
-    if (connection === 'open') {
-      saveCreds()
-        .then(() => openResolve())
-        .catch(openReject);
-    }
-    if (connection === 'close') {
+  const pairedPromise = new Promise<void>((resolve, reject) => {
+    s.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+      if (connection !== 'close') return;
       const code = (lastDisconnect?.error as any)?.output?.statusCode;
-      if (code === 515) return;
-      openReject(new Error(`connection closed: ${code}`));
-    }
+      // 515: the phone took the code, and WhatsApp wants a new connection.
+      if (code === DisconnectReason.restartRequired) {
+        saveCreds().then(resolve, reject);
+        return;
+      }
+      reject(new Error(`connection closed: ${code}`));
+    });
   });
-  return { sock: s, codePromise, openPromise };
+  return { sock: s, codePromise, pairedPromise };
 };
-const bot = new WhapdBot(pairSocketBuilder, () => authDirHasCreds(authDir));
+const bot = new WhapdBot(pairSocketBuilder, () => authDirHasCreds(authDir), {
+  connected: () => connected,
+  adopt: () => adoptCreds(pairDir, authDir),
+  connect: () => connect(),
+});
 const routerURL = env('ROUTER_URL');
 const listenAddr = env('LISTEN_ADDR', ':8080');
 const listenURL = env('LISTEN_URL', 'http://whapd:8080');
@@ -207,6 +202,7 @@ if (authdURL) {
 }
 const rc = new RouterClient(routerURL, bearer);
 let reconnectAttempts = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let connected = false;
 let lastInboundAt = Math.floor(Date.now() / 1000);
 
@@ -247,6 +243,7 @@ async function connect(): Promise<void> {
     log('info', 'connect: bot suspended for pair flow; skipping reconnect');
     return;
   }
+  clearTimeout(reconnectTimer);
   ({ s: sock } = await makeSocket());
   bot.sock = sock;
   sock.ev.on('connection.update', (update) => {
@@ -296,7 +293,7 @@ async function connect(): Promise<void> {
         attempt: reconnectAttempts,
         delay,
       });
-      setTimeout(
+      reconnectTimer = setTimeout(
         () =>
           connect().catch((e) => {
             log('error', 'reconnect failed', { err: String(e) });

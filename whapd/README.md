@@ -111,14 +111,20 @@ and the container restart takes over.
 
 `POST /v1/pair/start {phone}` links the account to a new device by a pairing
 code instead of a QR scan. `GET /v1/pair/status` reports the state: `idle`,
-`requesting`, `pending` or `unauthenticated`. Both sit behind the same
-`service:routd` bearer check as `/send` (`verifyRoutd`, `src/auth.ts`).
+`requesting`, `pending` or `unauthenticated`. Both admit `service:routd` and
+`service:dashd`, which serves the operator's page (`verifyPair`,
+`src/auth.ts`); every other endpoint admits `service:routd` only.
 
+- **The old link stands until the phone takes the code.** The flow runs on its
+  own credentials in `<auth dir>/pairing`. WhatsApp then closes that socket with
+  515; whapd moves the new credentials over the old ones and connects, with no
+  restart. A refused or expired code changes nothing.
 - **The code is returned once**, by `start`. `status` never carries it,
   because anyone who can read `status` could then link a device.
 - **One flow at a time.** A mutex guards the flow; a second `start` while one
   is `requesting` or `pending` gets 429. The code is valid for 60 s, and the
   reconnect loop is suspended while a flow runs.
+- **The number is digits only.** `start` drops a plus sign and spaces.
 - **At most 5 starts per rolling hour** per process, then 429 "too many
   attempts". WhatsApp bans a number that makes too many link attempts.
   The count is in memory, and a whapd restart resets it.

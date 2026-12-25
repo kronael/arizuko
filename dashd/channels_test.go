@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -54,7 +56,7 @@ func TestDash_WhatsappPairStart_AdminProxiesAndAudits(t *testing.T) {
 	mockWhapd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/pair/start" {
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"code":"ABC12345","expires_at":"2026-05-17T15:00:00Z"}`))
+			w.Write([]byte(`{"code":"ABC12345","expires_at":1779030000}`))
 			return
 		}
 		w.WriteHeader(404)
@@ -109,7 +111,7 @@ func TestDash_WhatsappPairStart_AdminProxiesAndAudits(t *testing.T) {
 // second copy of the state labels; every other caller gets whapd's JSON.
 func TestDash_WhatsappPairStatus_FragmentForThePagePoll(t *testing.T) {
 	mockWhapd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"state":"pair_code","since":"<b>now</b>"}`))
+		_, _ = w.Write([]byte(`{"state":"pending","since":1779030000,"expires_at":1779030060}`))
 	}))
 	t.Cleanup(mockWhapd.Close)
 	t.Setenv("WHAPD_URL", mockWhapd.URL)
@@ -127,10 +129,10 @@ func TestDash_WhatsappPairStatus_FragmentForThePagePoll(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	if got, want := get(true), `<p>session: <strong>awaiting pairing code</strong> since &lt;b&gt;now&lt;/b&gt;</p>`; got != want {
+	if got, want := get(true), `<p>WhatsApp: <strong>waiting for the code on the phone</strong> since 2026-05-17 15:00 UTC</p>`; got != want {
 		t.Errorf("poll fragment = %q, want %q", got, want)
 	}
-	if got := get(false); !strings.Contains(got, `"state":"pair_code"`) {
+	if got := get(false); !strings.Contains(got, `"state":"pending"`) {
 		t.Errorf("plain request = %q, want whapd's JSON", got)
 	}
 
@@ -147,4 +149,25 @@ func readBody(t *testing.T, resp *http.Response) string {
 	buf := make([]byte, 4096)
 	n, _ := resp.Body.Read(buf)
 	return string(buf[:n])
+}
+
+// The page names every state whapd can send (whapd/src/bot.ts PairState).
+func TestPairStateLabelCoversWhapdStates(t *testing.T) {
+	src, err := os.ReadFile("../whapd/src/bot.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	union := regexp.MustCompile(`export type PairState = ([^;]+);`).FindSubmatch(src)
+	if union == nil {
+		t.Fatal("PairState not found in whapd/src/bot.ts")
+	}
+	states := regexp.MustCompile(`'(\w+)'`).FindAllSubmatch(union[1], -1)
+	if len(states) < 4 {
+		t.Fatalf("%d states read from %s", len(states), union[1])
+	}
+	for _, s := range states {
+		if pairStateLabel(string(s[1])) == "unknown" {
+			t.Errorf("whapd state %q has no label", s[1])
+		}
+	}
 }

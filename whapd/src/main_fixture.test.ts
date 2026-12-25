@@ -1,7 +1,58 @@
 import { mock } from 'bun:test';
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 
-if (process.env['WHAPD_FIXTURE']) {
+if (process.env['WHAPD_FIXTURE'] === 'pair') {
+  // WhatsApp as the pair flow meets it: dead credentials close with 401, a new
+  // identity gets a code and closes with 515 once the phone took it, and the
+  // credentials of that identity then open.
+  type Creds = { dead?: boolean; me?: string };
+  const make = ({ auth }: { auth: { creds: Creds } }) => {
+    const ev = new EventEmitter();
+    const close = (statusCode?: number) =>
+      ev.emit('connection.update', {
+        connection: 'close',
+        lastDisconnect: { error: { output: { statusCode } } },
+      });
+    setTimeout(() => {
+      if (auth.creds.dead) close(401);
+      else if (auth.creds.me)
+        ev.emit('connection.update', { connection: 'open' });
+    }, 10);
+    return {
+      ev,
+      end: () => close(),
+      sendPresenceUpdate: async () => {},
+      requestPairingCode: async (phone: string) => {
+        if (auth.creds.dead) throw new Error('Connection Closed');
+        setTimeout(() => {
+          auth.creds.me = phone;
+          close(515);
+        }, 300);
+        return 'ABCD1234';
+      },
+    };
+  };
+  mock.module('@whiskeysockets/baileys', () => ({
+    default: make,
+    Browsers: { macOS: () => [] },
+    DisconnectReason: { loggedOut: 401, restartRequired: 515 },
+    downloadMediaMessage: async () => Buffer.alloc(0),
+    fetchLatestWaWebVersion: async () => ({}),
+    makeCacheableSignalKeyStore: (keys: unknown) => keys,
+    useMultiFileAuthState: async (dir: string) => {
+      const file = `${dir}/creds.json`;
+      const creds: Creds = fs.existsSync(file)
+        ? JSON.parse(fs.readFileSync(file, 'utf-8'))
+        : {};
+      return {
+        state: { creds, keys: {} },
+        saveCreds: async () => fs.writeFileSync(file, JSON.stringify(creds)),
+      };
+    },
+  }));
+  await import('./main.js');
+} else if (process.env['WHAPD_FIXTURE']) {
   const ev = new EventEmitter();
   mock.module('@whiskeysockets/baileys', () => ({
     default: () => ({ ev, readMessages: async () => {}, end: () => {} }),

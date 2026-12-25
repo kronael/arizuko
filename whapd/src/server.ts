@@ -2,7 +2,7 @@ import http from 'node:http';
 import { handleDash } from './dash.js';
 import Busboy from 'busboy';
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
-import { verifyRoutd, type RoutdVerifier } from './auth.js';
+import { verifyPair, verifyRoutd, type RoutdVerifier } from './auth.js';
 import { PairError, type WhapdBot } from './bot.js';
 import { DedupLedger, DeliveryUnresolvedError, deliverOnce } from './dedup.js';
 import { log } from './log.js';
@@ -256,7 +256,9 @@ export function startServer(
 
     // routd→adapter gate: ES256 service:routd JWT (verifier null in local dev →
     // open, mirroring Go chanlib.Auth's ks==nil). /health above stays public.
-    if (!(await verifyRoutd(req, verifier))) {
+    // The pair endpoints also admit dashd, which serves the operator's page.
+    const verify = req.url?.startsWith('/v1/pair/') ? verifyPair : verifyRoutd;
+    if (!(await verify(req, verifier))) {
       json(res, 401, { ok: false, error: 'invalid service token' });
       return;
     }
@@ -490,7 +492,8 @@ export function startServer(
           return;
         }
         const body = await readBody(req);
-        const phone = stringField(body, 'phone', true).trim();
+        // WhatsApp takes the bare international number: no plus, no spaces.
+        const phone = stringField(body, 'phone', true).replace(/\D/g, '');
         if (!phone) {
           json(res, 400, { error: 'phone required' });
           return;

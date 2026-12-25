@@ -180,6 +180,23 @@ describe('auth gate', () => {
     expect(r.status).toBe(401);
   });
 
+  it('admits service:dashd on the pair endpoints and nowhere else', async () => {
+    const dashd = {
+      Authorization: `Bearer ${await signToken('service:dashd', 'service')}`,
+    };
+    const status = (path: string, method: string) =>
+      fetch(`${BASE}${path}`, { method, headers: dashd }).then((r) => r.status);
+    // 501: past the gate, and this server has no pair flow
+    expect(await status('/v1/pair/status', 'GET')).toBe(501);
+    expect(await status('/v1/pair/start', 'POST')).toBe(501);
+    expect(await status('/send', 'POST')).toBe(401);
+    const teled = await signToken('service:teled', 'service');
+    const r = await fetch(`${BASE}/v1/pair/status`, {
+      headers: { Authorization: `Bearer ${teled}` },
+    });
+    expect(r.status).toBe(401);
+  });
+
   it('admits a valid service:routd ES256 token', async () => {
     connected = true;
     stub = makeStub();

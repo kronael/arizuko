@@ -5,9 +5,9 @@
 //     service:<daemon> JWT, cache it, refresh ~1 min before expiry, present it
 //     as `Authorization: Bearer <jwt>` on every routd call (register +
 //     /v1/messages).
-//   inbound  — verify routd's incoming ES256 token offline against authd's
-//     JWKS and pin sub==service:routd (routd is the only principal that drives
-//     an adapter). AUTHD_URL unset → local dev → gate open (no shared secret
+//   inbound  — verify the caller's ES256 token offline against authd's JWKS and
+//     pin its sub: service:routd drives the adapter, and service:dashd may use
+//     the /v1/pair endpoints behind the operator's pairing page. AUTHD_URL unset → local dev → gate open (no shared secret
 //     remains, mirroring Go's ks==nil branch).
 
 import http from 'node:http';
@@ -17,6 +17,10 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 // (compose sets AUTHD_SERVICE_NAME=routd → service:routd). The adapter gate
 // admits only this caller.
 const CallerRoutd = 'service:routd';
+
+// CallerDashd is the operator dashboard. It serves the pairing page, so it is
+// admitted on /v1/pair/* and nowhere else.
+const CallerDashd = 'service:dashd';
 
 // CallerProxyd is the principal proxyd presents when it forwards an operator's
 // browser request. It is the ONLY proof that the X-User-* headers on that request
@@ -111,12 +115,12 @@ export function buildVerifier(): RoutdVerifier {
   return createRemoteJWKSet(new URL(`${authdURL.replace(/\/+$/, '')}/v1/keys`));
 }
 
-// verifyRoutd gates a routd→adapter call: with a verifier wired it admits only a
-// valid service:routd ES256 token; with no verifier (local dev) it always
-// admits. Returns true when the request may proceed.
-export async function verifyRoutd(
+// verifyService admits only a valid ES256 service token of one of `callers`; with no
+// verifier (local dev) it always admits.
+async function verifyService(
   req: http.IncomingMessage,
   jwks: RoutdVerifier,
+  callers: string[],
 ): Promise<boolean> {
   if (!jwks) return true; // local dev: no JWKS → gate open
   const hdr = req.headers.authorization || '';
@@ -127,31 +131,21 @@ export async function verifyRoutd(
       algorithms: ['ES256'],
       issuer: 'authd',
     });
-    return payload['typ'] === 'service' && payload.sub === CallerRoutd;
+    return payload['typ'] === 'service' && callers.includes(payload.sub ?? '');
   } catch {
     return false;
   }
 }
 
-// verifyProxyd gates the operator dashboard: with a verifier wired it admits only
-// a valid service:proxyd ES256 token, which is what makes the X-User-* headers
-// trustworthy. With no verifier (local dev) it always admits, mirroring Go's
-// ks==nil branch in auth.RequireOperator.
-export async function verifyProxyd(
-  req: http.IncomingMessage,
-  jwks: RoutdVerifier,
-): Promise<boolean> {
-  if (!jwks) return true; // local dev: no JWKS → gate open
-  const hdr = req.headers.authorization || '';
-  if (!hdr.startsWith('Bearer ')) return false;
-  const token = hdr.slice('Bearer '.length).trim();
-  try {
-    const { payload } = await jwtVerify(token, jwks, {
-      algorithms: ['ES256'],
-      issuer: 'authd',
-    });
-    return payload['typ'] === 'service' && payload.sub === CallerProxyd;
-  } catch {
-    return false;
-  }
-}
+// verifyRoutd gates a routd→adapter call.
+export const verifyRoutd = (req: http.IncomingMessage, jwks: RoutdVerifier) =>
+  verifyService(req, jwks, [CallerRoutd]);
+
+// verifyPair gates /v1/pair/*.
+export const verifyPair = (req: http.IncomingMessage, jwks: RoutdVerifier) =>
+  verifyService(req, jwks, [CallerRoutd, CallerDashd]);
+
+// verifyProxyd gates the operator dashboard; the proxyd bearer is what makes the
+// X-User-* headers trustworthy.
+export const verifyProxyd = (req: http.IncomingMessage, jwks: RoutdVerifier) =>
+  verifyService(req, jwks, [CallerProxyd]);

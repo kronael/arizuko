@@ -15,6 +15,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 - A Discord reply carries its parent's author and text, a reply to a later
   chunk of a long message included.
+- WhatsApp can be linked online: `/dash/channels/whatsapp/pair` gives a code for
+  the phone. The dashboard was refused by whapd, and a finished pairing needed a
+  restart. A link that works stays up until the phone accepts the new code.
 - A group that `@name` calls answers in the chat that called it, although the
   chat's route names a sibling group of the same world.
 - A Discord reply stays on the surface where the person wrote it: a reply from
