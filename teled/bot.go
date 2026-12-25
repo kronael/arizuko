@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -842,6 +843,11 @@ type mediaResult struct {
 	attachments []chanlib.InboundAttachment
 }
 
+// joinSet joins the parts that hold text.
+func joinSet(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), ", ")
+}
+
 func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 	sfx := ""
 	if msg.Caption != "" {
@@ -884,9 +890,18 @@ func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 	case msg.Sticker != nil:
 		return mediaResult{content: fmt.Sprintf("[Sticker %s]", msg.Sticker.Emoji)}
 	case msg.Location != nil:
-		return mediaResult{content: "[Location]"}
+		at := fmt.Sprintf("%.6f,%.6f", msg.Location.Latitude, msg.Location.Longitude)
+		if v := msg.Venue; v != nil {
+			at = joinSet(at, v.Title, v.Address)
+		}
+		return mediaResult{content: "[Location: " + at + "]"}
 	case msg.Contact != nil:
-		return mediaResult{content: "[Contact]"}
+		c := msg.Contact
+		sender := ""
+		if c.UserID != 0 {
+			sender = "telegram:user/" + strconv.FormatInt(c.UserID, 10)
+		}
+		return mediaResult{content: "[Contact: " + joinSet(strings.TrimSpace(c.FirstName+" "+c.LastName), c.PhoneNumber, sender) + "]"}
 	}
 	return mediaResult{}
 }
