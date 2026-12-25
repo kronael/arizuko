@@ -40,8 +40,10 @@ itself.
    `~/issues.md` in the `arizuko-issue` format, with the transcript and the
    tool call as evidence. The main agent is told of the new lines and sends
    them; the learn agent needs no `send`.
-6. Write only what was approved, per `wisdom`, under
-   `~/.claude/skills/<name>/SKILL.md`; report what was written.
+6. Write only what was approved, per `wisdom`: a new skill under
+   `~/.claude/skills/<name>/SKILL.md`, a repair to a packaged (read-only)
+   skill as a bullet under `## Skill notes` in `~/CLAUDE.md`. Report what
+   was written.
 
 ## Rules
 
