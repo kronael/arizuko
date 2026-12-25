@@ -153,8 +153,11 @@ When the `admin` row write fails, onbod calls `RestoreInvite` to return the use.
 If restoration fails, the invite stays spent and onbod logs the error.
 `handleCreateWorld` creates the folder with `container.CreateGroup`: the rows,
 the default tasks and the admin grants commit in one batch, then the directory and
-its git repository follow. A refusal after spending a subgroup redemption can leave that
-redemption spent without a world.
+its git repository follow. It spends the subgroup redemption before that write,
+which is what stops two worlds from one invite. When the folder's `groups` row
+was not created, onbod puts the redemption back. When the row exists and the
+directory setup failed, the redemption stays spent: the person resubmits the
+form and onbod finishes that world.
 
 ## Responsibilities
 

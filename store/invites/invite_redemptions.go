@@ -119,6 +119,20 @@ func SpendRedemption(ctx context.Context, s *store.Store, userSub string, r Rede
 	return spent, nil
 }
 
+// RestoreRedemption puts back a redemption SpendRedemption took for a world
+// that was not created.
+func RestoreRedemption(ctx context.Context, s *store.Store, userSub string, r Redemption) error {
+	w, err := RedemptionWrite(userSub, r.at, r.TargetGlob, r.IssuedBy)
+	if err != nil {
+		return err
+	}
+	// refused: the redemption is already there, which is what this call wants.
+	if _, err := s.TryWriteEntities(ctx, nil, w); err != nil {
+		return fmt.Errorf("restore %s's redemption: %w", userSub, err)
+	}
+	return nil
+}
+
 // RedemptionWrite renders the item a consumed subgroup invite records, so the
 // live path and the move build one shape.
 func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, error) {

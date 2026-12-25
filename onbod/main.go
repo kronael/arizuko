@@ -707,6 +707,11 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		}
 	}
 
+	coreCfg, ok := worldConfig(w, cfg)
+	if !ok {
+		return
+	}
+
 	if invited {
 		spent, err := invites.SpendRedemption(context.Background(), obdb, userSub, redemption)
 		if err != nil {
@@ -721,14 +726,10 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		}
 	}
 
-	coreCfg, ok := worldConfig(w, cfg)
-	if !ok {
-		return
-	}
-
+	var created bool
 	var writeErr error
 	for attempt := 0; attempt < createWorldAttempts; attempt++ {
-		writeErr = writeWorld(db, coreCfg, folder, username, userSub, version)
+		created, writeErr = writeWorld(db, coreCfg, folder, username, userSub, version)
 		if !invited || !errors.Is(writeErr, objstore.ErrScopeMoved) || attempt == createWorldAttempts-1 {
 			break
 		}
@@ -739,6 +740,12 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 	if err := writeErr; err != nil {
 		slog.Error("create world: db tx", "folder", folder, "err", err)
+		if invited && !created {
+			if rerr := invites.RestoreRedemption(context.Background(), obdb, userSub, redemption); rerr != nil {
+				slog.Error("restore redemption FAILED — invite spent without a world",
+					"user", userSub, "folder", folder, "err", rerr)
+			}
+		}
 		http.Error(w, "create world failed", http.StatusInternalServerError)
 		return
 	}
@@ -769,31 +776,31 @@ func membershipJIDs(db, obdb *store.Store, userSub string) []string {
 	return slices.Compact(chats)
 }
 
-func writeWorld(db *store.Store, cfg *core.Config, folder, username, userSub string, version objstore.Version) error {
+func writeWorld(db *store.Store, cfg *core.Config, folder, username, userSub string, version objstore.Version) (created bool, err error) {
 	ctx := context.Background()
 	rows := acl.WorldGrantRows(userSub, folder)
 	grant, err := acl.ACLGrantWrite(rows[0])
 	if err != nil {
-		return err
+		return false, err
 	}
 	reach, err := acl.ACLGrantWrite(rows[1])
 	if err != nil {
-		return err
+		return false, err
 	}
 	world, err := acl.WorldEdgeWrite(folder)
 	if err != nil {
-		return err
+		return false, err
 	}
-	created, err := container.CreateGroup(ctx, db, cfg, core.Group{
+	created, err = container.CreateGroup(ctx, db, cfg, core.Group{
 		Folder: folder, AddedAt: time.Now(), Product: core.DefaultProduct,
 	}, version, grant, reach, world)
 	if err != nil && !created {
-		return err
+		return false, err
 	}
 	if !created {
-		return fmt.Errorf("folder %q already exists", folder)
+		return false, fmt.Errorf("folder %q already exists", folder)
 	}
-	return errors.Join(err, acl.RecordPerson(ctx, db, userSub, username, username))
+	return true, errors.Join(err, acl.RecordPerson(ctx, db, userSub, username, username))
 }
 
 func loadGates(db *store.Store) ([]gate, error) {

@@ -14,7 +14,7 @@ import (
 
 func TestWorldPolicyRows(t *testing.T) {
 	db := testDB(t)
-	if err := writeWorld(db, groupsCfg(t), "world", "alice", "user:alice", ""); err != nil {
+	if _, err := writeWorld(db, groupsCfg(t), "world", "alice", "user:alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := acl.ListACL(db, "")
@@ -58,7 +58,7 @@ func TestWorldWriteRejectsMovedScope(t *testing.T) {
 	if err := acl.PutACLRow(db, core.ACLRow{Principal: "user:other", Action: "admin", Scope: "other", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeWorld(db, groupsCfg(t), "world", "bob", "user:bob", version); !errors.Is(err, objstore.ErrScopeMoved) {
+	if _, err := writeWorld(db, groupsCfg(t), "world", "bob", "user:bob", version); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("write with stale version: %v", err)
 	}
 	if _, ok := groups.GroupByFolder(db, "world"); ok {
