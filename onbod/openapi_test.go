@@ -49,6 +49,7 @@ func TestOnbodMux_ServesItsPublicRoutes(t *testing.T) {
 		{"GET", "/openapi.json"},
 		{"GET", "/onboard"},
 		{"GET", "/invite/abc"},
+		{"POST", "/invite/abc"},
 		{"GET", "/dash/onbod/"},
 	} {
 		if _, pattern := mux.Handler(httptest.NewRequest(want[0], want[1], nil)); pattern == "" {

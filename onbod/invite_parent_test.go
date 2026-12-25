@@ -281,11 +281,11 @@ func TestForgedCookieDoesNotRenderThePicker(t *testing.T) {
 // disagree with consumeInvite about the column values.
 func redeemInvite(t *testing.T, db *store.Store, token, sub string) {
 	t.Helper()
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", sub)
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redeem %q: want 303, got %d: %s", token, w.Code, w.Body.String())
 	}

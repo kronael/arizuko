@@ -166,9 +166,11 @@ func newOnbodMux(xdb, obdb *store.Store, cfg config, ks *auth.KeySet) *http.Serv
 	mux.HandleFunc("POST /onboard", stripUnsigned(func(w http.ResponseWriter, r *http.Request) {
 		handleOnboardPost(w, r, xdb, obdb, cfg)
 	}))
-	mux.HandleFunc("GET /invite/{token}", stripUnsigned(func(w http.ResponseWriter, r *http.Request) {
-		handleInvite(w, r, xdb, obdb)
-	}))
+	invite := stripUnsigned(func(w http.ResponseWriter, r *http.Request) {
+		handleInvite(w, r, xdb, obdb, cfg)
+	})
+	mux.HandleFunc("GET /invite/{token}", invite)
+	mux.HandleFunc("POST /invite/{token}", invite)
 
 	adm := &admin{st: obdb, ks: ks}
 	adm.mountOnboarding(mux)
@@ -921,7 +923,9 @@ func admitFromQueue(db *store.Store) {
 	}
 }
 
-func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store) {
+// handleInvite serves GET as a confirm page that writes nothing, because chat
+// clients fetch links for previews, and accepts the invite on POST.
+func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, cfg config) {
 	token := r.PathValue("token")
 	if token == "" {
 		renderPage(w, "Invalid Invite", template.HTML("<p>No invite token provided.</p>"))
@@ -931,6 +935,11 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 	userSub := auth.BareSub(r.Header.Get("X-User-Sub"))
 	if userSub == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if r.Method == http.MethodPost && !auth.CheckCSRF(r, csrfCookieName) {
+		renderStatus(w, http.StatusForbidden, "That request could not be confirmed",
+			template.HTML("<p>Open the invite link again and accept from that page.</p>"))
 		return
 	}
 
@@ -965,12 +974,19 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		http.Redirect(w, r, "/onboard", http.StatusSeeOther)
 		return
 	}
+	if r.Method == http.MethodGet {
+		if inv.UsedCount >= inv.MaxUses {
+			renderInviteUsed(w)
+			return
+		}
+		renderInviteConfirm(w, r, inv, token, userSub, auth.EnsureCSRF(w, r, csrfCookieName, cfg.secureCookie))
+		return
+	}
 	consumed, err := invites.ConsumeInviteNoGrant(obdb, token, userSub)
 	if err != nil {
 		slog.Warn("invite invalid", "reason", "exhausted",
 			"token_hash", chanlib.ShortHash(token), "user", userSub, "err", err)
-		renderPage(w, "Invite Used",
-			template.HTML("<p>This invite link has already been used the maximum number of times.</p>"))
+		renderInviteUsed(w)
 		return
 	}
 
@@ -997,8 +1013,42 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 	http.Redirect(w, r, "/onboard", http.StatusSeeOther)
 }
 
+func renderInviteUsed(w http.ResponseWriter) {
+	renderPage(w, "Invite Used",
+		template.HTML("<p>This invite link has already been used the maximum number of times.</p>"))
+}
+
+func renderInviteConfirm(w http.ResponseWriter, r *http.Request, inv *invites.Invite, token, userSub, csrf string) {
+	who := r.Header.Get("X-User-Name")
+	if who == "" {
+		who = userSub
+	}
+	var gives string
+	switch parent, create := strings.CutSuffix(inv.TargetGlob, "/"); {
+	case !create:
+		gives = fmt.Sprintf(`gives you admin access to <code>%s</code>`, esc(inv.TargetGlob))
+	case parent == "":
+		gives = "lets you create a new world"
+	default:
+		gives = fmt.Sprintf(`lets you create a workspace under <code>%s</code>`, esc(parent))
+	}
+	renderPage(w, "Accept this invitation?", template.HTML(fmt.Sprintf(`<p>You are signed in as <strong>%s</strong>.</p>
+<p>Accepting %s.</p>
+<form method="POST" action="/invite/%s">
+<input type="hidden" name="%s" value="%s">
+<button type="submit">Accept</button>
+</form>
+<p class="dim">If you did not expect this invitation, close this page.</p>`,
+		esc(who), gives, esc(token), auth.CSRFField, esc(csrf))))
+}
+
 func renderPage(w http.ResponseWriter, title string, body template.HTML) {
+	renderStatus(w, http.StatusOK, title, body)
+}
+
+func renderStatus(w http.ResponseWriter, status int, title string, body template.HTML) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	_, _ = fmt.Fprint(w, theme.Page(title, body))
 }
 

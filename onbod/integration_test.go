@@ -73,9 +73,11 @@ func newOnbodServer(t *testing.T) (*httptest.Server, *onbodInst, config) {
 	mux.HandleFunc("POST /onboard", func(w http.ResponseWriter, r *http.Request) {
 		handleOnboardPost(w, r, inst.X, inst.Ob, cfg)
 	})
-	mux.HandleFunc("GET /invite/{token}", func(w http.ResponseWriter, r *http.Request) {
-		handleInvite(w, r, inst.X, inst.Ob)
-	})
+	invite := func(w http.ResponseWriter, r *http.Request) {
+		handleInvite(w, r, inst.X, inst.Ob, cfg)
+	}
+	mux.HandleFunc("GET /invite/{token}", invite)
+	mux.HandleFunc("POST /invite/{token}", invite)
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

@@ -231,7 +231,7 @@ routd reads.
 The binary is [main.go](main.go). proxyd supplies user identity to `/onboard` and `/invite/{token}`.
 `GET /onboard` renders world selection, username selection, or queue position. A signed-in person with no grant and no invite sees "Invite Required".
 `POST /onboard` accepts CSRF-protected form actions. A caller without a transit-proven identity receives 401.
-`GET /invite/{token}` redeems an invite for the signed-in caller.
+`GET /invite/{token}` shows the signed-in caller a confirm page and writes nothing, because chat clients fetch links for previews. `POST /invite/{token}`, with the page's CSRF token, accepts the invite.
 The complete resource and operator-action paths appear below under Resource map and recovery.
 
 ## Dependencies
@@ -287,7 +287,7 @@ signer; onbod never holds a signing key.
 - **Admin verifier.** `/v1/*` endpoints check bearer scope
   (`invites:read`, `invites:write`, `gates:read`, `gates:write`) via
   `auth.HasScope` — identical pattern to routd.
-- **CSRF protection.** POST /onboard actions require double-submit token
+- **CSRF protection.** POST /onboard actions and POST /invite/{token} require double-submit token
   (cookie `onbod_csrf` + form field `csrf`) to prevent cross-site
   exploitation of the auth proxy cookie.
 
@@ -323,7 +323,7 @@ rather than panicking. Do not remove this nil-check.
 | `invites`          | `POST`, `GET /v1/invites`; `DELETE /v1/invites/{ref}`                                                                                  | No derived tools; routd's hand-authored invite tools federate here.                                                                               |
 | `audit`            | `GET /v1/audit`                                                                                                                        | No onbod agent socket.                                                                                                                            |
 
-The public browser routes are `GET`, `POST /onboard` and `GET /invite/{token}`.
+The public browser routes are `GET`, `POST /onboard` and `GET`, `POST /invite/{token}`.
 The operator page uses `GET /dash/onbod/` and `POST /dash/onbod/approve/{jid}`, `/dash/onbod/deny/{jid}`, `/dash/onbod/reprompt/{jid}`.
 `GET /health`, `GET /openapi.json`, and optional `GET /metrics` are public.
 No MCP or IPC listener runs here; routd owns the agent tool socket.
