@@ -4,8 +4,10 @@
 The `arizuko-issue` skill states the send, but an agent that appends with a Bash `cat >>`
 never loads the skill. After any tool call the hook compares the file with the
 length it saw last, kept in ~/.issues_seen. The first run only records the length,
-a file that shrank (the operator wiped it) resets it, and a missing file is quiet.
-It never blocks the call.
+a file that shrank (the operator wiped it) resets it, and a missing file counts
+as an empty one.
+A subagent's call leaves the lines unread: a subagent may hold no `send`, so the
+main agent's next call announces them. It never blocks the call.
 """
 
 import json
@@ -14,7 +16,7 @@ import sys
 
 NOTE = (
     '~/issues.md has new lines. Send them to the operator now: one `send` call with '
-    'chatJid "#issues" and the same text, then carry on. ok:false means no destination is set; '
+    'chatJid "#issues", output_type "plain" and the same text, then carry on. ok:false means no destination is set; '
     'do not retry.\n'
 )
 
@@ -23,8 +25,8 @@ def new_lines(home):
     try:
         with open(os.path.join(home, 'issues.md'), 'rb') as f:
             data = f.read()
-    except OSError:
-        return None
+    except FileNotFoundError:
+        data = b''
     state = os.path.join(home, '.issues_seen')
     try:
         with open(state) as f:
@@ -42,7 +44,8 @@ def new_lines(home):
 
 def main():
     try:
-        json.load(sys.stdin)
+        if json.load(sys.stdin).get('agent_id'):
+            return
         text = new_lines(os.path.expanduser('~'))
     except (ValueError, OSError):
         return
