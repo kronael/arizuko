@@ -13,6 +13,206 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1107 — a Discord reply to a later chunk of a long bot message shows no parent (2026-12-25, open)
+
+`discd/bot.go` `onMessage` sends only the parent's id, never `m.ReferencedMessage`. routd stores the FIRST chunk's platform id, so a reply to chunk 2 finds no row and renders `sender="unknown"` with no text.
+
+- **Severity:** medium, correctness.
+- **Fix:** fill `ReplyToSender` and `ReplyToText` as `teled` does; the stored parent still names the sender.
+- **Status:** open
+
+## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
+
+The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
+
+- **Severity:** medium, correctness. Reported from a deployment, not reproduced.
+- **Fix:** on the instance, count the bot rows and `mcp-*` ids of both dates: two ids means two calls.
+- **Status:** open
+
+## L1109 — no page states Telegram's bot-to-bot rule, and the teled page says the opposite (2026-12-25, open)
+
+`components/teled.html` says teled passes messages from other bots through. Telegram delivers them only with Bot-to-Bot Communication Mode on in @BotFather, and the bot an admin or with privacy mode off.
+
+- **Severity:** low, docs. No test — docs.
+- **Fix:** state it in `teled/README.md` and on the page.
+- **Status:** open
+
+## L1110 — a folder cannot change the mode of its default route (2026-12-25, open)
+
+`routd/routes_resource.go` `isSelfDefault` accepts only a seq-0 target equal to the bare folder, so `set_routes` refuses `<folder>?observe`, and `matchOwned` refuses to re-write a glob match the folder already holds. The agent has no path to a mention-only channel.
+
+- **Severity:** medium, correctness.
+- **Fix:** compare the target's folder, and let a folder re-write or narrow a match it already holds.
+- **Status:** open
+
+## L1111 — `network_allow` answers `allowed: true` while the running turn stays denied (2026-12-25, open)
+
+The allowlist is read once, when `routd/dispatch.go` `runRequest` starts a sandbox; the result does not say so.
+
+- **Severity:** medium, correctness.
+- **Fix:** return when the rule takes effect.
+- **Status:** open
+
+## L1112 — no scheduled task runs a command without a model, and a stopped job stays invisible (2026-12-25, open)
+
+A task is only a prompt. A prompt that says "run the script, then stay silent" did nothing for 16 days while its log said `success` (`L472`).
+
+- **Severity:** medium, design.
+- **Fix:** a command task that wakes the agent on a state change.
+- **Status:** open
+
+## L1113 — the oracle skill's auth check passes on a dead codex token (2026-12-25, open)
+
+`ant/skills/oracle/SKILL.md` gates on `codex login status`, which reads the login file and never the server; `codex exec` then fails with 401.
+
+- **Severity:** low, correctness. No test — skill text.
+- **Fix:** let the real call decide, and name its 401.
+- **Status:** open
+
+## L1114 — a subagent's append to `~/issues.md` is announced to the subagent, which cannot send (2026-12-25, open)
+
+`ant/hooks/issues_notify.py` runs on a subagent's tool calls too and moves `~/.issues_seen`, so the parent never sees the growth. The `learn` agent has no MCP tools, and its skill has no issue step.
+
+- **Severity:** medium, correctness.
+- **Fix:** leave the lines unread while the hook input names an `agent_id`; add the step.
+- **Status:** open
+
+## L1115 — a group cannot add its own routing line to a packaged skill (2026-12-25, open)
+
+`runed/mounts.go` mounts package skills read-only, and no overlay exists.
+
+- **Severity:** low, design.
+- **Fix:** one extension point for a group's text on a packaged skill.
+- **Status:** open
+
+## L1116 — history tools do not say what they left out (2026-12-25, open)
+
+`inspect_messages`, `get_thread` and the cache fallback of `fetch_history` return rows with no word on coverage, so an agent read a partial store as "no such record". A `before` that is not a string is dropped without an error.
+
+- **Severity:** medium, correctness.
+- **Fix:** return the coverage beside the rows; refuse a `before` that is no timestamp.
+- **Status:** open
+
+## L1117 — no check of a reply against the kind of answer it claims to be (2026-12-25, open)
+
+`ant/hooks/reply_lint.py` checks length only.
+
+- **Severity:** low, design.
+- **Fix:** an output type the agent declares, with a small check set per type.
+- **Status:** open
+
+## L1118 — the packaged skills cite `pr-draft` and `gh-comment`, which are not shipped (GitHub issue 4) (2026-12-25, open)
+
+An agent that opens a PR has no body rules, and no hook lints a `gh` call.
+
+- **Severity:** medium, correctness.
+- **Fix:** ship the three GitHub skills and the lint.
+- **Status:** open
+
+## L1119 — a `/root` send opens an engagement window in another world's chat (2026-12-25, open)
+
+`ipc/ipc.go` `putOutboundRow` renews engagement for the sending folder on every delivered row. A `/root` turn passes `authorizeJID` by its bypass, and `routd/loop.go` `routedFolder` lets the engaged folder win, so the person's next message runs in a folder that may not answer.
+
+- **Severity:** high, correctness.
+- **Fix:** renew only where the folder may answer without the bypass.
+- **Status:** open
+
+## L1120 — a turn posts its status line into a chat it may not answer (2026-12-25, open)
+
+`routd/turn/status.go` `ApplyStatus` checks mute and capability, never the containment `reply` obeys, so a person saw another world's progress text.
+
+- **Severity:** high, correctness.
+- **Fix:** give status and notices the containment of `reply`.
+- **Status:** open
+
+## L1121 — `invite_list` and `invite_revoke` miss the invites of a `/root` turn (2026-12-25, open)
+
+A `/root` turn stores the person as issuer, and both reads filter on `agent:<folder>`.
+
+- **Severity:** medium, correctness.
+- **Fix:** read the invites the caller may see.
+- **Status:** open
+
+## L1122 — invite links are incomplete (2026-12-25, open)
+
+`invite_create` joins the raw `WEB_HOST`, `/invite` answers a bare token, and the CLI prints a token. No page names the target of `/invite [N]`.
+
+- **Severity:** medium, correctness.
+- **Fix:** one full https link everywhere, from `core.PublicBaseURL`.
+- **Status:** open
+
+## L1123 — no operator action delivers an invite to a person who waits (2026-12-25, open)
+
+`send` refuses a chat with no route, so only a `/root` turn reaches the person, who then still needs a second link to pair the chat.
+
+- **Severity:** medium, design.
+- **Fix:** one action that sends one link, which ends in the same chat.
+- **Status:** open
+
+## L1124 — `/dash/onbod/` offers Approve where approval creates nothing (2026-12-25, open)
+
+`onbod/dash.go` `actionForms` ignores the gates; with none, `mayCreateFirstWorld` is false. `components/onbod.html` also names a 60 s poll; the code polls every 10 s.
+
+- **Severity:** low, correctness.
+- **Fix:** offer it only where it works; one interval.
+- **Status:** open
+
+## L1125 — the setup docs omit a second sign-in provider and `WEB_VHOST_ALIASES` (2026-12-25, open)
+
+An instance with GitHub sign-in only excludes people without an account, and the entry-host alias stands in no setup page.
+
+- **Severity:** low, docs. No test — docs.
+- **Fix:** state both beside the invite and web-host steps.
+- **Status:** open
+
+## L1126 — no `/root` path creates a top-level world (2026-12-25, open)
+
+`routd/groups_resource.go` refuses a folder without a slash for an elevated caller.
+
+- **Severity:** low, design.
+- **Fix:** let an elevated operator create one.
+- **Status:** open
+
+## L1127 — a world rename has no web or chat trigger (2026-12-25, open)
+
+Only `cmd/arizuko/group_rename.go` renames, with the writers stopped by hand.
+
+- **Severity:** low, design.
+- **Fix:** a trigger that keeps the engine.
+- **Status:** open
+
+## L1128 — world creation does not say whether the world's host works (2026-12-25, open)
+
+`container` `WebPresenceFor` builds the host name; nothing checks its DNS or certificate.
+
+- **Severity:** low, design.
+- **Fix:** report both at creation.
+- **Status:** open
+
+## L1129 — `list_acl` hides the glob rows that cover the folder (2026-12-25, open)
+
+`routd/acl_resource.go` keeps only rows whose scope equals the folder, while the evaluator matches globs.
+
+- **Severity:** medium, correctness.
+- **Fix:** filter with the evaluator's matcher.
+- **Status:** open
+
+## L1130 — a connector tool with no credential answers the upstream's 401 (2026-12-25, open)
+
+`ipc` `CallExtTool` sends the request with whatever secret resolved.
+
+- **Severity:** low, correctness.
+- **Fix:** answer `credential not set: <KEY>` before the call.
+- **Status:** open
+
+## L1131 — a shared Telegram contact or location arrives as a bare placeholder (2026-12-25, open)
+
+`teled/bot.go` `extractMedia` drops the name, phone, user id and coordinates.
+
+- **Severity:** medium, correctness.
+- **Fix:** render them.
+- **Status:** open
+
 ## L1103 — a refused claim of a saved turn ends the replay with no error (2026-12-23, open)
 
 `routd/turn/control.go` `Admit` returns the `false` of `store/turns.ClaimControlledTurn` with no
@@ -1685,6 +1885,31 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1107` — a Discord reply to a later chunk of a long bot message shows no parent; fix in progress.
+- `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; fix in progress.
+- `L1109` — no page states Telegram's bot-to-bot rule, and the teled page says the opposite; fix in progress.
+- `L1110` — a folder cannot change the mode of its default route; fix in progress.
+- `L1111` — `network_allow` answers `allowed: true` while the running turn stays denied; fix in progress.
+- `L1112` — no scheduled task runs a command without a model, and a stopped job stays invisible; fix in progress.
+- `L1113` — the oracle skill's auth check passes on a dead codex token; fix in progress.
+- `L1114` — a subagent's append to `~/issues.md` is announced to the subagent, which cannot send; fix in progress.
+- `L1115` — a group cannot add its own routing line to a packaged skill; fix in progress.
+- `L1116` — history tools do not say what they left out; fix in progress.
+- `L1117` — no check of a reply against the kind of answer it claims to be; fix in progress.
+- `L1118` — the packaged skills cite `pr-draft` and `gh-comment`, which are not shipped (GitHub issue 4); fix in progress.
+- `L1119` — a `/root` send opens an engagement window in another world's chat; fix in progress.
+- `L1120` — a turn posts its status line into a chat it may not answer; fix in progress.
+- `L1121` — `invite_list` and `invite_revoke` miss the invites of a `/root` turn; fix in progress.
+- `L1122` — invite links are incomplete; fix in progress.
+- `L1123` — no operator action delivers an invite to a person who waits; fix in progress.
+- `L1124` — `/dash/onbod/` offers Approve where approval creates nothing; fix in progress.
+- `L1125` — the setup docs omit a second sign-in provider and `WEB_VHOST_ALIASES`; fix in progress.
+- `L1126` — no `/root` path creates a top-level world; fix in progress.
+- `L1127` — a world rename has no web or chat trigger; fix in progress.
+- `L1128` — world creation does not say whether the world's host works; fix in progress.
+- `L1129` — `list_acl` hides the glob rows that cover the folder; fix in progress.
+- `L1130` — a connector tool with no credential answers the upstream's 401; fix in progress.
+- `L1131` — a shared Telegram contact or location arrives as a bare placeholder; fix in progress.
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1104` — a group-context scheduled turn renews engagement; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
