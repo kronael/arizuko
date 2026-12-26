@@ -59,11 +59,12 @@
       <h2>package add selects the product for a group</h2>
       <pre><code>arizuko create -i learn
 arizuko package add -i learn -g main github.com/kronael/arizuko/packages/learning-assistant
-$EDITOR /srv/data/arizuko_learn/.env    # TELEGRAM_BOT_TOKEN, WEB_HOST, a model key</code></pre>
+$EDITOR /srv/data/arizuko_learn/.env    # WEB_HOST, a model key</code></pre>
       <p>The command installs the <code>group/</code> files, including the <code>PERSONA.md</code> of Krons, and the skills <code>knowledge-site</code> and <code>research</code>. Start the instance as a systemd service, as <a href="../../howto/">getting started</a> shows. Select the adapter package and restart the service:</p>
       <pre><code>arizuko package add -i learn teled
 sudo systemctl restart arizuko_learn
 arizuko route -i learn add 'platform=telegram' main</code></pre>
+      <p>Save the bot token in <strong>Services → Settings → teled</strong>.</p>
       <h2>Two grants let Krons publish and research</h2>
       <p>The folder needs <code>web:publish</code> to write <code>~/public_html/</code>, and <code>egress</code> to read sources on the web. A scheduled refresh runs without the operator, so the folder holds both grants itself:</p>
       <pre><code>arizuko group -i learn grant folder:main main web:publish

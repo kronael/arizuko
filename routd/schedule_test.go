@@ -2,14 +2,24 @@ package routd
 
 import (
 	"context"
+	"errors"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
+	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestScheduleTasks(t *testing.T) {
@@ -35,20 +45,17 @@ func TestScheduleTasks(t *testing.T) {
 	if once.Status != core.TaskCompleted {
 		t.Fatalf("once = %+v", once)
 	}
-	retry, _ := tasks.GetTask(db.Store, "retry")
-	if retry.Status != core.TaskActive || retry.NextRun == nil || !retry.NextRun.Equal(past) {
-		t.Fatalf("retry = %+v", retry)
-	}
-	cron, _ := tasks.GetTask(db.Store, "cron")
-	if cron.Status != core.TaskActive || cron.NextRun == nil || !cron.NextRun.After(time.Now()) {
-		t.Fatalf("cron = %+v", cron)
+	for _, id := range []string{"retry", "cron"} {
+		if got, _ := tasks.GetTask(db.Store, id); got.Status != core.TaskError {
+			t.Fatalf("%s with no prompt = %+v", id, got)
+		}
 	}
 	cronLogs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "cron", 10)
 	if len(cronLogs) != 1 || cronLogs[0].Status != "error" {
 		t.Fatalf("cron failure logs = %+v", cronLogs)
 	}
 	onceLogs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "once", 10)
-	if len(onceLogs) != 1 || onceLogs[0].Status != "success" {
+	if len(onceLogs) != 1 || onceLogs[0].Status != tasks.RunQueued {
 		t.Fatalf("one-shot logs = %+v", onceLogs)
 	}
 	logs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "retry", 10)
@@ -90,6 +97,155 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 	task, _ = tasks.GetTask(db.Store, task.ID)
 	if task.Status != core.TaskCompleted {
 		t.Fatalf("task = %+v", task)
+	}
+}
+
+// A scheduled prompt that reads like a chat command still goes to the agent.
+func TestScheduledPromptIsNoChatCommand(t *testing.T) {
+	for _, mode := range []string{"group", "isolated"} {
+		for _, prompt := range []string{"/ping", "#deploys", "#deploys report"} {
+			t.Run(mode+" "+prompt, func(t *testing.T) {
+				db, srv, runner := newTestRoutd(t)
+				if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+					t.Fatal(err)
+				}
+				past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+				task := core.Task{ID: "cmd", Owner: "demo", ChatJID: "demo", ContextMode: mode, Prompt: prompt, NextRun: &past, Status: core.TaskActive}
+				if err := tasks.CreateTask(db.Store, task); err != nil {
+					t.Fatal(err)
+				}
+				srv.fireTasks()
+				if err := srv.loop.processGroupMessages("demo"); err != nil {
+					t.Fatal(err)
+				}
+				if want := "sched-cmd@" + past.Format(time.RFC3339); runner.gotTurn != want {
+					t.Fatalf("turn = %q, want %q", runner.gotTurn, want)
+				}
+			})
+		}
+	}
+}
+
+// failOneRearm refuses the first write that returns a task to 'active'.
+type failOneRearm struct {
+	objstore.Store
+	failed bool
+}
+
+func (s *failOneRearm) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	for _, w := range writes {
+		if !s.failed && w.Entity == schema.ScheduledTasks && w.Attrs[schema.AttrTaskStatus] == core.TaskActive {
+			s.failed = true
+			return false, errors.New("injected re-arm failure")
+		}
+	}
+	return s.Store.GuardedBatch(ctx, checks, writes)
+}
+
+func TestScheduleRearmsAfterFailedWrite(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	past := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	task := core.Task{ID: "recurring", Owner: "main", ChatJID: "web:main", Prompt: "tick", Cron: "0 9 * * *", NextRun: &past, Status: core.TaskActive}
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	fault := &failOneRearm{Store: db.raw()}
+	db.setRaw(fault)
+	srv.fireTasks()
+	if !fault.failed || srv.schedule.Err == "" {
+		t.Fatalf("re-arm did not fail: state = %+v", srv.schedule)
+	}
+	srv.fireTasks()
+	got, _ := tasks.GetTask(db.Store, task.ID)
+	if got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.After(time.Now()) {
+		t.Fatalf("task = %+v", got)
+	}
+	appendAccepted(t, srv, "main")
+	msgs, err := messages.MessagesSince(db.Store, "main", time.Time{})
+	if err != nil || len(msgs) != 1 || msgs[0].ID != "sched-recurring@"+past.Format(time.RFC3339) {
+		t.Fatalf("messages = %+v, %v", msgs, err)
+	}
+}
+
+// failInbound refuses every inbound write, the store failing under ingress.
+type failInbound struct {
+	objstore.Store
+}
+
+func (s failInbound) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	for _, w := range writes {
+		if w.Entity == schema.Inbound {
+			return false, errors.New("injected inbound failure")
+		}
+	}
+	return s.Store.GuardedBatch(ctx, checks, writes)
+}
+
+func TestScheduleRejectedOneShotStops(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	past := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	task := core.Task{ID: "invalid", Owner: "main", ChatJID: "web:main", NextRun: &past, Status: core.TaskActive}
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		srv.fireTasks()
+	}
+	got, _ := tasks.GetTask(db.Store, task.ID)
+	logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 10)
+	if got.Status != core.TaskError || len(logs) != 1 {
+		t.Fatalf("status = %q, attempts = %d", got.Status, len(logs))
+	}
+}
+
+func TestScheduleFailedOneShotBacksOff(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	past := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	task := core.Task{ID: "flaky", Owner: "main", ChatJID: "web:main", Prompt: "once", NextRun: &past, Status: core.TaskActive}
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	healthy := db.raw()
+	db.setRaw(failInbound{healthy})
+	// due ends the backoff wait, which the test does not sit through.
+	due := func() {
+		if pending, ok := srv.rearms[task.ID]; ok {
+			pending.at = time.Time{}
+			srv.rearms[task.ID] = pending
+		}
+	}
+	srv.fireTasks()
+	srv.fireTasks()
+	if logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 20); len(logs) != 1 {
+		t.Fatalf("attempts inside the backoff = %d", len(logs))
+	}
+	due()
+	srv.fireTasks()
+	if got := srv.backoff[task.ID]; got.Failures != 2 || time.Until(got.NextAt) <= 30*time.Second {
+		t.Fatalf("second backoff = %+v", got)
+	}
+	db.setRaw(healthy)
+	due()
+	srv.fireTasks()
+	appendAccepted(t, srv, "main")
+	got, _ := tasks.GetTask(db.Store, task.ID)
+	msgs, err := messages.MessagesSince(db.Store, "main", time.Time{})
+	if got.Status != core.TaskCompleted || err != nil || len(msgs) != 1 || msgs[0].ID != "sched-flaky@"+past.Format(time.RFC3339) {
+		t.Fatalf("task = %+v, messages = %+v, %v", got, msgs, err)
+	}
+
+	task.ID = "dead"
+	if err := tasks.CreateTask(db.Store, task); err != nil {
+		t.Fatal(err)
+	}
+	db.setRaw(failInbound{healthy})
+	for range 20 {
+		srv.fireTasks()
+		due()
+	}
+	got, _ = tasks.GetTask(db.Store, task.ID)
+	if logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 20); got.Status != core.TaskError || len(logs) != 10 {
+		t.Fatalf("status = %q, attempts = %d", got.Status, len(logs))
 	}
 }
 
@@ -199,5 +355,140 @@ func TestScheduleRestartRefiresClaimedTask(t *testing.T) {
 	}
 	if state := restart(); state.Fired != 0 || state.LastTick.IsZero() {
 		t.Fatalf("second restart = %+v", state)
+	}
+}
+
+// The run log says how the turn ended, never that the prompt was accepted: a turn
+// that fails, or ends with nothing said, reads as an error.
+func TestScheduledRunLogsItsOutcome(t *testing.T) {
+	for name, c := range map[string]struct {
+		result        *apiv1.TurnResult
+		status, inErr string
+		note          string
+		seen          string
+	}{
+		"success":               {&apiv1.TurnResult{Status: "success", Command: &apiv1.CommandOutcome{Changed: true, Seen: "0 new"}}, tasks.RunSuccess, "", "changed", "0 new"},
+		"spent budget":          {&apiv1.TurnResult{Status: "budget", Command: &apiv1.CommandOutcome{Changed: true, Seen: "0 new"}}, tasks.RunError, "Budget", "changed", "0 old"},
+		"no result":             {nil, tasks.RunError, "without a result", "", "0 old"},
+		"stopped":               {&apiv1.TurnResult{Status: "stop"}, tasks.RunError, "without a result", "", "0 old"},
+		"command unchanged":     {&apiv1.TurnResult{Status: "success", Command: &apiv1.CommandOutcome{Seen: "0 old"}}, tasks.RunSuccess, "", "unchanged", "0 old"},
+		"command fails, silent": {&apiv1.TurnResult{Status: "success", Command: &apiv1.CommandOutcome{Exit: 2, Seen: "2 old"}}, tasks.RunError, "exits 2", "unchanged", "2 old"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, srv, _ := newTestRoutd(t)
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				t.Fatal(err)
+			}
+			past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+			task := core.Task{ID: "demo-mem-0", Owner: "demo", ChatJID: "demo", ContextMode: "isolated", Prompt: "check", Command: "./check.sh", NextRun: &past, Status: core.TaskActive}
+			if err := tasks.CreateTask(db.Store, task); err != nil {
+				t.Fatal(err)
+			}
+			if err := tasks.RecordTaskRun(db.Store, tasks.TaskRunLog{TaskID: task.ID, Status: tasks.RunSuccess, CommandSeen: "0 old"}); err != nil {
+				t.Fatal(err)
+			}
+			task.CommandSeen = "0 old"
+			turnID := core.ScheduledTurnID(task.ID, past)
+			var got runedv1.RunRequest
+			srv.loop.runner = runnerFn(func(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+				got = req
+				if c.result != nil && c.result.Status == "stop" {
+					return runedv1.RunOutcome{}, context.Canceled
+				}
+				if c.result != nil {
+					c.result.TurnID = turnID
+					if _, err := srv.recordTurnResult(turnID, *c.result); err != nil {
+						t.Error(err)
+					}
+				}
+				return runedv1.RunOutcome{RunID: "r1", Outcome: runedv1.OutcomeOK}, nil
+			})
+			srv.fireTasks()
+			if err := srv.loop.processGroupMessages("demo"); err != nil {
+				t.Fatal(err)
+			}
+			if got.Command != task.Command || got.CommandSeen != task.CommandSeen {
+				t.Errorf("run request carries command %q seen %q", got.Command, got.CommandSeen)
+			}
+			logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 10)
+			if len(logs) != 3 || logs[1].Status != tasks.RunQueued {
+				t.Fatalf("logs = %+v, want the outcome over the queued row", logs)
+			}
+			if logs[0].Status != c.status || !strings.Contains(logs[0].Error, c.inErr) || logs[0].Result != c.note {
+				t.Fatalf("outcome = %+v, want %s with %q and %q", logs[0], c.status, c.inErr, c.note)
+			}
+			if after, _ := tasks.GetTask(db.Store, task.ID); after.CommandSeen != c.seen {
+				t.Errorf("command seen = %q, want %q", after.CommandSeen, c.seen)
+			}
+		})
+	}
+}
+
+// A continuation logs for the task of its trigger and cannot turn the failure of
+// the run's command into a success. Another turn logs nothing.
+func TestScheduledContinuationLogsForItsTask(t *testing.T) {
+	db := memDB(t)
+	if err := tasks.CreateTask(db.Store, core.Task{ID: "daily", Owner: "demo", ChatJID: "demo", Prompt: "p", Cron: "0 9 * * *", Status: core.TaskActive}); err != nil {
+		t.Fatal(err)
+	}
+	first := turns.TurnContext{TurnID: core.ScheduledTurnID("daily", time.Now()), StartedAt: time.Now()}
+	next := turns.TurnContext{TurnID: core.CheckpointPrefix + "x", TriggerMsgID: first.TurnID, StartedAt: time.Now()}
+	health := func() string {
+		task, _ := tasks.GetTask(db.Store, "daily")
+		return tasks.Health(task, time.Now())
+	}
+	turn.RecordTaskOutcome(db.Store, turns.TurnContext{TurnID: "m1", TriggerMsgID: "m1"}, tasks.RunSuccess, "", nil)
+	if got := health(); got != "no run yet" {
+		t.Fatalf("another turn changed the task: %q", got)
+	}
+	queued := func() {
+		if err := tasks.RecordTaskRun(db.Store, tasks.TaskRunLog{TaskID: "daily", Status: tasks.RunQueued, RunAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queued()
+	turn.RecordTaskOutcome(db.Store, first, tasks.RunSuccess, "", &apiv1.CommandOutcome{Exit: 2, Changed: true})
+	turn.RecordTaskOutcome(db.Store, next, tasks.RunSuccess, "", nil)
+	if got := health(); !strings.HasPrefix(got, "failing") || !strings.Contains(got, "exits 2") {
+		t.Fatalf("health = %q, want the command's failure", got)
+	}
+	queued()
+	turn.RecordTaskOutcome(db.Store, next, tasks.RunSuccess, "", nil)
+	if got := health(); !strings.HasPrefix(got, "ok") {
+		t.Fatalf("health of the next run = %q, want ok", got)
+	}
+}
+
+// A command task runs isolated, and differs from one with another command.
+func TestScheduleTaskTakesACommand(t *testing.T) {
+	db := memDB(t)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	grantMCPTools(t, db, "demo", "schedule_task", "inspect_tasks")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
+	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
+	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", chatJID: "demo", turnID: "t1", trigger: "u1"}, ipcDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	sock := groupfolder.IpcSocket(ipcDir)
+	ids := map[any]bool{}
+	for _, command := range []string{"./a.sh", "./b.sh", "./a.sh"} {
+		out, e := callToolOverSock(t, sock, "schedule_task", map[string]any{"targetJid": "demo", "prompt": "say what changed", "cron": "0 9 * * *", "contextMode": "group", "command": command})
+		if e != "" {
+			t.Fatal(e)
+		}
+		ids[out["taskId"]] = true
+		if task, _ := tasks.GetTask(db.Store, out["taskId"].(string)); task.Command != command || task.ContextMode != "isolated" {
+			t.Errorf("task = %+v", task)
+		}
+	}
+	if len(ids) != 2 {
+		t.Errorf("%d tasks for two commands, want 2", len(ids))
+	}
+	out, e := callToolOverSock(t, sock, "inspect_tasks", nil)
+	health, _ := out["health"].(map[string]any)
+	if e != "" || len(health) != 2 {
+		t.Errorf("health = %v err=%q, want one entry per task", out["health"], e)
 	}
 }

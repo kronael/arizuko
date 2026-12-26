@@ -73,13 +73,25 @@ startup / 60-second tick ──► DueTasks ──► ingress ──► run log 
 The task ticker runs once at startup and every 60 seconds in `schedule.go`.
 It calls `DueTasks`, then uses normal message ingress to enqueue each prompt
 at the task's owner folder. `forwarded_from` records the task's chat JID.
-It records the enqueue result and reschedules through the owning store.
+It logs the run as `queued` and reschedules through the owning store. When the
+turn ends, `turn.RecordTaskOutcome` logs `success` or `error` beside it; a turn
+that fails with no result of its own is logged in `FinishTurnLocked`. The task
+item keeps the last fire and the last end, and `tasks.Health` says from them
+whether the task works; `inspect_tasks` and `/dash/tasks/` show it.
+A task with a `command` carries it on the run request. The agent runtime
+(`ant/src/task-command.ts`) runs it in the sandbox before the prompt, under the
+policy rows of a Bash call, and ends the
+turn with no model call when the output and the exit code match `command_seen`
+on the task. routd stores that outcome when the turn that dealt with it ends in
+`success`, so a failed, refused or checkpointed turn leaves the change new.
 Task writes atomically maintain due-time and firing pointers. Each tick reads
 only due pointers and their task keys. Pause, completion and deletion remove
 the due pointer; reschedule writes the next one. Startup migrates existing
 task rows once before starting the scheduler.
 The ID `sched-<taskID>@<scheduled-time>` keeps repeated fires identical.
-A failed one-time enqueue retains its scheduled time for retry.
+A one-time enqueue that fails for a passing reason keeps its scheduled time,
+stays `firing` through the retry backoff and is then retried. A refused enqueue,
+or the tenth failure, sets the task to `error`.
 One function reads a schedule that a person or an agent types, `core.ParseTaskSchedule`.
 An RFC 3339 time is a one-shot and carries its own `next_run`. Any other value must be a cron
 that `core.NextRun` accepts, and the store writes the `next_run` of a cron task.
@@ -116,9 +128,11 @@ in `schedule_test.go` cover firing and retry behavior.
 
 - **Terminal.** runed decides whether a failure is terminal; a run timeout is terminal. routd never parses runed's text to decide. The status names a short cause from a fixed list (`turnFailureCause` in `turn/status.go`); no error prose reaches the chat.
 - **Attachment retries.** Failed attachment fetches retain their message and retry deadline across restarts. A transient failure postpones the turn; a terminal failure adds an unavailable marker.
-- **Retry schedule.** A failed turn gets up to nine retries. The delay starts at 30 seconds, doubles, and caps at one hour. The tenth failure stops. A waiting retry saves its input keys and due time on `turn_context` and releases the chat cursor. The poll replays the saved binding. A retry never re-elevates a `/root` turn: only the first attempt reads the pending elevation of its input rows (`dispatch.go`).
+- **Retry schedule.** A failed turn gets up to nine retries. The delay starts at 30 seconds, doubles, and caps at one hour. The tenth failure stops. A waiting retry saves its input keys and due time on `turn_context` and releases the chat cursor. The poll replays the saved binding. A retry never re-elevates a `/root` turn: only the first attempt reads the pending elevation of its input rows (`dispatch.go`). Only a stored due time that parses defers a turn at binding. A breaker that opens during the binding holds the chat. Any other refused binding of an unfinished turn fails the pass with what a later read sees, and takes the retry backoff.
 - **Instance breaker.** Only a provider refusal opens the `turn_control` singleton. A failed run is its own turn's failure: the turn's retry schedule and notice handle it, and no folder waits on it (BUGS `L930`, decided 2026-11-30). A provider refusal that names a future reset holds its folder until the reset. A provider refusal with no reset holds every folder (`folder` empty) and takes the breaker from a folder hold. A restart or a transport failure marks the interrupted turn as the breaker's probe only until its completion closes that mark. No admission waits for one named turn: once the breaker is due, the next turn its folder admits probes (under a breaker that holds every folder, the due probe owner's folder goes first); the 30 s recovery tick consumes due control work and wakes refused candidates. Active probe recovery remains pending until it rearms or closes the breaker. An intentional stop never opens it.
-- **Turn lifecycle.** `submit_turn` is hidden from `tools/list`. A provider refusal records the
+- **Turn lifecycle.** `submit_turn` is hidden from `tools/list`. A run that fails for good without
+  one still gets an `error` row in `turn_results` and a `round_done` (`dispatch.go`); a retryable
+  failure submits none, so the run's outcome decides the retry. A provider refusal records the
   attempt and holds input without a `turn_results` row or final delivery. A `refused` result (the
   model declined the request) and a `budget` result (the gateway refused a model call over a spent
   cap) each end the turn with one notice and a stored cause; neither opens the instance breaker,
@@ -127,10 +141,10 @@ in `schedule_test.go` cover firing and retry behavior.
   the run timeout moves to `expired`, never `done`. Crash recovery looks for `running`, and the
   guard against a second live run looks for `done`.
 - **Oldest input first.** A turn waits while its folder holds older input: a pending retry, or a user row of another chat that resolves to the folder. Chat spans have timestamp keys for unread input. Dispatch selects only spans that can precede its first row, verifies complete cursors, and reads live turns by folder and chat (`oldestModelInput` in `input_order.go`). Appends guard the chat revision so concurrent writes preserve both unread bounds.
-- **One turn per folder and topic.** A new inbound message for a busy topic waits, and two topics of one folder can run at the same time. A `web:` chat saves each topic batch as a pending turn and queues it under its own work key (`dispatch.go`), so its conversations run at once; other channels run a chat's batches one after the other. `/stop` stops the turns that reply in its chat and ran in its effective topic (the row's topic, the chat's sticky topic unless the route pins one, or the thread rooted on a turn's trigger) and leaves the folder's other topics and chats running; a runed spawn with no turn on record is runed's to reap at its run timeout. On a `web:` chat the sticky `#topic` and `@group` pin moves every conversation of the folder, so only a sender whose policy allows `interact` on the folder (and on the target of `@name`) sets it; any other sender is told so and nothing is pinned. A saved turn carries the chat's cursor from before the hand-off, so its first attempt resets an idle session and posts `new_day` as a direct turn does. A saved turn whose folder is gone ends with one setup notice; a failed read of the group leaves the turn pending. A finished turn wakes only the refused keys of its own folder, and a saved turn's work key leaves the scheduler's table when its run ends with nothing to repeat. The tick leaves a saved turn alone while a reservation or the breaker holds it; their own wake runs it. A local admission refusal leaves input unread. A runed `busy` result saves the batch as `pending_retry`. New messages form the next turn and do not change the saved batch or its deadline. A hold takes the whole folder. The observed cursor is at-least-once and advances on success.
+- **One turn per folder and topic.** A new inbound message for a busy topic waits, and two topics of one folder can run at the same time. A `web:` chat saves each topic batch as a pending turn and queues it under its own work key (`dispatch.go`), so its conversations run at once; other channels run a chat's batches one after the other. `/stop` stops the turns that reply in its chat and ran in its effective topic (the row's topic, the chat's sticky topic unless the route pins one, or the thread rooted on a turn's trigger) and leaves the folder's other topics and chats running; a runed spawn with no turn on record is runed's to reap at its run timeout. On a `web:` chat the sticky `#topic` and `@group` pin moves every conversation of the folder, so only a sender whose policy allows `interact` on the folder (and on the target of `@name`) sets it; any other sender is told so and nothing is pinned. A saved turn carries the chat's cursor from before the hand-off, so its first attempt resets an idle session and posts `new_day` as a direct turn does. The reset comes before admission: when it fails nothing runs, the input stays where it was and the next pass resets again. A saved turn whose folder is gone ends with one setup notice; a failed read of the group leaves the turn pending. A finished turn wakes only the refused keys of its own folder, and a saved turn's work key leaves the scheduler's table when its run ends with nothing to repeat. The tick leaves a saved turn alone while a reservation or the breaker holds it; their own wake runs it. A local admission refusal leaves input unread. A runed `busy` result saves the batch as `pending_retry`. New messages form the next turn and do not change the saved batch or its deadline. A hold takes the whole folder. The observed cursor is at-least-once and advances on success.
 - **Outbound.** The pending bot row is the outbox. `chanreg` holds no outbound queue; the adapter stores deduplication claims. A check every 30 s selects at most 200 due delivery keys. Each failed attempt writes its next deadline atomically. The gap starts at 30 s and doubles per failure up to a cap of 1 h. A flat 30 s gap would spend ten attempts in five minutes, and a routine adapter restart lasts longer. A permanent refusal dead-letters the row at once. A transient failure spends one attempt, up to ten. An age rule would discard rows that the sweep never tried, so routd uses no age bound.
 - **A failed send writes its row.** The MCP tools `send`, `reply` and `send_file` return the error to the agent and record the undelivered row. The row is `pending` after a transient failure and `failed` after a permanent one. A failed `send_file` always dead-letters (`recordOutboundFailure` in `ipc/ipc.go`).
-- **A message action can satisfy delivery.** A turn counts as delivered when it has a bot row or one successful `message.like`, `message.dislike`, `message.edit`, `message.delete`, `message.pin` or `message.unpin` audit row (`turnDelivered` in `turns.go`). A turn that only reacts therefore gets no delivery nudge.
+- **A message action can satisfy delivery.** A turn counts as delivered when it has a bot row or one successful `message.like`, `message.dislike`, `message.edit`, `message.delete`, `message.pin` or `message.unpin` audit row (`turn.Delivered`). A turn that only reacts therefore gets no delivery nudge, and a failed run that already delivered does not run again. A reply in the turn's Discord thread counts.
 - **Delivery dedup belongs to the adapter.** `chanlib/README.md` section "Delivery is claimed before the platform call" describes it.
 - **A row names its source and its writer.** `messages.source` holds the adapter of record that ingest carries. An outbound reply reads it with `LatestSource(jid)`, so a reply leaves through the bot that received the message. A turn's status row takes `status-<sha256(turn id, chat)>` (`turn/status.go`), one row per turn and chat. An operator `POST /v1/outbound` row takes `out-<hex>`. An MCP send takes `mcp-<unix nanos>` (`core.MsgID`). Inbound polling filters bot rows.
 
@@ -333,9 +347,6 @@ When `MODEL_GATEWAY_URL` is set, the gateway holds the model credential and keep
 - **One `GET /team/info` per turn.** `reconcileCaps` runs before the key mint and creates the team
   when the gateway has none. A key that names an unknown team is accepted, and then every model call
   answers 404. The same call sets the team budget to the cap of the operator. routd reads no spend.
-- **The reconcile runs when `COST_CAPS_ENABLED` is off.** It then reports both caps as uncapped and
-  clears them at the gateway. Otherwise the gateway would keep refusing turns that arizuko does not
-  cap.
 - **The gateway refuses the model call, not the spawn.** routd compares no spend before a spawn.
   LiteLLM answers a call over a team or user cap with `budget_exceeded`, HTTP 422 by default and 429
   when configured. `ant` ends that turn with `submit_turn` status `budget`, and routd publishes
@@ -458,7 +469,6 @@ polled; the waiter retains its deadline and conditional expiry.
 | `LISTEN_ADDR`                                                        | `:8080`                                   | HTTP listener.                                                                                                    |
 | `AUTHD_URL`                                                          | unset                                     | JWKS source; unset opens local development verifier gates.                                                        |
 | `AUTHD_SERVICE_KEY`                                                  | unset                                     | Bootstrap for service:routd; preferred over a static token.                                                       |
-| `ROUTD_SERVICE_TOKEN`                                                | unset                                     | Static token used for runed if no exchange source is configured.                                                  |
 | `RUNED_URL`                                                          | `http://runed:8080`                       | Execution API.                                                                                                    |
 | `RUNED_RUN_TIMEOUT`                                                  | `40m`                                     | Run ceiling; checkpoint at half; router HTTP wait adds 2 minutes.                                                 |
 | `ONBOD_URL`                                                          | unset                                     | Onboarding, invite, and gate federation endpoint.                                                                 |
@@ -470,9 +480,7 @@ polled; the waiter retains its deadline and conditional expiry.
 | `ASSISTANT_NAME`                                                     | `arizuko`                                 | Instance name in prompts.                                                                                         |
 | `MAX_CONCURRENT_AGENTS`                                              | `5`                                       | Live agent admission limit, loaded through core config.                                                           |
 | `ENGAGEMENT_TTL`                                                     | `30m`                                     | Conversation engagement duration; zero disables automatic engagement.                                             |
-| `SESSION_IDLE_EXPIRY`                                                | `0` → 48 hours                            | Session idle threshold; zero selects loop default.                                                                |
 | `ARIZUKO_DEFAULT_PRODUCT`                                            | unset                                     | Default-group product recorded when seeding an empty store.                                                       |
-| `COST_CAPS_ENABLED`                                                  | `true`                                    | Literal true pushes the operator's caps to the gateway.                                                           |
 | `OBSERVE_WINDOW_MESSAGES`                                            | `10`                                      | Default number of observed messages in a prompt.                                                                  |
 | `OBSERVE_WINDOW_CHARS`                                               | `4000`                                    | Default observed-text character ceiling.                                                                          |
 | `SEND_DISABLED_GROUPS, SEND_DISABLED_CHANNELS`                       | unset                                     | CSV of source folders suppressing new messages, or JID prefixes suppressing channel output.                       |
@@ -488,9 +496,6 @@ polled; the waiter retains its deadline and conditional expiry.
 | `HOSTING_DOMAIN, WEB_VHOST_ALIASES`                                  | unset                                     | World-host suffix and comma-separated host=folder aliases.                                                        |
 | `ONBOARDING_ENABLED`                                                 | `false`                                   | Enable chat onboarding.                                                                                           |
 | `ONBOARDING_PLATFORMS`                                               | unset                                     | Comma-separated allowed platform prefixes.                                                                        |
-| `CONNECTORS_TOML`                                                    | `DATA_DIR/connectors.toml`                | Connector definitions loaded at boot.                                                                             |
-| `CONNECTOR_CALL_TIMEOUT_MS`                                          | `30000`                                   | Connector timeout in milliseconds.                                                                                |
-| `HITL_WAIT`                                                          | `10m`                                     | Maximum wait for a held tool verdict.                                                                             |
 | `GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY`                              | unset                                     | App identity and base64 PEM key for turn-scoped installation tokens.                                              |
 | `GITHUB_API_URL`                                                     | `https://api.github.com`                  | GitHub App API base.                                                                                              |
 | `DYNAMODB_URL`                                                       | required                                  | DynamoDB-protocol store endpoint.                                                                                 |
@@ -511,7 +516,7 @@ polled; the waiter retains its deadline and conditional expiry.
 
 `core.LoadConfig` parses shared instance defaults; [core/config.go](../core/config.go) declares them.
 Surrogate credentials use dynamic `SURROGATE_<PROVIDER>_CLIENT_ID` and `SURROGATE_<PROVIDER>_CLIENT_SECRET` reads through the provider library.
-Compose does not forward every process variable ([BUGS L526 and L490](../BUGS.md)); verify the generated env file.
+See [BUGS L490](../BUGS.md) for provider-specific credential delivery.
 
 ## Health signal
 
@@ -601,7 +606,7 @@ The message search index and channel registry are process-local and rebuild at s
 Boot recovers running contexts, pending status rows, stranded `firing` tasks, and orphan sockets.
 A failed store poll logs and leaves later ticks to retry. A route-table read error acts as a miss and can mark input unrouted.
 A runed transport failure leaves input for refeed; a busy response uses `pending_retry` and spends the execution retry budget.
-A schedule reschedule failure can leave a task claimed until startup recovery; grep `task not restored to active`.
+A failed re-arm write is retried each tick; grep `re-arm task`.
 Grep `claim due tasks`, `retry outbound: list pending`, `execution plane unreachable`, `channel auto-deregistered`, and `recover firing tasks`.
 HTTP 200 from `/health` proves process liveness, not store, model, adapter, or execution readiness.
 

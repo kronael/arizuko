@@ -147,7 +147,7 @@ answers multipart with 415. A send forwards the person as `auth.BareSub(sub)` an
 `202 {id, topic}`. The guest history takes the same `before` and `before_id`,
 returns up to 100 frames, and its field is `created_at`. Frames of people carry `by`, a hash
 of the bare sub, so the page marks other people's messages without a sub on the wire. The
-guest lists every conversation on its link with `GET /chat/{token}/topics`, answering the signed-in frame `{data: [{id, preview, last_at, message_count}], has_more}` (`writeTopics`, one writer for both) newest first, so everyone holding the link sees them all and an agent needs only the token. It counts against `CHAT_ANON_DOS_RPM` like every guest read, and the page keeps nothing in the browser; a visit without `?topic=` opens a new conversation, not another visitor's. `GET /me/chats/{folder}/{topic}/sse`
+guest lists every conversation on its link with `GET /chat/{token}/topics`, answering the signed-in frame `{data: [{id, preview, last_at, message_count}], has_more}` (`writeTopics`, one writer for both) newest first, so everyone holding the link sees them all and an agent needs only the token. It counts against the anonymous request limit like every guest read, and the page keeps nothing in the browser; a visit without `?topic=` opens a new conversation, not another visitor's. `GET /me/chats/{folder}/{topic}/sse`
 and `GET /chat/stream` run one function, `serveTopicStream`.
 
 Turn and topic streams replay active progress independently of message cursors.
@@ -185,7 +185,7 @@ ended rows even when platform deletion failed.
 - `GET /chat/stream` asks for one thing more: `transited(r)`, proxyd's
   `service:proxyd` bearer. A subscription is long-lived, so it must have come
   through the front door — but holding the token is the only credential.
-- The anon DoS shield (`CHAT_ANON_DOS_RPM`) lives here too, keyed on the
+- The anon DoS shield (120 requests per minute) lives here too, keyed on the
   `X-Forwarded-For` client proxyd resolved. NEVER key it on `RemoteAddr`: webd's
   peer is always proxyd, so that puts every visitor in one bucket (BUGS L40).
 - That lookup is **in-process and deliberately not an HTTP call to
@@ -267,9 +267,6 @@ its `"sdk"` field, so a page discovers it from the token alone.
 | `AUTHD_URL`                                | unset                | JWKS source for service and transit verification.                                                                 |
 | `AUTHD_SERVICE_KEY`                        | unset                | Bootstrap secret for service:webd.                                                                                |
 | `AUTHD_SERVICE_NAME`                       | `webd`               | Service-token exchange principal.                                                                                 |
-| `WEBHOOK_RATE_HOOK`                        | `60`                 | Requests/minute per hook token.                                                                                   |
-| `WEBHOOK_RATE_WEB`                         | `20`                 | Requests/minute per chat token.                                                                                   |
-| `CHAT_ANON_DOS_RPM`                        | `120`                | Requests/minute per anonymous client IP; non-positive disables.                                                   |
 | `DATA_DIR`                                 | working directory    | Shared instance config root; web assets are embedded, not served from this path.                                  |
 | `DYNAMODB_URL`                             | required             | Store endpoint.                                                                                                   |
 | `AWS_REGION`                               | `us-east-1`          | Store signing region.                                                                                             |

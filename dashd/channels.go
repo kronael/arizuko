@@ -15,7 +15,7 @@ import (
 
 // Operator-only re-pair surface (whapd/README.md § Re-pairing without the log) — dashd renders the page, proxies
 // POST to whapd /v1/pair/start presenting its service:dashd ES256 token (whapd
-// verifies it), and emits an audit_log event.
+// admits it on /v1/pair/* only), and emits an audit_log event.
 
 const whapdDefaultURL = "http://whapd:8080"
 
@@ -28,14 +28,14 @@ func (d *dash) whapdURL() string {
 
 type pairStatus struct {
 	State     string `json:"state"`
-	ExpiresAt string `json:"expires_at,omitempty"`
-	Since     string `json:"since,omitempty"`
+	ExpiresAt int64  `json:"expires_at,omitempty"` // unix seconds, as Since
+	Since     int64  `json:"since,omitempty"`
 	Reason    string `json:"reason,omitempty"`
 }
 
 type pairStartResp struct {
 	Code      string `json:"code,omitempty"`
-	ExpiresAt string `json:"expires_at,omitempty"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
 	Error     string `json:"error,omitempty"`
 }
 
@@ -44,25 +44,24 @@ func (d *dash) handleWhatsappPair(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "WhatsApp re-pair",
+	pageTopFor(w, r, "Link WhatsApp",
 		crumb{"/dash/", "Channels"},
 		crumb{"", "WhatsApp"},
-		crumb{"", "re-pair"},
+		crumb{"", "link"},
 	)
 
 	st := d.fetchPairStatus()
-	phone := os.Getenv("WHATSAPP_PHONE")
 
-	_, _ = fmt.Fprintf(w, `<p class="dim">Operator-only. Re-pair binds the instance's WhatsApp account to a new linked device. <a href="/pub/arizuko/components/channels.html">channels overview</a>.</p>`)
+	_, _ = fmt.Fprintf(w, `<p class="dim">Operator-only. This links the WhatsApp account that the bot uses. <a href="/pub/arizuko/components/channels.html">channels overview</a>.</p>`)
 	_, _ = fmt.Fprintf(w, `<div id="pair-status" hx-get="/dash/channels/whatsapp/pair/status" hx-trigger="every 2s">%s</div>`, renderPairStatus(st))
 	if d.svc == nil {
 		_, _ = fmt.Fprint(w, `<p class="dim">Pair proxy unavailable (local dev)</p>`)
 	} else {
-		_, _ = fmt.Fprint(w, `<p class="dim">Starting a new pairing disconnects the phone currently linked until you finish scanning the new code — the bot goes offline on WhatsApp in the meantime.</p>`)
-		_, _ = fmt.Fprintf(w, `<form method="post" action="/dash/channels/whatsapp/pair/start" hx-post="/dash/channels/whatsapp/pair/start" hx-target="#pair-result" hx-swap="innerHTML">
-<p><label>Phone <input type="text" name="phone" value="%s" placeholder="+420..." required size="20"></label></p>
-<p><button type="submit">Start pairing</button></p>
-</form>`, esc(phone))
+		_, _ = fmt.Fprint(w, `<p class="dim">Enter the number of the phone, then type the code on that phone. A link that works keeps working until the phone accepts the code. At most 5 codes an hour.</p>`)
+		_, _ = fmt.Fprint(w, `<form method="post" action="/dash/channels/whatsapp/pair/start" hx-post="/dash/channels/whatsapp/pair/start" hx-target="#pair-result" hx-swap="innerHTML">
+<p><label>Phone <input type="text" name="phone" placeholder="+420..." required size="20"></label></p>
+<p><button type="submit">Get a code</button></p>
+</form>`)
 	}
 	_, _ = fmt.Fprint(w, `<div id="pair-result"></div>`)
 	pageClose(w, r)
@@ -109,9 +108,9 @@ func (d *dash) handleWhatsappPairStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.auditPairStart(sub, phone)
-	_, _ = fmt.Fprintf(w, `<div class="banner-ok"><p>code: <strong class="code-xl">%s</strong> &middot; expires_at %s</p>
+	_, _ = fmt.Fprintf(w, `<div class="banner-ok"><p>code: <strong class="code-xl">%s</strong> &middot; valid for %d s</p>
 <ol><li>Open WhatsApp on +%s</li><li>Settings &rsaquo; Linked Devices &rsaquo; Link a Device</li><li>Tap "Link with phone number instead"</li><li>Enter the code above.</li></ol></div>`,
-		esc(pr.Code), esc(pr.ExpiresAt), esc(strings.TrimPrefix(phone, "+")))
+		esc(pr.Code), max(0, pr.ExpiresAt-time.Now().Unix()), esc(strings.TrimPrefix(phone, "+")))
 }
 
 // fetchPairStart POSTs the phone to whapd /v1/pair/start with the service:dashd
@@ -158,30 +157,30 @@ func (d *dash) fetchPairStatus() pairStatus {
 	return st
 }
 
-// pairStateLabel maps a whapd pair state to a human label.
+// pairStateLabel names a state of whapd/src/bot.ts PairState for a person.
 func pairStateLabel(state string) string {
 	switch state {
-	case "connected":
-		return "paired"
-	case "qr":
-		return "awaiting QR"
-	case "pair_code":
-		return "awaiting pairing code"
+	case "idle":
+		return "linked"
+	case "requesting":
+		return "asking WhatsApp for a code"
+	case "pending":
+		return "waiting for the code on the phone"
+	case "unauthenticated":
+		return "not linked"
+	case "unreachable":
+		return "whapd does not answer"
 	default:
 		return "unknown"
 	}
 }
 
 func renderPairStatus(st pairStatus) string {
-	out := fmt.Sprintf(`<p>session: <strong>%s</strong>`, esc(pairStateLabel(st.State)))
-	if st.ExpiresAt != "" {
-		out += " expires_at " + esc(st.ExpiresAt)
+	out := fmt.Sprintf(`<p>WhatsApp: <strong>%s</strong>`, esc(pairStateLabel(st.State)))
+	if st.Since != 0 {
+		out += " since " + time.Unix(st.Since, 0).UTC().Format("2006-01-02 15:04 UTC")
 	}
-	if st.Since != "" {
-		out += " since " + esc(st.Since)
-	}
-	out += "</p>"
-	return out
+	return out + "</p>"
 }
 
 // auditPairStart records an operator-initiated WhatsApp re-pair in dashd's

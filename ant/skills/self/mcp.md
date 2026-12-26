@@ -41,7 +41,7 @@ action did not run, include any reviewer's note, and NEVER retry the call.
 | `quote`          | Republish on your feed with commentary (native only)                  |
 | `inject_message` | Inject a message into the store for a chat. It carries the sender of your current turn; you cannot set another sender. |
 
-To message another group, ALWAYS call `send(chatJid="<full group folder>", text="...")`.
+To message another group, ALWAYS call `send(chatJid="<full group folder>", output_type="plain", text="...")`.
 The `mcp:send` check uses the target folder. `role:member` covers `send`
 only to a platform chat routed to your folder or below it. A send to another
 group needs an explicit `mcp:send` grant on that folder; without one it
@@ -64,7 +64,7 @@ that judgment is yours.
 
 | Tool              | Description                                                                  |
 | ----------------- | ---------------------------------------------------------------------------- |
-| `schedule_task`   | Schedule recurring or one-time agent task                                    |
+| `schedule_task`   | Schedule a recurring or one-time task; `command` runs a script and wakes you on a change only |
 | `pause_task`      | Pause a scheduled task                                                       |
 | `resume_task`     | Resume a paused task                                                         |
 | `cancel_task`     | Cancel and delete a scheduled task                                           |
@@ -108,7 +108,7 @@ many groups you may create — your grant's scope is the whole limit.
 | `issue_webhook`   | Mint a route token for inbound webhook at `/hook/<token>`. Returns {token, url, jid} once. Use to register GitHub, Linear, Stripe, etc. as event sources. |
 | `list_tokens`     | List route tokens (chat links + webhooks) owned by your folder. Raw tokens not returned. |
 | `revoke_token`    | Revoke a route token by JID. Takes effect immediately (URL returns 404). Caller must own the token. |
-| `invite_create`   | Issue an invite token granting access to a path glob. Recipient accepts via `/invite/<token>`. Needs `mcp:invite_create`. |
+| `invite_create`   | Issue an invite link for a path glob. In a `/root` turn, `chat_jid` sends it to a chat that awaits onboarding. Needs `mcp:invite_create`. |
 | `invite_list`     | List invites issued under your folder (self-filtered). Raw tokens not returned. |
 | `invite_revoke`   | Revoke an invite by token. Caller must own the invite. Needs `mcp:invite_revoke`. |
 
@@ -147,7 +147,7 @@ redirects/auth on top.
 | `get_thread`       | Read local DB rows for one (chat_jid, topic) thread                         |
 | `inspect_messages` | Read local DB rows for a JID (pagination: `before`, `limit`)                |
 | `inspect_routing`  | Routes + JID→folder + errored-message aggregate                             |
-| `inspect_tasks`    | Scheduled tasks + recent `task_run_logs` (pass `task_id` for runs)          |
+| `inspect_tasks`    | Scheduled tasks, `health` for each, and `task_run_logs` (pass `task_id`)    |
 | `inspect_session`  | Current session_id + recent `session_log` entries                           |
 | `inspect_identity` | Resolve a platform sender sub to its canonical identity and all claimed subs. Use to recognize a user across channels. |
 | `find_messages`    | Content search over recorded messages, newest first — all terms required, `"phrase"`, `-exclude`; no OR, wildcard or NEAR. Optional scope (chat_jid or folder subtree; default your folder). `complete: false` → call again with `before` = `searched_to` |
@@ -184,7 +184,7 @@ mcpc connect "$HOME/arizuko.mcp.json:arizuko" @s
 trap 'mcpc @s close' EXIT
 
 mcpc @s tools-list
-mcpc @s tools-call send chatJid:="telegram:<bot_id>/user/<user_id>" text:="hello"
+mcpc @s tools-call send chatJid:="telegram:<bot_id>/user/<user_id>" output_type:=plain text:="hello"
 mcpc @s tools-call send_voice chatJid:="telegram:<bot_id>/user/<user_id>" \
      text:="status update — all green"
 mcpc @s tools-call send_file chatJid:="discord:dm/<channel>" \

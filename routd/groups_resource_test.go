@@ -179,6 +179,35 @@ func TestGroupsMCP_RootElevationRegistersUngranted(t *testing.T) {
 	}
 }
 
+// Only a /root turn creates a world, whatever scope a folder's grant covers. The
+// answer says when the world's own host does not open.
+func TestGroupsMCP_OnlyRootCreatesAWorld(t *testing.T) {
+	db := memDB(t)
+	groupsDir := t.TempDir()
+	grantMCPTools(t, db, "world", "register_group")
+	addACL(t, db, "folder:world", "mcp:register_group", "*", "allow")
+	args := map[string]any{"jid": "telegram:907", "folder": "acme"}
+	if _, e := callToolText(t, serveGroupsMCP(t, db, "world", "folder:world", groupsDir), "register_group", args); !strings.Contains(e, "/root") {
+		t.Fatalf("a folder turn created a world: %q", e)
+	}
+	if db.GroupExists("acme") {
+		t.Fatal("the refused call wrote the world")
+	}
+	registrationCoreSource(t, groupsDir)
+	srv := NewServer(db, nil, nil, nil, 0, "")
+	srv.SetDirs(groupsDir, "")
+	srv.SetVhosts("invalid", nil)
+	root := turnMCP{folder: "world", elevated: true}
+	pb := srv.groupsPostBuild("world", "folder:world", srv.turnAuthorize(root), srv.turnVisible(root), turnIdentity("world", true))
+	out, e := callToolText(t, serveAgentSocket(t, srv, "world", "folder:world", true, pb), "register_group", args)
+	if e != "" || !strings.Contains(out, `"host_problem":"acme.invalid `) {
+		t.Fatalf("/root register_group of a world: %s err=%q, want the host named", out, e)
+	}
+	if !db.GroupExists("acme") {
+		t.Fatal("/root register_group wrote no world")
+	}
+}
+
 // TestGroupsMCP_NoSpawnCap: holding the grant IS the authority to create. The old
 // max_children cap denied this exact call (the default 0 meant "spawning disabled",
 // so register_group 403'd for almost every group); with the cap gone, a grant-holder

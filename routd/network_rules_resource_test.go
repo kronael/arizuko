@@ -10,6 +10,7 @@ package routd
 // egress management is a delegable scoped grant (TestNetworkRulesMCP_ScopedGrantAllowsInScope).
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
@@ -77,8 +78,14 @@ func TestNetworkRulesMCP_AllowListDeny(t *testing.T) {
 		t.Fatalf("resolved = %v, want to contain example.com", out["resolved"])
 	}
 
-	if _, e := callToolText(t, sock, "network_deny", map[string]any{"host": "example.com"}); e != "" {
-		t.Fatalf("network_deny errored: %s", e)
+	for _, tool := range []string{"network_allow", "network_deny"} {
+		out, e := callToolText(t, sock, tool, map[string]any{"host": "example.com"})
+		if e != "" {
+			t.Fatalf("%s errored: %s", tool, e)
+		}
+		if !strings.Contains(out, "next turn") {
+			t.Fatalf("%s does not say when the rule takes effect: %s", tool, out)
+		}
 	}
 	if got, _ := db.ListNetworkRules("hq"); len(got) != 0 {
 		t.Fatalf("rules after deny = %v, want empty", got)

@@ -16,12 +16,20 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -63,7 +71,7 @@ func (a *admin) onboardingRESTGate(x resreg.Execution, _ string, _ map[string]st
 // the second path the repo forbids. InsertOnboarding and RepromptOnboarding are
 // unaudited in the store today; that asymmetry is pre-existing, not introduced
 // here.
-func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, error) {
+func (a *admin) onboardingHandler(ctx context.Context, x resreg.Execution) (any, error) {
 	s := a.st
 	switch x.Action {
 	case resreg.ActionList:
@@ -113,6 +121,22 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		}
 		return map[string]bool{"ok": true}, nil
 
+	case resreg.Action("invite"):
+		jid := x.Args.Str("jid")
+		glob := x.Args.Str("target_glob")
+		if jid == "" || glob == "" {
+			return nil, resreg.Errorf(http.StatusBadRequest, "jid and target_glob required")
+		}
+		expiresAt, err := parseExpiry(x.Args)
+		if err != nil {
+			return nil, err
+		}
+		inv, link, err := a.inviteWaiting(ctx, jid, glob, x.Args.Str("issued_by_sub"), expiresAt)
+		if err != nil {
+			return nil, err
+		}
+		return inviteSentJSON{InvitesRow: toInviteJSON(inv), AcceptURL: link}, nil
+
 	case resreg.ActionDelete:
 		jid := x.Args.Str("jid")
 		if jid == "" {
@@ -124,4 +148,65 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		return map[string]bool{"ok": true}, nil
 	}
 	return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
+}
+
+// inviteSentJSON answers the invite action. The link is the only form of the
+// bearer it carries.
+type inviteSentJSON struct {
+	resources.InvitesRow
+	AcceptURL string `json:"accept_url"`
+}
+
+// inviteWaiting mints a single-use invite bound to a waiting chat and queues
+// its link into that chat. The invite commits first so the link is live when it
+// arrives, and it is revoked when the message cannot be queued.
+func (a *admin) inviteWaiting(ctx context.Context, jid, targetGlob, issuedBy string,
+	expiresAt *time.Time) (invites.Invite, string, error) {
+	var none invites.Invite
+	if issuedBy == "" {
+		issuedBy = "onbod"
+	}
+	rows, err := onboarding.ListOnboarding(a.st, "")
+	if err != nil {
+		return none, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
+	}
+	i := slices.IndexFunc(rows, func(r onboarding.OnboardingRow) bool { return r.JID == jid })
+	if i < 0 {
+		return none, "", resreg.Errorf(http.StatusNotFound, "no chat awaiting onboarding at %q", jid)
+	}
+	table, err := routes.RouteTable(a.xdb)
+	if err != nil {
+		return none, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
+	}
+	if len(jidRoutes(table, jid)) > 0 {
+		return none, "", resreg.Errorf(http.StatusConflict, "%s is already routed", jid)
+	}
+	if _, err := checkIssuer(a.xdb, issuedBy, []core.ACLRow{acl.InviteGrantRow(targetGlob)}); err != nil {
+		if errors.Is(err, auth.ErrGrantRefused) {
+			return none, "", resreg.Errorf(http.StatusForbidden, "%v", err)
+		}
+		return none, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
+	}
+	inv, token, err := invites.MintInvite(targetGlob, issuedBy, 1, expiresAt)
+	if err != nil {
+		return none, "", resreg.Errorf(http.StatusBadRequest, "%v", err)
+	}
+	inv.ChatJID, inv.Sender = jid, rows[i].Sender
+	ws := &store.WriteSet{}
+	if err := invites.InsertInviteInto(a.st, ws, inv, resreg.Errorf(http.StatusInternalServerError,
+		"an invite already exists at ref %s", inv.Ref)); err != nil {
+		return none, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
+	}
+	if err := a.st.Apply(ctx, ws); err != nil {
+		return none, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
+	}
+	link := core.InviteURL(a.authBaseURL, token)
+	if err := queueToChat(ctx, a.xdb, jid, "onboarding-invite",
+		"You're invited. Open this link, sign in and accept: "+link); err != nil {
+		if rerr := invites.RevokeInviteByRef(a.st, inv.Ref); rerr != nil {
+			slog.Error("revoke the undelivered invite", "ref", inv.Ref, "err", rerr)
+		}
+		return none, "", resreg.Errorf(http.StatusBadGateway, "the message was not queued and no invite stands: %v", err)
+	}
+	return inv, link, nil
 }

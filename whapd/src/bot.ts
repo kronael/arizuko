@@ -39,14 +39,20 @@ export const PAIR_TTL_MS = 60_000;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 const RATE_MAX = 5;
 
-// Builder a freshly-authed socket plus a helper that returns a promise
-// resolving to the pairing code once Baileys mints one. The build path
-// is injected to keep WhapdBot testable without Baileys.
+// A socket that asks for a new link, beside the live one and with credentials of
+// its own. The build path is injected to keep WhapdBot testable without Baileys.
 export type SocketBuilder = (phone: string) => Promise<{
   sock: WASocket;
   codePromise: Promise<string>;
-  openPromise: Promise<void>; // resolves on connection.update.open after save
+  pairedPromise: Promise<void>; // resolves once the phone took the code and the new credentials are on disk
 }>;
+
+// Link is the live connection the pair flow stands beside.
+export interface Link {
+  connected: () => boolean;
+  adopt: () => void; // put the new credentials in place of the live ones
+  connect: () => Promise<void>; // open the live connection from the credentials in place
+}
 
 export class WhapdBot {
   sock: WASocket | null = null;
@@ -57,10 +63,12 @@ export class WhapdBot {
   private mu: Promise<void> = Promise.resolve();
   private build: SocketBuilder;
   private authDirExists: () => boolean;
+  private link: Link;
 
-  constructor(build: SocketBuilder, authDirExists: () => boolean) {
+  constructor(build: SocketBuilder, authDirExists: () => boolean, link: Link) {
     this.build = build;
     this.authDirExists = authDirExists;
+    this.link = link;
   }
 
   // Mark the bot unauthenticated once the connect() loop has detected a
@@ -92,8 +100,7 @@ export class WhapdBot {
 
   // requestPair runs the pair flow under a mutex: at most one
   // requesting/pending window at a time. Returns code + expiry once
-  // Baileys mints the code; the open-side runs in the background and
-  // swaps the authed socket back into this.sock when it completes.
+  // Baileys mints the code; what the phone does with it settles in the background.
   async requestPair(phone: string): Promise<StartResult> {
     return this.withMutex(async () => {
       if (
@@ -110,31 +117,26 @@ export class WhapdBot {
 
       this.pairing = { state: 'requesting', since: nowSec() };
       this.suspended = true;
-      // End the live socket; the reconnect loop will see `suspended`
-      // and back off.
-      try {
-        this.sock?.end(undefined);
-      } catch {}
-      this.sock = null;
 
+      // The live link stays up until the phone takes the code. `suspended` holds
+      // the reconnect loop, which would exit the process after ten tries.
       let built;
       try {
         built = await this.build(phone);
       } catch (e) {
-        this.suspended = false;
-        this.markIdle();
+        this.resume();
         throw new PairError(500, String((e as Error).message ?? e));
       }
+      // It rejects when the socket ends, also before the code: a rejection that
+      // nobody handles ends the process.
+      built.pairedPromise.catch(() => {});
 
       let code: string;
       try {
         code = await built.codePromise;
       } catch (e) {
-        this.suspended = false;
-        try {
-          built.sock.end(undefined);
-        } catch {}
-        this.markIdle();
+        endSock(built.sock);
+        this.resume();
         throw new PairError(500, String((e as Error).message ?? e));
       }
 
@@ -149,31 +151,23 @@ export class WhapdBot {
         PAIR_TTL_MS,
       );
 
-      // Background: when the user types the code, the open promise
-      // resolves; swap socket. If the creds-save fails or the build
-      // throws inside, drop back to idle so /status reflects truth.
-      built.openPromise.then(
+      // Background: the phone took the code, so the new link replaces the old.
+      built.pairedPromise.then(
         () => {
-          if (this.deadline) {
-            clearTimeout(this.deadline);
-            this.deadline = null;
+          endSock(this.sock);
+          this.sock = null;
+          try {
+            this.link.adopt();
+          } catch (e) {
+            log('error', 'new credentials not adopted', { err: String(e) });
           }
-          this.sock = built.sock;
-          this.suspended = false;
-          this.pairing = { state: 'idle' };
-          log('info', 'pair completed; socket swapped');
+          log('info', 'pair completed; connecting with the new link');
+          this.resume();
         },
         (err) => {
-          log('error', 'pair open failed', { err: String(err) });
-          if (this.deadline) {
-            clearTimeout(this.deadline);
-            this.deadline = null;
-          }
-          try {
-            built.sock.end(undefined);
-          } catch {}
-          this.suspended = false;
-          this.pairing = { state: 'unauthenticated', since: nowSec() };
+          if (this.pairing.state !== 'pending') return; // expired already
+          log('error', 'pair failed', { err: String(err) });
+          this.resume();
         },
       );
 
@@ -184,12 +178,27 @@ export class WhapdBot {
   private expirePending(builtSock: WASocket): void {
     if (this.pairing.state !== 'pending') return;
     log('warn', 'pair expired without phone entry');
-    try {
-      builtSock.end(undefined);
-    } catch {}
-    this.deadline = null;
+    this.resume();
+    endSock(builtSock);
+  }
+
+  // resume ends the pair flow: the live link still stands, or it is opened again
+  // from the credentials in place. A dead link reads `unauthenticated` until the
+  // connection opens.
+  private resume(): void {
+    this.markIdle();
+    if (this.sock && this.link.connected()) {
+      this.suspended = false;
+      return;
+    }
+    // Ended while suspended, so its close starts no reconnect of its own.
+    endSock(this.sock);
+    this.sock = null;
     this.suspended = false;
-    this.pairing = { state: 'unauthenticated', since: nowSec() };
+    this.markUnauthenticated();
+    this.link.connect().catch((e) => {
+      log('error', 'reconnect after pairing failed', { err: String(e) });
+    });
   }
 
   private pruneStarts(): void {
@@ -210,6 +219,30 @@ export class WhapdBot {
       release();
     }
   }
+}
+
+function endSock(sock: WASocket | null): void {
+  try {
+    sock?.end(undefined);
+  } catch {}
+}
+
+// adoptCreds moves a new link's credential files over the old ones. creds.json
+// goes last: a crash before it leaves the old one, which reads as a dead link.
+export function adoptCreds(from: string, to: string): void {
+  const files = (dir: string) =>
+    fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => e.name);
+  if (!authDirHasCreds(from)) throw new Error(`no credentials in ${from}`);
+  for (const name of files(to)) {
+    if (name !== 'creds.json') fs.rmSync(`${to}/${name}`);
+  }
+  for (const name of files(from)) {
+    if (name !== 'creds.json') fs.renameSync(`${from}/${name}`, `${to}/${name}`);
+  }
+  fs.renameSync(`${from}/creds.json`, `${to}/creds.json`);
 }
 
 function nowSec(): number {

@@ -414,7 +414,7 @@ func TestSendMessage_ConcurrentReregister_NoRace(t *testing.T) {
 	}
 	wg.Go(func() {
 		for range 50 {
-			rc.reregister()
+			rc.reregister(context.Background())
 			rc.SetToken("tok")
 		}
 	})

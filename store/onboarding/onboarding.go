@@ -572,6 +572,8 @@ func PairApprovedOnboarding(s *store.Store, jid, userSub string) error {
 	if err != nil {
 		return err
 	}
+	// A refused verdict means the row has its person already or is approved no
+	// more; the next poll reads it again.
 	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Update, Entity: schema.Onboarding, Key: key,
 		Attrs: map[string]string{schema.AttrOnbUserSub: userSub},

@@ -19,6 +19,7 @@ import (
 // the federation gap.
 type OnbodClient interface {
 	CreateInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error)
+	InviteOnboarding(jid, targetGlob, issuedBySub string, expiresAt *time.Time) (ipc.InviteInfo, error)
 	ListInvites(issuedBy string) ([]ipc.InviteInfo, error)
 	RevokeInviteByRef(ref string) error
 	InsertOnboarding(jid, sender string) (created bool, err error)
@@ -105,6 +106,17 @@ func (o *httpOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int, ex
 	}
 	var out ipc.InviteInfo
 	err := o.do(http.MethodPost, "/v1/invites", body, &out)
+	return out, err
+}
+
+// InviteOnboarding has onbod send a waiting chat its own invite link.
+func (o *httpOnbod) InviteOnboarding(jid, targetGlob, issuedBySub string, expiresAt *time.Time) (ipc.InviteInfo, error) {
+	body := map[string]any{"target_glob": targetGlob, "issued_by_sub": issuedBySub}
+	if expiresAt != nil {
+		body["expires_at"] = expiresAt.Format(time.RFC3339)
+	}
+	var out ipc.InviteInfo
+	err := o.do(http.MethodPost, "/v1/onboarding/"+url.PathEscape(jid)+"/invite", body, &out)
 	return out, err
 }
 

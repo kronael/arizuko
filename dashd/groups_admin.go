@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store/groups"
@@ -126,6 +127,15 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("group created", "folder", folder, "product", product, "sub", sub)
+	problem := container.WorldHostProblem(r.Context(), folder, ipc.WebPresenceFor(folder, "",
+		strings.TrimSuffix(os.Getenv("HOSTING_DOMAIN"), "."), groupfolder.ParseVhostAliases(os.Getenv("WEB_VHOST_ALIASES"))).CanonicalHost)
+	if problem != "" {
+		pageTopFor(w, r, "Group created")
+		_, _ = fmt.Fprint(w, htmlBanner("warn", folder+" is created, but its web host does not open yet: "+problem+". Its pages are at /pub/"+folder+"/."))
+		_, _ = fmt.Fprint(w, `<p><a href="/dash/groups/">Back to groups</a></p>`)
+		pageClose(w, r)
+		return
+	}
 	http.Redirect(w, r, "/dash/groups/", http.StatusSeeOther)
 }
 

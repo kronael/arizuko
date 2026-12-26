@@ -298,7 +298,7 @@ func signedCheck(c *dynamodb.Client, prefix string) error {
 func removalEntities(owner string) []string {
 	switch owner {
 	case schema.OwnerAuthd:
-		return append(slices.Clone(authstore.Entities), audit.Entity)
+		return append(slices.Clone(authstore.Entities), schema.DaemonSettings, audit.Entity)
 	case schema.OwnerRoutd, schema.OwnerOnbod:
 		entities := slices.Clone(schema.EntitiesByOwner[owner])
 		return append(entities, schema.ScopeEntity, audit.Entity)

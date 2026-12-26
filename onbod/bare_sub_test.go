@@ -28,7 +28,7 @@ func TestMigrateBareSubsRenamesWhatOldOnbodWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := invites.RedemptionStamp("2026-12-01T00:00:00.000000000Z", "00000000")
-	w, err := invites.RedemptionWrite(old, at, "acme/", "cli")
+	w, err := invites.RedemptionWrite(old, at, "acme/", "cli", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -77,6 +77,11 @@ func FormatMessages(msgs []core.Message, observed ...[]core.Message) string {
 			b.WriteString(`" sender="`)
 			b.WriteString(escapeXml(rSender))
 			b.WriteString(`"`)
+			if m.ReplyToThread != "" {
+				b.WriteString(` thread="`)
+				b.WriteString(escapeXml(m.ReplyToThread))
+				b.WriteString(`"`)
+			}
 			if m.ReplyToText != "" {
 				b.WriteString(`>`)
 				b.WriteString(escapeXml(m.ReplyToText))

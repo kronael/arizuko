@@ -25,10 +25,12 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
@@ -55,6 +57,10 @@ const (
 var ErrGroupMissing = errors.New("group is missing")
 
 var ErrTurnDeferred = errors.New("turn is deferred")
+
+// ErrBindingRefused is a binding write refused with no due time to wait for. It
+// is transient: the chat takes the retry backoff.
+var ErrBindingRefused = errors.New("write refused, a guard changed or failed")
 
 // TurnContext is a turn's bound run-start context.
 type TurnContext struct {
@@ -137,6 +143,9 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 // completed batch. The decision is the write's own condition, not a read: the
 // create commits when nothing has bound this turn, and its refusal sends the
 // caller to the conditional update.
+//
+// ErrTurnDeferred means a stored due time holds the turn; a refusal of a turn
+// that is not done and carries no such time is ErrBindingRefused.
 func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, returnTo string, admission *TurnAdmission) (bool, error) {
 	key, err := schema.TurnKey(turnID)
 	if err != nil {
@@ -191,7 +200,7 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 			return false, nil
 		}
 		if ok {
-			opened, err := s.TryWriteEntities(ctx, checks, slices.Concat(claim, []objstore.Write{put})...)
+			opened, err = s.TryWriteEntities(ctx, checks, slices.Concat(claim, []objstore.Write{put})...)
 			if err != nil || opened {
 				return opened, err
 			}
@@ -217,9 +226,69 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 		if err := checkAdmissionGroup(ctx, s, group); err != nil {
 			return false, err
 		}
-		return false, ErrTurnDeferred
+		return false, bindingRefusal(ctx, s, key, checks, claim)
 	}
 	return true, nil
+}
+
+// bindingRefusal classifies a refused turn binding from reads made after it. A
+// turn that finished meanwhile answers nil, the same as one found done. The
+// database can move between the write and these reads, so the error reports
+// what they see and names no guard as the one that refused.
+func bindingRefusal(ctx context.Context, s *store.Store, key objstore.Key,
+	checks []objstore.Check, claim []objstore.Write) error {
+	_, turn, _, err := findTurn(ctx, s, key)
+	if err != nil {
+		return err
+	}
+	if turn.Attrs[schema.AttrTurnState] == schema.TurnDone {
+		return nil
+	}
+	var seen []string
+	if due := turn.Attrs["next_attempt_at"]; due != "" {
+		if _, err := time.Parse(time.RFC3339Nano, due); err == nil {
+			return ErrTurnDeferred
+		}
+		seen = append(seen, fmt.Sprintf("a malformed next_attempt_at %q", due))
+	}
+	for _, w := range claim {
+		checks = append(checks, objstore.Check{Entity: w.Entity, Key: w.Key, Cond: w.Cond})
+	}
+	for _, c := range checks {
+		it, found, err := s.ItemAt(ctx, c.Entity, c.Key)
+		if err != nil {
+			return err
+		}
+		if failed := failedCond(c.Cond, it, found); failed != "" {
+			seen = append(seen, fmt.Sprintf("%s/%s %s", c.Entity, c.Key.Sort, failed))
+		}
+	}
+	if len(seen) == 0 {
+		seen = []string{"every guard holding"}
+	}
+	return &retry.Error{Failure: retry.Failure{Kind: "transient"},
+		Err: fmt.Errorf("bind turn %s: %w; a later read sees %s", key.Sort, ErrBindingRefused, strings.Join(seen, ", "))}
+}
+
+// failedCond says how an item misses a condition, or "" when it holds. It reads
+// the operators a binding's checks and claims use.
+func failedCond(cond objstore.Cond, it objstore.Item, found bool) string {
+	if cond.Item == objstore.ItemPresent && !found {
+		return "is missing"
+	}
+	if cond.Item == objstore.ItemAbsent && found {
+		return "already exists"
+	}
+	for _, cmp := range cond.Where {
+		got, present := it.Attrs[cmp.Attr]
+		switch {
+		case cmp.Op == objstore.Eq && (!present || got != cmp.Value):
+			return fmt.Sprintf("%s is %q, want %q", cmp.Attr, got, cmp.Value)
+		case cmp.Op == objstore.Absent && present:
+			return fmt.Sprintf("%s is %q, want none", cmp.Attr, got)
+		}
+	}
+	return ""
 }
 
 func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext,

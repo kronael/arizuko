@@ -176,7 +176,9 @@ Groups: `register_group`, `inject_message`, `fork_topic`, `reset_session`,
 `disengage`. `role:member` includes `disengage`; a final answer cannot
 reopen a window that the agent cleared during that turn.
 
-Invites: `invite_create`, `invite_list`, `invite_revoke`. Route tokens:
+Invites: `invite_create`, `invite_list`, `invite_revoke`. `invite_create` with
+`chat_jid` has onbod send that waiting chat a single-use link and answers
+`accept_url` and `delivered`, with no `token`. Route tokens:
 `issue_chat_link`, `issue_webhook`, `list_tokens`, `revoke_token`. Slack
 pane: `pane_set_prompts`, `pane_set_title`. Web: `get_web_presence`, a
 presence report, not `web_routes` CRUD. It reports the hosting domain, the

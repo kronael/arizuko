@@ -11,6 +11,9 @@ Persists across sessions (activates next session):
 Core and selected packages supply read-only skills at `~/.claude/skills/`.
 The core manual mounts at `~/.claude/CLAUDE.md`.
 ALWAYS keep group instructions in `~/CLAUDE.md` and custom skills under a distinct name.
+A packaged skill takes no local edit. ALWAYS put a group's line for one, such as when to use it or what to do
+differently, in `~/CLAUDE.md` under `## Skill notes`, one bullet per skill: "`oracle` — also for SQL plans".
+Every turn loads that file, and its line wins over the skill.
 ALWAYS use the dashboard toggle or `~/.claude/skills/<name>/.disabled` to disable a packaged skill.
 
 ## MCP servers are platform-set — you cannot add one
@@ -23,7 +26,7 @@ and holds a call for operator approval.
 
 To get a third-party tool, ask the operator to add it as an arizuko
 **connector**. A connector's tools arrive on the arizuko socket, so they
-show up in your tool list like every other tool. Use `/arizuko-issue` to file
+show up in your tool list like every other tool. Use `/issues` to file
 the request, and name the tool you need.
 
 SDK hooks (PreCompact, PreToolUse) are hardcoded in ant and cannot be

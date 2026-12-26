@@ -47,7 +47,7 @@ type ConnectorSpec struct {
 	// Headers carries "{secret:KEY}" placeholders, rendered per call against
 	// the broker-resolved values. This is the sink the subprocess env used to be.
 	Headers     map[string]string `toml:"headers"`
-	CallTimeout time.Duration     `toml:"-"` // resolved from CONNECTOR_CALL_TIMEOUT_MS
+	CallTimeout time.Duration     `toml:"-"`
 }
 
 // ConnectorTool is a single discovered remote tool plus enough metadata to

@@ -3,7 +3,7 @@
 #
 # Run: make -C ant sync-skills   (TOOLS=/path/to/tools to override the default)
 #
-# THE ALLOW-LIST BELOW IS THE POINT. `ant/skills` and `tools/skills` share 32
+# THE ALLOW-LIST BELOW IS THE POINT. `ant/skills` and `tools/skills` share 35
 # names, and only the ones named here may be delete-synced. Every other shared
 # name carries arizuko tuning that a wholesale copy would destroy — the tuning
 # is invisible in a directory listing, which is why it is written down instead
@@ -12,23 +12,22 @@
 # Four groups, measured 2026-12-02 against tools 9ebce087 (v0.5.23):
 #
 #   VENDORED (below) — identical to upstream, so arizuko has made no local
-#   change and a delete-sync is safe. 5 skills. The pre-commit end-of-file
+#   change and a delete-sync is safe. 6 skills. The pre-commit end-of-file
 #   fixer drops a trailing blank line from humanize/patterns.md after each sync.
 #
 #   TUNED — arizuko rewrote the frontmatter, the body, or both. NEVER sync;
 #   port upstream's change by hand, skill by skill:
-#     bugs commit compact-memories create diary fin go improve learn merge
-#     ops readme recall-memories release sh ship solve specs sql tweet visual
-#     wisdom writing
+#     commit compact-memories create diary fin gh-comment go improve learn
+#     merge ops pr-draft readme recall-memories release sh ship solve specs sql
+#     tweet visual wisdom writing
 #   The common shape is a multi-line `description:` that carries the trigger
 #   words ("USE for … NOT for …"), arizuko runtime steps (Write, send_file,
 #   ~/public_html, the container's tools), and no host-only text: upstream
 #   fin, merge, sh and writing cite WISDOM, kronael/sync and the owner's page
 #   rules, which an agent cannot read.
 #
-#   NOT SHIPPED: the upstream review, PR-comment and PR-draft skills. Their
-#   text is owner-host text (push, merge and PR bans, a sign-off prompt, owner
-#   hooks).
+#   NOT SHIPPED: the upstream review skill. Its text is owner-host text (push,
+#   merge and PR bans, a sign-off prompt, owner hooks).
 #
 #   UPSTREAM-AHEAD — a per-skill MERGE, never a sync: py rs software ts.
 #   Last merged 2026-12-02 at cec49190. Arizuko's copies drop upstream's
@@ -52,7 +51,7 @@ SRC="$TOOLS/skills"
 DST="$HERE/skills"
 
 VENDORED=(
-  browse diagrams humanize refine tsx
+  browse diagrams humanize issues refine tsx
 )
 
 [ -d "$SRC" ] || { echo "no tools skills at $SRC (set TOOLS=)" >&2; exit 1; }
@@ -63,7 +62,7 @@ fi
 
 for s in "${VENDORED[@]}"; do
   [ -d "$SRC/$s" ] || { echo "missing upstream skill: $s" >&2; exit 1; }
-  rsync -a --delete "$SRC/$s/" "$DST/$s/"
+  rsync -a --delete --delete-excluded --exclude=__pycache__ --exclude='test_*.py' "$SRC/$s/" "$DST/$s/"
 done
 
 echo "synced ${#VENDORED[@]} vendored skills from $SRC"

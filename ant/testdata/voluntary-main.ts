@@ -45,6 +45,10 @@ mock.module(path.join(source, 'backend.ts'), () => ({
       runs++;
       const { rpc } = await import(path.join(source, 'mcp.ts'));
       yield { kind: 'continuity', token: 'fixture-token', sessionId: 'fixture-session' };
+      if (mode === 'transient') {
+        yield { kind: 'result', ok: false, text: 'connection dropped' };
+        return;
+      }
       if (mode === 'lifecycle') {
         const check = await rpc('check_turn', { turn_id: turn.turnID }) as { nudge?: string };
         if (!check.nudge) throw new Error(`missing addressed Stop nudge for ${turn.turnID}`);

@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
@@ -53,7 +55,7 @@ func registerInspect(srv *server.MCPServer, db StoreFns, id auth.Identity, folde
 
 	if db.ListTasks != nil {
 		srv.AddTool(mcp.NewTool("inspect_tasks",
-			mcp.WithDescription("Return tasks visible to this group; pass task_id for that task's recent run logs (durations, errors). Use to debug why a scheduled prompt didn't fire or failed. Not for creating/editing tasks (schedule_task, pause_task, cancel_task)."),
+			mcp.WithDescription("Return tasks visible to this group, and `health`, which says for each task id whether it works: ok, failing, late, running, stopped, or no run yet. Pass task_id for that task's recent run logs: a run logs `queued` when it fires, then `success` or `error` when its turn ends. A task is healthy only when `health` starts with ok; NEVER report it so because nothing was posted. Use to debug why a scheduled prompt didn't fire or failed. Not for creating/editing tasks (schedule_task, pause_task, cancel_task)."),
 			mcp.WithString("task_id"),
 			mcp.WithNumber("limit"),
 		), func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -61,8 +63,12 @@ func registerInspect(srv *server.MCPServer, db StoreFns, id auth.Identity, folde
 			if limitVal <= 0 || limitVal > 200 {
 				limitVal = 50
 			}
-			tasks := db.ListTasks(folder, isRoot)
-			out := map[string]any{"tasks": tasks}
+			list := db.ListTasks(folder, isRoot)
+			health := make(map[string]string, len(list))
+			for _, t := range list {
+				health[t.ID] = tasks.Health(t, time.Now())
+			}
+			out := map[string]any{"tasks": list, "health": health}
 			if tid := req.GetString("task_id", ""); tid != "" && db.TaskRunLogs != nil {
 				if !id.IsRoot && db.GetTask != nil {
 					t, ok := db.GetTask(tid)

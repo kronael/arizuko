@@ -37,7 +37,7 @@ func buildMessageRow(m apiv1.Message, ts time.Time, verb string) core.Message {
 	return core.Message{
 		ID: m.ID, ChatJID: m.ChatJID, Sender: m.Sender, Name: m.SenderName,
 		Content: m.Content, Timestamp: ts, ReplyToID: m.ReplyTo,
-		ReplyToText: m.ReplyToText, ReplyToSender: m.ReplyToSender,
+		ReplyToText: m.ReplyToText, ReplyToSender: m.ReplyToSender, ReplyToThread: m.ReplyToThread,
 		ForwardedFrom: m.ForwardedFrom,
 		Topic:         m.Topic, Verb: verb, Attachments: atts, ChatName: m.ChatName,
 		// The originating adapter/account; LatestSource(jid) reads it so a reply

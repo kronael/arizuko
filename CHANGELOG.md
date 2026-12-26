@@ -18,11 +18,103 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   and accounts, settings and routes are unchanged.
 - `GOOGLE_ALLOWED_EMAILS` guards Dex sign-in too: with a list set, Dex must
   send a verified address that matches. authd asks Dex for the `email` scope.
+
+- Connect Telegram, Discord, Slack and email from **Services → Settings**.
+  The host CLI can write the same sealed credentials with the instance
+  stopped. Use `arizuko config list` for the managed settings and their
+  `.env` fallbacks. A saved change restarts the owning daemon. Routd waits
+  until no agent turn is running.
+
+- Remove unused daemon environment controls: `MEDIA_MAX_FILE_BYTES` for
+  Telegram, Discord, Slack and email, `SLAKD_STALE_SECONDS`,
+  `SLAKD_WATCHDOG_SECONDS`, `SLAKD_STALE_FAIL_LIMIT`, `WEBHOOK_RATE_HOOK`,
+  `WEBHOOK_RATE_WEB`, `CHAT_ANON_DOS_RPM`, `SESSION_IDLE_EXPIRY`,
+  `CONNECTOR_CALL_TIMEOUT_MS`, `HITL_WAIT`, `MAX_TURN_RETRY`,
+  `MAX_OUTBOUND_RETRY`, `COST_CAPS_ENABLED`, `CONNECTORS_TOML`,
+  `ROUTD_SERVICE_TOKEN`, `WHATSAPP_PHONE`, `PUB_REDIRECT_URL` and
+  `EMAIL_VERIFY_DKIM`. Compose now passes `TRUSTED_PROXIES` to proxyd
+  and `AUTH_BASE_URL` to dashd.
+
+- A Discord reply carries its parent's author and text, a reply to a later
+  chunk of a long message included.
+- People link their own accounts online: `/dash/profile/` lists the logins and
+  the chat accounts that act as them, and drops a chat account. `/link` to the
+  bot in a direct message answers with the page that adds one.
+- WhatsApp can be linked online: `/dash/channels/whatsapp/pair` gives a code for
+  the phone. The dashboard was refused by whapd, and a finished pairing needed a
+  restart. A link that works stays up until the phone accepts the new code.
+- A group that `@name` calls answers in the chat that called it, although the
+  chat's route names a sibling group of the same world.
+- A Discord reply stays on the surface where the person wrote it: a reply from
+  the channel root to a thread message is answered at the root. The prompt marks
+  the crossing with `thread="<id>"` or `thread="root"` on `<reply-to>`.
+- A folder may set the mode of its own default route, `?observe` included, and
+  re-write or narrow a match it already holds. An agent with `set_routes` can
+  make its channel mention-only.
+- `network_allow` and `network_deny` say when the rule takes effect: from the
+  folder's next turn.
+- The history tools return `coverage`, which says what their rows leave out,
+  and refuse a `before` that is not a timestamp.
+- The `learn` agent records platform faults in `~/issues.md`, and a subagent's
+  entry is announced to the main agent, which can send it.
+- A `/root` send into another world's chat no longer opens an engagement window
+  there, and a turn's status line stays out of a chat that belongs to another
+  world. A scheduled task opens no window in either context mode.
+- With a web host configured, every invite link is a full https link:
+  `invite_create`, `/invite`, `arizuko invite create` and the dashboard. `/invite` names the group it leads to.
+- A `/root` turn lists and revokes every invite.
+- `/dash/onbod/` offers Approve only where an approval changes something.
+- `list_acl` shows every row whose scope covers the folder, glob rows included.
+- A REST tool with an unset credential answers `credential not set: <KEY>` and
+  sends no request.
+- A shared Telegram contact shows its name, phone and user id; a location shows
+  its coordinates, and a venue its name and address.
+- A `/root` turn creates a top-level world with `register_group`; no other turn
+  can.
+- Creating a world says when its own web host has no DNS record or no valid
+  certificate: `register_group`, `arizuko group add` and the dashboard, and the
+  onbod log for a world a person creates.
+- `arizuko group add` for a Discord guild chat writes its two routes. The chat
+  answers mentions only.
+- A group's own line for a packaged skill has a place: `## Skill notes` in the
+  group's `CLAUDE.md`. `learn` writes a repair to a packaged skill there.
+- `reply` and `send` take a required `output_type`: `plain`, `factual`,
+  `correction` or `decision`. A small check runs before delivery: a factual
+  reply names its source, a correction says what was wrong, a decision report
+  states one recommendation. A missing or unknown type is refused.
+- A scheduled task can carry a `command`. It runs in the folder's sandbox on
+  every fire, and the agent runs only when its output or exit code changes, so
+  a quiet check costs no model call.
+- The run log of a scheduled task tells the truth: `queued` when it fires, then
+  `success` or `error` when its turn ends. `inspect_tasks` and `/dash/tasks/`
+  say for each task whether it works, is late, fails or has stopped.
+- An operator invites a waiting chat in one step: **send invite** on
+  `/dash/onbod/`, or `invite_create` with `chat_jid` in a `/root` turn. The
+  chat gets one link.
+  The person signs in, accepts, names the world, and the same chat then talks
+  to the new world's agent.
+- An invite link opens a confirm page and is used only when the person accepts,
+  so a link preview no longer uses it up. A world that is not created gives the
+  invite back. `/dash/invites/` shows who used each invite.
 - Agents default to Opus 5.6 (`claude-opus-5-6`) at high effort, and the
   `opus` subagent runs it at xhigh. Rebuild the agent image: Opus 5.6 needs
   the newer Claude SDK. A group's harness setting still wins, then
   `ARIZUKO_DEFAULT_MODEL` for a group without one. A model gateway must allow
   `claude-opus-5-6`.
+- A refused turn binding that no stored due time, finished turn or newly opened
+  breaker explains is an ERROR line and the retry backoff, not a silent hold.
+- A run whose end the store fails to record no longer leaves its chat busy or
+  holds a concurrency slot; runed retries the write at the next admission.
+- A scheduled task whose re-arm write fails is re-armed on a later tick. It no
+  longer stays `firing` until a restart.
+- A scheduled task whose prompt routd refuses goes to `error` at once. A
+  one-shot whose enqueue fails for a passing reason retries on the turn retry
+  backoff, shows `firing` while it waits, and goes to `error` after the tenth
+  failure.
+- A group-context scheduled prompt that starts with `/`, `#` or `@` goes to the
+  agent. It no longer runs as a chat command.
+- A turn that fails for a retryable reason is retried. The harness no longer
+  submits an `error` result that closed the turn before routd could retry it.
 - The `turn finished` log line of a failed turn is a WARN that carries the
   error. A turn refused as not yet due logs `outcome=deferred`, not `error`.
 - Rotating the signing key is a hard cut: delete the `authd.signing_key_slot`
@@ -187,6 +279,13 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   027 builds images that their runtime users can read.
 - runed's gVisor scratch UID is the constant 59999; `RUNED_GVISOR_SCRATCH_UID`
   is gone. Reserve UID and GID 59999 on a gVisor host.
+- One `issues` skill replaces `bugs`, `arizuko-issue` and `on-bug-sweep`. It
+  records a defect or a platform problem, hunts a bug class, and renders the
+  open list as one page that reads on a phone. The text is the one in
+  kronael/tools.
+- Agents get the `pr-draft` and `gh-comment` skills, and a `gh`
+  command whose PR, issue or comment body fails their lint is refused with the
+  reasons.
 
 ## [v0.75.44] — 2026-12-07
 

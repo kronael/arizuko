@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
@@ -42,6 +43,7 @@ const mainUsage = `arizuko <command> [-i|--instance name] [arguments]
 	  create [-i instance] [-p product] | run | rm | generate | status
   group | gate | invite | network | route | token | task
   chat | send | ant | pair | secret | user-secret | budget | usage | store
+  config   list | get | set | unset
   talk     [@name] [-g <folder>] [-t <token>] [--thread <name>] [--prompt [text]]  — REPL against a live instance; no DB, config in ~/.config/arizuko/talk.toml
   dump [file] [--quiesced] | apply <dump.tar|rows.yml> [--force] | plan <rows.yml> | get <resource>
   probe    <base-url> [--token|-t T] [--foreign-folder F]  — check a live component against the component contract
@@ -77,6 +79,7 @@ func main() {
 		"package":      cmdPackage,
 		"secret":       cmdSecret,
 		"store":        cmdStore,
+		"config":       cmdConfig,
 		"user-secret":  cmdUserSecret,
 		"budget":       cmdBudget,
 		"usage":        cmdUsage,
@@ -100,6 +103,9 @@ func main() {
 	}
 	args, err := instanceArgs(os.Args[2:])
 	if err != nil {
+		if os.Args[1] == "config" {
+			die("Failed: load instance configuration")
+		}
 		die("Failed: %v", err)
 	}
 	fn(args)
@@ -487,14 +493,14 @@ func cmdGroup(args []string) {
 		// without firing the agent.
 		if strings.HasPrefix(jid, "discord:") && !strings.HasPrefix(jid, "discord:dm/") {
 			if _, err := routes.PutRouteRow(s, core.Route{
-				Seq:    -1,
+				Seq:    0,
 				Match:  "room=" + core.JidRoom(jid) + " verb=mention",
 				Target: folder,
 			}); err != nil {
 				die("Failed: add route: %v", err)
 			}
 			if _, err := routes.PutRouteRow(s, core.Route{
-				Seq:    0,
+				Seq:    1,
 				Match:  "room=" + core.JidRoom(jid),
 				Target: folder + "?observe",
 			}); err != nil {
@@ -506,6 +512,13 @@ func cmdGroup(args []string) {
 			die("Failed: add route: %v", err)
 		}
 		fmt.Printf("added group %s -> %s\n", jid, folder)
+		if env, err := loadInstanceEnv(dataDir); err == nil {
+			problem := container.WorldHostProblem(context.Background(), folder, ipc.WebPresenceFor(folder, "",
+				strings.TrimSuffix(env["HOSTING_DOMAIN"], "."), groupfolder.ParseVhostAliases(env["WEB_VHOST_ALIASES"])).CanonicalHost)
+			if problem != "" {
+				fmt.Fprintf(os.Stderr, "warning: %s; the world's pages are at /pub/%s/\n", problem, folder)
+			}
+		}
 
 	case "rm":
 		folder, force, err := parseGroupRm(args[2:])
@@ -857,7 +870,11 @@ func cmdInvite(args []string) {
 			die("Failed: %v", err)
 		}
 		auditCLI(s, "invite create", []string{glob})
-		fmt.Printf("token: %s\n", rawToken)
+		env, err := loadInstanceEnv(mustInstanceDir(instance))
+		if err != nil {
+			slog.Warn("invite link has no host: the instance .env could not be read", "err", err)
+		}
+		fmt.Printf("link: %s\n", core.InviteURL(env["WEB_HOST"], rawToken))
 		fmt.Printf("target_glob: %s\n", inv.TargetGlob)
 		fmt.Printf("max_uses: %d\n", inv.MaxUses)
 		if inv.ExpiresAt != nil {

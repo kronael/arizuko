@@ -110,7 +110,7 @@ requireAuth
                   X-User-Groups = acl scopes, read per request
   neither ──► auth_return cookie, 303 /auth/login</code></pre>
 
-    <p>The fixed paths stay in Go because a row cannot express them. <code>/pub/*</code> checks for an external redirect and passes websocket upgrades. <code>/priv/*</code> checks your scopes against the folder that owns the web folder. <code>/</code> sends the host of a world to its web folder. Everything else is a row. proxyd reads the table once per request and uses that one read for the match and for the backend. So a concurrent edit cannot pair the <code>auth</code> of one row with the backend of another row.</p>
+    <p>The fixed paths stay in Go because a row cannot express them. <code>/pub/*</code> applies public web routes and serves the web tree. <code>/priv/*</code> checks your scopes against the folder that owns the web folder. <code>/</code> sends the host of a world to its web folder. Everything else is a row. proxyd reads the table once per request and uses that one read for the match and for the backend. So a concurrent edit cannot pair the <code>auth</code> of one row with the backend of another row.</p>
 
     <p>The final catch-all handles the host of a world: <code>krons.example.com/guide</code> answers with a 302 to <code>/pub/krons/guide</code>. Every reserved prefix is handled above it, so the redirect cannot hide <code>/dash</code> or <code>/chat</code> on any host. It cannot loop either, because <code>/pub/</code> never redirects again.</p>
 

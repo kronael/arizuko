@@ -11,6 +11,22 @@ A short question gets a short ceiling, an explicit ask for detail gets a long
 one, and everything else keeps today's ceiling. The ceiling counts the whole
 turn, not each `reply` call.
 
+Each `reply` and `send` also declares an `output_type`, and the same hook checks
+the text against it:
+
+| type         | the text must                                               |
+| ------------ | ----------------------------------------------------------- |
+| `plain`      | pass the ceiling only                                       |
+| `factual`    | name its source, or say what is unverified                  |
+| `correction` | say what was wrong, and name the source of what is true     |
+| `decision`   | state one recommendation or decision, and name its source   |
+
+A missing or unknown type is refused with the list of types. A failed check is
+refused with a one-time key, because a pattern can miss a good reply; the key
+lifts the check and leaves the ceiling. A `send` to a group folder or to
+`#issues` passes `plain`; its type is not checked, and the ceiling counts it. The checks and their fixtures
+are `CHECKS` in `ant/hooks/reply_lint.py` and `runed/reply_lint_test.go`.
+
 ## The problem
 
 Today one ceiling holds for every reply: 500 characters and 6 lines

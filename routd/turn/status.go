@@ -234,6 +234,9 @@ func (e *Engine) FinishTurnLocked(ch Channels, turnID string, end End) {
 		slog.Error("persist turn completion", "turn_id", turnID, "err", err)
 		return
 	}
+	if end == EndFailed {
+		e.recordFailedTask(tc)
+	}
 	if tc.StatusOwed == "final" || tc.StatusOwed == "stopped" {
 		return
 	}
@@ -422,6 +425,11 @@ func (e *Engine) ApplyStatus(ch Channels, tc turns.TurnContext, jid string, stat
 		return nil
 	}
 	if status.Phase == "cleared" && (!exists || row.StatusPhase == "cleared") {
+		return nil
+	}
+	if !exists && tc.ReturnTo == "" && inAnotherWorld(e.st, tc.Folder, place.JID) {
+		slog.Warn("status line withheld: the chat belongs to another world",
+			"turn_id", tc.TurnID, "folder", tc.Folder, "jid", place.JID, "phase", status.Phase)
 		return nil
 	}
 	if !exists {

@@ -69,7 +69,7 @@ type RoutdFns struct {
 	ForkTopic            func(folder, parent, child string, force bool) error
 	InjectMessage        func(jid, content, senderName string) (string, error)
 	FetchPlatformHistory func(jid string, before time.Time, limit int) (PlatformHistory, error)
-	CreateInvite         func(targetGlob string, maxUses int, expiresAt *time.Time) (InviteInfo, error)
+	CreateInvite         func(targetGlob, chatJID string, maxUses int, expiresAt *time.Time) (InviteInfo, error)
 	ListInvites          func(issuedBy string) ([]InviteInfo, error)
 	RevokeInvite         func(ref string) error
 	SubmitTurn           func(folder string, t TurnResult) (TurnAck, error)
@@ -84,7 +84,7 @@ type RoutdFns struct {
 	// observe_group cross-folder subscriptions (ROUTING.md).
 	AddGroupWatcher    func(observer, source string) error
 	RemoveGroupWatcher func(observer, source string) error
-	AcceptURLBase      string // base URL where /invite/<token> is served (e.g. https://app.example.com)
+	AcceptURLBase      string // the web host that serves /invite/<token>, with or without a scheme
 	GroupsDir          string
 
 	// Web-presence discovery (ipc/README.md get_web_presence). WebHost is the
@@ -135,6 +135,7 @@ type TurnResult struct {
 	TimedOut        bool                    `json:"timed_out,omitempty"`
 	Checkpoint      bool                    `json:"checkpoint,omitempty"`
 	ProviderFailure *routv1.ProviderFailure `json:"provider_failure,omitempty"`
+	Command         *routv1.CommandOutcome  `json:"command,omitempty"`
 
 	// Harness names the occupant that ran the turn: claude, codex or pi.
 	Harness string `json:"harness,omitempty"`
@@ -168,6 +169,8 @@ type InviteInfo struct {
 	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
 	MaxUses     int        `json:"max_uses"`
 	UsedCount   int        `json:"used_count"`
+	// AcceptURL answers an invite sent to a waiting chat, which returns no Token.
+	AcceptURL string `json:"accept_url,omitempty"`
 }
 
 // PlatformHistory is the decoded channel-side history response surfaced to
@@ -223,6 +226,8 @@ type StoreFns struct {
 
 	// CurrentTriggerSender is the sender that triggered the active turn.
 	CurrentTriggerSender string
+	// Elevated: a /root turn, whose sends pass gateJID for every chat.
+	Elevated bool
 
 	// CurrentTopic is the effective topic of the active turn.
 	CurrentTopic string
@@ -767,14 +772,14 @@ func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, 
 	if platformID != "" && db.SetLastReply != nil {
 		_ = db.SetLastReply(jid, topic, platformID, folder)
 	}
-	// ROUTING.md — engagement bump shares ONE policy across the three write sites.
-	// timed-* triggers skip the bump; the trigger sender for the active turn is
-	// exposed via StoreFns.CurrentTriggerSender so MCP honours the same skip
-	// without plumbing per-call context through the socket.
-	if platformID != "" && db.BumpEngagement != nil && routd.EngagementTTL > 0 {
-		if !strings.HasPrefix(db.CurrentTriggerSender, "timed-") {
-			_ = db.BumpEngagement(jid, turnTopic, folder, time.Now().Add(routd.EngagementTTL))
-		}
+	// ROUTING.md — engagement bump shares ONE policy across the three write sites:
+	// a scheduled turn opens no window, and neither does a /root send into a chat
+	// this folder may not answer, because the window would route the person's next
+	// message here.
+	if platformID != "" && db.BumpEngagement != nil && routd.EngagementTTL > 0 &&
+		!core.IsScheduledSender(db.CurrentTriggerSender) &&
+		(!db.Elevated || authorizeJID(auth.Resolve(folder), "engage", jid, db) == nil) {
+		_ = db.BumpEngagement(jid, turnTopic, folder, time.Now().Add(routd.EngagementTTL))
 	}
 	if msgID == "" {
 		msgID = core.MsgID("mcp")
@@ -903,7 +908,7 @@ type WebPresence struct {
 
 // WebPresenceFor computes a folder's web presence from the instance host config.
 // derivedHost = <folder>.<hostingDomain> when hostingDomain set, else "".
-// aliasHost = the first host in aliases whose world == folder, else "".
+// aliasHost = the first host by name in aliases whose world == folder, else "".
 // canonicalHost prefers the alias, then the derived host, then webHost.
 // pubPath/privateBaseURL are path-based and always work regardless of vhosting.
 func WebPresenceFor(folder, webHost, hostingDomain string, aliases map[string]string) WebPresence {
@@ -913,9 +918,8 @@ func WebPresenceFor(folder, webHost, hostingDomain string, aliases map[string]st
 	}
 	alias := ""
 	for h, w := range aliases {
-		if w == folder {
+		if w == folder && (alias == "" || h < alias) {
 			alias = h
-			break
 		}
 	}
 	canonical := webHost
@@ -935,6 +939,16 @@ func WebPresenceFor(folder, webHost, hostingDomain string, aliases map[string]st
 		PrivateBaseURL: "https://" + webHost + "/priv/" + folder + "/",
 		PubPath:        "https://" + webHost + "/pub/" + folder + "/",
 	}
+}
+
+// unsetSecret names the first declared credential that did not resolve.
+func unsetSecret(declared []string, resolved map[string]string) string {
+	for _, key := range declared {
+		if resolved[key] == "" {
+			return key
+		}
+	}
+	return ""
 }
 
 // authorizeJID is the MESSAGING containment (5/33-paths-roles: kept as route-ownership, separate
@@ -1018,16 +1032,48 @@ func decodePanePrompts(raw any) ([]core.PanePrompt, error) {
 	return out, nil
 }
 
+// OutputTypes are the kinds of reply an agent declares; ant/hooks/reply_lint.py
+// checks the text against the same list.
+var OutputTypes = []string{"plain", "factual", "correction", "decision"}
+
+var beforeArg = mcp.WithString("before",
+	mcp.Description("Optional RFC3339 timestamp upper bound, exclusive; never a message id."))
+
 func parseBefore(req mcp.CallToolRequest) (time.Time, error) {
-	s := req.GetString("before", "")
-	if s == "" {
+	return parseInstantArg(req, "before")
+}
+
+func parseInstantArg(req mcp.CallToolRequest, name string) (time.Time, error) {
+	v := req.GetArguments()[name]
+	if v == nil || v == "" {
 		return time.Time{}, nil
 	}
+	s, _ := v.(string)
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid before timestamp: %w", err)
+		return time.Time{}, fmt.Errorf("%s %v is not an RFC3339 timestamp such as "+
+			"2026-01-31T09:00:00Z; pass a message's `time`, never its id", name, v)
 	}
 	return t, nil
+}
+
+// historyCoverage is what a history result does not show. An agent once read
+// rows of a partial store as proof that a record did not exist.
+func historyCoverage(source string, count, limit int) string {
+	covered := "every message the platform returned for this range"
+	switch source {
+	case "platform":
+	case "platform-capped":
+		covered = "only what the platform's cap allows; older messages can exist"
+	case "unsupported":
+		covered = "nothing: this platform has no history to read; try inspect_messages"
+	default:
+		covered = "only messages this instance stored; the platform can hold others, so a missing record is not proof that it does not exist"
+	}
+	if count >= limit {
+		covered += fmt.Sprintf(". The limit of %d is reached: for older rows, call again with before=oldest", limit)
+	}
+	return covered
 }
 
 // StatusBlock matches one block of the turn's progress grammar, the one ant
@@ -1213,6 +1259,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 						if rerr != nil {
 							return mcp.NewToolResultError(rerr.Error()), nil
 						}
+						if missing := unsetSecret(tool.Connector.Secrets, secrets); missing != "" {
+							return mcp.NewToolResultError("credential not set: " + missing), nil
+						}
 					}
 					return CallConnectorTool(ctx, tool, req.GetArguments(), secrets)
 				})
@@ -1239,6 +1288,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 					secrets, rerr = db.ResolveConnectorSecrets(folder, tool.LocalName, needed)
 					if rerr != nil {
 						return mcp.NewToolResultError(rerr.Error()), nil
+					}
+					if missing := unsetSecret(needed, secrets); missing != "" {
+						return mcp.NewToolResultError("credential not set: " + missing), nil
 					}
 				}
 				// The 401 retry hook (SECURITY.md). nil when the host wires no
@@ -1278,10 +1330,13 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 	}
 
 	titleArg := mcp.WithString("title", mcp.Description("Short, descriptive thread title. Required to start a Discord thread; pass title if delivery refuses without it. On an existing thread, a title renames it; omit it to keep the name. Discord adds 🤖 and clamps to 100 characters."))
+	outputTypeArg := mcp.WithString("output_type", mcp.Required(), mcp.Enum(OutputTypes...),
+		mcp.Description("What the text is; a small check runs before delivery. factual: a claim or history answer the reader relies on, names its source or says \"unverified\". correction: names what you said wrong, what is true, and the source. decision: one recommendation or decision, with its source. plain: anything else (acknowledgement, question, progress, chat). For a group folder or #issues pass plain."))
 	registerRaw("send", "Send a notification or a message to an explicit chat or group folder. Each send to a group queues a turn in that group's session and workspace; include the return address in the text when an answer is needed. Group sends are not for progress reports. Use `reply` for answers and `send_file` for files. Sends to chats target the specified chat's main channel. `chatJid` `#issues` queues the text to the operator's issue-notice chats (no grant to them needed) and returns `delivered`, 0 when none is set. Returns the sent message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
+			outputTypeArg,
 			titleArg,
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -1330,6 +1385,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
+			outputTypeArg,
 			mcp.WithString("replyToId"),
 			titleArg,
 		},
@@ -2022,11 +2078,12 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		})
 
 	registerRaw("invite_create",
-		"Issue an invite token for a path glob. A join grants admin on target_glob. A trailing slash permits a new folder below that path. The recipient accepts at /invite/<token>. Deliver the token now. invite_list returns only its ref. The issuer needs admin with the grant option over the access the invite grants. The issuer's authority is checked at creation and redemption.",
+		"Issue an invite token for a path glob. A join grants admin on target_glob. A trailing slash permits a new folder below that path. The recipient accepts at /invite/<token>. With chat_jid, only in a /root turn, a chat that awaits onboarding gets the link itself, single-use, and accepting it pairs that chat and routes it. Without chat_jid, deliver the token now. invite_list returns only its ref. The issuer needs admin with the grant option over the access the invite grants. The issuer's authority is checked at creation and redemption.",
 		[]mcp.ToolOption{
 			mcp.WithString("target_glob", mcp.Required()),
 			mcp.WithNumber("max_uses"),
 			mcp.WithString("expires_at"),
+			mcp.WithString("chat_jid", mcp.Description("A chat awaiting onboarding that gets the link.")),
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			if routd.CreateInvite == nil {
@@ -2040,6 +2097,10 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				return toolErr(err.Error())
 			}
 			maxUses := max(req.GetInt("max_uses", 1), 1)
+			chatJID := req.GetString("chat_jid", "")
+			if chatJID != "" && maxUses > 1 {
+				return toolErr("an invite sent to a chat is single-use: omit max_uses")
+			}
 			var expiresAt *time.Time
 			if exp := req.GetString("expires_at", ""); exp != "" {
 				t, err := time.Parse(time.RFC3339, exp)
@@ -2048,7 +2109,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				}
 				expiresAt = &t
 			}
-			inv, err := routd.CreateInvite(targetGlob, maxUses, expiresAt)
+			inv, err := routd.CreateInvite(targetGlob, chatJID, maxUses, expiresAt)
 			if err != nil {
 				emitSys("invite_create", folder, callerSub,
 					map[string]any{"target_glob": targetGlob, "max_uses": maxUses}, err)
@@ -2057,7 +2118,6 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			emitSys("invite_create", folder, callerSub,
 				map[string]any{"target_glob": targetGlob, "max_uses": maxUses}, nil)
 			out := map[string]any{
-				"token":       inv.Token,
 				"ref":         inv.Ref,
 				"target_glob": inv.TargetGlob,
 				"max_uses":    inv.MaxUses,
@@ -2065,8 +2125,13 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if inv.ExpiresAt != nil {
 				out["expires_at"] = inv.ExpiresAt.Format(time.RFC3339)
 			}
-			if routd.AcceptURLBase != "" {
-				out["accept_url"] = strings.TrimRight(routd.AcceptURLBase, "/") + "/invite/" + inv.Token
+			switch {
+			case chatJID != "":
+				out["accept_url"] = inv.AcceptURL
+			case routd.AcceptURLBase != "":
+				out["token"], out["accept_url"] = inv.Token, core.InviteURL(routd.AcceptURLBase, inv.Token)
+			default:
+				out["token"] = inv.Token
 			}
 			slog.Info("invite_create", "folder", folder, "target_glob", targetGlob, "max_uses", maxUses)
 			return toolJSON(out)
@@ -2160,19 +2225,20 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				"count":    len(msgs),
 				"oldest":   oldest,
 				"source":   "local-db",
+				"coverage": historyCoverage("local-db", len(msgs), limitVal),
 			})
 		}
 		srv.AddTool(mcp.NewTool("inspect_messages",
 			mcp.WithDescription("Return rows from the store for one chat_jid, including outbound/bot rows and errored entries. Use for routing/delivery audits or to verify what the store recorded. Not for conversation context before replying (fetch_history), and not for one-thread-only history when the chat fans out into topics (get_thread) — this shows DB truth for the whole chat."),
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithNumber("limit"),
-			mcp.WithString("before"),
+			beforeArg,
 		), inspectMessages)
 	}
 
 	if db.FindMessages != nil {
 		srv.AddTool(mcp.NewTool("find_messages",
-			mcp.WithDescription("Search recorded messages by content, newest first. `query` is words, and ALL of them must appear: `budget review` needs both. \"In double quotes\" matches that exact phrase; a leading `-` excludes (`budget -draft`). There is no OR, no `prefix*` wildcard and no NEAR. `scope` is one chat_jid (contains ':') or a folder subtree (no ':'); without it the search covers your own folder. A message that reached no folder is found only with its chat_jid as scope. `sender` exact-matches the sender; `since` is an RFC3339 lower bound. Returns `limit` hits (default 20, max 200), each with chat_jid, sender, timestamp and a content snippet with «» around each hit. One call reads at most 20,000 messages: `complete: false` means older messages are not searched yet, so call again with `before` set to the returned `searched_to`. Say a message does not exist only after `complete: true`. Use to find a past message by content. Not for whole-chat scroll (inspect_messages), single-thread slices (get_thread), or platform-truth fallback (fetch_history)."),
+			mcp.WithDescription("Search recorded messages by content, newest first. `query` is words, and ALL of them must appear: `budget review` needs both. \"In double quotes\" matches that exact phrase; a leading `-` excludes (`budget -draft`). There is no OR, no `prefix*` wildcard and no NEAR. `scope` is one chat_jid (contains ':') or a folder subtree (no ':'); without it the search covers your own folder. A message that reached no folder is found only with its chat_jid as scope. `sender` exact-matches the sender; `since` is an RFC3339 lower bound. Returns `limit` hits (default 20, max 200), each with chat_jid, sender, timestamp and a content snippet with «» around each hit. One call reads at most 20,000 messages: `complete: false` means older messages are not searched yet, so call again with `before` set to the returned `searched_to`. Say a message does not exist only after `complete: true`, and then only of messages this instance stored; the platform can hold others (fetch_history). Use to find a past message by content. Not for whole-chat scroll (inspect_messages), single-thread slices (get_thread), or platform-truth fallback (fetch_history)."),
 			mcp.WithString("query", mcp.Required(),
 				mcp.Description("Words to find, all required; \"quoted\" for an exact phrase; -word to exclude. No OR, no wildcard, no NEAR.")),
 			mcp.WithString("scope",
@@ -2194,6 +2260,11 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			sender := strings.TrimSpace(req.GetString("sender", ""))
 			since := strings.TrimSpace(req.GetString("since", ""))
 			before := strings.TrimSpace(req.GetString("before", ""))
+			for _, bound := range []string{"since", "before"} {
+				if _, err := parseInstantArg(req, bound); err != nil {
+					return toolErr("find_messages: " + err.Error())
+				}
+			}
 			limitVal := req.GetInt("limit", 20)
 			if limitVal <= 0 || limitVal > 200 {
 				limitVal = 20
@@ -2249,7 +2320,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithString("topic", mcp.Required()),
 			mcp.WithNumber("limit"),
-			mcp.WithString("before"),
+			beforeArg,
 		), func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chat_jid", "")
 			if jid == "" {
@@ -2283,6 +2354,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				"count":    len(msgs),
 				"oldest":   oldest,
 				"source":   "local-db",
+				"coverage": historyCoverage("local-db", len(msgs), limitVal),
 			})
 		})
 	}
@@ -2292,7 +2364,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			mcp.WithDescription("Read conversation history from the channel adapter; stores nothing. Use to reconstruct context before replying, especially on first contact or after a reset_session. Falls back to the local message log if the adapter is down. Not for DB/routing audits (inspect_messages) or single-thread slices (get_thread)."),
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithNumber("limit"),
-			mcp.WithString("before"),
+			beforeArg,
 		), func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chat_jid", "")
 			if jid == "" {
@@ -2323,6 +2395,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				"oldest":   oldest,
 				"source":   h.Source,
 				"cap":      h.Cap,
+				"coverage": historyCoverage(h.Source, len(h.Messages), limitVal),
 			})
 		})
 	}

@@ -86,7 +86,7 @@ groups/corp/                          a row on corp/** covers:
 
     <h2>Siblings see each other</h2>
     <p>Two folders under the same parent see each other&rsquo;s messages as ambient <code>&lt;observed&gt;</code> context on every turn. The default sibling list is every folder with the same immediate parent. So <code>corp/eng/sre</code> and <code>corp/eng/oncall</code> each see the traffic of the other.</p>
-    <p>The agent sees a limited part of the sibling messages, not all of them. <a href="../reference/env.html#OBSERVE_WINDOW_MESSAGES"><code>OBSERVE_WINDOW_MESSAGES</code></a> and <a href="../reference/env.html#OBSERVE_WINDOW_CHARS"><code>OBSERVE_WINDOW_CHARS</code></a> set the instance default. <code>routes.observe_window_messages</code> and <code>routes.observe_window_chars</code> override it for one route.</p>
+    <p>The agent sees a limited part of the sibling messages, not all of them. <a href="../reference/env.html#daemon-settings"><code>OBSERVE_WINDOW_MESSAGES</code></a> and <a href="../reference/env.html#daemon-settings"><code>OBSERVE_WINDOW_CHARS</code></a> set the instance default. <code>routes.observe_window_messages</code> and <code>routes.observe_window_chars</code> override it for one route.</p>
 
     <h2>Children are isolated</h2>
     <p>A child folder is <em>not</em> a sibling. <code>corp/eng/oncall/incident-42</code> sits under <code>oncall</code>. The parent does not see the child automatically, and the child does not see the siblings of its parent. To connect them, route the traffic of the child up with a routing rule, or grant a specific ACL across the folders.</p>

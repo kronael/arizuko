@@ -1,13 +1,11 @@
 package main
 
 import (
+	"github.com/kronael/arizuko/settings"
 	"os"
 	"testing"
 )
 
-// Strict env: missing token = exit. We can't test os.Exit directly without
-// subprocess gymnastics; instead exercise the happy path with both required
-// vars present and assert defaults flow through.
 func TestLoadConfig_Defaults(t *testing.T) {
 	os.Setenv("SLACK_BOT_TOKEN", "xoxb-test")
 	os.Setenv("SLACK_SIGNING_SECRET", "shh")
@@ -21,7 +19,8 @@ func TestLoadConfig_Defaults(t *testing.T) {
 			os.Unsetenv(k)
 		}
 	}()
-	cfg := loadConfig()
+	lookup, _ := (settings.Runtime{}).Resolve("slakd", os.LookupEnv)
+	cfg := loadConfig(lookup)
 	if cfg.Name != "slack" {
 		t.Errorf("name = %q", cfg.Name)
 	}

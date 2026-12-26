@@ -17,6 +17,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/emaid/emaistore"
 )
 
@@ -35,6 +36,7 @@ type server struct {
 	dialTLS       func(string, *imapclient.Options) (*imapclient.Client, error)
 	isConnected   func() bool
 	lastInboundAt func() int64
+	poller        *poller
 }
 
 func newServer(cfg config, chanStore *chanstore.Store, st *emaistore.Store, reg *attRegistry, isConnected func() bool, lastInboundAt func() int64) *server {
@@ -73,6 +75,13 @@ func (s *server) Edit(chanlib.EditRequest) error {
 	return chanlib.Unsupported("edit", "email", "Sent email is immutable. Compose a corrigendum via `send` referencing the original Message-ID in In-Reply-To.")
 }
 
+func (s *server) AdapterFault() string {
+	if s.poller != nil && s.poller.refused.Load() {
+		return "credential refused"
+	}
+	return ""
+}
+
 func (s *server) handler() http.Handler {
 	mux := chanlib.NewAdapterMux(s.cfg.Name, []string{"email:"}, s, s.isConnected, s.lastInboundAt, s.chanStore)
 	mux.HandleFunc("GET /files/", chanlib.Auth(s.handleFile))
@@ -100,7 +109,7 @@ func (s *server) handleFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, err := s.fetchPart(imap.UID(uid), meta.Part, s.cfg.MaxAttachment)
+	data, err := s.fetchPart(imap.UID(uid), meta.Part, core.DefaultMediaMaxBytes)
 	if err != nil {
 		slog.Error("imap re-fetch failed", "uid", uid, "part", part, "err", err)
 		chanlib.WriteErr(w, 502, "failed to fetch attachment from IMAP")
@@ -254,7 +263,7 @@ func (s *server) FetchHistory(req chanlib.HistoryRequest) (chanlib.HistoryRespon
 
 	out := make([]chanlib.InboundMsg, 0, len(msgs))
 	for _, m := range msgs {
-		im, ok := fetchMsgToInbound(m, threadID, s.cfg.ListenURL, s.reg, s.cfg.MaxAttachment, s.cfg.Auth)
+		im, ok := fetchMsgToInbound(m, threadID, s.cfg.ListenURL, s.reg, core.DefaultMediaMaxBytes, s.cfg.Auth)
 		if ok {
 			out = append(out, im)
 		}

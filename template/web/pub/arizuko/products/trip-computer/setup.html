@@ -69,12 +69,13 @@ $EDITOR /srv/data/arizuko_travel/.env</code></pre>
       <pre><code>ASSISTANT_NAME=may
 WEB_HOST=travel.example.com
 ANTHROPIC_API_KEY=sk-ant-REPLACE_ME
-TELEGRAM_BOT_TOKEN=REPLACE_ME</code></pre>
+</code></pre>
 
       <h2>A package selection installs Telegram</h2>
       <p>Start the instance as a systemd service, as <a href="../../howto/">getting started</a> shows. Select the adapter package, then restart the service to start the adapter.</p>
       <pre><code>arizuko package add -i travel teled
 sudo systemctl restart arizuko_travel</code></pre>
+      <p>Save the bot token in <strong>Services → Settings → teled</strong>.</p>
 
       <h2>The preferences file is the baseline of every plan</h2>
       <p>May reads <code>facts/preferences.md</code> at the start of every planning session. Without it, she has no baseline and asks the same questions each time. Copy the example first, then replace the file with your own profile before the first message. <code>package sync</code> never rewrites it:</p>

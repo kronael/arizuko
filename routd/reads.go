@@ -8,7 +8,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
@@ -52,21 +51,7 @@ func (d *DB) JIDRoutedToFolder(jid, folder string) bool {
 // of any route matching jid with the verb predicate ignored — what lets a
 // mention-only sub-folder agent reply.
 func (d *DB) JIDRoutableToFolder(jid, folder string) bool {
-	routes, err := routes.RouteTable(d.Store)
-	if err != nil {
-		return false
-	}
-	msg := core.Message{ChatJID: jid}
-	for _, r := range routes {
-		if !router.RouteMatchesIgnoreVerb(r, msg) {
-			continue
-		}
-		t := core.ParseRouteTarget(r.Target).Folder
-		if groupfolder.Contains(folder, t) {
-			return true
-		}
-	}
-	return false
+	return routes.RoutableToFolder(d.Store, jid, folder)
 }
 
 // ErrNoRoute is what GetRoute answers for an id the table does not hold.

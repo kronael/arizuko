@@ -33,6 +33,7 @@ type Message struct {
 	ReplyToID      string
 	ReplyToText    string
 	ReplyToSender  string
+	ReplyToThread  string // the parent's thread, or RootThread, when the reply was posted on another surface
 	PlatformID     string // platform-native message ID (Slack TS, Telegram msg_id, etc.) for outbound messages
 	Topic          string
 	Title          string
@@ -46,6 +47,9 @@ type Message struct {
 	LinkContext    string // route-token context snapshotted at ingest (ROUTING.md); rendered as <link-context> in the prompt
 	Hops           int    // agent turns between this row and the last person or external input; 0 for a person, a channel or a scheduled task
 }
+
+// RootThread is the ReplyToThread of a parent on the channel root.
+const RootThread = "root"
 
 // AddressesBot reports whether the bot wrote the message or it mentions the bot.
 func (m Message) AddressesBot() bool { return m.BotMsg || m.Verb == "mention" }
@@ -189,6 +193,34 @@ type Task struct {
 	Status      string // TaskActive | TaskPaused | TaskCompleted | TaskError
 	Created     time.Time
 	ContextMode string // "group" | "isolated"; default "group"
+	// Command is run in the folder's sandbox before the prompt. The agent runs
+	// only when its output or exit code differs from the last run.
+	Command string
+	// CommandSeen is the exit code and output digest of the last run whose change
+	// the agent has dealt with.
+	CommandSeen string `json:",omitempty"`
+
+	// LastQueued is the oldest fire with no end yet, or the last one; LastEnded,
+	// LastStatus and LastError are the last run that ended.
+	LastQueued time.Time `json:",omitzero"`
+	LastEnded  time.Time `json:",omitzero"`
+	LastStatus string    `json:",omitempty"`
+	LastError  string    `json:",omitempty"`
+}
+
+// ScheduledTurnID is the message id, and so the turn id, of one run of a task.
+func ScheduledTurnID(taskID string, due time.Time) string {
+	return "sched-" + taskID + "@" + due.UTC().Format(time.RFC3339)
+}
+
+// ScheduledTaskID answers the task a turn id names, or "" for another turn.
+func ScheduledTaskID(turnID string) string {
+	rest, ok := strings.CutPrefix(turnID, "sched-")
+	at := strings.LastIndexByte(rest, '@')
+	if !ok || at < 0 {
+		return ""
+	}
+	return rest[:at]
 }
 
 // PanePrompt is one suggested-prompt button (title shown on the button,

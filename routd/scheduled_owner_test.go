@@ -2,13 +2,16 @@ package routd
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -78,7 +81,6 @@ func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 // failed-run retry must look there, not in the chat the run addressed.
 func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	db := memDB(t)
-	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,9 +92,9 @@ func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "t-1")
-	delivered, err := srv.turnDelivered(tc)
+	delivered, err := turn.Delivered(db.Store, tc)
 	if err != nil || !delivered {
-		t.Fatalf("turnDelivered = %v, %v; the reply sits in %s", delivered, err, nemoChat)
+		t.Fatalf("turn.Delivered = %v, %v; the reply sits in %s", delivered, err, nemoChat)
 	}
 }
 
@@ -111,7 +113,6 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db := memDB(t)
-			srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}
@@ -123,9 +124,70 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 				t.Fatal(err)
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "t-1")
-			if got, err := srv.turnDelivered(tc); err != nil || got != test.want {
-				t.Fatalf("turnDelivered = %v, %v; want %v", got, err, test.want)
+			if got, err := turn.Delivered(db.Store, tc); err != nil || got != test.want {
+				t.Fatalf("turn.Delivered = %v, %v; want %v", got, err, test.want)
 			}
 		})
+	}
+}
+
+// A run that fails after it answered in its Discord thread does not run again.
+func TestFailedRunWithDiscordThreadReplyIsNotRetried(t *testing.T) {
+	db := memDB(t)
+	const parent = "discord:g/chan"
+	runner := runnerFn(func(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		if err := db.PutMessage(core.Message{ID: "out-1", ChatJID: "discord:g/th1", Sender: "demo", Content: "answer",
+			Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true, TurnID: req.TurnID}); err != nil {
+			t.Fatal(err)
+		}
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "Guest exited with code 1"}, nil
+	})
+	loop := NewLoop(db, runner, LoopConfig{})
+	loop.StopQueue()
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "platform=discord", Target: "demo"}})
+	if err := db.PutMessage(core.Message{ID: "m1", ChatJID: parent, Topic: "th1", Sender: "u1", Content: "hi",
+		Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := loop.processGroupMessages(parent); err != nil {
+		t.Fatal(err)
+	}
+	tc, ok := turns.TurnContextOf(db.Store, "m1")
+	if !ok || tc.State == schema.TurnPendingRetry {
+		t.Fatalf("answered turn: exists=%v state=%q retries=%d", ok, tc.State, tc.RetryCount)
+	}
+}
+
+// A clean run that records no result but answered in its Discord thread is not
+// a silent turn.
+func TestCleanRunWithDiscordThreadReplyIsNotSilent(t *testing.T) {
+	db := memDB(t)
+	const parent = "discord:g/chan"
+	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		if err := db.PutMessage(core.Message{ID: "out-1", ChatJID: "discord:g/th1", Sender: "demo", Content: "answer",
+			Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true, TurnID: req.TurnID}); err != nil {
+			t.Fatal(err)
+		}
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
+	})
+	loop := NewLoop(db, runner, LoopConfig{})
+	loop.StopQueue()
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "platform=discord", Target: "demo"}})
+	if err := db.PutMessage(core.Message{ID: "m1", ChatJID: parent, Topic: "th1", Sender: "u1", Content: "hi",
+		Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
+		t.Fatal(err)
+	}
+	logs := captureLogs(t)
+	if err := loop.processGroupMessages(parent); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(logs.String(), "silent turn") {
+		t.Fatalf("answered turn logged as silent:\n%s", logs.String())
 	}
 }

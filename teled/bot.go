@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +23,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/settings"
 )
 
 type bot struct {
@@ -41,17 +44,39 @@ type bot struct {
 	// Set true after getMe in newBot; cleared when the updates channel closes
 	// (auth revocation or unrecoverable transport failure).
 	connected     atomic.Bool
+	refused       atomic.Bool
 	lastInboundAt atomic.Int64
 }
 
 func (b *bot) isConnected() bool    { return b.connected.Load() }
 func (b *bot) LastInboundAt() int64 { return b.lastInboundAt.Load() }
 
-func newBot(cfg config) (*bot, error) {
-	api, err := tgbotapi.NewBotAPI(cfg.TelegramToken)
-	if err != nil {
-		return nil, fmt.Errorf("telegram auth: %w", err)
+func (b *bot) AdapterFault() string {
+	if b.refused.Load() {
+		return chanlib.CredentialStatus(settings.ErrInvalid)
 	}
+	return ""
+}
+
+func telegramRefused(err error) bool {
+	var rejected *tgbotapi.Error
+	return errors.As(err, &rejected) && (rejected.Code == 401 || rejected.Code == 404 || rejected.Code == 403)
+}
+
+func newBot(ctx context.Context, cfg config) (*bot, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	client := telegramClient{client: &http.Client{Timeout: 45 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	api, err := tgbotapi.NewBotAPIWithClient(cfg.TelegramToken, tgbotapi.APIEndpoint,
+		telegramClient{client: client.client, startup: ctx})
+	if err != nil {
+		if telegramRefused(err) {
+			return nil, settings.ErrInvalid
+		}
+		return nil, settings.ErrUnavailable
+	}
+	api.Client = client
 	slog.Info("telegram connected", "id", api.Self.ID, "username", api.Self.UserName)
 	b := &bot{api: api, cfg: cfg, done: make(chan struct{})}
 	b.connected.Store(true)
@@ -62,6 +87,44 @@ func newBot(cfg config) (*bot, error) {
 			fmt.Sprintf(`(?i)^@%s\b`, regexp.QuoteMeta(cfg.AssistantName)))
 	}
 	return b, nil
+}
+
+type telegramClient struct {
+	client  *http.Client
+	startup context.Context
+}
+
+func (c telegramClient) Do(req *http.Request) (*http.Response, error) {
+	if c.startup != nil {
+		req = req.WithContext(c.startup)
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, errors.New("telegram request failed")
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {
+		// The response may repeat the credential from the URL.
+		_ = resp.Body.Close()
+		return nil, &tgbotapi.Error{Code: resp.StatusCode, Message: "Telegram request refused"}
+	}
+	return resp, nil
+}
+
+func (b *bot) bindOffset(envToken string) error {
+	legacy := b.cfg.StateFile
+	id := strconv.FormatInt(b.api.Self.ID, 10)
+	b.cfg.StateFile = legacy + "-" + id
+	if _, err := os.Stat(b.cfg.StateFile); !os.IsNotExist(err) {
+		return err
+	}
+	envID, _, ok := strings.Cut(envToken, ":")
+	if !ok || envID != id {
+		return nil
+	}
+	if err := os.Rename(legacy, b.cfg.StateFile); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 // loadOffset reads the persisted getUpdates offset. An absent file is a genuine
@@ -153,8 +216,22 @@ func writeAtomic(tmp, dst, content string) error {
 }
 
 // do wraps MakeRequest for methods not yet in tgbotapi v6.5's typed surface.
+func (b *bot) safeError(err error) error {
+	if err == nil || b.cfg.TelegramToken == "" || !strings.Contains(err.Error(), b.cfg.TelegramToken) {
+		return err
+	}
+	var apiErr *tgbotapi.Error
+	if errors.As(err, &apiErr) {
+		safe := *apiErr
+		safe.Message = "Telegram request failed"
+		return &safe
+	}
+	return errors.New("telegram request failed")
+}
+
 func (b *bot) do(method string, params tgbotapi.Params) (json.RawMessage, error) {
 	resp, err := b.api.MakeRequest(method, params)
+	err = b.safeError(err)
 	if err != nil {
 		return nil, err
 	}
@@ -194,11 +271,18 @@ func (b *bot) poll(ctx context.Context, rc *chanlib.RouterClient, offset int) {
 		default:
 		}
 		updates, err := b.fetchUpdates(offset)
+		if ctx.Err() != nil {
+			return
+		}
 		if err != nil {
-			// getUpdates failed (token revoked, network) → /health must stop
-			// reporting "ok"; re-affirm connected on the next success.
 			b.connected.Store(false)
-			slog.Warn("getUpdates failed", "err", err)
+			if telegramRefused(err) {
+				if !b.refused.Swap(true) {
+					slog.Error("telegram credential refused")
+				}
+			} else {
+				slog.Warn("getUpdates failed", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 				return
@@ -206,6 +290,7 @@ func (b *bot) poll(ctx context.Context, rc *chanlib.RouterClient, offset int) {
 			}
 			continue
 		}
+		b.refused.Store(false)
 		b.connected.Store(true)
 		for _, u := range updates {
 			delivered := true
@@ -303,7 +388,7 @@ func (b *bot) handlePress(q *tgbotapi.CallbackQuery, rc *chanlib.RouterClient) b
 		ChatName:   msg.Chat.Title,
 	}
 	if err := rc.SendMessage(im); err != nil {
-		slog.Error("deliver press failed", "jid", jid, "err", err)
+		slog.Error("deliver press failed", "jid", jid, "err", b.safeError(err))
 		return false
 	}
 	b.lastInboundAt.Store(time.Now().Unix())
@@ -390,7 +475,7 @@ func (b *bot) handle(msg *tgbotapi.Message, rc *chanlib.RouterClient) bool {
 		}
 	}
 	if err := rc.SendMessage(im); err != nil {
-		slog.Error("deliver failed", "jid", jid, "err", err)
+		slog.Error("deliver failed", "jid", jid, "err", b.safeError(err))
 		return false
 	}
 	b.lastInboundAt.Store(time.Now().Unix())
@@ -465,6 +550,7 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 			m.MessageThreadID = msgThreadID
 		}
 		sent, err := b.api.Send(m)
+		err = b.safeError(err)
 		if err != nil {
 			var tgErr *tgbotapi.Error
 			if errors.As(err, &tgErr) && tgErr.Code == 400 && m.Text != p {
@@ -479,6 +565,7 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 					pm.MessageThreadID = msgThreadID
 				}
 				sent, err = b.api.Send(pm)
+				err = b.safeError(err)
 			}
 			if err != nil {
 				return "", classifySendErr(err, firstID)
@@ -568,12 +655,13 @@ func (b *bot) SendFile(jid, path, name, caption, replyTo, threadID, _, _ string)
 
 func (b *bot) sendUpload(m tgbotapi.Chattable) (string, error) {
 	resp, err := b.api.Request(m)
+	err = b.safeError(err)
 	if err != nil {
 		var apiErr *tgbotapi.Error
 		if resp != nil && errors.As(err, &apiErr) && apiErr.Code == 0 {
 			apiErr.Code = resp.ErrorCode
 		}
-		return "", classifySendErr(err, "")
+		return "", classifySendErr(b.safeError(err), "")
 	}
 	var sent tgbotapi.Message
 	if err := json.Unmarshal(resp.Result, &sent); err != nil {
@@ -628,6 +716,7 @@ func (b *bot) Forward(req chanlib.ForwardRequest) (string, error) {
 	}
 	cfg := tgbotapi.NewForward(toID, fromID, msgID)
 	sent, err := b.api.Send(cfg)
+	err = b.safeError(err)
 	if err != nil {
 		return "", fmt.Errorf("telegram forward: %w", err)
 	}
@@ -710,7 +799,7 @@ func (b *bot) Edit(req chanlib.EditRequest) error {
 	}
 	cfg := tgbotapi.NewEditMessageText(id, msgID, req.Content)
 	if _, err := b.api.Send(cfg); err != nil {
-		return fmt.Errorf("telegram edit: %w", err)
+		return fmt.Errorf("telegram edit: %w", b.safeError(err))
 	}
 	return nil
 }
@@ -768,7 +857,7 @@ func (b *bot) sendTyping(jid string) bool {
 		return false
 	}
 	if _, err := b.api.Request(tgbotapi.NewChatAction(id, tgbotapi.ChatTyping)); err != nil {
-		slog.Warn("typing failed", "jid", jid, "err", err)
+		slog.Warn("typing failed", "jid", jid, "err", b.safeError(err))
 		return false
 	}
 	return true
@@ -842,6 +931,11 @@ type mediaResult struct {
 	attachments []chanlib.InboundAttachment
 }
 
+// joinSet joins the parts that hold text.
+func joinSet(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), ", ")
+}
+
 func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 	sfx := ""
 	if msg.Caption != "" {
@@ -884,9 +978,18 @@ func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 	case msg.Sticker != nil:
 		return mediaResult{content: fmt.Sprintf("[Sticker %s]", msg.Sticker.Emoji)}
 	case msg.Location != nil:
-		return mediaResult{content: "[Location]"}
+		at := fmt.Sprintf("%.6f,%.6f", msg.Location.Latitude, msg.Location.Longitude)
+		if v := msg.Venue; v != nil {
+			at = joinSet(at, v.Title, v.Address)
+		}
+		return mediaResult{content: "[Location: " + at + "]"}
 	case msg.Contact != nil:
-		return mediaResult{content: "[Contact]"}
+		c := msg.Contact
+		sender := ""
+		if c.UserID != 0 {
+			sender = "telegram:user/" + strconv.FormatInt(c.UserID, 10)
+		}
+		return mediaResult{content: "[Contact: " + joinSet(strings.TrimSpace(c.FirstName+" "+c.LastName), c.PhoneNumber, sender) + "]"}
 	}
 	return mediaResult{}
 }

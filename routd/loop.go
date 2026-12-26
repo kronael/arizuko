@@ -77,8 +77,6 @@ type Loop struct {
 	nextTurnsAt time.Time
 	nextGCAt    time.Time
 
-	costCapsEnabled bool
-
 	gateway *modelGateway
 
 	media mediaConfig
@@ -89,6 +87,7 @@ type Loop struct {
 
 	onboardingEnabled   bool
 	onboardingPlatforms []string
+	webHost             string
 }
 
 // SetOnbodClient wires the onbod federation for the /invite + /gate commands.
@@ -113,10 +112,6 @@ type LoopConfig struct {
 
 	GroupsDir string
 
-	// CostCapsEnabled toggles the cap reconcile at the gateway (COST_CAPS_ENABLED).
-	// Default-on at the cmd layer.
-	CostCapsEnabled bool
-
 	// The model gateway pair (MODEL_GATEWAY_URL, MODEL_GATEWAY_KEY). With a
 	// URL, every turn mints its own virtual key and the gateway's measurement
 	// is the ledger (routd/README.md); empty leaves the container holding the
@@ -128,14 +123,14 @@ type LoopConfig struct {
 	// env); the zero value leaves media un-downloaded and voice un-transcribed.
 	Media mediaConfig
 
-	// SessionIdle is the spawn-time stale-session reset threshold
-	// (SESSION_IDLE_EXPIRY); zero → sessionIdleExpiry.
-	SessionIdle time.Duration
-
 	// Chat-initiated onboarding (ONBOARDING_ENABLED / ONBOARDING_PLATFORMS);
 	// empty platforms = all.
 	OnboardingEnabled   bool
 	OnboardingPlatforms []string
+
+	// WebHost is the instance's web host (WEB_HOST), for the invite links chat
+	// commands answer.
+	WebHost string
 
 	// EngagementTTL (ENGAGEMENT_TTL) is the window an @name delegation opens for
 	// its target; zero opens none.
@@ -151,9 +146,6 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 	if cfg.MaxAgents == 0 {
 		cfg.MaxAgents = 5
 	}
-	if cfg.SessionIdle == 0 {
-		cfg.SessionIdle = sessionIdleExpiry
-	}
 	l := &Loop{
 		db:              db,
 		done:            make(chan struct{}),
@@ -165,14 +157,14 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 		observeMessages: cfg.ObserveWindowMessages,
 		observeChars:    cfg.ObserveWindowChars,
 		groupsDir:       cfg.GroupsDir,
-		costCapsEnabled: cfg.CostCapsEnabled,
 		gateway:         newGatewayIfConfigured(cfg.GatewayURL, cfg.GatewayKey),
 		media:           cfg.Media,
-		sessionIdle:     cfg.SessionIdle,
+		sessionIdle:     sessionIdleExpiry,
 		folders:         &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir},
 
 		onboardingEnabled:   cfg.OnboardingEnabled,
 		onboardingPlatforms: cfg.OnboardingPlatforms,
+		webHost:             cfg.WebHost,
 		engagementTTL:       cfg.EngagementTTL,
 	}
 	l.q = turn.New(turn.Config{MaxConcurrent: cfg.MaxAgents}, db.Store, loopHost{l})
@@ -241,6 +233,25 @@ func (l *Loop) Wait(timeout time.Duration) bool {
 	case <-t.C:
 		return false
 	}
+}
+
+// RestartWhenIdle waits for a new revision and checks for active turns.
+func (l *Loop) RestartWhenIdle(ctx context.Context, changed <-chan struct{}) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-changed:
+	}
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for l.q.ActiveCount() != 0 {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
+	}
+	return ctx.Err() == nil
 }
 
 func (l *Loop) publishRoundDone(chatJID, turnID, status, failure string) {
@@ -478,7 +489,7 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 	} else {
 
 		if head, _ := lookupCommand(last.Content); head == "/chatid" &&
-			!last.BotMsg && !strings.HasPrefix(last.Sender, "timed-") {
+			!last.BotMsg && !core.IsScheduledSender(last.Sender) {
 			l.ack(chatJID, chatJID)
 		}
 		if l.onboardingEnabled && l.onbod != nil {
@@ -505,7 +516,7 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 }
 
 func (l *Loop) noticeOnboarding(chatJID, sender string) {
-	text := fmt.Sprintf("New onboarding request: %s in chat %s. Approve or deny it on the onbod dashboard, /dash/onbod/.", sender, chatJID)
+	text := fmt.Sprintf("New onboarding request: %s in chat %s. Send it an invite, approve or deny it on the onbod dashboard, /dash/onbod/, or invite it with invite_create chat_jid.", sender, chatJID)
 	if _, err := l.db.QueueIssueNotice(text); err != nil {
 		slog.Warn("onboarding notice", "jid", chatJID, "err", err)
 	}

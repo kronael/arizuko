@@ -2,8 +2,14 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
+
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // mirrors auth/routes.go — keep in sync.
@@ -38,33 +44,45 @@ func (d *dash) handleProfile(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	_, _ = fmt.Fprint(w, `<p class="dim">Your account and the providers you can add to it.</p>`)
+	_, _ = fmt.Fprint(w, `<p class="dim">Your account, and the logins and chat accounts that act as you.</p>`)
 	identity := `<table>` + htmlDetail("Your account ID", `<code>`+esc(sub)+`</code>`)
 	if name != "" {
 		identity += htmlDetail("Name", esc(name))
 	}
 	_, _ = fmt.Fprint(w, identity+`</table>`)
 
-	// One identity reaches this page: the caller's own sub, stamped by proxyd.
-	// Which other providers resolve to the same account is authd's answer
-	// (`GET /v1/identities/{sub}`) and `service:dashd` holds no `identity:read`
-	// scope to ask for it, so the page offers every provider but the caller's
-	// own and claims nothing about the rest. One prefix hidden out of four
-	// leaves the list non-empty on every render, so there is no all-linked
-	// state to write (BUGS P2).
-	own := providerPrefix(sub)
+	linked := d.logins(sub)
+	rows := ""
+	for _, login := range linked {
+		rows += htmlDetail(accountLabel(login), `<code>`+esc(login)+`</code>`)
+	}
+	chatAccounts, err := pairedIdentities(d.routdStore(), sub)
+	if err != nil {
+		slog.Warn("profile: read chat accounts", "sub", sub, "err", err)
+		_, _ = fmt.Fprint(w, htmlBanner("err", "the chat accounts linked to you could not be read"))
+	}
+	for _, id := range chatAccounts {
+		rows += htmlDetail(accountLabel(id), `<code>`+esc(id)+`</code>
+<form method="post" action="/dash/profile/unlink" onsubmit="return confirm('Unlink this chat account? It loses your access at once.')">
+<input type="hidden" name="identity" value="`+esc(id)+`"><button type="submit" class="btn btn-secondary">Unlink</button></form>`)
+	}
+	_, _ = fmt.Fprint(w, htmlSection("Linked accounts", `<table>`+rows+`</table>`))
 
-	var providerLinks string
+	providerLinks := ""
 	for _, p := range supportedProviders {
-		if p.prefix == own {
+		if slices.ContainsFunc(linked, func(login string) bool { return providerPrefix(login) == p.prefix }) {
 			continue
 		}
 		providerLinks += fmt.Sprintf(
 			`<a class="oauth-btn" href="%s?intent=link&return=%s">Link %s</a>`,
 			esc(p.path), esc("/dash/profile/"), esc(p.label))
 	}
-	_, _ = fmt.Fprint(w, htmlSection("Add a provider",
-		`<div class="form-narrow">`+providerLinks+`</div>`))
+	if providerLinks != "" {
+		_, _ = fmt.Fprint(w, htmlSection("Add a login", `<div class="form-narrow">`+providerLinks+`</div>`))
+	}
+	_, _ = fmt.Fprint(w, htmlSection("Add a chat account",
+		`<p>Send <code>/link</code> to the bot in a direct message, on WhatsApp, Telegram, Discord or any other chat app. `+
+			`It answers with a link; open it in this browser.</p>`))
 
 	_, _ = fmt.Fprint(w, htmlSection("API keys",
 		`<p class="dim">Bring your own API keys (e.g. ANTHROPIC_API_KEY). They override the group's keys when the agent runs for you.</p>`+
@@ -78,4 +96,69 @@ func providerPrefix(sub string) string {
 		return sub[:i+1]
 	}
 	return ""
+}
+
+// logins are the logins of the caller's account, as authd holds them. Without an
+// answer the page knows only the one the caller came with.
+func (d *dash) logins(sub string) []string {
+	if r := d.identityResolver(); r != nil {
+		_, subs, ok, err := r.Resolve(sub)
+		if err != nil {
+			slog.Warn("profile: read logins", "sub", sub, "err", err)
+		}
+		if ok && len(subs) > 0 {
+			return subs
+		}
+	}
+	return []string{sub}
+}
+
+// pairedIdentities are the chat accounts that act as sub. A role or a manifest
+// edge is no account of the person and stays out.
+func pairedIdentities(s *store.Store, sub string) ([]string, error) {
+	edges, err := acl.MemberEdges(s, sub)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range edges {
+		if e.AddedBy == schema.PairingAddedBy {
+			out = append(out, e.Child)
+		}
+	}
+	return out, nil
+}
+
+// accountLabel names the platform of a login or a chat account.
+func accountLabel(id string) string {
+	platform := strings.TrimSuffix(providerPrefix(id), ":")
+	if platform == "" {
+		return "Account"
+	}
+	return strings.ToUpper(platform[:1]) + platform[1:]
+}
+
+// POST /dash/profile/unlink — drop one chat account from the caller's own
+// account. It takes effect on that identity's next message.
+func (d *dash) handleProfileUnlink(w http.ResponseWriter, r *http.Request) {
+	sub, ok := requireUser(w, r)
+	if !ok || !requireSameOrigin(w, r) {
+		return
+	}
+	id := strings.TrimSpace(r.FormValue("identity"))
+	s := d.routdStore()
+	mine, err := pairedIdentities(s, sub)
+	if err == nil && !slices.Contains(mine, id) {
+		http.Error(w, "not linked to you", http.StatusNotFound)
+		return
+	}
+	if err == nil {
+		err = acl.RemoveMembership(s.AsUser(sub), id, sub)
+	}
+	if err != nil {
+		slog.Error("profile: unlink", "sub", sub, "identity", id, "err", err)
+		http.Error(w, "unlink failed", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/dash/profile/", http.StatusSeeOther)
 }

@@ -198,6 +198,13 @@ account owner performs, the browser confirm at `POST /pair/<token>`, see `webd/p
 consequence in one sentence. The write carries a double-submit CSRF token, see `auth/csrf.go`. `GET` has no side effects, because chat platforms unfurl
 links, and an unfurl bot must not spend a pairing.
 
+An invite that onbod sends to a waiting chat (`onbod/README.md`) writes the
+same edge at `POST /invite/<token>`, after a confirm page that names the
+channel identity and states the same consequence. Its link also gives access,
+and it stays valid until it is used, revoked or expired. In a group chat every
+member can read it, and the first to accept it is paired with the identity of
+the sender who was waiting.
+
 Two things are not a defence. The ten-minute lifetime is not a defence, because
 a minter mints again on demand. The place where the URL is pasted is not a
 defence either, because the token names the JID that it binds. Moving the URL
@@ -212,6 +219,7 @@ with `added_by='pairing'`, never role membership.
 Only a platform identity can be paired. `issue_pairing_link` refuses a JID that
 starts with `anon:`, `web:` or `hook:`, see `pairingTargetFolder` in `routd/route_tokens_resource.go`. `anon:<ip-hash>` names whoever holds the
 address next. `web:` and `hook:` name a public endpoint and not a person.
+The `/link` command applies the same rule to the sender.
 Pairing never merges two accounts. It links one channel identity to one
 account. Two people can race to redeem one link, and only one can win, because
 the token delete is conditional. The batch of the loser, with its edge, is
@@ -464,8 +472,14 @@ has its own spender.
   every later turn of every folder starts from that login. A turn can also
   spend the subscription: codex needs `chatgpt.com` and `auth.openai.com`
   through the egress allowlist (`arizuko network allow`).
-- **Infrastructure anchors** are `SECRETS_KEY`, `AUTHD_SERVICE_KEY` and bot
-  tokens. They live in the host `.env` only and are never a `secrets` row.
+- **Infrastructure credentials** belong to the operator. Bootstrap keys and
+  store credentials come from the host. Daemon credentials managed in
+  **Services → Settings** are sealed in authd's `daemon_settings` table.
+  Authd gives the plaintext only to the owning daemon principal on its
+  internal read. Each account selects its own service row. Accounts of one
+  adapter share that adapter's trust boundary. The dashboard and CLI show
+  only whether a secret is set. Audit rows contain the setting name and actor.
+  These stored credentials stay in the daemon and never enter agent sandboxes.
 
 A folder secret and a daemon environment variable can have the same name and
 hold different values. `GH_TOKEN` in `.env` belongs to a daemon. `GH_TOKEN` in
@@ -696,9 +710,9 @@ none of the four properties above apply to it.
   (nine deferrals, then "Automatic retries stopped"), so a long session can
   exhaust it.
 - **claude's in-process policy does not run.** The skill guard, the gh write
-  gate, the tool log and `PreCompact` reach claude only as SDK callbacks, and
-  the UI is the claude CLI with no SDK around it. The command hooks in the
-  rendered `settings.json` still run.
+  gate, the gh text lint, the tool log and `PreCompact` reach claude only as SDK
+  callbacks, and the UI is the claude CLI with no SDK around it. The command
+  hooks in the rendered `settings.json` still run.
 - **Harness bytes reach the operator's terminal unfiltered**, escape
   sequences included, as with `docker attach`.
 

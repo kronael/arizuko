@@ -8,29 +8,11 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/kronael/arizuko/container"
-	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/ipc"
 )
 
 const replyHook = "reply_lint.py"
-
-// The reply ceiling hook reaches the guest like the other core hooks.
-func TestCorePackageShipsReplyLint(t *testing.T) {
-	cfg, folders := renderWiring(t)
-	if _, _, err := container.InstallPackage(cfg.ProjectRoot, "../ant", false); err != nil {
-		t.Fatal(err)
-	}
-	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Folder: "main", Packages: []string{"core"}}, "test", time.Minute)
-	if err != nil {
-		t.Fatal(err)
-	}
-	guest := gvisorClaudeDir + "/hooks/" + replyHook
-	if mount := findMount(turn.Mounts, guest); mount == nil || !mount.RO {
-		t.Fatalf("reply hook not mounted read-only at %s", guest)
-	}
-}
 
 // runReplyHook feeds the hook one stdin payload and returns its stdout.
 func runReplyHook(t *testing.T, input string) string {
@@ -56,7 +38,7 @@ func replyInput(t *testing.T, tool string, args map[string]any) string {
 // keyOf returns the one-time key a deny reason names.
 func keyOf(t *testing.T, out string) string {
 	t.Helper()
-	key := regexp.MustCompile(`override with ([0-9a-f]{8})"`).FindStringSubmatch(out)
+	key := regexp.MustCompile(`(?:override|keep the type) with ([0-9a-f]{8})"`).FindStringSubmatch(out)
 	if key == nil {
 		t.Fatalf("no override key in %q", out)
 	}
@@ -70,7 +52,7 @@ func keyOf(t *testing.T, out string) string {
 func TestReplyLintOverrideKey(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	send := func(text string) string {
-		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "text": text}))
+		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "output_type": "plain", "text": text}))
 	}
 	delivered := func(out string) map[string]any {
 		t.Helper()
@@ -116,7 +98,7 @@ func TestReplyLintOverrideKey(t *testing.T) {
 	}
 	key = keyOf(t, send(long))
 	resent, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply", "transcript_path": garbled,
-		"tool_input": map[string]any{"text": "override with " + key + "\n" + long}})
+		"tool_input": map[string]any{"output_type": "plain", "text": "override with " + key + "\n" + long}})
 	if delivered(runReplyHook(t, string(resent)))["text"] != long {
 		t.Error("a transcript the hook cannot read must not deliver the key line")
 	}
@@ -138,7 +120,7 @@ func TestReplyLintCountsFromTheOverride(t *testing.T) {
 	try := func(earlier string) string {
 		path := turnTranscript(t, "alice", strings.Repeat("the build ran fine today ", 6))
 		sent, _ := json.Marshal(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{
-			map[string]any{"type": "tool_use", "id": "t1", "name": "mcp__arizuko__reply", "input": map[string]any{"text": earlier}}}}})
+			map[string]any{"type": "tool_use", "id": "t1", "name": "mcp__arizuko__reply", "input": map[string]any{"output_type": "plain", "text": earlier}}}}})
 		result, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"content": []any{
 			map[string]any{"type": "tool_result", "tool_use_id": "t1", "content": "sent"}}}})
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
@@ -148,7 +130,7 @@ func TestReplyLintCountsFromTheOverride(t *testing.T) {
 		_, _ = f.Write(append(append(sent, '\n'), append(result, '\n')...))
 		f.Close()
 		input, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply", "transcript_path": path,
-			"tool_input": map[string]any{"text": "one more short line"}})
+			"tool_input": map[string]any{"output_type": "plain", "text": "one more short line"}})
 		return runReplyHook(t, string(input))
 	}
 	if !strings.Contains(try(long), "124 words / 2 lines in this turn") {
@@ -176,7 +158,7 @@ func TestReplyLintScript(t *testing.T) {
 	}
 	t.Setenv("HOME", t.TempDir())
 	send := func(text string) string {
-		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "text": text}))
+		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "output_type": "plain", "text": text}))
 	}
 
 	long := strings.Repeat("word ", 120)
@@ -190,7 +172,7 @@ func TestReplyLintScript(t *testing.T) {
 	if !strings.Contains(reasonOf(send("a\nb\nc\nd\ne\nf\ng")), "7 lines") {
 		t.Error("seven short lines must be denied on the line count")
 	}
-	if !strings.Contains(reasonOf(runReplyHook(t, replyInput(t, "mcp__arizuko__send", map[string]any{"text": long}))), "words") {
+	if !strings.Contains(reasonOf(runReplyHook(t, replyInput(t, "mcp__arizuko__send", map[string]any{"output_type": "plain", "text": long}))), "words") {
 		t.Error("send must be linted like reply")
 	}
 
@@ -215,6 +197,81 @@ func TestReplyLintScript(t *testing.T) {
 		if out := runReplyHook(t, garbage); out != "" {
 			t.Errorf("garbage stdin %q must produce no output: %q", garbage, out)
 		}
+	}
+}
+
+// The declared output type selects what the text must hold before delivery;
+// plain has no check. A missing or unknown type is refused with the
+// list, and a group folder or #issues is no reader's chat.
+func TestReplyLintChecksTheDeclaredType(t *testing.T) {
+	if out := runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "text": "Done."})); !strings.Contains(out, "one of "+strings.Join(ipc.OutputTypes, ", ")+".") {
+		t.Errorf("the hook and the tool schema offer different types: %q, schema %v", out, ipc.OutputTypes)
+	}
+	t.Setenv("HOME", t.TempDir())
+	for name, c := range map[string]struct{ kind, jid, text, deny string }{
+		"plain passes":                 {"plain", "discord:1/2", "Done.", ""},
+		"factual with a link":          {"factual", "discord:1/2", "Live since noon: https://example.com/status", ""},
+		"factual with a line":          {"factual", "discord:1/2", "The timeout is 30 s, routd/loop.go:96", ""},
+		"factual with a date":          {"factual", "discord:1/2", "You asked for it on 2026-12-01.", ""},
+		"factual, unverified":          {"factual", "discord:1/2", "Unverified: the log I can read stops on Monday.", ""},
+		"factual without a source":     {"factual", "discord:1/2", "The deploy finished and everything works.", "name its source"},
+		"correction, both halves":      {"correction", "discord:1/2", "I was wrong: the port is 8080, compose.yml:12", ""},
+		"correction without the error": {"correction", "discord:1/2", "The port is 8080, compose.yml:12", "was wrong"},
+		"correction without a source":  {"correction", "discord:1/2", "I was wrong, the port is 8080.", "name its source"},
+		"decision with one pick":       {"decision", "discord:1/2", "I recommend SQLite; the load is 3 writes a second, source: metrics page.", ""},
+		"decision without a pick":      {"decision", "discord:1/2", "SQLite and Postgres both work, source: metrics page.", "one recommendation"},
+		"no type":                      {"", "discord:1/2", "Done.", "plain, factual, correction, decision"},
+		"unknown type":                 {"essay", "discord:1/2", "Done.", "plain, factual, correction, decision"},
+		"a group folder":               {"", "atlas/support", "Take this over.", ""},
+		"an issue notice":              {"", "#issues", "- [x] broken", ""},
+	} {
+		args := map[string]any{"chatJid": c.jid, "text": c.text}
+		if c.kind != "" {
+			args["output_type"] = c.kind
+		}
+		out := runReplyHook(t, replyInput(t, "mcp__arizuko__send", args))
+		if (out == "") != (c.deny == "") || !strings.Contains(out, c.deny) {
+			t.Errorf("%s: hook answered %q, want it to hold %q", name, out, c.deny)
+		}
+	}
+}
+
+// A pattern can miss a good reply, so a failed check names a key and the resend
+// passes without the key line. A wrong type has no key: naming a type is the fix.
+func TestReplyLintTypeCheckHasAKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	args := map[string]any{"chatJid": "discord:1/2", "output_type": "factual", "text": "The moon is far."}
+	args["text"] = "keep the type with " + keyOf(t, runReplyHook(t, replyInput(t, "mcp__arizuko__reply", args))) + "\nThe moon is far."
+	if out := runReplyHook(t, replyInput(t, "mcp__arizuko__reply", args)); !strings.Contains(out, `"allow"`) || strings.Contains(out, "keep the type") {
+		t.Fatalf("resend under the key: %q", out)
+	}
+	delete(args, "output_type")
+	args["text"] = "The moon is far."
+	if out := runReplyHook(t, replyInput(t, "mcp__arizuko__reply", args)); strings.Contains(out, "keep the type") {
+		t.Fatalf("a missing type offers a key: %q", out)
+	}
+}
+
+// The two denials do not lift each other: the key of one leaves the other check.
+func TestReplyLintKeysLiftOnlyTheirCheck(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	send := func(kind, key, text string) string {
+		if key != "" {
+			text = "override with " + key + "\n" + text
+		}
+		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "output_type": kind, "text": text}))
+	}
+	long := strings.TrimSpace(strings.Repeat("word ", 200))
+	out := send("factual", keyOf(t, send("factual", "", long)), long)
+	if !strings.Contains(out, "Reply too long") {
+		t.Fatalf("the type key lifted the ceiling: %q", out)
+	}
+	if out = send("factual", keyOf(t, out), long); !strings.Contains(out, `"allow"`) {
+		t.Fatalf("both keys spent, still refused: %q", out)
+	}
+	out = send("nonsense", keyOf(t, send("plain", "", long)), long)
+	if !strings.Contains(out, "Reply type") {
+		t.Fatalf("the length key let an unknown type through: %q", out)
 	}
 }
 
@@ -249,7 +306,7 @@ func TestReplyLintCeilingMatchesManual(t *testing.T) {
 	} {
 		input, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply",
 			"transcript_path": turnTranscript(t, "alice", trigger),
-			"tool_input":      map[string]any{"text": strings.Repeat("x ", 5000)}})
+			"tool_input":      map[string]any{"output_type": "plain", "text": strings.Repeat("x ", 5000)}})
 		reason := regexp.MustCompile(`ceiling (\d+) words / (\d+) lines for grade (\w+)`).FindStringSubmatch(runReplyHook(t, string(input)))
 		if reason == nil || reason[3] != grade {
 			t.Fatalf("%s: deny reason does not state the ceiling and grade: %v", grade, reason)

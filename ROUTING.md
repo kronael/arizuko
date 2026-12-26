@@ -92,6 +92,10 @@ makes a channel identity, such as `telegram:user/123`, resolve to the account
 of the person who confirms. This is the only way that an anonymous channel user
 gets any authority.
 
+`/link` in a direct message answers the sender with such a link for their own
+identity. In a group it answers with no link, because another member could open
+it first.
+
 Each lookup checks the kind. Delivery accepts only `route`, and redemption
 accepts only `pair`, so neither token works as the other. The agent mints a
 pairing link in the chat with `issue_pairing_link`, which exists only as an MCP
@@ -256,8 +260,8 @@ flag selects the mode, and the fragment selects only the topic.
 | `?issues`   | trigger, and mark this chat as the destination of agent issue notices and new onboarding requests; put it on private chats only |
 
 The fragment is a topic template. `{jid}` is the full chat JID; `{thread}` is
-the adapter's thread value, including reply-topic inheritance. Plain text pins
-a fixed topic. No fragment means `{thread}`, with normal sticky-topic behavior
+the adapter's thread value, including reply-topic inheritance; a Discord post
+keeps the surface it was written on. Plain text pins a fixed topic. No fragment means `{thread}`, with normal sticky-topic behavior
 unchanged. An explicit fragment overrides the sticky topic. `folder#observe`
 therefore triggers a topic named `observe`; topic names have no reserved words.
 The rendered topic applies to engagement, observation, batching and sessions.
@@ -672,7 +676,7 @@ own Claude session, reply chain and message history.
                     └─────────────────────────┬────────────────────────┘
                                               ▼
                     ┌──────────────────────────────────────────────────┐
-                    │ idle past SESSION_IDLE_EXPIRY ► routd drops it   │
+                    │ idle for two days ► routd drops it              │
                     │ no id ► routd mints one and runs SetSession      │
                     │ BEFORE it calls runed                            │
                     └─────────────────────────┬────────────────────────┘
@@ -701,7 +705,7 @@ own Claude session, reply chain and message history.
   , see `routd/session_continuity_test.go`. Codex and pi start fresh under that id
   and report their own, which `submit_turn` then stores, see BUGS `L432`.
 - **An idle session expires.** When the cursor of the chat is older than
-  `SESSION_IDLE_EXPIRY`, two days by default, `routd` drops the session id of
+  two days, `routd` drops the session id of
   the topic before the spawn. A resume after days makes the agent mix stale
   state into the current turn.
 - **An isolated task has no session.** A `timed-isolated:` turn runs with no

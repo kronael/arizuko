@@ -198,17 +198,21 @@ a service restart. Starting changed containers remains the deployment procedure.
 ## Scoped env keys
 
 Each daemon gets only the keys it needs, written to `env/<daemon>.env`
-(`commonKeys` + `daemonKeys` in `compose.go`). Secrets a daemon is not
+(`commonKeys`, `daemonKeys` and the settings declarations). Secrets a daemon is not
 listed for never reach it. Shared secrets that cross a service boundary
 must appear in both lists. **No fragment may read the shared `.env`** —
-that file holds `SECRETS_KEY`, `AUTH_SECRET`, `GITHUB_CLIENT_SECRET`,
-`CLAUDE_CODE_OAUTH_TOKEN` and every bot token.
+that file can hold operator secrets. For the set of values that can be
+managed online, run `arizuko config list`. Compose delivers their scoped
+`.env` fallbacks. Each daemon reads its saved overrides from authd.
 
 A service running an image arizuko does not build is listed in
 `foreignImages` and gets `daemonKeys` only, no `commonKeys`: those are
 what every _arizuko_ daemon reads, and they include
 `OTEL_EXPORTER_OTLP_HEADERS` (the collector's auth token) plus the host's
 filesystem layout.
+
+Compose provisions a service key for onbod to read its settings. A pinned
+`AUTHD_SERVICE_KEYS` entry for onbod takes precedence.
 
 ### Several accounts on one platform
 
@@ -219,13 +223,9 @@ sets its own `container_name`, `env_file`, `LISTEN_URL`, `CHANNEL_NAME` and
 state mount (`variantOf`, `compose.go:263`). Only a name whose base is a
 channel adapter is a variant.
 
-The variant reads `env/<adapter>-<label>.env`. `writeEnvFile` fills it with
-the base adapter's keys, and a non-empty `<KEY>_<LABEL>` line in `.env`
-replaces `<KEY>`, so each account holds its own credential
-(`TELEGRAM_BOT_TOKEN_ATLAS` replaces `TELEGRAM_BOT_TOKEN`). An unset or empty
-override keeps the base value. The label is
-upper-cased and every other non-alphanumeric byte becomes `_`
-(`variantKey`). Only the adapter's own `daemonKeys` take an override; the
-common keys and the service key stay the base adapter's, so every account
-signs as the same `service:<adapter>`. A variant with no non-empty
-override line polls the same account as the base.
+A managed variant keeps its own settings row. Open the variant's Settings page
+or use `arizuko config list <adapter>-<label>`. Without an override the
+variant reads its generated env file. A nonempty `<KEY>_<LABEL>` value in
+`.env` overrides the base value in that file. The label is uppercase with
+non-alphanumeric bytes replaced by underscores. All accounts use the base
+adapter's service identity.

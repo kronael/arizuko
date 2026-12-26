@@ -16,7 +16,7 @@ func TestServeMCP_InviteWrite_Tier0(t *testing.T) {
 	var revoked string
 	exp := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
 	routd := RoutdFns{
-		CreateInvite: func(targetGlob string, maxUses int, expiresAt *time.Time) (InviteInfo, error) {
+		CreateInvite: func(targetGlob, _ string, maxUses int, expiresAt *time.Time) (InviteInfo, error) {
 			createdGlob = targetGlob
 			return InviteInfo{Ref: "ref-1", Token: "tok-1", TargetGlob: targetGlob, MaxUses: maxUses, ExpiresAt: expiresAt}, nil
 		},
@@ -87,7 +87,7 @@ func TestServeMCP_InviteWrite_Denied(t *testing.T) {
 
 	createCalls, revokeCalls := 0, 0
 	routd := RoutdFns{
-		CreateInvite: func(_ string, _ int, _ *time.Time) (InviteInfo, error) {
+		CreateInvite: func(_, _ string, _ int, _ *time.Time) (InviteInfo, error) {
 			createCalls++
 			return InviteInfo{}, nil
 		},
@@ -118,5 +118,44 @@ func TestServeMCP_InviteWrite_Denied(t *testing.T) {
 	// invite_list is read-only + self-filtered: allowed at any tier.
 	if _, errText := callTool(t, sock, "invite_list", nil); errText != "" {
 		t.Fatalf("invite_list (tier2) should be allowed: %s", errText)
+	}
+}
+
+// With chat_jid the link goes to the chat: the agent gets the delivered link
+// and no bare token, and a multi-use request is refused.
+func TestServeMCP_InviteCreateForAWaitingChat(t *testing.T) {
+	sock := t.TempDir() + "/gated.sock"
+	var sentTo string
+	routd := RoutdFns{
+		AcceptURLBase: "other.example",
+		CreateInvite: func(targetGlob, chatJID string, maxUses int, _ *time.Time) (InviteInfo, error) {
+			sentTo = chatJID
+			return InviteInfo{Ref: "ref-1", TargetGlob: targetGlob, MaxUses: maxUses,
+				AcceptURL: "https://auth.example/invite/tok-1"}, nil
+		},
+	}
+	stop, err := ServeMCP(sock, routd, StoreFns{}, "root", true, 0, "")
+	if err != nil {
+		t.Fatalf("ServeMCP: %v", err)
+	}
+	defer stop()
+
+	got, errText := callTool(t, sock, "invite_create", map[string]any{
+		"target_glob": "/", "chat_jid": "telegram:user/42",
+	})
+	if errText != "" {
+		t.Fatalf("invite_create: %s", errText)
+	}
+	if sentTo != "telegram:user/42" ||
+		got["accept_url"] != "https://auth.example/invite/tok-1" {
+		t.Errorf("sent to %q, answer %v", sentTo, got)
+	}
+	if _, ok := got["token"]; ok {
+		t.Errorf("answer carries a token field: %v", got)
+	}
+	if _, errText := callTool(t, sock, "invite_create", map[string]any{
+		"target_glob": "/", "chat_jid": "telegram:user/42", "max_uses": 2,
+	}); errText == "" {
+		t.Error("a multi-use chat invite was accepted")
 	}
 }

@@ -142,6 +142,7 @@
       <tbody>
         <tr><td class="name">chatJid</td><td class="type">string</td><td class="req req-y">yes</td><td>Target chat JID.</td></tr>
         <tr><td class="name">text</td><td class="type">string</td><td class="req req-y">yes</td><td>Reply body.</td></tr>
+        <tr><td class="name">output_type</td><td class="type">enum</td><td class="req req-y">yes</td><td><code>plain</code>, <code>factual</code>, <code>correction</code> or <code>decision</code>. A hook in the agent checks the text against it before delivery and refuses a missing or unknown type.</td></tr>
         <tr><td class="name">replyToId</td><td class="type">string</td><td class="req req-n">no</td><td>Platform message id to thread to; defaults to <code>db.GetLastReplyID(jid, "")</code>. Required on a GitHub chat: the <code>id</code> from the location header of the message you answer.</td></tr>
         <tr><td class="name">title</td><td class="type">string</td><td class="req req-n">no</td><td>Name of the Discord thread this reply starts. A new thread without <code>title</code> is refused and nothing is posted. On an existing thread, <code>title</code> renames it.</td></tr>
       </tbody>
@@ -156,6 +157,7 @@
       <tbody>
         <tr><td class="name">chatJid</td><td class="type">string</td><td class="req req-y">yes</td><td>A platform chat JID or a full group folder. Platform chats use <code>authorizeJID</code>; group posts check <code>mcp:send</code> on that folder.</td></tr>
         <tr><td class="name">text</td><td class="type">string</td><td class="req req-y">yes</td><td>Message body.</td></tr>
+        <tr><td class="name">output_type</td><td class="type">enum</td><td class="req req-y">yes</td><td><code>plain</code>, <code>factual</code>, <code>correction</code> or <code>decision</code>. A hook in the agent checks the text against it before delivery and refuses a missing or unknown type.</td></tr>
         <tr><td class="name">title</td><td class="type">string</td><td class="req req-n">no</td><td>Name of the Discord thread this message starts. A new thread without <code>title</code> is refused.</td></tr>
       </tbody>
     </table>
@@ -328,7 +330,7 @@
         <tr><td class="name">before</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 cursor.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source, cap}</code>. <code>source</code> is <code>platform</code> / <code>platform-capped</code> / <code>cache-only</code> / <code>unsupported</code> / <code>cache</code>; <code>messages</code> rendered by <code>router.FormatMessages</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source, cap, coverage}</code>. <code>coverage</code> says what the rows leave out: read it before you call a record missing. <code>source</code> is <code>platform</code> / <code>platform-capped</code> / <code>cache-only</code> / <code>unsupported</code> / <code>cache</code>; <code>messages</code> rendered by <code>router.FormatMessages</code>.</p>
 
     <h3 id="get_thread"><code>get_thread</code></h3>
     <p>Return rows from the message store scoped to one thread (chat_jid + topic). Use when a chat fans out into per-topic conversations (Telegram forum topics, web-chat topics).</p>
@@ -342,7 +344,7 @@
         <tr><td class="name">before</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 cursor.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db"}</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db", coverage}</code>.</p>
 
     <h3 id="inspect_messages"><code>inspect_messages</code></h3>
     <p>Return rows from the message store for one <code>chat_jid</code>, including outbound/bot rows and errored entries. Use for routing/delivery audits or to verify what the store recorded.</p>
@@ -355,7 +357,7 @@
         <tr><td class="name">before</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 cursor.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db"}</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{messages, count, oldest, source:"local-db", coverage}</code>.</p>
 
     <h3 id="find_messages"><code>find_messages</code></h3>
     <p>A search of the recorded messages by content, newest first. <code>query</code> is words and all of them must appear: <code>budget review</code> needs both. A <code>"quoted phrase"</code> matches those words adjacent and in order; a leading <code>-</code> excludes a word or a phrase. There is no <code>OR</code>, no <code>prefix*</code> wildcard and no <code>NEAR</code>. Use to find a past message by what it said. Not for whole-chat scroll (<code>inspect_messages</code>), single-thread slices (<code>get_thread</code>), or platform-truth fallback (<code>fetch_history</code>).</p>
@@ -449,7 +451,7 @@
     <p class="returns"><strong>Returns:</strong> JSON <code>{"ok": true, "open": &lt;bool&gt;}</code>.</p>
 
     <h3 id="set_observe_window"><code>set_observe_window</code></h3>
-    <p>Override this group's ambient observe-window caps (messages and/or chars). Per-group caps win over instance env defaults (<a href="env.html#OBSERVE_WINDOW_MESSAGES"><code>OBSERVE_WINDOW_MESSAGES</code></a>, <a href="env.html#OBSERVE_WINDOW_CHARS"><code>OBSERVE_WINDOW_CHARS</code></a>); per-route caps still win over both. Pass <code>-1</code> to clear an override; omit a field to leave it unchanged.</p>
+    <p>Override this group's ambient observe-window caps (messages and/or chars). Per-group caps win over instance env defaults (<a href="env.html#daemon-settings"><code>OBSERVE_WINDOW_MESSAGES</code></a>, <a href="env.html#daemon-settings"><code>OBSERVE_WINDOW_CHARS</code></a>); per-route caps still win over both. Pass <code>-1</code> to clear an override; omit a field to leave it unchanged.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1834"><code>ipc/ipc.go:1834</code></a> &middot; Grant action: <code>set_observe_window</code>.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
@@ -619,7 +621,7 @@
 
     <h3 id="schedule_task"><code>schedule_task</code></h3>
     <p>Create a scheduled prompt that fires against a target chat. <code>cron</code> accepts a 5-field cron expression, an integer millisecond interval, or an RFC3339 one-shot timestamp.</p>
-    <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/resreg/resources/scheduled_tasks.go#L51"><code>resreg/resources/scheduled_tasks.go:51</code></a> &middot; Grant action: <code>schedule_task</code> (delegated, not a default) &middot; Deduplicates against existing active tasks with same <code>(folder, cron, prompt)</code>. MCP only.</p>
+    <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/resreg/resources/scheduled_tasks.go#L51"><code>resreg/resources/scheduled_tasks.go:51</code></a> &middot; Grant action: <code>schedule_task</code> (delegated, not a default) &middot; Deduplicates against existing active tasks with same <code>(folder, cron, prompt, command)</code>. MCP only.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
       <tbody>
@@ -627,6 +629,7 @@
         <tr><td class="name">prompt</td><td class="type">string</td><td class="req req-y">yes</td><td>Prompt body delivered at fire time.</td></tr>
         <tr><td class="name">cron</td><td class="type">string</td><td class="req req-n">no</td><td>5-field cron, millis interval, or RFC3339 one-shot.</td></tr>
         <tr><td class="name">contextMode</td><td class="type">string</td><td class="req req-n">no</td><td><code>group</code> (default) or <code>isolated</code>.</td></tr>
+        <tr><td class="name">command</td><td class="type">string</td><td class="req req-n">no</td><td>Shell command that runs in the sandbox of the folder on every fire, without a model call. The prompt runs only when the output or the exit code differs from the last run, and gets both. A command task is always <code>isolated</code>.</td></tr>
       </tbody>
     </table>
     <p class="returns"><strong>Returns:</strong> JSON <code>{"taskId": "task-&lt;ms&gt;-&lt;uuid8&gt;"}</code>.</p>
@@ -751,25 +754,26 @@
     <h2 id="invites">invites</h2>
 
     <h3 id="invite_create"><code>invite_create</code></h3>
-    <p>Issue an invite token granting access to a path glob. The recipient accepts via <code>/invite/&lt;token&gt;</code> and gets an <code>acl(admin, target_glob)</code> row. The agent's authority must cover <code>target_glob</code> &mdash; you cannot issue access you do not have.</p>
+    <p>Issue an invite token granting access to a path glob. The recipient accepts via <code>/invite/&lt;token&gt;</code> and gets an <code>acl(admin, target_glob)</code> row. The agent's authority must cover <code>target_glob</code> &mdash; you cannot issue access you do not have. With <code>chat_jid</code>, in a <code>/root</code> turn only, a chat that awaits onboarding gets the link itself; accepting it pairs the chat and routes it, and the answer carries <code>accept_url</code> and no token.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L2118"><code>ipc/ipc.go:2118</code></a> &middot; Grant action: <code>invite_create</code> &middot; Issued by <code>agent:&lt;folder&gt;</code>.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
       <tbody>
         <tr><td class="name">target_glob</td><td class="type">string</td><td class="req req-y">yes</td><td>Path glob the invite confers access to.</td></tr>
-        <tr><td class="name">max_uses</td><td class="type">number</td><td class="req req-n">no</td><td>Default 1; min 1.</td></tr>
+        <tr><td class="name">max_uses</td><td class="type">number</td><td class="req req-n">no</td><td>Default 1; min 1. Must be 1 with <code>chat_jid</code>.</td></tr>
+        <tr><td class="name">chat_jid</td><td class="type">string</td><td class="req req-n">no</td><td>Waiting chat that gets the link.</td></tr>
         <tr><td class="name">expires_at</td><td class="type">string</td><td class="req req-n">no</td><td>RFC3339 timestamp.</td></tr>
       </tbody>
     </table>
-    <p class="returns"><strong>Returns:</strong> JSON <code>{token, target_glob, max_uses, expires_at?, accept_url?}</code>.</p>
+    <p class="returns"><strong>Returns:</strong> JSON <code>{ref, target_glob, max_uses, token?, expires_at?, accept_url?}</code>. An invite sent to a chat has no <code>token</code>.</p>
 
     <h3 id="invite_list"><code>invite_list</code></h3>
-    <p>List the invites this agent has issued: reference, target glob, expiry and use count. The raw token is never readable again. Read-only; shows only this folder's invites. Use to audit outstanding invites before revoking. REST twin: <code>GET /v1/invites</code>.</p>
+    <p>List the invites this agent has issued: reference, target glob, expiry and use count. The raw token is never readable again. Read-only; shows only this folder's invites, and every invite in a <code>/root</code> turn. Use to audit outstanding invites before revoking. REST twin: <code>GET /v1/invites</code>.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L2174"><code>ipc/ipc.go:2174</code></a> &middot; Grant action: <code>invite_list</code> &middot; Scoped to <code>issued_by="agent:&lt;folder&gt;"</code>; no caller-supplied folder arg.</p>
     <p class="returns"><strong>Params:</strong> none. <strong>Returns:</strong> JSON <code>{"invites": [{ref, target_glob, max_uses, used_count, expires_at?}, ...]}</code>.</p>
 
     <h3 id="invite_revoke"><code>invite_revoke</code></h3>
-    <p>Revoke an invite that you issued, so nobody can redeem it. You can revoke only invites of your own folder. <code>invite_list</code> gives the reference. REST twin: <code>DELETE /v1/invites/{ref}</code>.</p>
+    <p>Revoke an invite that you issued, so nobody can redeem it. You can revoke only invites of your own folder, and any invite in a <code>/root</code> turn. <code>invite_list</code> gives the reference. REST twin: <code>DELETE /v1/invites/{ref}</code>.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L2201"><code>ipc/ipc.go:2201</code></a> &middot; Grant action: <code>invite_revoke</code> &middot; <code>auth.Authorize</code> re-run with the caller's folder as the scope; ownership enforced in routd closure.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>

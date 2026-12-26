@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -59,5 +60,18 @@ func TestGroupAddKeepsProductReceipt(t *testing.T) {
 	after := selection(t, db)["atlas/teamkit"]
 	if output, err := packageChild(t, "gadd", []string{"sync"}); err != nil {
 		t.Fatalf("sync after adding second chat: %v\n%sreceipt before=%v after=%v", err, output, before.Manifest, after.Manifest)
+	}
+}
+
+// A Discord guild chat answers mentions and stores the rest as context.
+func TestGroupAddMakesAGuildChatMentionOnly(t *testing.T) {
+	_, db := seedPackageInstance(t, "gguild", map[string]string{})
+	cmdGroup([]string{"gguild", "add", "discord:g1/c1", "atlas"})
+	table, err := routes.RouteTable(store.NewOver(db.Obj()))
+	if err != nil || len(table) != 2 {
+		t.Fatalf("routes = %+v err=%v, want two", table, err)
+	}
+	if table[0].Target != "atlas" || table[0].Match != "room=g1/c1 verb=mention" || table[1].Target != "atlas?observe" || table[1].Match != "room=g1/c1" {
+		t.Fatalf("routes in order = %+v, want the mention row before the observe row", table)
 	}
 }

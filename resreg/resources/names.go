@@ -11,6 +11,7 @@ const (
 	ACLMembershipName     = "acl_membership"
 	AuditName             = "audit"
 	ChatsName             = "chats"
+	DaemonSettingsName    = "daemon_settings"
 	DeadLettersName       = "dead_letters"
 	GDriveFilesName       = "gdrive_files"
 	GitHubSourcesName     = "github_sources"

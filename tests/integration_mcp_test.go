@@ -95,7 +95,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			h.EditCalls = append(h.EditCalls, socialCall{jid, target, content})
 			return nil
 		},
-		CreateInvite: func(targetGlob string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
+		CreateInvite: func(targetGlob, _ string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
 			inv, rawToken, err := invites.CreateInvite(s, targetGlob, "agent:"+folder, maxUses, expiresAt)
 			if err != nil {
 				return ipc.InviteInfo{}, err

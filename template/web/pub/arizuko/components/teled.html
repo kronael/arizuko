@@ -88,7 +88,7 @@
     </dl>
     <p><code>dislike</code> and <code>quote</code> return 501 with a hint. The agent gets a structured pointer to <code>like(emoji='&#128078;')</code>, <code>reply</code> or <code>forward</code>.</p>
 
-    <p>teled filters out the own user id of the bot from inbound traffic and passes messages from other bots through. routd promotes a reply to the bot and a reaction on a bot message to <code>verb=mention</code>.</p>
+    <p>teled filters out the own user id of the bot from inbound traffic. Telegram delivers messages from other bots only when Bot-to-Bot Communication Mode is on in <code>@BotFather</code> and the bot is an admin or has privacy mode off; teled passes those through. routd promotes a reply to the bot and a reaction on a bot message to <code>verb=mention</code>.</p>
 
     <p>Telegram file URLs that contain the bot token expire quickly, so teled serves them to the agent through <code>GET /files/&lt;file_id&gt;</code>.</p>
 

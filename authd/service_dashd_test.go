@@ -61,6 +61,10 @@ func TestServiceDashdIsScopedToWhatItProxiesAndReads(t *testing.T) {
 		// acl:read is the grants page's read of GET /v1/acl, read-only and
 		// accepted only on the root token (routd aclRESTGate).
 		"acl:read",
+		// identity:read lists the logins of the caller on /dash/profile/ and lets the
+		// grants form name a sub that is not canonical. Read-only.
+		"identity:read",
+		"daemon_settings:read", "daemon_settings:write",
 	}
 	for _, needed := range want {
 		if !slices.Contains(g, needed) {

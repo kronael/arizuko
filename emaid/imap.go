@@ -21,6 +21,7 @@ import (
 
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/emaid/emaistore"
 )
 
@@ -67,6 +68,7 @@ type poller struct {
 	// connected reflects IMAP liveness: true between successful imapConnect
 	// and the corresponding Logout/close, or after a successful poll cycle.
 	connected     atomic.Bool
+	refused       atomic.Bool
 	lastInboundAt atomic.Int64
 }
 
@@ -92,9 +94,9 @@ func imapConnect(
 	if err := imapAuth(c, cfg); err != nil {
 		c.Logout() //nolint:errcheck // the connection is going away either way
 		if permanentAuthFailure(err) {
-			return nil, fmt.Errorf("login: %w: %w", errAuthRejected, err)
+			return nil, errAuthRejected
 		}
-		return nil, fmt.Errorf("login: %w", err)
+		return nil, errors.New("imap login failed")
 	}
 	if _, err := c.Select("INBOX", nil).Wait(); err != nil {
 		c.Logout() //nolint:errcheck // the connection is going away either way
@@ -157,15 +159,9 @@ func (p *poller) run(ctx context.Context, rc *chanlib.RouterClient) {
 			p.runPoll(ctx, rc)
 			return
 		}
-		// A rejected credential is not transient and the loop must not eat it. emaid
-		// retried it every 60 s forever, at ERROR, so the one failure a person has to
-		// act on looked exactly like a flapping network — and nothing ever told them
-		// the password was wrong (BUGS `L62`).
 		if errors.Is(err, errAuthRejected) {
-			slog.Error("imap: the server rejected this account's credential; emaid is "+
-				"stopping rather than retrying — fix EMAIL_PASSWORD (or the app password), or "+
-				"replace a revoked EMAIL_REFRESH_TOKEN, and restart the instance",
-				"account", p.cfg.Account, "host", p.cfg.IMAPHost, "err", err)
+			p.refused.Store(true)
+			slog.Error("imap credential refused")
 			return
 		}
 		slog.Error("imap idle error", "err", err)
@@ -272,6 +268,11 @@ func (p *poller) runPoll(ctx context.Context, rc *chanlib.RouterClient) {
 			return
 		}
 		if err := p.poll(ctx, rc); err != nil {
+			if errors.Is(err, errAuthRejected) {
+				p.refused.Store(true)
+				slog.Error("imap credential refused")
+				return
+			}
 			slog.Error("imap poll error", "err", err)
 			select {
 			case <-ctx.Done():
@@ -390,7 +391,7 @@ func (p *poller) handleMsg(
 	if err := p.st.LinkMessageToThread(msgID, threadID, fromAddr, rootMsgID); err != nil {
 		return fmt.Errorf("record thread mapping for %s: %w", msgID, err)
 	}
-	inbound, _ := fetchMsgToInbound(msg, threadID, p.cfg.ListenURL, p.reg, p.cfg.MaxAttachment, p.cfg.Auth)
+	inbound, _ := fetchMsgToInbound(msg, threadID, p.cfg.ListenURL, p.reg, core.DefaultMediaMaxBytes, p.cfg.Auth)
 	if err := rc.SendMessage(inbound); err != nil {
 		return fmt.Errorf("deliver %s: %w", inbound.ChatJID, err)
 	}

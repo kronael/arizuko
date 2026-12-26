@@ -157,7 +157,7 @@ sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
     <p>The journal holds the service logs: <code>journalctl -u arizuko_demo</code>. When the Docker log driver is <code>none</code>, <code>docker logs</code> shows nothing.</p>
 
     <h2>A channel adapter brings messages in</h2>
-    <p>An instance without a channel adapter receives no messages. Pick one platform to start. Each guide shows the app or bot setup on the platform, the variables for <code>.env</code>, and the <code>arizuko group add</code> command that connects a chat to a folder.</p>
+    <p>An instance without a channel adapter receives no messages. Pick one platform to start. Each guide shows the app or bot setup on the platform, how to connect the adapter in Settings, and the <code>arizuko group add</code> command that connects a chat to a folder.</p>
     <ul>
       <li><a href="slack.html">Slack</a>: a Slack app, the signing secret and the Events API.</li>
       <li><a href="discord.html">Discord</a>: a bot token, mention-only channels and threads.</li>
@@ -168,7 +168,7 @@ sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
     <h2>An invite link gives a user a folder</h2>
     <p>Make a one-time invite link. The target glob, a pattern with wildcards, sets the folders that the new user gets. <code>main/**</code> means the <code>main</code> group and every group under it.</p>
     <pre><code>./arizuko invite -i demo create 'main/**' --max-uses 1 --expires 24h</code></pre>
-    <p>The command prints a token. Send <code>https://&lt;your-host&gt;/invite/&lt;token&gt;</code> to the user. The user signs in with an OAuth provider, such as GitHub or Google, and confirms on the next page. <code>onbod</code> then grants the user the admin role on the target folder. <code>arizuko invite -i demo list</code> shows the invites with a reference for each. <code>arizuko invite -i demo revoke &lt;ref&gt;</code> cancels one. The invite path needs <code>ONBOARDING_ENABLED=true</code> and a set <code>WEB_PORT</code>, because the link opens in a browser through <code>proxyd</code>.</p>
+    <p>The command prints the link. Send it to the user. The user signs in with an OAuth provider, such as GitHub or Google, and confirms on the next page. An instance with GitHub sign-in only shuts out a person without a GitHub account, so add Google as a second provider: set <a href="../reference/env.html#GOOGLE_CLIENT_ID"><code>GOOGLE_CLIENT_ID</code></a> and <a href="../reference/env.html#GOOGLE_CLIENT_SECRET"><code>GOOGLE_CLIENT_SECRET</code></a>, and restrict it with <a href="../reference/env.html#GOOGLE_ALLOWED_EMAILS"><code>GOOGLE_ALLOWED_EMAILS</code></a>. <code>onbod</code> then grants the user the admin role on the target folder. <code>arizuko invite -i demo list</code> shows the invites with a reference for each. <code>arizuko invite -i demo revoke &lt;ref&gt;</code> cancels one. The invite path needs <code>ONBOARDING_ENABLED=true</code> and a set <code>WEB_PORT</code>, because the link opens in a browser through <code>proxyd</code>.</p>
 
     <h2>Two checks show that the agent answers</h2>
     <p>From the host, send a message and wait for the reply:</p>

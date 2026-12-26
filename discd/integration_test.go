@@ -710,6 +710,28 @@ func TestOnMessage_EmptyContentAndNoAttachments_Skipped(t *testing.T) {
 	}
 }
 
+// Discord sends the parent with a reply. The excerpt names a parent routd cannot
+// find by id, such as the second chunk of a long bot message.
+func TestOnMessageCarriesTheReplyParent(t *testing.T) {
+	mr := testutils.NewRouterStub()
+	defer mr.Close()
+	rc := chanlib.NewRouterClient(mr.Srv.URL)
+	rc.SetToken("tok")
+	sess := newTestSession(t)
+	b := &bot{session: sess, rc: rc, files: fileStore(t)}
+	b.onMessage(sess, &discordgo.MessageCreate{Message: &discordgo.Message{
+		ID: "m1", ChannelID: "ch-1", Content: "why?",
+		Author: &discordgo.User{ID: "u1"}, Timestamp: time.Now(),
+		MessageReference:  &discordgo.MessageReference{MessageID: "chunk-2"},
+		ReferencedMessage: &discordgo.Message{ID: "chunk-2", Content: "second half", Author: &discordgo.User{Username: "sloth"}},
+	}})
+	mr.Mu.Lock()
+	defer mr.Mu.Unlock()
+	if len(mr.Msgs) != 1 || mr.Msgs[0].ReplyTo != "chunk-2" || mr.Msgs[0].ReplyToText != "second half" || mr.Msgs[0].ReplyToSender != "sloth" {
+		t.Fatalf("reply parent not carried: %+v", mr.Msgs)
+	}
+}
+
 func TestOnReactionAdd_LikeAndDislike(t *testing.T) {
 	mr := testutils.NewRouterStub()
 	defer mr.Close()
@@ -795,7 +817,7 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	t.Setenv("CHANNEL_NAME", "")
 	t.Setenv("LISTEN_ADDR", "")
 	t.Setenv("LISTEN_URL", "")
-	cfg := loadConfig()
+	cfg := loadConfig(os.Getenv)
 	if cfg.Name != "discord" {
 		t.Errorf("name = %q", cfg.Name)
 	}

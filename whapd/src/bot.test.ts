@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { PAIR_TTL_MS, PairError, WhapdBot, type SocketBuilder } from './bot';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  PAIR_TTL_MS,
+  PairError,
+  WhapdBot,
+  adoptCreds,
+  type Link,
+  type SocketBuilder,
+} from './bot';
 
 // Stub the bits of WASocket the bot interacts with.
 function stubSock(onEnd?: () => void) {
@@ -15,17 +25,17 @@ function stubSock(onEnd?: () => void) {
 }
 
 // makeBuilder: deferred-promise harness so each test drives codePromise
-// and openPromise on its own timeline.
+// and pairedPromise on its own timeline.
 function makeBuilder() {
   let codeResolve!: (v: string) => void;
   let codeReject!: (e: unknown) => void;
-  let openResolve!: () => void;
-  let openReject!: (e: unknown) => void;
+  let pairedResolve!: () => void;
+  let pairedReject!: (e: unknown) => void;
   let buildReject: ((e: unknown) => void) | null = null;
   const built: {
     sock: any;
     codePromise: Promise<string>;
-    openPromise: Promise<void>;
+    pairedPromise: Promise<void>;
   }[] = [];
   const calls: string[] = [];
   const builder: SocketBuilder = async (phone) => {
@@ -39,12 +49,12 @@ function makeBuilder() {
       codeResolve = res;
       codeReject = rej;
     });
-    const openPromise = new Promise<void>((res, rej) => {
-      openResolve = res;
-      openReject = rej;
+    const pairedPromise = new Promise<void>((res, rej) => {
+      pairedResolve = res;
+      pairedReject = rej;
     });
     const sock = stubSock();
-    const b = { sock, codePromise, openPromise };
+    const b = { sock, codePromise, pairedPromise };
     built.push(b);
     return b;
   };
@@ -54,13 +64,26 @@ function makeBuilder() {
     built,
     resolveCode: (c: string) => codeResolve(c),
     rejectCode: (e: unknown) => codeReject(e),
-    resolveOpen: () => openResolve(),
-    rejectOpen: (e: unknown) => openReject(e),
+    resolvePaired: () => pairedResolve(),
+    rejectPaired: (e: unknown) => pairedReject(e),
     failBuildOnce: (e: unknown) => {
       buildReject = (e as any) ?? new Error('build');
     },
   };
 }
+
+// The live connection the flow stands beside.
+let up = false;
+let events: string[] = [];
+const link: Link = {
+  connected: () => up,
+  adopt: () => void events.push('adopt'),
+  connect: async () => void events.push('connect'),
+};
+beforeEach(() => {
+  up = false;
+  events = [];
+});
 
 describe('WhapdBot.requestPair', () => {
   let credsExist: boolean;
@@ -70,7 +93,7 @@ describe('WhapdBot.requestPair', () => {
 
   it('parallel start race: one wins, other gets 429', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     const p1 = bot.requestPair('+1');
     // Run the second start concurrently; mutex serialises.
     const p2 = bot.requestPair('+2').catch((e) => e);
@@ -86,7 +109,7 @@ describe('WhapdBot.requestPair', () => {
 
   it('status redacts code during pending window', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     const p = bot.requestPair('+1');
     queueMicrotask(() => h.resolveCode('SECRET99'));
     const r = await p;
@@ -99,7 +122,7 @@ describe('WhapdBot.requestPair', () => {
 
   it('60s timeout cleans up; next start succeeds', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     const orig = setTimeout;
     let timerFn: (() => void) | null = null;
     // Capture the deadline timer without sleeping 60s.
@@ -131,7 +154,7 @@ describe('WhapdBot.requestPair', () => {
 
   it('requesting -> failed when Baileys throws on requestPairingCode', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     const p = bot.requestPair('+1');
     queueMicrotask(() => h.rejectCode(new Error('baileys boom')));
     let err: PairError | null = null;
@@ -142,14 +165,15 @@ describe('WhapdBot.requestPair', () => {
     }
     expect(err).toBeInstanceOf(PairError);
     expect(err!.status).toBe(500);
-    // State returns to idle; suspended cleared so connect() resumes.
-    expect(bot.getStatus().state).toBe('idle');
+    // The old link was down, so it is opened again.
+    expect(events).toEqual(['connect']);
+    expect(bot.getStatus().state).toBe('unauthenticated');
     expect(bot.suspended).toBe(false);
   });
 
   it('rate-limit: 6th start within an hour returns 429', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     // Burn 5 starts, each completing pending then expiring back to idle.
     const orig = setTimeout;
     (globalThis as any).setTimeout = ((fn: () => void, ms: number) => {
@@ -189,12 +213,12 @@ describe('WhapdBot.requestPair', () => {
 
   it('open-side failure (disk write) drops back, state != pending', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     const p = bot.requestPair('+1');
     queueMicrotask(() => h.resolveCode('C'));
     await p;
     expect(bot.getStatus().state).toBe('pending');
-    h.rejectOpen(new Error('disk full'));
+    h.rejectPaired(new Error('disk full'));
     // Let microtasks flush so the rejection handler runs.
     await new Promise((r) => setImmediate(r));
     const st = bot.getStatus();
@@ -202,18 +226,38 @@ describe('WhapdBot.requestPair', () => {
     expect(bot.suspended).toBe(false);
   });
 
-  it('socket-swap: open success leaves bot.sock = built.sock', async () => {
+  it('keeps a working link until the phone takes the code, then replaces it', async () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
+    const live = stubSock();
+    bot.sock = live;
+    up = true;
     const p = bot.requestPair('+1');
     queueMicrotask(() => h.resolveCode('C'));
     await p;
-    const built = h.built[0]!;
-    h.resolveOpen();
+    expect(live.isEnded()).toBe(false);
+    up = false;
+    h.resolvePaired();
     await new Promise((r) => setImmediate(r));
-    expect(bot.sock).toBe(built.sock);
-    expect(bot.getStatus().state).toBe('idle');
+    expect(live.isEnded()).toBe(true);
+    expect(events).toEqual(['adopt', 'connect']);
     expect(bot.suspended).toBe(false);
+  });
+
+  it('a refused code leaves a working link alone', async () => {
+    const h = makeBuilder();
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
+    const live = stubSock();
+    bot.sock = live;
+    up = true;
+    const p = bot.requestPair('+1');
+    queueMicrotask(() => h.resolveCode('C'));
+    await p;
+    h.rejectPaired(new Error('connection closed: 408'));
+    await new Promise((r) => setImmediate(r));
+    expect(live.isEnded()).toBe(false);
+    expect(events).toEqual([]);
+    expect(bot.getStatus().state).toBe('idle');
   });
 });
 
@@ -224,11 +268,31 @@ describe('WhapdBot.requestPair', () => {
 describe('invalidated session', () => {
   it('reports unauthenticated and suspends the reconnect loop', () => {
     const h = makeBuilder();
-    const bot = new WhapdBot(h.builder, () => credsExist);
+    const bot = new WhapdBot(h.builder, () => credsExist, link);
     bot.markUnauthenticated();
     bot.suspended = true;
     expect(bot.getStatus().state).toBe('unauthenticated');
     // suspended is what stops connect() from retrying a logout forever.
     expect(bot.suspended).toBe(true);
   });
+});
+
+/** The new identity replaces every file of the old one; without one nothing moves. */
+it('adoptCreds moves the new credentials over the old', () => {
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'adopt-'));
+  const from = `${to}/pairing`;
+  fs.mkdirSync(from);
+  fs.writeFileSync(`${to}/creds.json`, 'old');
+  fs.writeFileSync(`${to}/creds.json.bak`, 'old');
+  expect(() => adoptCreds(from, to)).toThrow('no credentials');
+  expect(fs.readFileSync(`${to}/creds.json`, 'utf-8')).toBe('old');
+  fs.writeFileSync(`${from}/creds.json`, 'new');
+  fs.writeFileSync(`${from}/key-1.json`, 'k');
+  adoptCreds(from, to);
+  expect(fs.readFileSync(`${to}/creds.json`, 'utf-8')).toBe('new');
+  expect(fs.readdirSync(to).sort()).toEqual([
+    'creds.json',
+    'key-1.json',
+    'pairing',
+  ]);
 });

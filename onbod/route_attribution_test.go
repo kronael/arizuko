@@ -103,11 +103,11 @@ func TestInviteRedemptionRouteCarriesAttribution(t *testing.T) {
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:77", Status: "approved"})
 
 	token := createInvite(t, db, "alice", "cli", 1)
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redeem: want 303, got %d: %s", w.Code, w.Body.String())
 	}
@@ -189,11 +189,11 @@ func TestInviteRedemptionRoutesOnlyTheJIDItConcerns(t *testing.T) {
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:77", Status: "approved"})
 
 	token := createInvite(t, db, "alice", "cli", 1)
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redeem: want 303, got %d: %s", w.Code, w.Body.String())
 	}

@@ -58,7 +58,7 @@ The figure shows the order in `server.route` (`proxyd/main.go`). Each stage exis
 
 - **proxyd's own mux** answers the paths that proxyd serves itself. These paths never reach `route`, so `/dash/proxyd/` carries its own `requireAuth`. Without it, the route table and its write forms would serve an anonymous caller. `/auth/forward` sits before the `/auth/*` proxy, so proxyd answers it and authd never sees it. An `/auth/*` path that no mux entry serves falls through to `route`. `route` treats it as a private surface and gates it with `requireAuth`, so it bounces to `/auth/login` and not to the public `/pub/` redirect.
 - **The header strip** runs once, before any decision. No identity header that a client supplies survives ingress, so nobody outside can feed one to a backend that reads it.
-- **The hard-wired paths** stay in Go because a row cannot express them. `/pub/*` probes `PUB_REDIRECT_URL`, applies the `web_routes` rules and serves files from the web tree. `/priv/*` checks the scopes of the caller against the folder that owns the slot. `/` front-doors a mapped host.
+- **The hard-wired paths** stay in Go because a row cannot express them. `/pub/*` applies the `web_routes` rules and serves files from the web tree. `/priv/*` checks the scopes of the caller against the folder that owns the slot. `/` front-doors a mapped host.
 - **One read** of `proxyd_routes` serves the whole request, and proxyd keeps no copy of the table between two requests. The matched route names its own backend, so the auth policy and the backend come from the same read. The read is `objstore.ReadConsistent`: it reads the owner marker before and after the table and reads again when the version moved. A held replacement, a missing marker or a read error fails closed.
 - **The final catch-all** turns any unmatched path into a public URL. Every reserved prefix is dispatched above it, so the host redirect here cannot shadow `/dash`, `/chat` or any other surface on any host.
 
@@ -213,7 +213,7 @@ The binary is `proxyd/main.go`. It listens on `$PROXYD_LISTEN`, default `8080`.
 - `/health` is the healthcheck.
 - `/auth/*` is proxied to authd, so the browser sees only the public host.
 - `/auth/forward` is the subrequest surface for a fronting proxy.
-- `/pub/*` serves public files, from the web tree or through the `PUB_REDIRECT_URL` redirect.
+- `/pub/*` serves public files from the web tree.
 - `/priv/*` serves private files behind auth, from the web tree.
 - `/dav/*` is WebDAV, behind auth, scoped to the group and write-blocked.
 - `/v1/proxyd_routes` is the operator REST and MCP resource.
@@ -240,7 +240,6 @@ The binary is `proxyd/main.go`. It listens on `$PROXYD_LISTEN`, default `8080`.
 | `TRUSTED_PROXIES`                                                    | empty             | CSV CIDRs or IPs allowed to supply X-Forwarded-For.                                                               |
 | `HOSTING_DOMAIN`                                                     | unset             | Suffix for world hosts; strips a trailing dot.                                                                    |
 | `WEB_VHOST_ALIASES`                                                  | unset             | CSV host=folder aliases, checked before suffix mapping.                                                           |
-| `PUB_REDIRECT_URL`                                                   | unset             | Optional public-tree redirect target after a successful probe.                                                    |
 | `DYNAMODB_URL`                                                       | required          | Store endpoint.                                                                                                   |
 | `AWS_REGION`                                                         | `us-east-1`       | Store signing region.                                                                                             |
 | `AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY`                           | required          | Daemon store identity.                                                                                            |

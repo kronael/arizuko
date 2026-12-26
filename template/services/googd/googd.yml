@@ -5,6 +5,7 @@ services:
     entrypoint: ['googd']
     env_file: ['../env/googd.env']
     environment:
+      CHANNEL_NAME: gdrive
       ROUTER_URL: 'http://routd:8080'
       LISTEN_ADDR: ':8080'
       LISTEN_URL: 'http://googd:8080'

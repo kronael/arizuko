@@ -35,45 +35,50 @@ var caps = map[string]bool{
 }
 
 func main() {
-	cfg := loadConfig()
-	b, err := newBot(cfg)
-	if err != nil {
-		slog.Error("telegram auth failed", "err", err)
-		os.Exit(1)
-	}
-	prefixes := []string{
-		fmt.Sprintf("telegram:%d/", b.api.Self.ID), "telegram:group/",
-	}
 	chanlib.Run(chanlib.RunOpts{
-		Name:       cfg.Name,
-		RouterURL:  cfg.RouterURL,
-		ListenAddr: cfg.ListenAddr,
-		ListenURL:  cfg.ListenURL,
-		Prefixes:   prefixes,
+		Name:       core.EnvOr("CHANNEL_NAME", "telegram"),
+		RouterURL:  chanlib.MustEnv("ROUTER_URL"),
+		ListenAddr: core.EnvOr("LISTEN_ADDR", ":8080"),
+		ListenURL:  core.EnvOr("LISTEN_URL", "http://telegram:8080"),
 		Caps:       caps,
-		Start: func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
-			// Unreadable offset state is fatal: polling from 0 would re-deliver
-			// Telegram's whole retained queue. chanlib.Run logs and exits.
-			offset, err := b.loadOffset()
-			if err != nil {
-				return nil, nil, err
-			}
-			// Derive b.cancel synchronously here — assigning it inside the poll
-			// goroutine raced with stop() reading a still-nil b.cancel.
-			pollCtx, cancel := context.WithCancel(ctx)
-			b.cancel = cancel
-			// Outbound dedup is a delivery guarantee, not a nicety: without the
-			// DB routd's re-send of a still-pending row posts a second message.
-			as, err := chanlib.OpenAdapterStore("teled")
-			if err != nil {
-				slog.Error("adapter store open failed", "dir", cfg.DataDir, "err", err)
-				return nil, nil, err
-			}
-			go b.poll(pollCtx, rc, offset)
-			return newServer(cfg, prefixes, b, as.Chan, b.isConnected, b.LastInboundAt).handler(),
-				func() { b.stop(); _ = as.Close() }, nil
-		},
+		Configure:  configure,
 	})
+}
+
+func configure(ctx context.Context, lookup func(string) string, opts *chanlib.RunOpts) string {
+	cfg := loadConfig(lookup)
+	if cfg.TelegramToken == "" {
+		return chanlib.NotConnected
+	}
+	b, err := newBot(ctx, cfg)
+	if err != nil {
+		return chanlib.CredentialStatus(err)
+	}
+	if err := b.bindOffset(os.Getenv("TELEGRAM_BOT_TOKEN")); err != nil {
+		slog.Error("cannot bind Telegram offset", "err", err)
+		return "cursor unavailable"
+	}
+	prefixes := []string{fmt.Sprintf("telegram:%d/", b.api.Self.ID), "telegram:group/"}
+	opts.Prefixes = prefixes
+	opts.Start = func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
+		offset, err := b.loadOffset()
+		if err != nil {
+			return nil, nil, err
+		}
+		// Outbound dedup is a delivery guarantee, not a nicety: without the
+		// DB routd's re-send of a still-pending row posts a second message.
+		as, err := chanlib.OpenAdapterStore("teled")
+		if err != nil {
+			slog.Error("adapter store open failed", "dir", cfg.DataDir, "err", err)
+			return nil, nil, err
+		}
+		pollCtx, cancel := context.WithCancel(ctx)
+		b.cancel = cancel
+		go b.poll(pollCtx, rc, offset)
+		return newServer(cfg, prefixes, b, as.Chan, b.isConnected, b.LastInboundAt).handler(),
+			func() { b.stop(); _ = as.Close() }, nil
+	}
+	return ""
 }
 
 // teledStateDir is the DATA_DIR code default. It MUST equal the path
@@ -89,21 +94,19 @@ type config struct {
 	ListenAddr, ListenURL, AssistantName string
 	StateFile                            string
 	DataDir                              string
-	MediaMaxBytes                        int64
 }
 
-func loadConfig() config {
+func loadConfig(lookup func(string) string) config {
 	dataDir := core.EnvOr("DATA_DIR", teledStateDir)
 	name := core.EnvOr("CHANNEL_NAME", "telegram")
 	return config{
 		Name:          name,
-		TelegramToken: chanlib.MustEnv("TELEGRAM_BOT_TOKEN"),
+		TelegramToken: lookup("TELEGRAM_BOT_TOKEN"),
 		RouterURL:     chanlib.MustEnv("ROUTER_URL"),
 		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
 		ListenURL:     core.EnvOr("LISTEN_URL", "http://telegram:8080"),
 		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
 		StateFile:     dataDir + "/teled-offset-" + name,
 		DataDir:       dataDir,
-		MediaMaxBytes: chanlib.EnvBytes("MEDIA_MAX_FILE_BYTES", 20*1024*1024),
 	}
 }

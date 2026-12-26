@@ -111,7 +111,8 @@ The picker offers only folders where the caller holds `admin` (`adminFolders`), 
 
 `insertRoute` is onbod's only `routes` writer. It stamps `added_by` with the
 caller's sub and `added_via` with the act: `picker` when the person chose,
-`sole_world` when onbod routed to the only world the person administers. The
+`sole_world` when onbod routed to the only world the person administers,
+`invite` when the person accepted an invite sent to that chat. The
 provenance is a column on the row and not an audit row, because onbod's
 audit log and routd's are different tables.
 
@@ -121,9 +122,9 @@ World, agent and session are words for folder shapes, and none is a table. A
 world owns nothing of its own: its roster is the `acl` rows on `<world>/**`
 and their members, its vhost derives from the name, and its secrets resolve by
 folder ancestry. A `worlds` table would be a second path beside each of those.
-An agent cannot create a world: a top-level `register_group` from the agent
-socket answers "worlds are CLI-only" (`routd/groups_resource.go`). The CLI
-creates one, and onbod creates one for a person admitted through an enabled
+An agent creates a world only in a `/root` turn: `register_group` refuses a
+top-level folder to every other one (`routd/groups_resource.go`). The CLI and
+the dashboard create one, and onbod creates one for a person admitted through an enabled
 gate or holding an invite to `/`. A world has no grant root of its own:
 `role:operator` holds every action on `**`, and a per-world root is a scoped
 `acl` row.
@@ -144,6 +145,9 @@ token. `target_glob` decides the mode (`invites.MintInvite`,
   top-level world.
 - **`**` is refused\*\*, because it is not a valid folder.
 
+Each use adds the caller to the invite's `redeemers` list, which
+`GET /v1/invites` and `/dash/invites/` show. A restored use keeps the name.
+
 onbod checks the issuer's current authority before consuming an invite.
 It checks again before an invited folder writes its grants. These checks use
 `CheckGrant`; the rule write proves the returned policy version.
@@ -153,8 +157,40 @@ When the `admin` row write fails, onbod calls `RestoreInvite` to return the use.
 If restoration fails, the invite stays spent and onbod logs the error.
 `handleCreateWorld` creates the folder with `container.CreateGroup`: the rows,
 the default tasks and the admin grants commit in one batch, then the directory and
-its git repository follow. A refusal after spending a subgroup redemption can leave that
-redemption spent without a world.
+its git repository follow. It spends the subgroup redemption before that write,
+which is what stops two worlds from one invite. When the folder's `groups` row
+was not created, onbod puts the redemption back. When the row exists and the
+directory setup failed, the redemption stays spent: the person resubmits the
+form and onbod finishes that world.
+
+### An invite to a waiting chat
+
+A chat with an `onboarding` row and no route takes one operator action:
+`POST /v1/onboarding/{jid}/invite`, the **send invite** form on its
+`/dash/onbod/` row, or `invite_create` with `chat_jid` in a `/root` turn. All three need the
+issuer to hold the grant the invite gives. onbod mints a single-use invite that
+records the chat and its sender, and queues the link into that chat as a
+platform message, which opens no engagement window. When the message cannot be
+queued, onbod revokes the invite and answers 502. An unknown chat answers 404
+and a routed one 409.
+
+```
+operator: send invite ──► chat: https://<host>/invite/<token>
+  │ the person opens it, signs in
+  ▼
+GET   confirm page naming the chat identity, writes nothing
+POST  sender already linked to another account ──► 409, invite unspent
+      else: spend a use, approve the admission row, write the pairing edge
+  │
+  ├─ join: grant admin, route the chat
+  └─ create: the person names the world on /onboard, onbod routes the chat
+  ▼
+chat: "Workspace <folder> is ready — reply here to start."
+```
+
+The chat gets the default route `platform=<p> room=<id>` even when the person already
+administers another world. A use and its redemption are put back when the
+pairing write fails.
 
 ## Responsibilities
 
@@ -179,7 +215,8 @@ redemption spent without a world.
 edges with `added_by='pairing'` in routd's transaction. `unpair` can remove
 those identity edges after its authority check. onbod mints the pairing link
 and observes the result; it is
-not in the redemption path.
+not in that link's redemption path. Accepting an invite sent to a chat writes
+the same edge from onbod (`onboarding.Pair`).
 
 **Greeting cadence.** A due prompt starts one delivery generation. `prompted_at`
 records that start; pending delivery remains durable until acknowledged or expired. The re-arm
@@ -225,7 +262,7 @@ routd reads.
 The binary is [main.go](main.go). proxyd supplies user identity to `/onboard` and `/invite/{token}`.
 `GET /onboard` renders world selection, username selection, or queue position. A signed-in person with no grant and no invite sees "Invite Required".
 `POST /onboard` accepts CSRF-protected form actions. A caller without a transit-proven identity receives 401.
-`GET /invite/{token}` redeems an invite for the signed-in caller.
+`GET /invite/{token}` shows the signed-in caller a confirm page and writes nothing, because chat clients fetch links for previews. `POST /invite/{token}`, with the page's CSRF token, accepts the invite.
 The complete resource and operator-action paths appear below under Resource map and recovery.
 
 ## Dependencies
@@ -281,7 +318,7 @@ signer; onbod never holds a signing key.
 - **Admin verifier.** `/v1/*` endpoints check bearer scope
   (`invites:read`, `invites:write`, `gates:read`, `gates:write`) via
   `auth.HasScope` — identical pattern to routd.
-- **CSRF protection.** POST /onboard actions require double-submit token
+- **CSRF protection.** POST /onboard actions and POST /invite/{token} require double-submit token
   (cookie `onbod_csrf` + form field `csrf`) to prevent cross-site
   exploitation of the auth proxy cookie.
 
@@ -312,13 +349,13 @@ rather than panicking. Do not remove this nil-check.
 
 | Resource           | REST endpoints                                                                                                                         | MCP surface                                                                                                                                       |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onboarding`       | `POST`, `GET /v1/onboarding`; `POST /v1/onboarding/{jid}/approve`, `POST /v1/onboarding/{jid}/reprompt`, `DELETE /v1/onboarding/{jid}` | Catalog names `onboarding.create`, `onboarding.list`, `onboarding.approve`, `onboarding.reprompt`, `onboarding.delete`; no agent socket in onbod. |
+| `onboarding`       | `POST`, `GET /v1/onboarding`; `POST /v1/onboarding/{jid}/approve`, `.../reprompt`, `.../invite`, `DELETE /v1/onboarding/{jid}` | Catalog names `onboarding.create`, `onboarding.list`, `onboarding.approve`, `onboarding.reprompt`, `onboarding.delete`, `onboarding.invite`; no agent socket in onbod. |
 | `onboarding_gates` | `GET /v1/gates`; `PUT`, `DELETE /v1/gates/{gate}`                                                                                      | No derived tools; routd's hand-authored gate tools federate here.                                                                                 |
 | `invites`          | `POST`, `GET /v1/invites`; `DELETE /v1/invites/{ref}`                                                                                  | No derived tools; routd's hand-authored invite tools federate here.                                                                               |
 | `audit`            | `GET /v1/audit`                                                                                                                        | No onbod agent socket.                                                                                                                            |
 
-The public browser routes are `GET`, `POST /onboard` and `GET /invite/{token}`.
-The operator page uses `GET /dash/onbod/` and `POST /dash/onbod/approve/{jid}`, `/dash/onbod/deny/{jid}`, `/dash/onbod/reprompt/{jid}`.
+The public browser routes are `GET`, `POST /onboard` and `GET`, `POST /invite/{token}`.
+The operator page uses `GET /dash/onbod/` and `POST /dash/onbod/approve/{jid}`, `/dash/onbod/deny/{jid}`, `/dash/onbod/reprompt/{jid}`, `/dash/onbod/invite/{jid}`.
 `GET /health`, `GET /openapi.json`, and optional `GET /metrics` are public.
 No MCP or IPC listener runs here; routd owns the agent tool socket.
 

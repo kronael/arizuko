@@ -14,13 +14,16 @@ import (
 // runtime-minted, not manifest state); `json:"ref"` is what every read
 // surface hands out and the DELETE path takes.
 type InvitesRow struct {
-	Ref         string `db:"ref"           yaml:"-"                      json:"ref"`
-	TargetGlob  string `db:"target_glob"   yaml:"target_glob"            json:"target_glob"`
-	IssuedBySub string `db:"issued_by_sub" yaml:"issued_by_sub"          json:"issued_by_sub"`
-	IssuedAt    string `db:"issued_at"     yaml:"issued_at"              json:"issued_at"`
-	ExpiresAt   string `db:"expires_at"    yaml:"expires_at,omitempty"   json:"expires_at,omitempty"`
-	MaxUses     int    `db:"max_uses"      yaml:"max_uses"               json:"max_uses"`
-	UsedCount   int    `db:"used_count"    yaml:"used_count"             json:"used_count"`
+	Ref         string   `db:"ref"            yaml:"-"                      json:"ref"`
+	TargetGlob  string   `db:"target_glob"    yaml:"target_glob"            json:"target_glob"`
+	IssuedBySub string   `db:"issued_by_sub"  yaml:"issued_by_sub"          json:"issued_by_sub"`
+	IssuedAt    string   `db:"issued_at"      yaml:"issued_at"              json:"issued_at"`
+	ExpiresAt   string   `db:"expires_at"     yaml:"expires_at,omitempty"   json:"expires_at,omitempty"`
+	MaxUses     int      `db:"max_uses"       yaml:"max_uses"               json:"max_uses"`
+	UsedCount   int      `db:"used_count"     yaml:"used_count"             json:"used_count"`
+	Redeemers   []string `db:"redeemers,json" yaml:"-"                      json:"redeemers,omitempty"`
+	ChatJID     string   `db:"chat_jid"       yaml:"chat_jid,omitempty"     json:"chat_jid,omitempty"`
+	Sender      string   `db:"sender"         yaml:"sender,omitempty"       json:"sender,omitempty"`
 }
 
 // InvitesEndpoints is the single declaration onbod's mounted handler and the

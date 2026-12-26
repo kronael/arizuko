@@ -158,6 +158,16 @@ Rename moves package membership with each registered folder's rows. Package
 payloads stay under their shared names. Dry run writes nothing. Group deletion
 purges membership rows with the group; installed payload directories remain.
 
+## Daemon settings
+
+`arizuko config [-i instance] list [service]` shows the available settings.
+Use `get <service> <KEY>`, `set <service> <KEY> [VALUE]` and
+`unset <service> <KEY>` after the same command prefix. The store must run.
+A secret comes from stdin and the CLI shows only whether it is set. EOF
+without a value stores an empty secret and masks the `.env` value. Unset
+removes the override and restores the fallback. The daemon applies saved
+values at startup and restarts when its saved revision changes.
+
 ## Environment and process state
 
 ```text

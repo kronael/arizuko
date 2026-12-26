@@ -415,6 +415,16 @@ func TestFormatMessagesReplyPointerSelfClosing(t *testing.T) {
 	}
 }
 
+func TestFormatMessagesReplyAcrossSurfacesNamesTheParentThread(t *testing.T) {
+	got := FormatMessages([]core.Message{{
+		ID: "m1", Sender: "u1", Content: "fine.", Timestamp: time.Unix(0, 0).UTC(),
+		ReplyToID: "p9", ReplyToSender: "Bot", ReplyToThread: "th-7",
+	}})
+	if want := `<reply-to id="p9" sender="Bot" thread="th-7"/>`; !strings.Contains(got, want) {
+		t.Fatalf("want %s, got:\n%s", want, got)
+	}
+}
+
 func TestFormatMessagesReplyPointerWithExcerpt(t *testing.T) {
 	ts := time.Date(2025, 3, 7, 12, 0, 0, 0, time.UTC)
 	msgs := []core.Message{

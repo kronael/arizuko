@@ -36,6 +36,8 @@ export interface SubmitTurnPayload {
   timed_out?: boolean;
   checkpoint?: boolean;
   provider_failure?: ProviderFailure;
+  // How a scheduled task's command ended; absent for every other turn.
+  command?: { exit: number; changed: boolean; seen: string };
 }
 
 // SubmitStatusPayload updates the turn's progress line.

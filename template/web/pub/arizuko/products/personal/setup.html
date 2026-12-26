@@ -54,7 +54,7 @@
       <h2>The assistant needs an instance and a Telegram bot</h2>
       <ul>
         <li>A running instance, from <a href="../../howto/">getting started</a>.</li>
-        <li><code>TELEGRAM_BOT_TOKEN</code>. The product declares it as required, because an assistant with no channel is only a directory.</li>
+        <li>A Telegram bot token from @BotFather.</li>
       </ul>
 
       <h2>package add selects the product for the instance</h2>
@@ -65,14 +65,14 @@
       <pre><code>arizuko group -i &lt;instance&gt; add telegram:&lt;bot-id&gt;/user/12345678 me -p github.com/kronael/arizuko/packages/personal@v0.75.8
 arizuko package sync -i &lt;instance&gt;</code></pre>
 
-      <h2>.env holds the token</h2>
-      <pre><code>TELEGRAM_BOT_TOKEN=REPLACE_ME
-OPENAI_API_KEY=REPLACE_ME   # optional: the oracle skill</code></pre>
+      <h2>.env holds the model key</h2>
+      <pre><code>OPENAI_API_KEY=REPLACE_ME   # optional: the oracle skill</code></pre>
 
       <h2>package add installs the Telegram adapter</h2>
       <p>Start the instance as a systemd service, as <a href="../../howto/">getting started</a> shows. Select the package, then restart the service to start the adapter. For an existing instance, replace <code>fiu</code> with its name:</p>
       <pre><code>arizuko package add -i fiu teled
 sudo systemctl restart arizuko_fiu</code></pre>
+      <p>Save the bot token in <strong>Services → Settings → teled</strong>.</p>
 
       <h2>The preferences file holds what Fiu must know</h2>
       <p><code>facts/preferences.md</code> makes the difference between a generic assistant and your assistant. Write what you would otherwise repeat: how you like drafts, what you work on, your timezone and the names that come up often. It is a file, so edit it when it is wrong.</p>

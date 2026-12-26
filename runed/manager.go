@@ -36,8 +36,13 @@ type Manager struct {
 	cfg     *core.Config
 	folders *groupfolder.Resolver
 
-	mu   sync.Mutex
-	runs map[string]*admittedRun
+	mu         sync.Mutex
+	runs       map[string]*admittedRun
+	unrecorded map[string]spawnEnd
+}
+
+type spawnEnd struct {
+	kind, state, outcome string
 }
 
 type admittedRun struct {
@@ -62,13 +67,14 @@ func NewManager(db *DB, runtime Runtime, cfg ManagerConfig) *Manager {
 		cfg.RunTTL = core.RunTimeout()
 	}
 	return &Manager{
-		db:      db,
-		agent:   runtime,
-		hold:    newHoldRuntime(),
-		runTTL:  cfg.RunTTL,
-		cfg:     cfg.Cfg,
-		folders: cfg.Folders,
-		runs:    make(map[string]*admittedRun),
+		db:         db,
+		agent:      runtime,
+		hold:       newHoldRuntime(),
+		runTTL:     cfg.RunTTL,
+		cfg:        cfg.Cfg,
+		folders:    cfg.Folders,
+		runs:       make(map[string]*admittedRun),
+		unrecorded: make(map[string]spawnEnd),
 	}
 }
 
@@ -146,6 +152,7 @@ type claim struct {
 func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string) (c claim, out runedv1.RunOutcome, ok bool, err error) {
 	folder := string(req.Folder)
 	m.mu.Lock()
+	m.retryEnds(ctx)
 
 	active, err := m.db.LiveSpawnsInFolder(ctx, folder)
 	if err != nil {
@@ -153,7 +160,8 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 		return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("check active spawn: %w", err)
 	}
 	if slices.ContainsFunc(active, func(sp runstore.Spawn) bool {
-		return isFolderWide(kind) || isFolderWide(sp.Kind) || sp.Topic == req.Topic
+		_, returned := m.unrecorded[sp.RunID]
+		return !returned && (isFolderWide(kind) || isFolderWide(sp.Kind) || sp.Topic == req.Topic)
 	}) {
 		m.mu.Unlock()
 		return claim{}, runedv1.RunOutcome{Busy: true}, false, nil
@@ -166,6 +174,19 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 		if cerr != nil {
 			m.mu.Unlock()
 			return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("check active count: %w", cerr)
+		}
+		for runID, end := range m.unrecorded {
+			if !startsContainer(end.kind) {
+				continue
+			}
+			sp, serr := m.db.SpawnByRunID(ctx, runID)
+			if serr != nil {
+				m.mu.Unlock()
+				return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("check returned run %s: %w", runID, serr)
+			}
+			if isLive(sp.State) {
+				activeCount--
+			}
 		}
 		if activeCount >= maxAgents(m.cfg) {
 			m.mu.Unlock()
@@ -194,6 +215,25 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 	m.runs[c.runID] = c.run
 	m.mu.Unlock()
 	return c, runedv1.RunOutcome{}, true, nil
+}
+
+func (m *Manager) retryEnds(ctx context.Context) {
+	for runID, end := range m.unrecorded {
+		if err := m.db.EndSpawn(ctx, runID, end.state, end.outcome); err != nil {
+			slog.Error("runed: EndSpawn retry failed", "run_id", runID, "err", err)
+			continue
+		}
+		delete(m.unrecorded, runID)
+	}
+}
+
+func (m *Manager) endSpawn(ctx context.Context, runID string, end spawnEnd) {
+	if err := m.db.EndSpawn(ctx, runID, end.state, end.outcome); err != nil {
+		slog.Error("runed: EndSpawn failed — the next admission retries it", "run_id", runID, "err", err)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.unrecorded[runID] = end
+	}
 }
 
 // spawn runs the full execution-session envelope for one fresh spawn. The
@@ -226,9 +266,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 			"run_id", runID, "folder", folder, "kind", kind, "err", err)
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		if endErr := m.db.EndSpawn(cleanupCtx, runID, "error", runedv1.OutcomeError); endErr != nil {
-			slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", endErr)
-		}
+		m.endSpawn(cleanupCtx, runID, spawnEnd{kind, "error", runedv1.OutcomeError})
 		return runedv1.RunOutcome{Busy: true}
 	}
 	if !started {
@@ -276,18 +314,12 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	defer cancelCleanup()
 	run.mu.Lock()
 	wasKilled := run.killed
-	var endErr error
 	if wasKilled {
 		res = RunResult{}
 	} else {
-		endErr = m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome)
+		m.endSpawn(cleanupCtx, runID, spawnEnd{kind, state, res.Outcome})
 	}
 	run.mu.Unlock()
-	if endErr != nil {
-		// The row stays 'running' if this fails: a zombie that blocks the cap
-		// until an operator resets it.
-		slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", endErr)
-	}
 	if logID != "" {
 		if err := m.db.CloseSession(cleanupCtx, folder, logID, res.Outcome, res.Error, 0); err != nil {
 			slog.Error("runed: CloseSession failed", "log_id", logID, "err", err)
@@ -404,6 +436,9 @@ func (m *Manager) Kill(ctx context.Context, runID string) error {
 		if kerr := m.db.KillSpawn(ctx, runID); kerr != nil {
 			return kerr
 		}
+		m.mu.Lock()
+		delete(m.unrecorded, runID)
+		m.mu.Unlock()
 		if run != nil {
 			run.killed = true
 		}
@@ -422,6 +457,12 @@ func (m *Manager) StopFolder(ctx context.Context, folder, turnID string) (runID 
 	}
 	for _, sp := range active {
 		if turnID != "" && sp.TurnID != turnID {
+			continue
+		}
+		m.mu.Lock()
+		_, returned := m.unrecorded[sp.RunID]
+		m.mu.Unlock()
+		if returned {
 			continue
 		}
 		if err := m.Kill(ctx, sp.RunID); err != nil {

@@ -5,7 +5,7 @@ package routd
 // this is a FORWARDER (Store nil): resreg writes no audit row and the handler
 // emits the event itself. resreg SKIPS the Gate for forwarders, so ALL of
 // register_group's auth rides Authz: db.Authorize scoped to cover the CHILD
-// folder, plus the one non-scope residue that worlds are CLI-only.
+// folder, plus the one non-scope residue that only a /root turn creates a world.
 
 import (
 	"context"
@@ -19,8 +19,10 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/router"
@@ -43,7 +45,7 @@ func (s *Server) groupsResource(authz func(resreg.Caller, resreg.Action, resreg.
 // groupsHandler runs register/list/get. register: the row, room route and git-init
 // via s.registerGroup, then the audit emit. list (refresh_groups): every
 // group's folder, limited only by the mcp:refresh_groups grant at visibility.
-func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, error) {
+func (s *Server) groupsHandler(ctx context.Context, x resreg.Execution) (any, error) {
 	switch x.Action {
 	case resreg.ActionList:
 		groups := groups.AllGroups(s.db.Store)
@@ -115,7 +117,11 @@ func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, erro
 		}
 		s.emitGroupRegisterAudit(x.Caller, gfld, jid, nil)
 		slog.Info("group registered", "jid", jid, "folder", gfld, "sourceGroup", x.Caller.Folder)
-		return map[string]any{"registered": true, "folder": gfld, "jid": jid}, nil
+		out := map[string]any{"registered": true, "folder": gfld, "jid": jid}
+		if problem := container.WorldHostProblem(ctx, gfld, ipc.WebPresenceFor(gfld, "", s.hostingDomain, s.vhostAliases).CanonicalHost); problem != "" {
+			out["host_problem"] = problem
+		}
+		return out, nil
 	}
 	return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
 }
@@ -170,9 +176,10 @@ func (s *Server) groupsPostBuild(folder, callerSub string, authorize authorizeFn
 		if gfld == "" {
 			return "", nil, nil
 		}
-		// Worlds are CLI-only — the one NON-scope residue.
-		if callerID.IsRoot && !strings.Contains(gfld, "/") {
-			return "", nil, resreg.Errorf(http.StatusForbidden, "worlds are CLI-only")
+		// A world is an operator's to create, whatever scope a folder holds: the
+		// one NON-scope residue.
+		if !callerID.IsRoot && !strings.Contains(gfld, "/") {
+			return "", nil, resreg.Errorf(http.StatusForbidden, "a new world needs a /root turn")
 		}
 		// One evaluator: a delegated row scoped `acme/**` authorizes registering
 		// under acme.

@@ -43,9 +43,12 @@ type Verifier interface {
 type Server struct {
 	scheduleMu sync.Mutex
 	schedule   scheduleState
-	db         *DB
-	loop       *Loop
-	channels   turn.Channels
+	// rearms and backoff belong to the ScheduleLoop goroutine.
+	rearms   map[string]rearm
+	backoff  map[string]retry.Decision
+	db       *DB
+	loop     *Loop
+	channels turn.Channels
 	// turns is the engine of a Server built without a Loop; turnEngine picks.
 	turns       *turn.Engine
 	verify      Verifier
@@ -406,6 +409,9 @@ func (e *ingressError) Error() string {
 	body, _ := json.Marshal(apiv1.Err{Error: e.code, Message: e.message})
 	return fmt.Sprintf("enqueue status %d: %s\n", e.status, body)
 }
+
+// HTTPStatusCode lets retry.FromError tell a refusal from a failure.
+func (e *ingressError) HTTPStatusCode() int { return e.status }
 
 // identityForwarders are principals that forward a person another service
 // already authenticated, so the sender scheme is theirs to name: webd posts

@@ -738,7 +738,7 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	t.Setenv("LISTEN_ADDR", "")
 	t.Setenv("LISTEN_URL", "")
 	t.Setenv("DATA_DIR", "/tmp")
-	cfg := loadConfig()
+	cfg := loadConfig(os.Getenv)
 	if cfg.Name != "telegram" {
 		t.Errorf("name = %q", cfg.Name)
 	}
@@ -797,7 +797,7 @@ func TestDataDirDefaultIsTeledStateDirNotTreeRoot(t *testing.T) {
 	t.Setenv("ROUTER_URL", "http://routd:8080")
 	t.Setenv("CHANNEL_NAME", "telegram")
 	t.Setenv("DATA_DIR", "")
-	if got := loadConfig().StateFile; got != teledStateDir+"/teled-offset-telegram" {
+	if got := loadConfig(os.Getenv).StateFile; got != teledStateDir+"/teled-offset-telegram" {
 		t.Fatalf("loadConfig StateFile = %q want it under %q", got, teledStateDir)
 	}
 }

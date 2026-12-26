@@ -83,7 +83,7 @@ func (s *Server) aclHandler(ctx context.Context, x resreg.Execution, check grant
 		}
 		out := make([]map[string]any, 0, len(rows))
 		for _, r := range rows {
-			if r.Scope != gf {
+			if !auth.MatchGroups([]string{r.Scope}, gf) {
 				continue
 			}
 			out = append(out, map[string]any{

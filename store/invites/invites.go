@@ -18,8 +18,10 @@ package invites
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +46,9 @@ type Invite struct {
 	ExpiresAt   *time.Time
 	MaxUses     int
 	UsedCount   int
+	Redeemers   []string // every user who used a slot, restored slots included
+	ChatJID     string   // the waiting chat the invite was sent to
+	Sender      string   // that chat's channel identity, which accepting pairs
 }
 
 // ErrInviteUnavailable is returned by ConsumeInvite when the token is
@@ -60,6 +65,9 @@ const (
 	attrInvIssuedBySub = "issued_by_sub"
 	attrInvMaxUses     = "max_uses"
 	attrInvUsedCount   = "used_count"
+	attrInvRedeemers   = "redeemers"
+	attrInvChatJID     = "chat_jid"
+	attrInvSender      = "sender"
 )
 
 // inviteKey is the coordinate of one invite.
@@ -90,6 +98,11 @@ func inviteFrom(it objstore.Item) (*Invite, error) {
 		IssuedBySub: it.Attrs[attrInvIssuedBySub],
 		MaxUses:     maxUses,
 		UsedCount:   usedCount,
+		ChatJID:     it.Attrs[attrInvChatJID],
+		Sender:      it.Attrs[attrInvSender],
+	}
+	if inv.Redeemers, err = redeemersFrom(it); err != nil {
+		return nil, err
 	}
 	inv.IssuedAt, _ = time.Parse(time.RFC3339, it.Attrs[schema.AttrInvIssuedAt])
 	if expires, ok := it.Attrs[schema.AttrInvExpiresAt]; ok {
@@ -97,6 +110,30 @@ func inviteFrom(it objstore.Item) (*Invite, error) {
 		inv.ExpiresAt = &t
 	}
 	return inv, nil
+}
+
+func redeemersFrom(it objstore.Item) ([]string, error) {
+	raw, ok := it.Attrs[attrInvRedeemers]
+	if !ok {
+		return nil, nil
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("invite %s redeemers: %w", it.Key.Sort, err)
+	}
+	return out, nil
+}
+
+func setRedeemers(attrs map[string]string, redeemers []string) error {
+	if len(redeemers) == 0 {
+		return nil
+	}
+	raw, err := json.Marshal(redeemers)
+	if err != nil {
+		return fmt.Errorf("invite redeemers: %w", err)
+	}
+	attrs[attrInvRedeemers] = string(raw)
+	return nil
 }
 
 // invitePut renders a whole invite as the item that stores it: the single
@@ -116,8 +153,13 @@ func invitePut(inv Invite) (objstore.Write, error) {
 	schema.SetAttr(attrs, schema.AttrInvTargetGlob, inv.TargetGlob)
 	schema.SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
 	schema.SetAttr(attrs, schema.AttrInvIssuedAt, schema.OnbodTS(inv.IssuedAt))
+	schema.SetAttr(attrs, attrInvChatJID, inv.ChatJID)
+	schema.SetAttr(attrs, attrInvSender, inv.Sender)
 	if inv.ExpiresAt != nil {
 		attrs[schema.AttrInvExpiresAt] = schema.OnbodTS(*inv.ExpiresAt)
+	}
+	if err := setRedeemers(attrs, inv.Redeemers); err != nil {
+		return objstore.Write{}, err
 	}
 	return objstore.Write{
 		Op: objstore.Put, Entity: schema.Invites, Key: key, Attrs: attrs,
@@ -386,8 +428,14 @@ func consumeInvite(s *store.Store, token, userSub string) (*Invite, error) {
 	// The claim is the one write that may refuse; winning it is what gives
 	// this caller the right to everything below.
 	ws := &store.WriteSet{}
-	if err := ws.AddGuarded(ErrInviteUnavailable,
-		usedCountWrite(key, inv.UsedCount, inv.UsedCount+1)); err != nil {
+	claim := usedCountWrite(key, inv.UsedCount, inv.UsedCount+1)
+	if !slices.Contains(inv.Redeemers, userSub) {
+		inv.Redeemers = append(inv.Redeemers, userSub)
+	}
+	if err := setRedeemers(claim.Attrs, inv.Redeemers); err != nil {
+		return nil, err
+	}
+	if err := ws.AddGuarded(ErrInviteUnavailable, claim); err != nil {
 		return nil, err
 	}
 
@@ -404,7 +452,7 @@ func consumeInvite(s *store.Store, token, userSub string) (*Invite, error) {
 		if err != nil {
 			return nil, err
 		}
-		w, err := RedemptionWrite(userSub, at, inv.TargetGlob, inv.IssuedBySub)
+		w, err := RedemptionWrite(userSub, at, inv.TargetGlob, inv.IssuedBySub, inv.ChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -436,13 +484,16 @@ func consumeInvite(s *store.Store, token, userSub string) (*Invite, error) {
 // shape (resreg/resources/invites.go) with Ref emitted. The config manifest
 // hides Ref; the archive's UPSERT lane needs it as the conflict key.
 type ArchiveInviteRow struct {
-	Ref         string `yaml:"ref"`
-	TargetGlob  string `yaml:"target_glob"`
-	IssuedBySub string `yaml:"issued_by_sub"`
-	IssuedAt    string `yaml:"issued_at"`
-	ExpiresAt   string `yaml:"expires_at,omitempty"`
-	MaxUses     int    `yaml:"max_uses"`
-	UsedCount   int    `yaml:"used_count"`
+	Ref         string   `yaml:"ref"`
+	TargetGlob  string   `yaml:"target_glob"`
+	IssuedBySub string   `yaml:"issued_by_sub"`
+	IssuedAt    string   `yaml:"issued_at"`
+	ExpiresAt   string   `yaml:"expires_at,omitempty"`
+	MaxUses     int      `yaml:"max_uses"`
+	UsedCount   int      `yaml:"used_count"`
+	Redeemers   []string `yaml:"redeemers,omitempty"`
+	ChatJID     string   `yaml:"chat_jid,omitempty"`
+	Sender      string   `yaml:"sender,omitempty"`
 }
 
 // ArchiveInvitePut renders one archive row as the item that stores it, through
@@ -461,6 +512,11 @@ func ArchiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
 	schema.SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
 	schema.SetAttr(attrs, schema.AttrInvIssuedAt, r.IssuedAt)
 	schema.SetAttr(attrs, schema.AttrInvExpiresAt, r.ExpiresAt)
+	schema.SetAttr(attrs, attrInvChatJID, r.ChatJID)
+	schema.SetAttr(attrs, attrInvSender, r.Sender)
+	if err := setRedeemers(attrs, r.Redeemers); err != nil {
+		return objstore.Write{}, err
+	}
 	return objstore.Write{
 		Op: objstore.Put, Entity: schema.Invites, Key: key, Attrs: attrs,
 	}, nil
@@ -483,6 +539,10 @@ func readArchiveInvites(ctx context.Context, s *store.Store) ([]ArchiveInviteRow
 		if err != nil {
 			return nil, err
 		}
+		redeemers, err := redeemersFrom(it)
+		if err != nil {
+			return nil, err
+		}
 		out = append(out, ArchiveInviteRow{
 			Ref:         it.Key.Sort,
 			TargetGlob:  it.Attrs[schema.AttrInvTargetGlob],
@@ -491,6 +551,9 @@ func readArchiveInvites(ctx context.Context, s *store.Store) ([]ArchiveInviteRow
 			ExpiresAt:   it.Attrs[schema.AttrInvExpiresAt],
 			MaxUses:     maxUses,
 			UsedCount:   usedCount,
+			Redeemers:   redeemers,
+			ChatJID:     it.Attrs[attrInvChatJID],
+			Sender:      it.Attrs[attrInvSender],
 		})
 	}
 	return out, nil

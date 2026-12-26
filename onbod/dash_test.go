@@ -22,32 +22,49 @@ func newDashAdmin(t *testing.T) *admin {
 	return &admin{st: db, ks: ks}
 }
 
+func getQueue(t *testing.T, a *admin) string {
+	t.Helper()
+	r := httptest.NewRequest("GET", "/dash/onbod/", nil)
+	r.Header.Set("X-User-Groups", `["**"]`)
+	r.Header.Set("Authorization", "Bearer "+dashBearer)
+	w := httptest.NewRecorder()
+	a.handleDash(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("operator GET status=%d body=%s", w.Code, w.Body.String())
+	}
+	return w.Body.String()
+}
+
 // TestDashOperatorRendersQueue: an operator GET (`**` in X-User-Groups) renders
-// the queue page with the freshly inserted onboarding row in the table.
+// the queue page with the freshly inserted onboarding row in the table. Approve
+// stands only where it changes something: a gate exists and the row waits.
 func TestDashOperatorRendersQueue(t *testing.T) {
 	a := newDashAdmin(t)
 	if _, err := onboarding.InsertOnboarding(a.st, "telegram:user/42", "telegram:user/42"); err != nil {
 		t.Fatalf("seed onboarding: %v", err)
 	}
 
-	r := httptest.NewRequest("GET", "/dash/onbod/", nil)
-	r.Header.Set("X-User-Groups", `["**"]`)
-	r.Header.Set("Authorization", "Bearer "+dashBearer)
-	w := httptest.NewRecorder()
-	a.handleDash(w, r)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("operator GET status=%d body=%s", w.Code, w.Body.String())
+	if body := getQueue(t, a); strings.Contains(body, "/dash/onbod/approve/") || !strings.Contains(body, "No gate is configured") {
+		t.Fatalf("with no gate the page must say so and offer no approve action: %s", body)
 	}
-	body := w.Body.String()
+	seedGate(t, a.st, "*", 1)
+	body := getQueue(t, a)
 	if !strings.Contains(body, "<table") {
 		t.Fatalf("page missing table: %s", body)
 	}
 	if !strings.Contains(body, "telegram:user/42") {
 		t.Fatalf("page missing seeded row: %s", body)
 	}
-	if !strings.Contains(body, "/dash/onbod/approve/") {
-		t.Fatalf("page missing approve action: %s", body)
+	for _, action := range []string{"approve", "deny", "reprompt", "invite"} {
+		if !strings.Contains(body, `action="/dash/onbod/`+action+`/telegram:user%2F42"`) {
+			t.Errorf("the %s form does not escape the slash of the chat id: %s", action, body)
+		}
+	}
+	if err := onboarding.ApproveOnboarding(a.st, "telegram:user/42"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(getQueue(t, a), "/dash/onbod/approve/") {
+		t.Fatal("an approved row still offers approve")
 	}
 	for _, want := range []string{`<nav class="rail"`, `class="crumbs"`, "<thead>"} {
 		if !strings.Contains(body, want) {

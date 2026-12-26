@@ -12,7 +12,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -180,6 +179,18 @@ func (e *Engine) Admit(tc turns.TurnContext, admission *turns.TurnAdmission, sav
 		return work, ok, err
 	}
 	ok, err := turns.OpenTurnContext(e.st, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
+	if errors.Is(err, turns.ErrBindingRefused) {
+		// A breaker that moved since this admission read it, and now holds the
+		// folder, holds the chat like any breaker.
+		now, _, readErr := turns.ReadTurnControl(ctx, e.st)
+		if readErr != nil {
+			return work, false, readErr
+		}
+		if now != before && now.Holds(tc.Folder) {
+			work.Held = now
+			return work, false, ErrBlocked
+		}
+	}
 	return work, ok, err
 }
 
@@ -231,7 +242,10 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 	if tc.State == schema.TurnDone && tc.RunReturned && result.Status == "pending" {
 		return false, nil
 	}
-	replied := messages.TurnHasBotReply(e.st, ReturnTarget(tc, tc.ChatJID), tc.TurnID)
+	replied, err := Delivered(e.st, tc)
+	if err != nil {
+		return false, err
+	}
 	providerOut := out
 	if provider {
 		providerOut.Outcome = runedv1.OutcomeError

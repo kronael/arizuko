@@ -63,19 +63,9 @@
       <pre><code>arizuko create -i demo
 $EDITOR /srv/data/arizuko_demo/.env</code></pre>
 
-      <h2>.env holds the bot token and the observe window</h2>
+      <h2>.env holds the host settings</h2>
       <pre><code>ASSISTANT_NAME=assistant
-WEB_HOST=demo.example.com
-
-# Primary channel
-TELEGRAM_BOT_TOKEN=REPLACE_ME
-
-# Optional WhatsApp side for asymmetric channels: run `arizuko package add whapd`
-# and pair the account.
-
-# Optional: more observed context in a turn, for a busy WhatsApp group
-OBSERVE_WINDOW_MESSAGES=25
-OBSERVE_WINDOW_CHARS=8000</code></pre>
+WEB_HOST=demo.example.com</code></pre>
       <p><code>arizuko create</code> already wrote <code>AUTH_SECRET</code> and <code>SECRETS_KEY</code> into <code>.env</code>. <a href="../../reference/env.html">reference / env</a> lists every variable.</p>
 
       <h2>A package selection installs the channel</h2>
@@ -83,6 +73,9 @@ OBSERVE_WINDOW_CHARS=8000</code></pre>
       <pre><code>arizuko package add -i demo teled</code></pre>
       <p>Start the instance as a systemd service, as <a href="../../howto/">getting started</a> shows. Restart the service to start the adapter.</p>
       <pre><code>sudo systemctl restart arizuko_demo</code></pre>
+      <p>Save the bot token in <strong>Services → Settings → teled</strong>.</p>
+
+      <p>For a busy WhatsApp group, increase the ambient message and character limits in routd Settings.</p>
 
       <h2>group add makes the assistant group from the template</h2>
       <p>The template in <code>packages/reality/</code> holds the persona in <code>group/SOUL.md</code>, <code>group/BRANDING.md</code>, the first <code>workspace/threads/</code> and the tests. At the first turn, <code>runed</code> renames <code>SOUL.md</code> to <code>PERSONA.md</code>. One command makes the group, selects the template and routes your Telegram DM to it. <code>package sync</code> writes the files of the template:</p>

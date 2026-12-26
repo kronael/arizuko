@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/settings"
+
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
@@ -1182,11 +1184,11 @@ func TestInviteConsume(t *testing.T) {
 
 	token := createInvite(t, db, "alice", "cli", 1)
 
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("want 303, got %d", w.Code)
@@ -1220,11 +1222,11 @@ func TestInviteExpired(t *testing.T) {
 	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: schema.TokenRef("expired-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1, ExpiresAt: past})
 
-	req := httptest.NewRequest("GET", "/invite/expired-tok", nil)
+	req := acceptRequest("expired-tok")
 	req.SetPathValue("token", "expired-tok")
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 
 	if w.Code != http.StatusOK {
 		t.Errorf("want 200 (error page), got %d", w.Code)
@@ -1240,11 +1242,11 @@ func TestInviteMaxUses(t *testing.T) {
 	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: schema.TokenRef("used-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1, UsedCount: 1})
 
-	req := httptest.NewRequest("GET", "/invite/used-tok", nil)
+	req := acceptRequest("used-tok")
 	req.SetPathValue("token", "used-tok")
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 
 	if w.Code != http.StatusOK {
 		t.Errorf("want 200 (error page), got %d", w.Code)
@@ -1260,12 +1262,12 @@ func TestInviteAuthRequired(t *testing.T) {
 	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: schema.TokenRef("auth-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1})
 
-	req := httptest.NewRequest("GET", "/invite/auth-tok", nil)
+	req := acceptRequest("auth-tok")
 	req.SetPathValue("token", "auth-tok")
 	// No X-User-Sub header: the gate runs before the invite is even looked up,
 	// so a redeemable token is still refused rather than spent.
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("want 401, got %d", w.Code)
@@ -1277,11 +1279,11 @@ func TestInviteAuthRequired(t *testing.T) {
 
 func TestInviteInvalidToken(t *testing.T) {
 	db := testDB(t)
-	req := httptest.NewRequest("GET", "/invite/nonexistent", nil)
+	req := acceptRequest("nonexistent")
 	req.SetPathValue("token", "nonexistent")
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 
 	if w.Code != http.StatusOK {
 		t.Errorf("want 200 (error page), got %d", w.Code)
@@ -1447,11 +1449,11 @@ func TestInviteAtomicConsume(t *testing.T) {
 	tok := createInvite(t, db, "alice", "cli", 1)
 
 	// First consume.
-	req := httptest.NewRequest("GET", "/invite/"+tok, nil)
+	req := acceptRequest(tok)
 	req.SetPathValue("token", tok)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("first consume: want 303, got %d", w.Code)
 	}
@@ -1460,11 +1462,11 @@ func TestInviteAtomicConsume(t *testing.T) {
 	if err := acl.CreateUserProfile(db, "github:eve", "eve", "Eve"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
-	req2 := httptest.NewRequest("GET", "/invite/"+tok, nil)
+	req2 := acceptRequest(tok)
 	req2.SetPathValue("token", tok)
 	req2.Header.Set("X-User-Sub", "github:eve")
 	w2 := httptest.NewRecorder()
-	handleInvite(w2, req2, db, db)
+	handleInvite(w2, req2, db, db, config{})
 	if w2.Code != http.StatusOK {
 		t.Errorf("second consume: want 200 error page, got %d", w2.Code)
 	}
@@ -1846,11 +1848,11 @@ func TestPromptUnpromptedSendsGreeting(t *testing.T) {
 // empty, but guard in handler must still return a friendly page).
 func TestInviteEmptyToken(t *testing.T) {
 	db := testDB(t)
-	req := httptest.NewRequest("GET", "/invite/", nil)
+	req := acceptRequest("")
 	req.SetPathValue("token", "")
 	req.Header.Set("X-User-Sub", "github:alice")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusOK {
 		t.Errorf("want 200 page, got %d", w.Code)
 	}
@@ -2042,7 +2044,7 @@ func TestLoadConfig(t *testing.T) {
 	t.Setenv("AUTH_BASE_URL", "https://auth.example.com")
 	t.Setenv("AUTHD_URL", "http://authd:8080")
 
-	cfg, err := loadConfig()
+	cfg, err := loadConfigForTest()
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
@@ -2065,7 +2067,7 @@ func TestLoadConfigBadPollInterval(t *testing.T) {
 	t.Setenv("ONBOARD_POLL_INTERVAL", "not-a-duration")
 	t.Setenv("AUTHD_URL", "http://authd:8080")
 
-	cfg, err := loadConfig()
+	cfg, err := loadConfigForTest()
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
@@ -2172,11 +2174,11 @@ func TestLoadConfigWithoutOutboundCredentials(t *testing.T) {
 	t.Setenv("ARIZUKO_DEV", "true")
 	t.Setenv("AUTHD_URL", "http://authd:8080")
 	t.Setenv("AUTHD_SERVICE_KEY", "")
-	if _, err := loadConfig(); err != nil {
+	if _, err := loadConfigForTest(); err != nil {
 		t.Fatalf("unused outbound credential required: %v", err)
 	}
 	t.Setenv("AUTHD_URL", "")
-	if _, err := loadConfig(); err == nil {
+	if _, err := loadConfigForTest(); err == nil {
 		t.Fatal("inbound verifier URL became optional")
 	}
 }
@@ -2288,11 +2290,11 @@ func TestInviteGrantsTheBareSub(t *testing.T) {
 	}
 	seedFolder(t, db, "alice")
 	token := createInvite(t, db, "alice", "cli", 1)
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "user:github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("want 303, got %d: %s", w.Code, w.Body.String())
 	}
@@ -2305,11 +2307,11 @@ func TestInviteGrantsTheBareSub(t *testing.T) {
 // sub and onbod redeems the link. No profile exists before a world does.
 func openInvite(t *testing.T, db *store.Store, token, sub string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", sub)
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/onboard" {
 		t.Fatalf("invite redemption = %d to %q, want 303 to /onboard: %s",
 			w.Code, w.Header().Get("Location"), w.Body.String())
@@ -2369,4 +2371,9 @@ func TestGoogleGateAdmitsAGoogleAccount(t *testing.T) {
 	if got := admissionStatus(t, db, "telegram:42"); got != "queued" {
 		t.Errorf("a Google account behind the google gate is %q, want queued", got)
 	}
+}
+
+func loadConfigForTest() (config, error) {
+	lookup, _ := (settings.Runtime{}).Resolve("onbod", os.LookupEnv)
+	return loadConfig(lookup)
 }

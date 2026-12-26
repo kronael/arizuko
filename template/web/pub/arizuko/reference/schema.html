@@ -93,7 +93,7 @@
       <tr><td><code>acl_membership</code></td><td>child and parent</td><td>who added the edge and when. Roles and jid&rarr;sub claims share it.</td></tr>
       <tr><td><code>secrets</code></td><td>scope kind, scope id and key</td><td>the value, sealed AES-256-GCM under <code>SECRETS_KEY</code></td></tr>
       <tr><td><code>network_rules</code></td><td>folder and target</td><td>the per-folder egress allowlist. The folder leads because it is also the purge scope.</td></tr>
-      <tr><td><code>scheduled_tasks</code></td><td>the task id</td><td>owner, chat, prompt, cron, next run, status, context mode</td></tr>
+      <tr><td><code>scheduled_tasks</code></td><td>the task id</td><td>owner, chat, prompt, command, cron, next run, status, context mode, and the last run: queued, ended, status, error</td></tr>
       <tr><td><code>pending_actions</code></td><td>the call id</td><td>one tool call held for a human verdict</td></tr>
       <tr><td><code>installed_packages</code></td><td>folder and name (empty folder = instance-wide)</td><td>source, revision, the identities the package owns, per-asset hashes</td></tr>
       <tr><td><code>github_sources</code></td><td>the source key</td><td>gitd's webhook delivery secret and the folder it delivers to</td></tr>

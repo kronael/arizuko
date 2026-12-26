@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/compose"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/settings"
 )
 
 // service describes one daemon tile on the cockpit services hub. host is the
@@ -46,14 +47,12 @@ var services = []service{
 	{"onbod", "onbod", "/dash/onbod/", "onboarding queue, gates, invites", ""},
 	{"webd", "webd", "/dash/webd/", "web chat widget and routes", ""},
 	{"davd", "davd", "/dash/davd/", "WebDAV workspace access", "/"},
-	// Channel adapters (chanlib/README.md): each serves the SHARED chanlib
-	// dashboard from the mux it already builds, and each route is gated by the
-	// adapter's own credential, so a tile links exactly when the adapter is
-	// deployed.
+
 	{"slakd", "slakd", "/dash/slakd/", "Slack adapter", ""},
 	{"teled", "teled", "/dash/teled/", "Telegram adapter", ""},
 	{"discd", "discd", "/dash/discd/", "Discord adapter", ""},
 	{"emaid", "emaid", "/dash/emaid/", "Email adapter", ""},
+	{"googd", "googd", "/dash/googd/", "Google Drive adapter", ""},
 	// The two TypeScript adapters re-implement the same contract in their own
 	// source (chanlib/README.md): they cannot import chanlib.
 	{"whapd", "whapd", "/dash/whapd/", "WhatsApp adapter", ""},
@@ -174,18 +173,23 @@ func (d *dash) handleServices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pageTopFor(w, r, "Services")
+	_, _ = fmt.Fprint(w, `<p><a href="/dash/settings/">Settings</a></p>`)
 
 	// One route read per render, shared by every tile: the hub asks proxyd once,
 	// not once per daemon.
 	routed := d.routedDashPaths(r.Context())
 
-	statuses := make([]string, len(services))
+	serviceList := slices.Clone(services)
+	for _, name := range d.settingsVariants {
+		serviceList = append(serviceList, service{Name: name, Host: name, Dash: "/dash/" + name + "/"})
+	}
+	statuses := make([]string, len(serviceList))
 	var wg sync.WaitGroup
-	for i := range services {
+	for i := range serviceList {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			statuses[i] = probeHealth(services[i].Host, services[i].Probe)
+			statuses[i] = probeHealth(serviceList[i].Host, serviceList[i].Probe)
 		}(i)
 	}
 	wg.Wait()
@@ -209,7 +213,7 @@ func (d *dash) handleServices(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, `<p class="dim">Daemon health (%s). Control planes with a link are available; others are in progress.</p>`, esc(summary))
 
 	_, _ = fmt.Fprint(w, `<div class="services-grid">`)
-	for i, s := range services {
+	for i, s := range serviceList {
 		// One question, one answer: a routed dashboard is a link, an unrouted
 		// one says so. Rendering the link and the label from two different
 		// facts is how tiles came to link at pages that were not there.
@@ -219,16 +223,20 @@ func (d *dash) handleServices(w http.ResponseWriter, r *http.Request) {
 		} else {
 			nameHTML += ` <span class="dim">(coming soon)</span>`
 		}
+		settingsLink := ""
+		if settings.ServiceKind(s.Name) != "" {
+			settingsLink = fmt.Sprintf(`<p><a href="/dash/settings/%s/">Settings</a></p>`, esc(s.Name))
+		}
 		_, _ = fmt.Fprintf(w,
 			`<div class="service-tile" data-status="%s">`+
 				`<h3><span class="dot dot-%s"></span><span class="status-%s">%s</span> %s</h3>`+
-				`<p class="dim">%s</p>`+
+				`<p class="dim">%s</p>%s`+
 				`</div>`,
 			esc(statuses[i]),
 			esc(statuses[i]),
 			esc(statuses[i]), statusGlyph(statuses[i]),
 			nameHTML,
-			esc(s.Desc),
+			esc(s.Desc), settingsLink,
 		)
 	}
 	_, _ = fmt.Fprint(w, `</div>`)

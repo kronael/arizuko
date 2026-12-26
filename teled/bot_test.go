@@ -460,19 +460,20 @@ func TestExtractMedia_Video(t *testing.T) {
 	}
 }
 
-func TestExtractMedia_Location(t *testing.T) {
-	msg := &tgbotapi.Message{Location: &tgbotapi.Location{}}
-	r := extractMedia(msg, "")
-	if r.content != "[Location]" {
-		t.Errorf("content = %q", r.content)
-	}
-}
-
-func TestExtractMedia_Contact(t *testing.T) {
-	msg := &tgbotapi.Message{Contact: &tgbotapi.Contact{PhoneNumber: "+1"}}
-	r := extractMedia(msg, "")
-	if r.content != "[Contact]" {
-		t.Errorf("content = %q", r.content)
+// A shared contact or place names what the person shared: an operator shares a
+// contact to say which person to route.
+func TestExtractMediaNamesContactsAndPlaces(t *testing.T) {
+	place := &tgbotapi.Location{Latitude: 50.0875, Longitude: 14.4213}
+	for want, msg := range map[string]*tgbotapi.Message{
+		"[Location: 50.087500,14.421300]":                          {Location: place},
+		"[Location: 50.087500,14.421300, Old Town, Main Sq. 1]":    {Location: place, Venue: &tgbotapi.Venue{Location: *place, Title: "Old Town", Address: "Main Sq. 1"}},
+		"[Contact: Jane Doe, +420600000000, telegram:user/123456]": {Contact: &tgbotapi.Contact{FirstName: "Jane", LastName: "Doe", PhoneNumber: "+420600000000", UserID: 123456}},
+		"[Contact: +1]":       {Contact: &tgbotapi.Contact{PhoneNumber: "+1"}},
+		"[Contact: Jane, +1]": {Contact: &tgbotapi.Contact{FirstName: "Jane", PhoneNumber: "+1"}},
+	} {
+		if got := extractMedia(msg, "").content; got != want {
+			t.Errorf("content = %q, want %q", got, want)
+		}
 	}
 }
 
@@ -565,5 +566,30 @@ func TestAudioKeepsPlatformMIME(t *testing.T) {
 	atts := router.Msgs[0].Attachments
 	if len(atts) != 1 || atts[0].Mime != msg.Audio.MimeType {
 		t.Fatalf("router received %+v, want MIME %s", atts, msg.Audio.MimeType)
+	}
+}
+
+func TestOffsetFollowsBotID(t *testing.T) {
+	legacy := filepath.Join(t.TempDir(), "teled-offset-atlas")
+	if err := os.WriteFile(legacy, []byte("47"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id   int64
+		want int
+	}{
+		{9, 0},
+		{7, 47},
+		{9, 0},
+		{7, 47},
+	} {
+		b := &bot{api: &tgbotapi.BotAPI{Self: tgbotapi.User{ID: tc.id}}, cfg: config{StateFile: legacy}}
+		if err := b.bindOffset("7:old-token"); err != nil {
+			t.Fatal(err)
+		}
+		offset, err := b.loadOffset()
+		if err != nil || offset != tc.want {
+			t.Fatalf("bot %d offset %d, want %d, err %v", tc.id, offset, tc.want, err)
+		}
 	}
 }

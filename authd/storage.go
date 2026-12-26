@@ -8,8 +8,8 @@ package main
 import (
 	"context"
 
-	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/authd/authstore"
+	"github.com/kronael/arizuko/settings"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -23,5 +23,5 @@ func ensureStorage(d store.Driver) error {
 			return err
 		}
 	}
-	return audit.EnsureEntities(ctx, d)
+	return settings.Ensure(ctx, d)
 }

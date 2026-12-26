@@ -19,6 +19,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/discd/discstore"
 	"github.com/kronael/arizuko/retry"
 )
@@ -210,12 +211,7 @@ func (b *bot) onMessage(_ *discordgo.Session, m *discordgo.MessageCreate) {
 	if isGroup && b.isMentioned(m) {
 		verb = "mention"
 	}
-	var replyTo string
-	if m.MessageReference != nil {
-		replyTo = m.MessageReference.MessageID
-	}
-
-	if err := b.rc.SendMessage(chanlib.InboundMsg{
+	im := chanlib.InboundMsg{
 		ID:          m.ID,
 		ChatJID:     jid,
 		Sender:      "discord:user/" + m.Author.ID,
@@ -224,17 +220,39 @@ func (b *bot) onMessage(_ *discordgo.Session, m *discordgo.MessageCreate) {
 		Verb:        verb,
 		Timestamp:   m.Timestamp.Unix(),
 		Topic:       topic,
-		ReplyTo:     replyTo,
 		Attachments: atts,
 		IsGroup:     isGroup,
 		ChatName:    chatName,
-	}); err != nil {
+	}
+	if m.MessageReference != nil {
+		im.ReplyTo = m.MessageReference.MessageID
+		im.ReplyToThread = parentThread(m.Message, jid)
+	}
+	if r := m.ReferencedMessage; r != nil && r.Author != nil {
+		im.ReplyToSender, im.ReplyToText = r.Author.Username, r.Content
+	}
+	if err := b.rc.SendMessage(im); err != nil {
 		slog.Error("deliver failed", "jid", jid, "err", err)
 		return
 	}
 	b.lastInboundAt.Store(time.Now().Unix())
 	b.advanceCursor(chatJID(m.GuildID, m.ChannelID), m.ID)
 	slog.Debug("inbound", "chat_jid", jid, "sender_jid", "discord:user/"+m.Author.ID, "message_id", m.ID, "content_len", len(content))
+}
+
+// parentThread names the surface of a reply's parent when it is not the one m was
+// written on: a thread's id, or the root of the channel jid. A thread's starter
+// message has the thread's own id and belongs to it.
+func parentThread(m *discordgo.Message, jid string) string {
+	ref := m.MessageReference
+	switch {
+	case ref.Type != discordgo.MessageReferenceTypeDefault, ref.ChannelID == "",
+		ref.ChannelID == m.ChannelID, ref.MessageID == m.ChannelID:
+		return ""
+	case ref.ChannelID == chanID(jid):
+		return core.RootThread
+	}
+	return ref.ChannelID
 }
 
 func (b *bot) advanceCursor(jid, messageID string) {

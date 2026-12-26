@@ -90,7 +90,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 
 	var b strings.Builder
 	b.WriteString(theme.Crumb("routd"))
-	b.WriteString(`<h1>routd</h1>`)
+	b.WriteString(`<h1>routd</h1><p><a href="/dash/settings/routd/">Settings</a></p>`)
 	if snap.Instance != "" && snap.Instance != "routd" {
 		fmt.Fprintf(&b, `<p class="dim">%s</p>`, html.EscapeString(snap.Instance))
 	}

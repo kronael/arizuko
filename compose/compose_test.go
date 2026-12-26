@@ -3,7 +3,6 @@ package compose
 import (
 	"encoding/base64"
 	"encoding/pem"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -567,6 +566,11 @@ func TestServiceKeyWiring(t *testing.T) {
 	if strings.Contains(runed, "AUTHD_SERVICE_KEY=") || strings.Contains(runed, "AUTHD_SERVICE_NAME=") || strings.Contains(authd, "service:runed=") || !strings.Contains(runed, "AUTHD_URL=") {
 		t.Error("runed must verify tokens without a service identity")
 	}
+	onbod := envLines(read(t, dir, "env/onbod.env"))
+	key := onbod["AUTHD_SERVICE_KEY"]
+	if key == "" || onbod["AUTHD_URL"] == "" || !strings.Contains(authd, "service:onbod="+key) {
+		t.Error("onbod settings identity is missing")
+	}
 	// kokoro never posts inbound — no message principal.
 	if strings.Contains(authd, "service:kokoro=") {
 		t.Errorf("kokoro must not be wired as a message principal; got:\n%s", authd)
@@ -577,13 +581,24 @@ func TestServiceKeyWiring(t *testing.T) {
 	}
 }
 
+func TestSettingsServiceKeysWithPinnedSeed(t *testing.T) {
+	dir := seed(t, "AUTHD_SERVICE_KEYS=service:routd=fixture-router,service:onbod=fixture-onboard\n")
+	gen(t, dir)
+	seeds := envLines(read(t, dir, "env/authd.env"))["AUTHD_SERVICE_KEYS"]
+	onbod := envLines(read(t, dir, "env/onbod.env"))["AUTHD_SERVICE_KEY"]
+	if onbod != "fixture-onboard" ||
+		seeds != "service:routd=fixture-router,service:onbod=fixture-onboard" {
+		t.Fatal("settings identities do not preserve the pinned seed")
+	}
+}
+
 // AUTHD_URL reaches every consumer; each keyed daemon's key is distinct and survives
 // a redeploy (otherwise in-flight tokens are invalidated on every restart).
 func TestServiceKeysDistinctAndStable(t *testing.T) {
 	dir := seed(t, "AUTH_SECRET=s\nWEB_PORT=8095\nONBOARDING_ENABLED=true\n")
 	gen(t, dir)
 	seen := map[string]string{}
-	for _, d := range []string{"routd", "proxyd", "webd"} {
+	for _, d := range []string{"routd", "proxyd", "webd", "onbod"} {
 		env := read(t, dir, "env/"+d+".env")
 		if !strings.Contains(env, "AUTHD_URL=http://authd:8080") {
 			t.Errorf("%s env missing AUTHD_URL", d)
@@ -597,9 +612,7 @@ func TestServiceKeysDistinctAndStable(t *testing.T) {
 		}
 		seen[key] = d
 	}
-	if onbod := read(t, dir, "env/onbod.env"); strings.Contains(onbod, "AUTHD_SERVICE_KEY") || !strings.Contains(onbod, "AUTHD_URL=") {
-		t.Errorf("onbod verifies identities and holds no service key; got:\n%s", onbod)
-	}
+
 	before := readEnvFileKey(filepath.Join(dir, "env", "routd.env"), "AUTHD_SERVICE_KEY")
 	gen(t, dir)
 	if after := readEnvFileKey(filepath.Join(dir, "env", "routd.env"), "AUTHD_SERVICE_KEY"); after != before {
@@ -610,10 +623,8 @@ func TestServiceKeysDistinctAndStable(t *testing.T) {
 func TestRouterWiring(t *testing.T) {
 	dir := seed(t, "AUTH_SECRET=s\n")
 	out := gen(t, dir)
-	for _, daemon := range []string{"onbod", "webd"} {
-		if !strings.Contains(serviceBlock(out, daemon), `ROUTER_URL: "http://routd:8080"`) {
-			t.Errorf("%s ROUTER_URL must be routd", daemon)
-		}
+	if !strings.Contains(serviceBlock(out, "webd"), `ROUTER_URL: "http://routd:8080"`) {
+		t.Error("webd ROUTER_URL must be routd")
 	}
 }
 
@@ -1080,65 +1091,6 @@ func TestRunedHoldsTheGVisorPrivileges(t *testing.T) {
 	}
 }
 
-// TestRunedEnvKeysCoverEveryRunedVar derives the set from runed's own source
-// instead of repeating it. A var the daemon reads and compose never emits is
-// SILENTLY dead: it stops applying and the fleet looks healthy, which is the
-// class that shipped three times (BUGS `ant_env_delivery`). A hand-listed guard
-// stops covering what moves and stays green, so this one fails on an empty set
-// too.
-func TestRunedEnvKeysCoverEveryRunedVar(t *testing.T) {
-	// WALK, never glob. `*.go` does not descend, so runed/cmd/runed/ - the daemon's
-	// own main, where a daemon reads its environment - was never in this guard's
-	// scope, and RUNED_SHUTDOWN_GRACE sat there undelivered while this test stayed
-	// green (BUGS `L388`). A hand-named scope stops covering what moves.
-	var sources []string
-	werr := filepath.WalkDir(filepath.Join("..", "runed"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(path, ".go") {
-			sources = append(sources, path)
-		}
-		return nil
-	})
-	if werr != nil || len(sources) == 0 {
-		t.Fatalf("no runed sources found (%v): a guard that reads nothing cannot fail", werr)
-	}
-	declared := map[string]bool{}
-	for _, k := range daemonKeys["runed"] {
-		declared[k] = true
-	}
-	for _, key := range []string{"RUNED_QEMU", "RUNED_VIRTIOFSD", "RUNED_EGRESS_BIN", "RUNED_FIREWALL_BIN", "RUNED_IP_BIN", "RUNED_BOOT_TIMEOUT", "RUNED_REAP_GRACE",
-		"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR", "RUNED_VSOCK_PORT_BASE", "RUNED_VSOCK_CID_BASE", "RUNED_TAP_SUBNET", "RUNED_PROXY_PORT"} {
-		if declared[key] {
-			t.Errorf("retired override %s is still delivered to runed", key)
-		}
-	}
-	re := regexp.MustCompile(`"(RUNED_[A-Z_]+)"`)
-	found := 0
-	for _, src := range sources {
-		if strings.HasSuffix(src, "_test.go") {
-			continue
-		}
-		body, rerr := os.ReadFile(src)
-		if rerr != nil {
-			t.Fatalf("read %s: %v", src, rerr)
-		}
-		for _, m := range re.FindAllStringSubmatch(string(body), -1) {
-			found++
-			if !declared[m[1]] {
-				t.Errorf("%s reads %s and daemonKeys[\"runed\"] does not carry it, "+
-					"so compose never emits it and the value silently does not apply",
-					filepath.Base(src), m[1])
-			}
-		}
-	}
-	if found == 0 {
-		t.Fatal("no RUNED_ vars found in runed's sources — the pattern stopped matching")
-	}
-	t.Logf("checked %d RUNED_ references against %d declared keys", found, len(daemonKeys["runed"]))
-}
-
 // TestRunedSeesTheOperatorsHostPaths pins BUGS L370. A turn can be shown only
 // what runed can open: a host path outside the data dir needs a mount in runed's
 // own service or the staging refuses it and the turn fails. On krons that was HOST_CODEX_DIR, and every turn in a folder with
@@ -1315,7 +1267,7 @@ func TestTraceEndpointReachesDaemon(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "env"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeEnvFile(dir, "runed", "runed", "", map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://collector:4318"}, nil); err != nil {
+	if err := writeEnvFile(dir, "runed", map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://collector:4318"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "env", "runed.env"))

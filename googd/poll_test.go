@@ -299,18 +299,6 @@ func TestPollBackoffAndFileIsolation(t *testing.T) {
 		t.Fatal(count, db.row("bad"))
 	}
 }
-func TestPollInterval(t *testing.T) {
-	for _, tc := range []struct {
-		value string
-		want  time.Duration
-	}{{"", 30 * time.Second}, {"1s", 10 * time.Second}, {"45s", 45 * time.Second}} {
-		t.Setenv("GDRIVE_POLL_INTERVAL", tc.value)
-		if got := pollInterval(); got != tc.want {
-			t.Fatalf("%q: %v", tc.value, got)
-		}
-	}
-}
-
 func TestPollRestoresCursor(t *testing.T) {
 	var cursor string
 	p, db, _ := newPollTest(t, func(w http.ResponseWriter, r *http.Request) {

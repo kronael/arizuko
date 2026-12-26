@@ -233,7 +233,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			}
 			return s.submitStatus(status)
 		},
-		CreateInvite: func(targetGlob string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
+		CreateInvite: func(targetGlob, chatJID string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
 			oc := s.onbodClient()
 			if oc == nil {
 				return ipc.InviteInfo{}, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
@@ -245,12 +245,24 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			if t.elevated {
 				issuedBySub = t.trigger
 			}
+			// A waiting chat belongs to no folder yet, so no folder's grant covers it.
+			if chatJID != "" && !t.elevated {
+				return ipc.InviteInfo{}, fmt.Errorf("an invite to a waiting chat needs a /root turn")
+			}
+			if chatJID != "" {
+				return oc.InviteOnboarding(chatJID, targetGlob, issuedBySub, expiresAt)
+			}
 			return oc.CreateInvite(targetGlob, issuedBySub, maxUses, expiresAt)
 		},
 		ListInvites: func(issuedBy string) ([]ipc.InviteInfo, error) {
 			oc := s.onbodClient()
 			if oc == nil {
 				return nil, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
+			}
+			// An elevated turn mints under the person, and holds every grant:
+			// it reads the whole list.
+			if t.elevated {
+				issuedBy = ""
 			}
 			return oc.ListInvites(issuedBy)
 		},
@@ -260,7 +272,11 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 				return fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
 			}
 			// onbod's DELETE is ref-only, so confirm the ref is among THIS
-			// folder's invites: an agent must not revoke another folder's.
+			// folder's invites: an agent must not revoke another folder's. An
+			// elevated turn revokes any.
+			if t.elevated {
+				return oc.RevokeInviteByRef(ref)
+			}
 			owned, err := oc.ListInvites("agent:" + t.folder)
 			if err != nil {
 				return err
@@ -422,7 +438,7 @@ func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
 
 // checkTurn's caller holds turn.Lock until it has acted on the decision.
 func (s *Server) checkTurn(tc turns.TurnContext) (ipc.TurnCheck, error) {
-	delivered, err := s.turnDelivered(tc)
+	delivered, err := turn.Delivered(s.db.Store, tc)
 	if err != nil {
 		return ipc.TurnCheck{}, err
 	}
@@ -443,7 +459,7 @@ func (s *Server) mcpSubmitTurnAttempt(t ipc.TurnResult, attempt string) (ipc.Tur
 	req := apiv1.TurnResult{
 		TurnID: t.TurnID, SessionID: t.SessionID, Status: t.Status,
 		Error: t.Error, TimedOut: t.TimedOut, Checkpoint: t.Checkpoint, ProviderFailure: t.ProviderFailure,
-		Harness: t.Harness, Models: t.Models,
+		Harness: t.Harness, Models: t.Models, Command: t.Command,
 	}
 	return s.recordTurnResultAttempt(t.TurnID, attempt, req)
 }
@@ -551,7 +567,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		DefaultFolderForJID: func(jid string) string { return routes.DefaultFolderForJID(s.db.Store, jid) },
 		RouteTokenTarget:    s.db.RouteTokenTarget,
 		JIDRoutedToFolder: func(jid, folder string) bool {
-			if folder == t.folder && jid != "" && jid == discordThreadJID(t.chatJID, t.topic) {
+			if folder == t.folder && jid != "" && jid == turn.DiscordThreadJID(t.chatJID, t.topic) {
 				jid = t.chatJID
 			}
 			if t.chatJID != "" && jid == t.chatJID && folder == t.folder {
@@ -559,7 +575,14 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			}
 			return s.db.JIDRoutableToFolder(jid, folder)
 		},
-		JIDRoutableToFolder: s.db.JIDRoutableToFolder,
+		JIDRoutableToFolder: func(jid, folder string) bool {
+			// An @name runs a turn in a group that no route of the chat names. It
+			// answers the chat that called it, inside one world only.
+			if jid != "" && jid == t.chatJID && folder == t.folder && turn.SameWorld(folder, routes.DefaultFolderForJID(s.db.Store, jid)) {
+				return true
+			}
+			return s.db.JIDRoutableToFolder(jid, folder)
+		},
 		MessagesBefore: func(jid string, before time.Time, limit int) ([]core.Message, error) {
 			return s.db.MessagesBefore(jid, beforeStr(before), limit)
 		},
@@ -596,6 +619,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		},
 		EngagedFolder:        func(jid, topic string) string { f, _ := s.db.Engaged(jid, topic); return f },
 		CurrentTriggerSender: t.trigger,
+		Elevated:             t.elevated,
 		CurrentTopic:         t.topic,
 		CurrentTurnID:        t.turnID,
 		// ResolveConnectorSecrets narrows to the connector's declared secrets=

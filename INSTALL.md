@@ -641,7 +641,7 @@ unset EXTENDDB_PASSWORD
 Before destination startup, restore `.env` and `env/` from the snapshot to return to the source.
 After destination startup, a return loses rows written only at the destination.
 
-## Set the model key and the channel token in .env
+## Set the model key in .env
 
 Edit `/srv/data/arizuko_<name>/.env`. `create` already wrote `ASSISTANT_NAME`.
 You must add the following settings:
@@ -654,9 +654,6 @@ ASSISTANT_NAME=MyBot
 ANTHROPIC_API_KEY=sk-ant-...            # an API key
 # OR
 CLAUDE_CODE_OAUTH_TOKEN=...             # a claude.ai subscription token
-
-# Channel credentials: set at least one (see the next section)
-TELEGRAM_BOT_TOKEN=...                  # for example Telegram
 
 ```
 
@@ -689,6 +686,10 @@ These settings are optional:
 # Required only for the web interface and OAuth login
 WEB_HOST=myhost.example.com
 
+# A host for the documentation: docs.example.com/<path> opens /pub/arizuko/<path>.
+# The form is <host>=<world>, comma-separated; the host needs DNS and a certificate.
+# WEB_VHOST_ALIASES=docs.example.com=arizuko
+
 # `arizuko create` writes these. Change them only for a reason.
 # AUTH_SECRET=...
 # SECRETS_KEY=...
@@ -696,21 +697,6 @@ WEB_HOST=myhost.example.com
 # Host path of the arizuko checkout (this repository).
 HOST_APP_DIR=/path/to/arizuko
 ```
-
-## Get a credential for the channel adapter
-
-Add the credentials for the adapters that you choose:
-
-| Adapter              | Env vars                                                                                                     | Where to get them                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| **teled** (Telegram) | `TELEGRAM_BOT_TOKEN`                                                                                         | @BotFather, then /newbot           |
-| **discd** (Discord)  | `DISCORD_TOKEN=Bot <token>`                                                                                  | discord.com/developers, Bot, Token |
-| **slakd** (Slack)    | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`                                                                    | api.slack.com, App, OAuth          |
-| **emaid** (Email)    | `EMAIL_IMAP_HOST`, `EMAIL_SMTP_HOST`, `EMAIL_ACCOUNT`, `EMAIL_PASSWORD`                                      | Your email provider                |
-| **whapd** (WhatsApp) | none; the adapter pairs with a QR code                                                                       | `./arizuko pair -i <name> whapd`   |
-| **gitd** (GitHub)    | none in `.env`; `./arizuko github -i <name> add …` mints the secret. `GITHUB_TOKEN` is optional, for replies | GitHub, Settings, Webhooks or App  |
-
-Telegram is the simplest choice. It needs one token from @BotFather.
 
 ## Enable the channel adapter
 
@@ -731,6 +717,25 @@ Mint the access key of the adapter into `env/<adapter>.env` before you enable
 it. See "The per-daemon store keys". An adapter without a key exits
 at boot, and the whole instance restarts in a loop. `arizuko generate` names
 that adapter first.
+
+## Connect a channel
+
+Start the instance with the adapter package installed. Sign in as an operator
+and open **Services → Settings**. Select the adapter, enter the credential and
+click **Save**. The adapter restarts when it sees the new setting.
+
+- Telegram gets its token from @BotFather with `/newbot`.
+- Discord gets its token from the Developer Portal. Enter it with the `Bot ` prefix.
+- Slack gets its bot token and signing secret from the Slack app settings.
+- Email needs a mailbox and its password or OAuth refresh token. Set the IMAP
+  and SMTP hosts in `.env`.
+- WhatsApp pairs with `arizuko pair -i <name> whapd` or from the WhatsApp page.
+- GitHub uses `arizuko github -i <name> add`.
+
+For a stopped instance with a running store, find the setting with
+`arizuko config -i <name> list <adapter>`. Run
+`arizuko config -i <name> set <adapter> <KEY>`, paste the secret into stdin
+and send EOF (Ctrl+D). The adapter reads it on its next start.
 
 ## Add a model gateway
 

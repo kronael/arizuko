@@ -17,7 +17,7 @@ runed executes the turn; ant runs the selected harness with the same delivery
 tools. GitHub issues, linked PRs, checks and reviews carry work status.
 Issue and PR chats use different topics, so a workflow follows their explicit
 link. A root label grants no access to another group's reports.
-`ant/skills/arizuko-issue/SKILL.md` records group-local reports.
+`ant/skills/issues/SKILL.md` records group-local reports.
 
 The [architecture decision](../ARCHITECTURE.md#decided-and-why) owns the core
 orchestration boundary. Package installation uses the common

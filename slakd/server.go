@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
+	"github.com/kronael/arizuko/core"
 )
 
 const maxEventBody = 1 << 20
@@ -46,7 +47,7 @@ func (s *server) handler() http.Handler {
 		Decorate: func(req *http.Request) {
 			req.Header.Set("Authorization", "Bearer "+s.cfg.BotToken)
 		},
-		MaxBytes: s.cfg.MediaMaxBytes,
+		MaxBytes: core.DefaultMediaMaxBytes,
 	})))
 	mux.HandleFunc("POST /v1/pane/prompts", chanlib.Auth(s.handlePanePrompts))
 	mux.HandleFunc("POST /v1/pane/title", chanlib.Auth(s.handlePaneTitle))

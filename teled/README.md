@@ -69,7 +69,6 @@ Defaults below come from the Go code. Container fragments set `LISTEN_ADDR=:8080
 | `LISTEN_URL`                                 | `http://telegram:8080`      | Advertised address; compose uses `http://teled:8080`.                                            |
 | `DATA_DIR`                                   | `/srv/app/home/store/teled` | Directory for the polling offset.                                                                |
 | `ASSISTANT_NAME`                             | empty                       | Mention detection and bot-name replacement.                                                      |
-| `MEDIA_MAX_FILE_BYTES`                       | `20971520`                  | Maximum proxied download size in bytes.                                                          |
 | `AUTHD_URL`                                  | required                    | authd URL, normally `http://authd:8080`; JWKS and service-token exchange.                        |
 | `AUTHD_SERVICE_KEY`                          | required                    | Bootstrap secret exchanged for a service JWT.                                                    |
 | `AUTHD_SERVICE_NAME`                         | channel name                | Exchange as the base daemon name; compose sets this explicitly. Also selects the dashboard path. |
@@ -95,6 +94,8 @@ A failed initial Telegram authentication exits before the HTTP listener starts.
 
 Advertised verbs: text, file, voice, typing, post, forward, edit, reaction, delete, pin, buttons, and thread IDs.
 `quote` and `dislike` return hints. Use a negative emoji with `like`.
+Telegram delivers another bot's group messages only when Bot-to-Bot Communication Mode is on in `@BotFather`, and
+this bot is an admin or has privacy mode off ([Telegram: bot features](https://core.telegram.org/bots/features)).
 The Bot API supplies no history fetch; routd serves stored history.
 A task targeting a permanently dead Telegram chat still requires an operator decision ([BUGS L159](../BUGS.md)).
 Bot API behavior and live credentials are not verified by local documentation checks.

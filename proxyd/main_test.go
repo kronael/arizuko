@@ -8,7 +8,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -427,104 +426,6 @@ func TestProxydRootRedirectToPub(t *testing.T) {
 }
 
 // stubProbe lets tests force the reachability result and count calls.
-type stubProbe struct {
-	mu    sync.Mutex
-	ok    bool
-	calls int
-}
-
-func (p *stubProbe) probe(string) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.calls++
-	return p.ok
-}
-
-// /pub/* with PUB_REDIRECT_URL set and reachable → 302 to upstream URL,
-// preserving the post-/pub path and query.
-func TestProxydPubExternalRedirectReachable(t *testing.T) {
-	s, up := testServerWithUpstream(t)
-	defer up.Close()
-	sp := &stubProbe{ok: true}
-	s.pubRedir = &pubRedirect{url: "https://docs.example.com", ttl: time.Minute, probe: sp.probe}
-
-	req := httptest.NewRequest("GET", "/pub/foo/bar?x=1", nil)
-	w := httptest.NewRecorder()
-	s.route(w, req)
-
-	if w.Code != http.StatusFound {
-		t.Fatalf("status = %d, want 302", w.Code)
-	}
-	if loc, want := w.Header().Get("Location"), "https://docs.example.com/foo/bar?x=1"; loc != want {
-		t.Errorf("location = %q, want %q", loc, want)
-	}
-}
-
-// /pub/* with PUB_REDIRECT_URL set but unreachable → falls through to
-// the local viteProxy (no 5xx, no 502 — minimal graceful fallback).
-func TestProxydPubExternalRedirectUnreachable(t *testing.T) {
-	s, up := testServerWithUpstream(t)
-	defer up.Close()
-	sp := &stubProbe{ok: false}
-	s.pubRedir = &pubRedirect{url: "https://docs.example.com", ttl: time.Minute, probe: sp.probe}
-
-	req := httptest.NewRequest("GET", "/pub/anything", nil)
-	w := httptest.NewRecorder()
-	s.route(w, req)
-
-	if w.Code != 200 {
-		t.Errorf("status = %d, want 200 (fall back to local)", w.Code)
-	}
-	if w.Header().Get("X-Upstream") != "hit" {
-		t.Error("local upstream not reached")
-	}
-}
-
-// Root → external root redirect when reachable.
-func TestProxydRootRedirectExternal(t *testing.T) {
-	s, up := testServerWithUpstream(t)
-	defer up.Close()
-	sp := &stubProbe{ok: true}
-	s.pubRedir = &pubRedirect{url: "https://docs.example.com", ttl: time.Minute, probe: sp.probe}
-
-	req := httptest.NewRequest("GET", "/", nil)
-	w := httptest.NewRecorder()
-	s.route(w, req)
-
-	if w.Code != http.StatusFound {
-		t.Fatalf("status = %d", w.Code)
-	}
-	if loc, want := w.Header().Get("Location"), "https://docs.example.com/"; loc != want {
-		t.Errorf("location = %q, want %q", loc, want)
-	}
-}
-
-// Reachability is cached within ttl: N hits → 1 probe call.
-func TestPubRedirectCachesProbe(t *testing.T) {
-	sp := &stubProbe{ok: true}
-	pr := &pubRedirect{url: "https://docs.example.com", ttl: time.Minute, probe: sp.probe}
-	for range 10 {
-		if !pr.reachable() {
-			t.Fatal("want reachable")
-		}
-	}
-	if sp.calls != 1 {
-		t.Errorf("probe calls = %d, want 1 (cached)", sp.calls)
-	}
-}
-
-// Expired cache re-probes.
-func TestPubRedirectRefreshesAfterTTL(t *testing.T) {
-	sp := &stubProbe{ok: true}
-	pr := &pubRedirect{url: "https://docs.example.com", ttl: 10 * time.Millisecond, probe: sp.probe}
-	pr.reachable()
-	time.Sleep(15 * time.Millisecond)
-	pr.reachable()
-	if sp.calls != 2 {
-		t.Errorf("probe calls = %d, want 2 (refreshed)", sp.calls)
-	}
-}
-
 func TestDavRouteForbidden(t *testing.T) {
 	s := &server{
 		cfg: config{authSecret: "testsecret"},

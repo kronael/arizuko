@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +52,7 @@ type InboundMsg struct {
 	ReplyTo       string              `json:"reply_to,omitempty"`
 	ReplyToText   string              `json:"reply_to_text,omitempty"`
 	ReplyToSender string              `json:"reply_to_sender,omitempty"`
+	ReplyToThread string              `json:"reply_to_thread,omitempty"` // the parent's thread id, or core.RootThread, when it stands on another surface
 	Attachments   []InboundAttachment `json:"attachments,omitempty"`
 	// Reaction carries the source emoji when Verb is "like" or "dislike"
 	// triggered by an inbound reaction event. Empty for content messages.
@@ -125,13 +125,17 @@ func (r *RouterClient) SetServiceToken(src func(context.Context) (string, error)
 // exchange error returns "" so the call surfaces a 401 rather than silently
 // presenting a stale secret.
 func (r *RouterClient) bearer() string {
+	return r.bearerContext(context.Background())
+}
+
+func (r *RouterClient) bearerContext(ctx context.Context) string {
 	r.regMu.Lock()
 	src := r.svcToken
 	r.regMu.Unlock()
 	if src == nil {
 		return ""
 	}
-	tok, err := src(context.Background())
+	tok, err := src(ctx)
 	if err != nil {
 		slog.Error("service-token exchange failed", "err", err)
 		return ""
@@ -158,19 +162,19 @@ func (r *RouterClient) Token() string { return r.bearer() }
 func (r *RouterClient) Register(name, url string, prefixes []string, caps map[string]bool) (string, error) {
 	r.registerMu.Lock()
 	defer r.registerMu.Unlock()
-	return r.register(name, url, prefixes, caps)
+	return r.register(context.Background(), name, url, prefixes, caps)
 }
 
-func (r *RouterClient) register(name string, url string, prefixes []string, caps map[string]bool) (string, error) {
+func (r *RouterClient) register(ctx context.Context, name string, url string, prefixes []string, caps map[string]bool) (string, error) {
 	slog.Info("registering channel", "name", name, "url", url)
 	var resp struct {
 		OK    bool   `json:"ok"`
 		Token string `json:"token"`
 		Error string `json:"error"`
 	}
-	err := r.Post("/v1/channels/register", map[string]any{
+	err := r.post(ctx, "/v1/channels/register", map[string]any{
 		"name": name, "url": url, "jid_prefixes": prefixes, "capabilities": caps,
-	}, r.bearer(), &resp)
+	}, r.bearerContext(ctx), &resp)
 	if err != nil {
 		slog.Error("channel registration failed", "name", name, "err", err)
 		return "", err
@@ -201,7 +205,7 @@ func (r *RouterClient) SetCaps(caps map[string]bool) error {
 	if name == "" {
 		return fmt.Errorf("set caps: no saved registration (Register was never called)")
 	}
-	_, err := r.register(name, url, prefixes, caps)
+	_, err := r.register(context.Background(), name, url, prefixes, caps)
 	return err
 }
 
@@ -215,14 +219,14 @@ func (r *RouterClient) savedRegistration() (name, url string, prefixes []string,
 
 var errNeverRegistered = errors.New("re-register: no saved params (Register was never called)")
 
-func (r *RouterClient) reregister() error {
+func (r *RouterClient) reregister(ctx context.Context) error {
 	r.registerMu.Lock()
 	defer r.registerMu.Unlock()
 	name, url, prefixes, caps := r.savedRegistration()
 	if name == "" {
 		return errNeverRegistered
 	}
-	_, err := r.register(name, url, prefixes, caps)
+	_, err := r.register(ctx, name, url, prefixes, caps)
 	return err
 }
 
@@ -247,7 +251,7 @@ func (r *RouterClient) heartbeat(ctx context.Context, every time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := r.reregister(); err != nil && !errors.Is(err, errNeverRegistered) {
+			if err := r.reregister(ctx); err != nil && !errors.Is(err, errNeverRegistered) {
 				slog.Warn("channel heartbeat failed", "err", err)
 			}
 		}
@@ -255,8 +259,12 @@ func (r *RouterClient) heartbeat(ctx context.Context, every time.Duration) {
 }
 
 func (r *RouterClient) Deregister() error {
+	return r.deregister(context.Background())
+}
+
+func (r *RouterClient) deregister(ctx context.Context) error {
 	var resp struct{ OK bool }
-	return r.Post("/v1/channels/deregister", nil, r.getToken(), &resp)
+	return r.post(ctx, "/v1/channels/deregister", nil, r.getToken(), &resp)
 }
 
 // SendMessage delivers an inbound or retains its failure for the sweep (spec
@@ -313,7 +321,7 @@ func (r *RouterClient) postInbound(msg InboundMsg) error {
 		}
 		if err := r.Post("/v1/messages", msg, token, &resp); err != nil {
 			if attempt == 0 && isAuthErr(err) && !r.usingServiceToken() {
-				if rerr := r.reregister(); errors.Is(rerr, errNeverRegistered) {
+				if rerr := r.reregister(context.Background()); errors.Is(rerr, errNeverRegistered) {
 					slog.Warn("re-register after 401 failed", "err", rerr)
 				} else if rerr != nil {
 					return rerr
@@ -374,11 +382,15 @@ func ResponseError(resp *http.Response, path string) error {
 }
 
 func (r *RouterClient) Post(path string, body any, auth string, out any) error {
+	return r.post(context.Background(), path, body, auth, out)
+}
+
+func (r *RouterClient) post(ctx context.Context, path string, body any, auth string, out any) error {
 	b, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("marshal: %w", err)
 	}
-	req, err := http.NewRequest("POST", r.url+path, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url+path, bytes.NewReader(b))
 	if err != nil {
 		return err
 	}
@@ -457,15 +469,6 @@ func EnvDur(k string, fallback time.Duration) time.Duration {
 		}
 	}
 	return fallback
-}
-
-func EnvBytes(k string, def int64) int64 {
-	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
-			return n
-		}
-	}
-	return def
 }
 
 // ProxyFile streams src to w, copying Content-Type, capped at max bytes

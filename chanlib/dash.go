@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/settings"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -42,45 +43,46 @@ type DashSectioner interface {
 func handleAdapterDash(name string, prefixes []string, bot BotHandler,
 	isConnected func() bool, lastInboundAt func() int64, ks *auth.KeySet) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// X-User-* is trustworthy only behind proxyd's service:proxyd bearer;
-		// reading the scope alone let anyone inside the compose network send
-		// `X-User-Groups: ["**"]` and receive the operator page (BUGS L270).
-		if !auth.RequireOperator(w, r, ks, name) {
-			return
-		}
-		connected := isConnected()
 		last := lastInboundAt()
-
-		var b strings.Builder
-		b.WriteString(theme.Crumb(name))
-		fmt.Fprintf(&b, `<h1>%s</h1>`, html.EscapeString(name))
-		b.WriteString(adapterOverview(name, prefixes, connected, last))
-		b.WriteString(capStrip(bot))
-		if ds, ok := bot.(DashSectioner); ok {
-			for _, sec := range ds.DashSections() {
-				b.WriteString(renderSection(sec))
-			}
-		}
-		_, _ = fmt.Fprint(w, theme.Shell(r, name, "/dash/services/", true, template.HTML(b.String())))
+		renderAdapterDash(w, r, name, prefixes, bot, currentAdapterStatus(name, bot, isConnected(), last), last,
+			strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/dash/"), "/"), ks)
 	}
 }
 
-// adapterOverview renders the status tiles. Status has THREE values: `stale`
-// is a live process whose platform link has gone quiet — the runbook's
-// "healthchecks green but the agent doesn't reply" case — and collapsing it
-// into ok or disconnected loses the only signal that distinguishes them.
-func adapterOverview(name string, prefixes []string, connected bool, last int64) string {
-	status := adapterStatus(name, connected, last)
+func renderAdapterDash(w http.ResponseWriter, r *http.Request, name string, prefixes []string,
+	bot BotHandler, status string, last int64, service string, ks *auth.KeySet) {
+	if !auth.RequireOperator(w, r, ks, name) {
+		return
+	}
+	var b strings.Builder
+	b.WriteString(theme.Crumb(name))
+	fmt.Fprintf(&b, `<h1>%s</h1>`, html.EscapeString(name))
+	b.WriteString(adapterOverviewStatus(prefixes, status, last))
+	if settings.ServiceKind(service) != "" {
+		fmt.Fprintf(&b, `<p><a href="/dash/settings/%s/">Settings</a></p>`, html.EscapeString(service))
+	}
+	b.WriteString(capStrip(bot))
+	if ds, ok := bot.(DashSectioner); ok {
+		for _, sec := range ds.DashSections() {
+			b.WriteString(renderSection(sec))
+		}
+	}
+	_, _ = fmt.Fprint(w, theme.Shell(r, name, "/dash/services/", true, template.HTML(b.String())))
+}
+
+func adapterOverviewStatus(prefixes []string, status string, last int64) string {
+	var b strings.Builder
 	inbound := "never"
 	if last > 0 {
 		inbound = time.Unix(last, 0).UTC().Format(time.RFC3339)
 	}
-	return fmt.Sprintf(
-		`%s<p>JID prefixes: <code>%s</code></p>`,
-		theme.Figs(
-			theme.Fig{Label: "status", N: status, Warn: status == "stale", Err: status != "ok" && status != "stale"},
-			theme.Fig{Label: "last inbound", N: inbound}),
-		html.EscapeString(strings.Join(prefixes, ", ")))
+	b.WriteString(theme.Figs(
+		theme.Fig{Label: "status", N: status, Warn: status == "stale", Err: !healthyAdapterStatus(status) && status != "stale"},
+		theme.Fig{Label: "last inbound", N: inbound}))
+	if len(prefixes) > 0 {
+		fmt.Fprintf(&b, `<p>JID prefixes: <code>%s</code></p>`, html.EscapeString(strings.Join(prefixes, ", ")))
+	}
+	return b.String()
 }
 
 // capStrip renders which verbs this adapter really implements, PROBED rather

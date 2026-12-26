@@ -574,7 +574,6 @@ Authorization = "Bearer {secret:NOTION_TOKEN}"
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CONNECTORS_TOML", path)
 
 	// The rest reader takes the rest block and leaves the mcp one.
 	tools, err := LoadExtProviders(context.Background(), dir)
@@ -610,11 +609,9 @@ Authorization = "Bearer {secret:NOTION_TOKEN}"
 
 	// An unknown key is still refused — the loosening is the block SHAPE, never the
 	// strictness that makes a typo loud.
-	bad := filepath.Join(dir, "bad.toml")
-	if err := os.WriteFile(bad, []byte("[[connector]]\nname = \"x\"\nurl = \"https://x\"\nnope = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("[[connector]]\nname = \"x\"\nurl = \"https://x\"\nnope = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CONNECTORS_TOML", bad)
 	if _, err := LoadConnectors(dir); err == nil {
 		t.Error("an unknown key must still fail the boot")
 	}

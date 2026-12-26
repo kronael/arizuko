@@ -62,8 +62,8 @@ One JSONL line per run in `<lens dir>/.compact-log.jl`:
 - `SKIP_EXISTS` — the file exists and no period argument was given.
 - `SKIP_VALIDATION_FAIL` — a frontmatter check below failed; name the rule.
 
-`task_run_logs.status='success'` says the prompt was dispatched; this log
-says what happened.
+`task_run_logs.status='success'` says the turn ended without an error; this
+log says what it wrote.
 
 ### 4. Distill
 

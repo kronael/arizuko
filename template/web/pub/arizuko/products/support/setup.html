@@ -54,13 +54,13 @@
       <h2>The desk needs an instance, a channel and written answers</h2>
       <ul>
         <li>A running instance, from <a href="../../howto/">getting started</a>.</li>
-        <li>A channel adapter. The product declares <code>TELEGRAM_BOT_TOKEN</code> as its main channel and escalation target. Any adapter works, when you install its package.</li>
+        <li>A channel adapter. Telegram can serve as the main channel and escalation target. Any adapter works, when you install its package.</li>
         <li>Your answers in writing. Without <code>facts/</code>, the agent can only search the web, and the product exists to avoid that.</li>
       </ul>
 
       <p>For Telegram, select the adapter package. The existing selections stay:</p>
       <pre><code>arizuko package add -i &lt;instance&gt; teled</code></pre>
-      <p>Set the token in <code>.env</code> and restart the running instance to start the adapter.</p>
+      <p>Restart the instance to start the adapter, then save the bot token in <strong>Services → Settings → teled</strong>.</p>
 
       <h2>group add makes the group and its route</h2>
       <pre><code>arizuko group -i &lt;instance&gt; add telegram:group/100123 support -p github.com/kronael/arizuko/packages/support@v0.75.8</code></pre>
@@ -69,10 +69,8 @@
       <p>Or select the product for a group that you already have, next to other products:</p>
       <pre><code>arizuko package add -i &lt;instance&gt; -g support packages/support</code></pre>
 
-      <h2>.env holds the channel token</h2>
-      <pre><code>TELEGRAM_BOT_TOKEN=REPLACE_ME
-OPENAI_API_KEY=REPLACE_ME   # optional: the oracle skill</code></pre>
-      <p>The product manifest lists its environment requirements. Set the channel token before you select the adapter package.</p>
+      <h2>The model key is optional</h2>
+      <p>Set <code>OPENAI_API_KEY</code> in <code>.env</code> to enable the oracle skill.</p>
 
       <h2>One file for each topic fills the knowledge base</h2>
       <p><code>facts/kb.md</code> ships as a seed. Replace it, then add one file for each topic, for example <code>facts/api.md</code>, <code>facts/billing.md</code> and <code>facts/limits.md</code>. Longer reference documents go under <code>refs/</code>. The agent reads both before it answers and cites the path, so users see the file names. Name the files as you want to see them quoted.</p>

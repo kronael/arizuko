@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -44,7 +45,7 @@ func (l *Loop) canSteer(chatJID string, msg core.Message, folder string, at bool
 	if IsSteerCommand(msg) {
 		return true
 	}
-	if !msg.BotMsg && !strings.HasPrefix(msg.Sender, "timed-") {
+	if !msg.BotMsg && !core.IsScheduledSender(msg.Sender) {
 		_, text := typedText(msg.Content)
 		if isStickyCommand(text) || rePrefixHash.MatchString(text) {
 			return true
@@ -82,7 +83,7 @@ func isStickyCommand(content string) bool {
 // the folder, so only a sender with access to the folder may set it; anyone
 // else is told so and the row is consumed.
 func (l *Loop) handleStickyCommand(chatJID string, msg core.Message, folder string) bool {
-	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || core.IsScheduledSender(msg.Sender) {
 		return false
 	}
 	_, content := typedText(msg.Content)
@@ -125,7 +126,7 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message, folder stri
 // webReplyID is the row an answer to msg replies to on a web chat, so webd
 // files the answer in the conversation that sent it; other chats take none.
 func webReplyID(chatJID string, msg core.Message) string {
-	if strings.HasPrefix(chatJID, "web:") {
+	if core.JidPlatform(chatJID) == "web" {
 		return msg.ID
 	}
 	return ""
@@ -136,7 +137,7 @@ func webReplyID(chatJID string, msg core.Message) string {
 // same access to the folder as webd's signed-in door (auth.MayInteract), so a
 // guest, a sender without access and a denied sender hold none.
 func (l *Loop) mayPin(chatJID, folder, sender string) bool {
-	if !strings.HasPrefix(chatJID, "web:") {
+	if core.JidPlatform(chatJID) != "web" {
 		return true
 	}
 	ok, err := auth.MayInteract(l.db.Store, sender, folder)
@@ -218,6 +219,7 @@ var steerCommands = map[string]steerCommand{
 	"/status": func(l *Loop, chat, folder, _ string, msg core.Message) { l.cmdStatus(chat, folder, msg.Sender) },
 	"/root":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdRoot(chat, folder, arg, msg.Sender) },
 	"/invite": func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdInvite(chat, folder, arg, msg.Sender) },
+	"/link":   func(l *Loop, chat, _, _ string, msg core.Message) { l.cmdLink(chat, msg.Sender) },
 	"/gate":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdGate(chat, folder, arg, msg.Sender) },
 }
 
@@ -260,7 +262,7 @@ func (l *Loop) handleVerdictCommand(chatJID string, msg core.Message) bool {
 // never runs one: its sender is the person who triggered that turn, and the
 // agent must not act as them (BUGS L1018).
 func IsSteerCommand(msg core.Message) bool {
-	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || core.IsScheduledSender(msg.Sender) {
 		return false
 	}
 	head, _ := lookupCommand(msg.Content)
@@ -449,7 +451,41 @@ func (l *Loop) cmdInvite(chatJID, folder, arg, sender string) {
 		l.ack(chatJID, "Failed to create invite.")
 		return
 	}
-	l.ack(chatJID, "Invite link token: "+inv.Token)
+	l.ack(chatJID, fmt.Sprintf("Invite to a new group under %s, for %d use(s): %s",
+		folder, maxUses, core.InviteURL(l.webHost, inv.Token)))
+}
+
+// cmdLink answers with the page that links the sender's chat identity to a web
+// account. The sender wrote the command, so no grant is asked; the account side
+// consents on the page. In a group anyone could open the link first and take the
+// identity, so only a direct chat gets one.
+func (l *Loop) cmdLink(chatJID, sender string) {
+	switch core.JidPlatform(sender) {
+	case "", "web", "hook", "anon":
+		l.ack(chatJID, "This chat has no platform account to link.")
+		return
+	}
+	base := core.PublicBaseURL(l.webHost)
+	if base == "" {
+		l.ack(chatJID, "This instance has no web host, so there is no page to link on.")
+		return
+	}
+	isGroup, err := chats.ChatIsGroup(l.db.Store, chatJID)
+	if err == nil && isGroup {
+		l.ack(chatJID, "Send /link to me in a direct message.")
+		return
+	}
+	var token string
+	if err == nil {
+		token, err = onboarding.IssuePairingLink(context.Background(), l.db.Store, sender, "")
+	}
+	if err != nil {
+		slog.Warn("cmdLink: mint failed", "jid", chatJID, "sender", sender, "err", err)
+		l.ack(chatJID, "Failed to create the link.")
+		return
+	}
+	l.ack(chatJID, fmt.Sprintf("Open this within %d minutes to link this chat to your account: %s/pair/%s",
+		int(onboarding.PairingTTL.Minutes()), base, token))
 }
 
 // cmdGate manages the onboarding gates via onbod's /v1/gates, operator-only.
@@ -601,7 +637,7 @@ func (l *Loop) tryExternalRoute(chatJID string, msg core.Message, folder string,
 
 // handlePrefixLayer re-appends the stripped message under topic="#name".
 func (l *Loop) handlePrefixLayer(chatJID string, msg core.Message) bool {
-	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || core.IsScheduledSender(msg.Sender) {
 		return false
 	}
 	envelope, typed := typedText(msg.Content)

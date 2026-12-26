@@ -11,6 +11,8 @@ import { injectMcpEnv } from './mcp-servers.js';
 import { claudeConfigDir } from './harness-paths.js';
 import { bridgeTty } from './tty.js';
 import { Harness, HarnessConfigError, HarnessProfile, Turn, addUsage, parseHarness, selectHarness } from './backend.js';
+import { bindings } from './policy.js';
+import { renderTaskCommand, runTaskCommand, type TaskCommand } from './task-command.js';
 import { DEADLINE_TEXT, STEER_SPOOL, appendLines, nudgeProgress } from './spool.js';
 export { DEADLINE_TEXT } from './spool.js';
 
@@ -24,6 +26,8 @@ interface ContainerInput {
   systemMd?: string;
   persona?: string;
   interactive?: boolean;
+  command?: string;
+  commandSeen?: string;
 }
 
 interface ContainerOutput {
@@ -47,6 +51,11 @@ const MAX_STDIN_BYTES = 1024 * 1024;
 const PROCESS_STARTED = Date.now();
 const PROCESS_DEADLINE = PROCESS_STARTED + (Number(process.env.ARIZUKO_QUERY_TIMEOUT_MS) || Infinity);
 let processCheckpointed = false;
+// The scheduled task's command this process ran, reported with its submission.
+let taskCommand: TaskCommand | undefined;
+// The checkpoint note comes halfway from here to the deadline: a command's time
+// is not the agent's.
+let agentStarted = PROCESS_STARTED;
 
 // buildSystemPrompt renders the text layers the chassis owns (system MD, the
 // resident manual, persona). undefined means "no rendered text"
@@ -114,6 +123,7 @@ async function deliverTurn(turnID: string, output: ContainerOutput) {
     timed_out: output.timedOut,
     checkpoint: output.checkpoint,
     provider_failure: output.providerFailure,
+    command: taskCommand && { exit: taskCommand.exit, changed: taskCommand.changed, seen: taskCommand.seen },
   });
 }
 
@@ -197,7 +207,7 @@ async function runAttempt(
   deliver: (turnID: string, output: ContainerOutput) => Promise<TurnAck | void> = deliverTurn,
   sendStatus: typeof submitStatus = submitStatus,
   deadline = PROCESS_DEADLINE,
-  checkpointAt = (PROCESS_STARTED + deadline) / 2,
+  checkpointAt = (agentStarted + deadline) / 2,
 ): Promise<TurnResult> {
   const turn: Turn = {
     prompt,
@@ -247,22 +257,27 @@ async function runAttempt(
             out.failed = frame.retryFresh || frame.terminal === true ? 'terminal' : 'retryable';
             out.failedReason = frame.text;
           }
-          delivering = true;
-          const ack = await deliver(turnID, {
-            status: frame.ok ? 'success' : frame.refused === 'safety' ? 'refused' : frame.refused ?? 'error',
-            newSessionId: out.sessionId,
-            error: frame.ok
-              ? undefined
-              : frame.retryFresh
-                ? 'harness could not complete the turn on a fresh session'
-                : frame.text || 'the harness failed this turn',
-            harness: harness.name,
-            models: frame.usage,
-            timedOut: frame.timedOut,
-            providerFailure: frame.providerFailure,
-          });
-          delivering = false;
-          if (ack?.nudge) out.nudge = ack.nudge;
+          // A submitted error closes the turn in routd. A retryable failure is
+          // left to the run's outcome, which retries it; a provider refusal is
+          // submitted because it holds the turn instead of closing it.
+          if (out.failed !== 'retryable' || frame.providerFailure) {
+            delivering = true;
+            const ack = await deliver(turnID, {
+              status: frame.ok ? 'success' : frame.refused === 'safety' ? 'refused' : frame.refused ?? 'error',
+              newSessionId: out.sessionId,
+              error: frame.ok
+                ? undefined
+                : frame.retryFresh
+                  ? 'harness could not complete the turn on a fresh session'
+                  : frame.text || 'the harness failed this turn',
+              harness: harness.name,
+              models: frame.usage,
+              timedOut: frame.timedOut,
+              providerFailure: frame.providerFailure,
+            });
+            delivering = false;
+            if (ack?.nudge) out.nudge = ack.nudge;
+          }
         }
       }
     }
@@ -270,15 +285,8 @@ async function runAttempt(
     // silence. Enforced here, at the one consumer, rather than trusting every
     // occupant.
     if (resultCount === 0 && !out.retryFresh) {
-      log('Harness produced no result frame, delivering an error turn');
       out.failed = 'retryable';
-      resultCount++;
-      delivering = true;
-      await deliver(turnID, {
-        status: 'error',
-        newSessionId: out.sessionId,
-        error: 'harness produced no result for this turn',
-      });
+      out.failedReason = 'harness produced no result for this turn';
     }
 
   } catch (err) {
@@ -315,7 +323,7 @@ export async function runTurn(
   sendStatus: typeof submitStatus = submitStatus,
   deadline = PROCESS_DEADLINE,
 ) {
-  const checkpointAt = ((deadline === PROCESS_DEADLINE ? PROCESS_STARTED : Date.now()) + deadline) / 2;
+  const checkpointAt = ((deadline === PROCESS_DEADLINE ? agentStarted : Date.now()) + deadline) / 2;
   let checkpointed = deadline === PROCESS_DEADLINE && processCheckpointed;
   const noteTimer = Number.isFinite(checkpointAt) && !checkpointed ? setTimeout(() => {
     checkpointed = true;
@@ -432,7 +440,7 @@ async function main(): Promise<void> {
     process.exit(code);
   }
 
-  const prompt = containerInput.prompt;
+  let prompt = containerInput.prompt;
 
   // The platform hands back the sessionId a continuity frame carried; it is a
   // valid token for the harness that minted it. The harness unpacks and validates
@@ -444,6 +452,18 @@ async function main(): Promise<void> {
       throw new HarnessConfigError('ARIZUKO_QUERY_TIMEOUT_MS must be a positive run ceiling');
     // Selected inside the delivering try: an unknown ARIZUKO_BACKEND fails this turn
     // loudly to the user, never a silent exit.
+    if (containerInput.command) {
+      const { command, commandSeen = '' } = containerInput;
+      taskCommand = await runTaskCommand(command, commandSeen, env, HOME, (PROCESS_STARTED + PROCESS_DEADLINE) / 2,
+        bindings({ home: HOME, turnID }).filter((row) => row.id !== 'completion'));
+      agentStarted = Date.now();
+      log(`Task command: exit=${taskCommand.exit} changed=${taskCommand.changed}`);
+      if (!taskCommand.changed) {
+        await deliverTurn(turnID, { status: 'success' });
+        return;
+      }
+      prompt = `${prompt}\n\n${renderTaskCommand(command, taskCommand)}`;
+    }
     const harness = selectFromEnv(env);
     log(`backend: ${harness.name}`);
     log(`Starting turn (continuity: ${continuity || 'fresh'})...`);
@@ -452,8 +472,6 @@ async function main(): Promise<void> {
       log(`Session error on resume, retrying with fresh session (was: ${continuity})`);
       r = await runTurn(harness, prompt, undefined, containerInput, env, turnID);
     }
-    if (r.checkpoint) return;
-
     // The turn delivered no answer. Exit non-zero so runed reports the run
     // as failed and routd's own failure path runs — the one that retries,
     // marks the chat errored and tells the user.
@@ -470,14 +488,17 @@ async function main(): Promise<void> {
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
     log(`Agent error: ${errorMessage}`);
+    const code = failureExitCode(err);
     try {
-      await deliverTurn(turnID, {
-        status: 'error',
-        newSessionId: containerInput.sessionId,
-        error: errorMessage,
-      });
+      if (code === EXIT_TERMINAL) {
+        await deliverTurn(turnID, {
+          status: 'error',
+          newSessionId: containerInput.sessionId,
+          error: errorMessage,
+        });
+      }
     } finally {
-      process.exit(failureExitCode(err));
+      process.exit(code);
     }
   }
 }

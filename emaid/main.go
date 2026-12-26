@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/chanlib"
@@ -19,80 +20,88 @@ import (
 var caps = map[string]bool{"send_text": true, "fetch_history": true}
 
 func main() {
-	cfg := loadConfig()
-	// Spec 11/17-emaid-auth tier-3 DKIM is pre-wired but unimplemented. Surface the
-	// gap loudly so an operator who set EMAIL_VERIFY_DKIM=true knows
-	// they got A-R parsing only, not cryptographic re-verification.
-	if cfg.Auth.VerifyDKIM {
-		slog.Warn("EMAIL_VERIFY_DKIM=true but DKIM tier-3 not implemented; A-R parsing only (spec 11/17)")
-	}
-	if cfg.Auth.TrustedAuthserv == "" {
-		slog.Warn("EMAIL_TRUSTED_AUTHSERV unset; every inbound classified as untrusted (fail-closed default per spec 11/17)")
-	}
 	chanlib.Run(chanlib.RunOpts{
-		Name:       cfg.Name,
-		RouterURL:  cfg.RouterURL,
-		ListenAddr: cfg.ListenAddr,
-		ListenURL:  cfg.ListenURL,
-		Prefixes:   []string{"email:"},
+		Name:       core.EnvOr("CHANNEL_NAME", "email"),
+		RouterURL:  chanlib.MustEnv("ROUTER_URL"),
+		ListenAddr: core.EnvOr("LISTEN_ADDR", ":8080"),
+		ListenURL:  core.EnvOr("LISTEN_URL", "http://email:8080"),
 		Caps:       caps,
-		Start: func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
-			as, st, err := openStorage()
-			if err != nil {
-				slog.Error("store open failed", "err", err)
-				return nil, nil, err
-			}
-			reg := newAttRegistry()
-			p := newPoller(cfg, st, reg)
-			go p.run(ctx, rc)
-			return newServer(cfg, as.Chan, st, reg, p.isConnected, p.LastInboundAt).handler(),
-				func() { as.Close() }, nil //nolint:errcheck // the process is ending
-		},
+		Configure:  configure,
 	})
 }
 
-type config struct {
-	Name          string
-	IMAPHost      string
-	SMTPHost      string
-	Account       string
-	Password      string
-	RefreshToken  string            // EMAIL_REFRESH_TOKEN: Gmail XOAUTH2 instead of Password
-	Google        *surrogate.Engine // trades RefreshToken for an access token
-	IMAPPort      string
-	SMTPPort      string
-	RouterURL     string
-	ListenAddr    string
-	ListenURL     string
-	MaxAttachment int64
-	Auth          AuthConfig
+func configure(ctx context.Context, lookup func(string) string, opts *chanlib.RunOpts) string {
+	cfg := loadConfig(lookup)
+	if cfg.Account == "" || (cfg.Password == "" && cfg.RefreshToken == "") {
+		return chanlib.NotConnected
+	}
+	if err := cfg.checkAuth(); err != nil {
+		return err.Error()
+	}
+	if cfg.IMAPHost == "" || cfg.SMTPHost == "" {
+		return "mail hosts are missing"
+	}
+	opts.Prefixes = []string{"email:"}
+	opts.Start = func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
+		as, st, err := openStorage()
+		if err != nil {
+			slog.Error("store open failed", "err", err)
+			return nil, nil, err
+		}
+		reg := newAttRegistry()
+		p := newPoller(cfg, st, reg)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			p.run(ctx, rc)
+		}()
+		srv := newServer(cfg, as.Chan, st, reg, p.isConnected, p.LastInboundAt)
+		srv.poller = p
+		return srv.handler(), func() {
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+			}
+			// The process is ending.
+			_ = as.Close()
+		}, nil
+	}
+	return ""
 }
 
-func loadConfig() config {
+type config struct {
+	Name         string
+	IMAPHost     string
+	SMTPHost     string
+	Account      string
+	Password     string
+	RefreshToken string            // EMAIL_REFRESH_TOKEN: Gmail XOAUTH2 instead of Password
+	Google       *surrogate.Engine // trades RefreshToken for an access token
+	IMAPPort     string
+	SMTPPort     string
+	RouterURL    string
+	ListenAddr   string
+	ListenURL    string
+	Auth         AuthConfig
+}
+
+func loadConfig(lookup func(string) string) config {
 	c := config{
-		Name:          core.EnvOr("CHANNEL_NAME", "email"),
-		IMAPHost:      chanlib.MustEnv("EMAIL_IMAP_HOST"),
-		SMTPHost:      chanlib.MustEnv("EMAIL_SMTP_HOST"),
-		Account:       chanlib.MustEnv("EMAIL_ACCOUNT"),
-		Password:      os.Getenv("EMAIL_PASSWORD"),
-		RefreshToken:  os.Getenv("EMAIL_REFRESH_TOKEN"),
-		IMAPPort:      core.EnvOr("EMAIL_IMAP_PORT", "993"),
-		SMTPPort:      core.EnvOr("EMAIL_SMTP_PORT", "587"),
-		RouterURL:     chanlib.MustEnv("ROUTER_URL"),
-		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
-		ListenURL:     core.EnvOr("LISTEN_URL", "http://email:8080"),
-		MaxAttachment: chanlib.EnvBytes("MEDIA_MAX_FILE_BYTES", 20*1024*1024),
-		Auth:          LoadAuthConfig(os.Getenv),
+		Name:         core.EnvOr("CHANNEL_NAME", "email"),
+		IMAPHost:     os.Getenv("EMAIL_IMAP_HOST"),
+		SMTPHost:     os.Getenv("EMAIL_SMTP_HOST"),
+		Account:      lookup("EMAIL_ACCOUNT"),
+		Password:     lookup("EMAIL_PASSWORD"),
+		RefreshToken: lookup("EMAIL_REFRESH_TOKEN"),
+		IMAPPort:     core.EnvOr("EMAIL_IMAP_PORT", "993"),
+		SMTPPort:     core.EnvOr("EMAIL_SMTP_PORT", "587"),
+		RouterURL:    chanlib.MustEnv("ROUTER_URL"),
+		ListenAddr:   core.EnvOr("LISTEN_ADDR", ":8080"),
+		ListenURL:    core.EnvOr("LISTEN_URL", "http://email:8080"),
+		Auth:         LoadAuthConfig(lookup),
 	}
-	google, err := surrogate.NewEngine("")
-	if err != nil {
-		slog.Error("load the google oauth provider", "err", err)
-		os.Exit(1)
-	}
-	c.Google = google
-	if err := c.checkAuth(); err != nil {
-		slog.Error("email auth misconfigured", "err", err)
-		os.Exit(1)
+	if c.RefreshToken != "" {
+		c.Google, _ = surrogate.NewEngine("")
 	}
 	return c
 }

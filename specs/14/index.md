@@ -12,7 +12,7 @@ file.
 | ---------------------------------------------- | ------ | -------------------------------------------------------------------------------------- |
 | [1-pinned-messages.md](1-pinned-messages.md)   | draft  | Platform pins as durable agent context; re-injected across compaction, never stored.   |
 | [4-route-drop.md](4-route-drop.md)             | draft  | `routes.effect='drop'` — firewall-style match-and-discard, stopping on first hit.      |
-| [6-dynamic-channels.md](6-dynamic-channels.md) | draft  | Channels as DB rows with dashd-managed credentials; hybrid supervisor/per-row compose. |
+| [6-dynamic-channels.md](6-dynamic-channels.md) | shipped | Daemon settings and sealed adapter credentials managed from the host CLI and dashboard. |
 | [7-auth-tunneling.md](7-auth-tunneling.md)     | draft  | Complete a platform challenge in a human browser, ship the credential to the daemon.   |
 | [10-interactive-run.md](10-interactive-run.md) | planned | `arizuko ant`: the folder's harness TUI in its turn sandbox, on the topic's session.   |
 

@@ -113,15 +113,14 @@ test('runTurn: retryFresh on an already-fresh turn delivers an error, never sile
 });
 
 // A harness whose stream ends with no result frame at all (a reducer hole, an
-// SDK terminal state with nothing to say) still owes the user a reply.
-test('runTurn: a harness that yields no result frame still delivers an error turn', async () => {
+// SDK terminal state with nothing to say) is a retryable failure.
+test('runTurn: a harness that yields no result frame fails the run and submits nothing', async () => {
   const { deliveries, deliver } = spy();
   const r = await runTurn(scripted([{ kind: 'continuity', token: 't', sessionId: 's' }]),
     'p', undefined, INPUT, {}, 'turn-1', deliver, statusSpy().send);
-  expect(deliveries).toHaveLength(1);
-  expect(deliveries[0].status).toBe('error');
-  expect(deliveries[0].error).toContain('no result');
+  expect(deliveries).toHaveLength(0);
   expect(r.failed).toBe('retryable');
+  expect(r.failedReason).toContain('no result');
 });
 
 test('runTurn: a normal result is delivered exactly once', async () => {
@@ -196,10 +195,10 @@ test('runTurn: per-model usage reaches the delivered turn — cost is not lost',
   expect(d.deliveries[0].models).toEqual(usage);
 });
 
-test('runTurn: a failed result is delivered as an error, not dropped', async () => {
+test('runTurn: a terminal failed result is delivered as an error, not dropped', async () => {
   const d = spy();
   await runTurn(
-    scripted([{ kind: 'result', ok: false, text: 'the model refused' }]),
+    scripted([{ kind: 'result', ok: false, terminal: true, text: 'the model refused' }]),
     'p', undefined, INPUT, {}, 't1', d.deliver, statusSpy().send,
   );
   expect(d.deliveries).toHaveLength(1);
@@ -258,13 +257,13 @@ describe('buildSystemPrompt layering', () => {
 // — which is how "API Error: 400 …" reached users (BUGS L175).
 test('runTurn: a failed turn sends its text as error, never as the reply', async () => {
   const { deliveries, deliver } = spy();
-  const r = await runTurn(scripted([{ kind: 'result', ok: false, text: 'API Error: 400 fake says no' }]),
+  const r = await runTurn(scripted([{ kind: 'result', ok: false, terminal: true, text: 'API Error: 400 fake says no' }]),
     'p', undefined, INPUT, {}, 'turn-1', deliver, statusSpy().send);
   expect(deliveries).toHaveLength(1);
   expect(deliveries[0].status).toBe('error');
   expect(deliveries[0]).not.toHaveProperty('result');
   expect(deliveries[0].error).toBe('API Error: 400 fake says no');
-  expect(r.failed).toBe('retryable');
+  expect(r.failed).toBe('terminal');
 });
 
 // The exit code is what puts the turn on routd's existing failure path, and a
@@ -517,14 +516,14 @@ test('runTurn preserves selected verdict when delivery throws', async () => {
     const result = await runTurn(scripted([{ kind: 'result', ok: false, terminal }]), 'p', undefined, INPUT, {}, 't',
       async () => { calls++; throw new Error('offline'); }, statusSpy().send);
     expect(result.failed).toBe(expected);
-    expect(calls).toBe(1);
+    expect(calls).toBe(expected === 'terminal' ? 1 : 0);
   }
   for (const [frames, expected] of [[[], 'retryable'], [[{ kind: 'result', ok: false, retryFresh: true, terminal: false }] as Frame[], 'terminal']] as const) {
     let calls = 0;
     const result = await runTurn(scripted(frames), 'p', undefined, INPUT, {}, 't',
       async () => { calls++; throw new Error('offline'); }, statusSpy().send);
     expect(result.failed).toBe(expected);
-    expect(calls).toBe(1);
+    expect(calls).toBe(expected === 'terminal' ? 1 : 0);
   }
 });
 
@@ -640,20 +639,18 @@ esac`, async (_id, _out) => (++nudged === 1 ? { nudge: '[deliver] call reply' } 
     expect(r.result.sessionId).toBe('s-1');
   });
 
-  test('a provider failure ends the turn as one error, not a delivery or a nudge', async () => {
+  test('a provider failure fails the run once, without a submission or a nudge', async () => {
     const r = await run(printf(ended(assistant({ stopReason: 'error', errorMessage: '403 Forbidden: no grant for api.example' }))));
-    expect(r.deliveries).toHaveLength(1);
-    expect(r.deliveries[0].out.status).toBe('error');
-    expect(r.deliveries[0].out.error).toContain('403 Forbidden');
+    expect(r.deliveries).toHaveLength(0);
+    expect(r.result.failedReason).toContain('403 Forbidden');
     expect(r.result.failed).toBe('retryable');
     expect(r.argv).toHaveLength(1);
   });
 
-  test('a pi that exits non-zero without an assistant message ends the turn as an error', async () => {
+  test('a pi that exits non-zero without an assistant message fails the run and submits nothing', async () => {
     const r = await run('echo "connect ECONNREFUSED 127.0.0.1:9" >&2\nexit 1');
-    expect(r.deliveries).toHaveLength(1);
-    expect(r.deliveries[0].out.status).toBe('error');
-    expect(r.deliveries[0].out.error).toContain('ECONNREFUSED');
+    expect(r.deliveries).toHaveLength(0);
+    expect(r.result.failedReason).toContain('ECONNREFUSED');
     expect(r.result.failed).toBe('retryable');
   });
 });

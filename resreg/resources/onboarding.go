@@ -30,6 +30,7 @@ var OnboardingEndpoints = []resreg.Endpoint{
 	{Verb: "POST", Path: "/v1/onboarding/{jid}/approve", Action: resreg.Action("approve")},
 	{Verb: "POST", Path: "/v1/onboarding/{jid}/reprompt", Action: resreg.Action("reprompt")},
 	{Verb: "DELETE", Path: "/v1/onboarding/{jid}", Action: resreg.ActionDelete},
+	{Verb: "POST", Path: "/v1/onboarding/{jid}/invite", Action: resreg.Action("invite")},
 }
 
 // OnboardingMCPDoc gives the agent face its one-liners; every REST action is
@@ -40,6 +41,7 @@ var OnboardingMCPDoc = map[resreg.Action]string{
 	resreg.Action("approve"):  "Admit a queued jid immediately, bypassing its gate's daily limit. Use when someone should not wait out the queue.",
 	resreg.Action("reprompt"): "Reset a jid to awaiting_message so the next poll tick greets it again with a fresh setup link, bypassing the re-greet cooldown. Use when the link expired or never arrived.",
 	resreg.ActionDelete:       "Deny a jid and drop its onboarding row entirely. The jid can start over by messaging again.",
+	resreg.Action("invite"):   "Send a waiting chat one single-use invite link. Accepting it pairs the chat's sender to the person and routes the chat to the world the invite gives.",
 }
 
 // OnboardingMCPArgs is the explicit per-action arg list.
@@ -59,6 +61,12 @@ var OnboardingMCPArgs = map[resreg.Action][]resreg.MCPArg{
 	},
 	resreg.ActionDelete: {
 		{Name: "jid", Type: "string", Description: "Chat jid to deny and remove.", Required: true},
+	},
+	resreg.Action("invite"): {
+		{Name: "jid", Type: "string", Description: "Waiting chat jid that gets the link.", Required: true},
+		{Name: "target_glob", Type: "string", Description: "A folder to join, a parent ending in / to create under, or / for a new world.", Required: true},
+		{Name: "expires_at", Type: "string", Description: "RFC3339 expiry. Omit for none."},
+		{Name: "issued_by_sub", Type: "string", Description: "Issuer whose authority the invite carries."},
 	},
 }
 

@@ -55,8 +55,10 @@ func TestIsSteerCommand_RefusesBotAndCronRows(t *testing.T) {
 	if IsSteerCommand(core.Message{Content: "/status", Sender: "folder", BotMsg: true}) {
 		t.Error("a bot row counted as a command")
 	}
-	if IsSteerCommand(core.Message{Content: "/status", Sender: "timed-nightly"}) {
-		t.Error("a timed cron row counted as a command")
+	for _, sender := range []string{core.ScheduledSender, core.IsolatedSenderPrefix + "nightly"} {
+		if IsSteerCommand(core.Message{Content: "/status", Sender: sender}) {
+			t.Errorf("a %q row counted as a command", sender)
+		}
 	}
 	if IsSteerCommand(core.Message{Content: "/notacommand", Sender: "u1"}) {
 		t.Error("an unknown slash word counted as a command")

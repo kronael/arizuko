@@ -11,6 +11,7 @@ import (
 	"github.com/bwmarrin/discordgo"
 
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 )
 
@@ -148,5 +149,26 @@ func TestClassifySendErr(t *testing.T) {
 				t.Fatalf("err = %v, want Discord's reason in the text", got)
 			}
 		})
+	}
+}
+
+// A reply names its parent's surface only when that is not its own.
+func TestParentThread(t *testing.T) {
+	const jid = "discord:g1/c1"
+	for name, c := range map[string]struct {
+		on   string
+		ref  discordgo.MessageReference
+		want string
+	}{
+		"same channel":          {"c1", discordgo.MessageReference{ChannelID: "c1", MessageID: "m"}, ""},
+		"channel to thread":     {"c1", discordgo.MessageReference{ChannelID: "th7", MessageID: "m"}, "th7"},
+		"thread to channel":     {"th7", discordgo.MessageReference{ChannelID: "c1", MessageID: "m"}, core.RootThread},
+		"thread to its starter": {"th7", discordgo.MessageReference{ChannelID: "c1", MessageID: "th7"}, ""},
+		"no channel":            {"c1", discordgo.MessageReference{MessageID: "m"}, ""},
+		"forward":               {"c1", discordgo.MessageReference{Type: discordgo.MessageReferenceTypeForward, ChannelID: "c9", MessageID: "m"}, ""},
+	} {
+		if got := parentThread(&discordgo.Message{ChannelID: c.on, MessageReference: &c.ref}, jid); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
 	}
 }

@@ -58,6 +58,18 @@ match first and fire on everything, making both rules above dead. For a
 **fully silent** channel (no replies at all, even on mention), use a
 single `?observe` rule and drop the mention row.
 
+Your folder's own seq-0 default route fires on every message and shadows any
+later rule. To make it mention-only, `set_routes` with its match, split in two:
+
+```
+seq  match                             target
+0    <match of the default> verb=mention  atlas/general
+1    <match of the default>               atlas/general?observe
+```
+
+You may re-write or narrow a match your folder already holds, a glob included.
+A new match must name one chat.
+
 ## Read the table — the tools tell you the mode
 
 `list_routes` / `inspect_routing` annotate every row so you don't have to

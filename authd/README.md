@@ -109,6 +109,19 @@ Two of the six carry an invariant a column could not:
 - `routd` (optional, via `GRANTS_URL`) — authd fetches the login-time scope
   ceiling from routd at login and refresh; unset = empty-scope sessions.
 
+## Daemon settings
+
+Authd serves the operator settings resource at `/v1/daemon_settings/{service}`.
+Dashd attests the operator on writes. The host CLI uses the same writer
+directly against the authd store. The writer seals secrets with `SECRETS_KEY`
+and records a value-free audit event with each change.
+
+A daemon uses its own service bearer to read
+`/internal/daemon_settings/{service}`. A HEAD request returns only the
+revision. Variants select their own row with the adapter's base principal.
+Onbod uses its service identity for this self-read. Authd
+starts from its own bootstrap environment.
+
 ## Configuration
 
 | Variable                                   | Default     | Meaning                                                                                                           |

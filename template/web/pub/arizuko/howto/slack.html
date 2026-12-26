@@ -87,33 +87,20 @@ reactions:read    reactions:write
 files:read        files:write
 users:read</code></pre>
 
-      <h2>Step 3: subscribe to the events</h2>
+      <h2>Step 3: start the adapter</h2>
+      <pre><code>./arizuko package add -i &lt;instance&gt; slakd
+sudo systemctl restart arizuko_&lt;instance&gt;</code></pre>
+
+      <h2>Step 4: save the two secrets</h2>
+      <p>Open <strong>Services → Settings → slakd</strong>. In Slack, find the Signing Secret in <strong>Basic Information</strong> and the Bot User OAuth Token under <strong>OAuth &amp; Permissions</strong> after you install the app. Save both values on the settings page.</p>
+
+      <h2>Step 5: subscribe to the events</h2>
       <ol>
         <li>Enable events.</li>
-        <li>Set the <strong>Request URL</strong> to <code>https://&lt;your-host&gt;/slack/events</code>. Slack sends a <code>url_verification</code> challenge once, and <code>slakd</code> sends it back. The Request URL becomes green when <code>proxyd</code> and <code>slakd</code> both run.</li>
+        <li>Set the <strong>Request URL</strong> to <code>https://&lt;your-host&gt;/slack/events</code>. Slack sends a <code>url_verification</code> challenge once, and <code>slakd</code> sends it back. The Request URL becomes green after you connect the adapter.</li>
         <li>Subscribe to these bot events: <code>message.channels</code>, <code>message.groups</code>, <code>message.im</code>, <code>message.mpim</code>, <code>reaction_added</code> and <code>member_joined_channel</code>.</li>
       </ol>
       <div class="callout"><strong><code>app_mention</code> is not necessary.</strong> <code>slakd</code> sets <code>verb=mention</code> when the message text contains <code>&lt;@bot_user_id&gt;</code>. With both subscriptions, Slack sends each mention twice: once as <code>message.*</code> and once as <code>app_mention</code>.</div>
-
-      <h2>Step 4: copy the two secrets</h2>
-      <ol>
-        <li>In <strong>Basic Information</strong>, copy the <em>Signing Secret</em> into <code>SLACK_SIGNING_SECRET</code>.</li>
-        <li>Click <strong>Install to Workspace</strong> and copy the <em>Bot User OAuth Token</em>, which starts with <code>xoxb-</code>, into <code>SLACK_BOT_TOKEN</code>.</li>
-      </ol>
-
-      <h2>Step 5: configure the instance</h2>
-      <p>Add the secrets to <code>/srv/data/arizuko_&lt;instance&gt;/.env</code>:</p>
-      <pre><code>SLACK_BOT_TOKEN=xoxb-...
-SLACK_SIGNING_SECRET=...
-# optional
-SLAKD_USERS_CACHE_TTL=900</code></pre>
-      <p>Select the package and restart. The existing package selections stay:</p>
-      <pre><code>./arizuko package add -i &lt;instance&gt; slakd
-sudo systemctl restart arizuko_&lt;instance&gt;</code></pre>
-      <p>Check that <code>slakd</code> runs:</p>
-      <pre><code>./arizuko status -i &lt;instance&gt;
-sudo journalctl -u arizuko_&lt;instance&gt; --since "30s ago" --no-pager \
-  | grep -E "slack|slakd"</code></pre>
 
       <h2>Step 6: invite the bot to a channel</h2>
       <p>In each Slack channel where the agent must read or post:</p>
@@ -141,29 +128,16 @@ sudo journalctl -u arizuko_&lt;instance&gt; --since "30s ago" --no-pager \
       <h2>Four problems have a known cause</h2>
       <dl>
         <dt>The Request URL stays red</dt>
-        <dd><code>proxyd</code> serves <code>/slack/</code> only when <code>SLACK_BOT_TOKEN</code> is set, so check <code>.env</code> and run <code>arizuko generate</code> again. Or the signing secret is wrong, and <code>slakd</code> refuses the challenge. Look for <code>slack events: signature rejected</code> in the log.</dd>
+        <dd>Check that Slack Settings has both credentials and the adapter has applied them. A wrong signing secret fails the Slack challenge.</dd>
         <dt>The bot is in the channel and does not answer</dt>
         <dd>Add a route. Without a route, no turn starts.</dd>
         <dt><code>/health</code> returns 503</dt>
-        <dd>The bot token is revoked or wrong. Install the app again, copy the new <code>xoxb-</code> token into <code>.env</code> and restart.</dd>
+        <dd>The bot token is revoked or wrong. Install the app again and save the new token in Slack Settings.</dd>
         <dt>Reactions do not arrive</dt>
         <dd>Subscribe to <code>reaction_added</code> under Event Subscriptions. Slack does not send it by default.</dd>
       </dl>
 
-      <h2>slakd reads six variables</h2>
-      <table>
-        <thead>
-          <tr><th>variable</th><th>required</th><th>default</th><th>notes</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>SLACK_BOT_TOKEN</code></td><td>yes</td><td>&mdash;</td><td>Bot User OAuth Token, starts with <code>xoxb-</code></td></tr>
-          <tr><td><code>SLACK_SIGNING_SECRET</code></td><td>yes</td><td>&mdash;</td><td>App &rarr; Basic Information &rarr; Signing Secret</td></tr>
-          <tr><td><code>SLAKD_USERS_CACHE_TTL</code></td><td>no</td><td><code>900</code></td><td>seconds that <code>slakd</code> keeps <code>users.info</code> and <code>conversations.info</code> answers</td></tr>
-          <tr><td><code>ASSISTANT_NAME</code></td><td>no</td><td>&mdash;</td><td>shown in the pane title, <code>&lt;name&gt; &mdash; chat</code>, and in the typing indicator; without it the title is only "chat"</td></tr>
-          <tr><td><code>AUTHD_SERVICE_KEY</code></td><td>yes</td><td>&mdash;</td><td><code>slakd</code> exchanges it at <code>AUTHD_URL</code> for the <code>service:slakd</code> ES256 token that it sends to <code>routd</code>; the channel record is bound to that verified subject</td></tr>
-          <tr><td><code>MEDIA_MAX_FILE_BYTES</code></td><td>no</td><td><code>20971520</code>, 20 MiB</td><td>the largest inbound file; <code>slakd</code> skips a larger upload and logs one line</td></tr>
-        </tbody>
-      </table>
+      <p>Use <code>arizuko config list slakd</code> for the managed settings.</p>
 
       <div class="callout"><strong>Slack takes slash commands for itself.</strong> Slack catches <code>/commands</code> before the bot sees them. To send a command to the agent, start it with a backslash: <code>\new</code>, <code>\ping</code>. <code>routd</code> reads <code>\</code> as <code>/</code>.</div>
 

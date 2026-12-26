@@ -10,6 +10,7 @@ import (
 // The entities this package reads. The (partition, sort) coordinate of each is
 // documented in its own file.
 const (
+	DaemonSettings = "daemon_settings"
 	// PaneSessions holds one item per Slack assistant pane, addressed by the
 	// (team, user, thread) triple that opened it.
 	PaneSessions = "pane_sessions"

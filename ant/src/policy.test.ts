@@ -18,6 +18,7 @@ describe('the binding table is the whole capability surface', () => {
       ['reply-length', 'PreToolUse', 'mcp__arizuko__reply|mcp__arizuko__send'],
       ['skill-guard', 'PreToolUse', 'Write|Edit|MultiEdit'],
       ['gh-write-gate', 'PreToolUse', 'Bash'],
+      ['gh-text', 'PreToolUse', 'Bash'],
       ['tool-log-pre', 'PreToolUse', '*'],
       ['skill-rescan', 'PostToolUse', '*'],
       ['tool-log-post', 'PostToolUse', '*'],
@@ -94,13 +95,47 @@ test('codex runs reply length lint for reply and send, but not send_file', async
   const lint = rows.filter((row) => row.id === 'reply-length');
   expect(lint).toHaveLength(1);
   for (const tool_name of ['mcp__arizuko__reply', 'mcp__arizuko__send']) {
-    const ev = { hook_event_name: 'PreToolUse', tool_name, tool_input: { text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
+    const ev = { hook_event_name: 'PreToolUse', tool_name, tool_input: { output_type: 'plain', text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
     const verdict = await runRows(lint, 'PreToolUse', ev);
     expect(verdict.kind).toBe('deny');
     expect(verdict.kind === 'deny' && verdict.reason).toContain('81 words / 1 lines');
   }
   const file = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__send_file', tool_input: { caption: 'w '.repeat(81), text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
   expect(await runRows(lint, 'PreToolUse', file)).toEqual({ kind: 'allow' });
+});
+
+describe('a gh command whose body fails the lint is refused', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-text-'));
+  const hook = path.join(home, '.claude/hooks/gh_text_lint.py');
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.copyFileSync('hooks/gh_text_lint.py', hook);
+  const lint = codexRows(bindings({ home, turnID: 'turn-1' })).filter((row) => row.id === 'gh-text');
+  const table = '| Feature | Source | Tests | Docs |\n|---|---|---|---|\n| retry | +4 | +8 | +1 |\n';
+
+  function bash(command: string) {
+    const ev = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: '', session_id: '', cwd: home } as const;
+    return runRows(lint, 'PreToolUse', ev);
+  }
+  function create(body: string) {
+    fs.writeFileSync(path.join(home, 'body.md'), body);
+    return bash("gh pr create --title 'fix(x): Retry on 429' --body-file body.md");
+  }
+
+  /** The reasons of the lint reach the caller. */
+  test('a failing gh pr create is denied with the reasons', async () => {
+    const verdict = await create('This PR adds retries.\n\n| Test | Result |\n|---|---|\n| unit | ok |\n\nGenerated with [Claude Code](https://claude.com/claude-code)\n');
+    expect(verdict.kind).toBe('deny');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('banned attribution');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('open with **TL;DR:**');
+  });
+
+  test('a body in shape passes', async () => {
+    expect(await create(`\u{1F916} **TL;DR:** Retry a rate limit.\n\n${table}`)).toEqual({ kind: 'allow' });
+  });
+
+  test('a command that posts nothing is untouched', async () => {
+    expect(await bash('echo "This PR" && git status')).toEqual({ kind: 'allow' });
+  });
 });
 
 // The ceiling follows the message the turn answers and counts the whole turn
@@ -128,7 +163,7 @@ describe('the reply ceiling follows the question', () => {
   async function reply(entries: object[], text: string) {
     const transcript = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'reply-turn-')), 's.jsonl');
     fs.writeFileSync(transcript, entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
-    const ev = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__reply', tool_input: { text }, tool_use_id: 'now', session_id: '', transcript_path: transcript } as const;
+    const ev = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__reply', tool_input: { output_type: 'plain', text }, tool_use_id: 'now', session_id: '', transcript_path: transcript } as const;
     return runRows(lint, 'PreToolUse', ev);
   }
   const statement = 'the deploy finished at noon and the dashboard shows every daemon green, the queue drained in four minutes and nobody reported a missing reply since the restart this morning today';
@@ -177,7 +212,7 @@ describe('the reply ceiling follows the question', () => {
     const first = await reply([question], words(31));
     const key = first.kind === 'deny' && first.reason.match(/override with ([0-9a-f]{8})$/)?.[1];
     expect(key).toBeTruthy();
-    expect(await reply([question], `override with ${key}\n${words(31)}`)).toEqual({ kind: 'rewrite', input: { text: words(31) } });
+    expect(await reply([question], `override with ${key}\n${words(31)}`)).toEqual({ kind: 'rewrite', input: { output_type: 'plain', text: words(31) } });
     expect((await reply([question], `override with ${key}\n${words(31)}`)).kind).toBe('deny');
   });
 });

@@ -137,7 +137,7 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Fix</dt>
       <dd>Open <code>/dash/channels/whatsapp/pair</code> and enter the phone number of the bot. On the phone, open Settings &rsaquo; Linked Devices &rsaquo; Link a Device &rsaquo; Link with phone number instead, and type the 8-character code. The code is valid for 60 seconds. whapd accepts 5 pairing starts in one hour.</dd>
       <dt>Source</dt>
-      <dd><code>whapd/src/main.ts:320</code>, <code>dashd/channels.go:43</code>, <a href="https://github.com/kronael/arizuko/blob/main/whapd/README.md#re-pairing-without-the-log">[whapd README]</a></dd>
+      <dd><code>whapd/src/main.ts:272</code>, <code>dashd/channels.go:43</code>, <a href="https://github.com/kronael/arizuko/blob/main/whapd/README.md#re-pairing-without-the-log">[whapd README]</a></dd>
     </dl>
 
     <h3 id="second-account">A second bot without its own token reads the first account</h3>
@@ -145,9 +145,9 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Read</dt>
       <dd>Two services answer as one bot, or the second service sends each reply again.</dd>
       <dt>Cause</dt>
-      <dd>A second account is its own fragment, <code>&lt;adapter&gt;-&lt;label&gt;.yml</code>, with its own <code>CHANNEL_NAME</code>. The fragment uses the keys of the base adapter. Only a <code>&lt;KEY&gt;_&lt;LABEL&gt;</code> line in <code>.env</code> replaces a key. Without that line, the second service reads the base account.</dd>
+      <dd>A second account is its own fragment, <code>&lt;adapter&gt;-&lt;label&gt;.yml</code>, with its own <code>CHANNEL_NAME</code>. The fragment uses the keys of the base adapter. The second service can pick up the base token from its environment.</dd>
       <dt>Fix</dt>
-      <dd>Set the override, for example <code>TELEGRAM_BOT_TOKEN_ATLAS</code> for <code>teled-atlas.yml</code>. Run <code>arizuko generate</code>, then restart. Do not add a second token to the base fragment.</dd>
+      <dd>Open Settings for the second service, for example <code>teled-atlas</code>, and save its own token. Use <code>arizuko config list</code> to find the service settings from the host.</dd>
       <dt>Source</dt>
       <dd><code>compose/compose.go</code>, <a href="https://github.com/kronael/arizuko/blob/main/compose/README.md#several-accounts-on-one-platform">[compose README]</a></dd>
     </dl>

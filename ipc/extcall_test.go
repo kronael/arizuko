@@ -511,3 +511,32 @@ func TestCallExtToolKeepsTheOriginal401WhenRefreshFails(t *testing.T) {
 		t.Errorf("want the provider's 401 surfaced, got %q", resultText(t, res))
 	}
 }
+
+// A tool whose credential nobody set names the missing key and sends nothing.
+func TestExtToolNamesTheCredentialThatIsNotSet(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, _ = io.WriteString(w, "{}")
+	}))
+	defer upstream.Close()
+	secrets := map[string]string{}
+	sock := t.TempDir() + "/gated.sock"
+	stop, err := ServeMCP(sock, RoutdFns{}, StoreFns{
+		ExtTools: []ExtTool{{LocalName: "dns_list", Method: "GET", BaseURL: upstream.URL, Path: "/zones", Secrets: []string{"DNS_API_KEY"}}},
+		ResolveConnectorSecrets: func(string, string, []string) (map[string]string, error) {
+			return secrets, nil
+		},
+	}, "root", true, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if _, e := callTool(t, sock, "dns_list", nil); e != "credential not set: DNS_API_KEY" || calls.Load() != 0 {
+		t.Fatalf("answer %q after %d upstream calls", e, calls.Load())
+	}
+	secrets["DNS_API_KEY"] = "k"
+	if _, e := callTool(t, sock, "dns_list", nil); strings.Contains(e, "credential not set") || calls.Load() != 1 {
+		t.Fatalf("with the key set: answer %q after %d upstream calls", e, calls.Load())
+	}
+}

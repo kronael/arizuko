@@ -217,9 +217,8 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 }
 
 // TestServeTurnMCP_ListACL returns the operator acl rows scoped to the folder.
-// list_acl is a delegated grant (not floor); granted here scope ** so the grant row
-// itself is filtered out of the folder-scoped list (only rows whose scope == the
-// queried folder are returned).
+// list_acl answers every row whose scope covers the folder, glob rows included,
+// because those decide calls there too.
 func TestServeTurnMCP_ListACL(t *testing.T) {
 	db := memDB(t)
 
@@ -227,8 +226,10 @@ func TestServeTurnMCP_ListACL(t *testing.T) {
 	addACL(t, db, "folder:"+folder, "mcp:list_acl", "**", "allow")
 	addACL(t, db, "folder:"+folder, "mcp:send", folder, "allow")
 	addACL(t, db, "folder:"+folder, "mcp:reply", folder, "deny")
-	// A row in a different scope must NOT appear (tool filters on scope==folder).
+	addACL(t, db, "role:admin:w", "admin", folder+"/**", "allow")
+	// Rows that do not cover the folder stay out.
 	addACL(t, db, "folder:other", "mcp:send", "other", "allow")
+	addACL(t, db, "folder:"+folder, "mcp:send", folder+"/*", "allow")
 
 	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", folder)
@@ -248,7 +249,7 @@ func TestServeTurnMCP_ListACL(t *testing.T) {
 	if !ok {
 		t.Fatalf("list_acl payload missing acl array: %v", payload)
 	}
-	if len(acl) != 2 {
-		t.Fatalf("list_acl returned %d rows want 2 (scope-filtered): %v", len(acl), acl)
+	if len(acl) != 4 {
+		t.Fatalf("list_acl returned %d rows want the 4 that cover the folder: %v", len(acl), acl)
 	}
 }

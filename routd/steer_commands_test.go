@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -434,7 +435,19 @@ func (f *fakeOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int, ex
 	f.created = append(f.created, targetGlob)
 	return ipc.InviteInfo{Token: "tok-123", TargetGlob: targetGlob, IssuedBySub: issuedBySub, MaxUses: maxUses, ExpiresAt: expiresAt}, nil
 }
-func (f *fakeOnbod) ListInvites(issuedBy string) ([]ipc.InviteInfo, error) { return f.listed, nil }
+func (f *fakeOnbod) InviteOnboarding(jid, targetGlob, issuedBySub string, _ *time.Time) (ipc.InviteInfo, error) {
+	f.created = append(f.created, jid+" "+targetGlob)
+	return ipc.InviteInfo{Ref: "ref-chat", TargetGlob: targetGlob, IssuedBySub: issuedBySub, AcceptURL: "https://demo.example/invite/tok-chat"}, nil
+}
+func (f *fakeOnbod) ListInvites(issuedBy string) ([]ipc.InviteInfo, error) {
+	var out []ipc.InviteInfo
+	for _, inv := range f.listed {
+		if issuedBy == "" || inv.IssuedBySub == "" || inv.IssuedBySub == issuedBy {
+			out = append(out, inv)
+		}
+	}
+	return out, nil
+}
 func (f *fakeOnbod) RevokeInviteByRef(ref string) error {
 	f.revoked = append(f.revoked, ref)
 	return nil
@@ -474,6 +487,7 @@ func TestCmdInviteFederated(t *testing.T) {
 	loop.channels = dl
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
+	loop.webHost = "demo.example"
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
 	_ = addMembership(db, "u", "role:operator", "test")
 
@@ -481,8 +495,8 @@ func TestCmdInviteFederated(t *testing.T) {
 	if len(fo.created) != 1 || fo.created[0] != "root/" {
 		t.Fatalf("CreateInvite calls = %v, want [root/]", fo.created)
 	}
-	if got := lastAck(t, dl); !strings.Contains(got, "tok-123") || strings.Contains(got, "onbod") {
-		t.Fatalf("/invite ack=%q want the token, not a federation stub", got)
+	if got, want := lastAck(t, dl), "Invite to a new group under root, for 5 use(s): https://demo.example/invite/tok-123"; got != want {
+		t.Fatalf("/invite ack=%q want %q", got, want)
 	}
 }
 
@@ -727,24 +741,6 @@ func TestSpawnsZeroCapUncapped(t *testing.T) {
 	}
 }
 
-// TestSpawnsWithCapsDisabled: costCapsEnabled=false spawns even when the
-// gateway's meter is over the cap (the operator escape hatch).
-func TestSpawnsWithCapsDisabled(t *testing.T) {
-	db, loop, runner, fake := gatewayLoop(t, "demo")
-	loop.costCapsEnabled = false
-	if err := groups.SetFolderCap(db.Store, "demo", 10); err != nil {
-		t.Fatal(err)
-	}
-	fake.setTeam("demo", 9999, 10)
-
-	if err := loop.processAndReplay("web:demo"); err != nil {
-		t.Fatalf("process: %v", err)
-	}
-	if runner.req.TurnID == "" {
-		t.Fatal("caps disabled but the turn was not spawned")
-	}
-}
-
 func TestStopCancelsQueuedInput(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -861,5 +857,42 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 	}
 	if strings.Contains(out, "the secret question") {
 		t.Errorf("the log copied message content:\n%s", out)
+	}
+}
+
+// /link gives the sender a page that binds their own chat identity, in a direct
+// chat only: in a group another member could open it first.
+func TestCmdLink(t *testing.T) {
+	db, loop, _ := recLoop(t)
+	dl := &recChannel{}
+	loop.channels = dl
+	loop.webHost = "demo.example"
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	send := func(jid, sender string) string {
+		t.Helper()
+		msg := core.Message{ID: core.MsgID("m"), ChatJID: jid, Sender: sender, Content: "/link", Timestamp: time.Now().UTC()}
+		if !loop.handleCommand(jid, msg, "demo") {
+			t.Fatal("/link not consumed")
+		}
+		return lastAck(t, dl)
+	}
+
+	got := send("telegram:user/42", "telegram:user/42")
+	_, token, ok := strings.Cut(got, "https://demo.example/pair/")
+	if !ok {
+		t.Fatalf("/link ack=%q want a pairing link", got)
+	}
+	if jid, err := onboarding.RedeemPairing(db.Store, token, "google:alice"); err != nil || jid != "telegram:user/42" {
+		t.Fatalf("the link binds %q (%v)", jid, err)
+	}
+
+	if err := chats.SetChatIsGroup(db.Store, "telegram:group/7", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := send("telegram:group/7", "telegram:user/42"); strings.Contains(got, "/pair/") {
+		t.Errorf("a group got a link: %q", got)
+	}
+	if got := send("web:demo", "web:guest"); strings.Contains(got, "/pair/") {
+		t.Errorf("a web sender got a link: %q", got)
 	}
 }

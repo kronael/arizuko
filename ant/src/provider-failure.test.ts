@@ -188,7 +188,7 @@ test('resumed HTTP failures bypass continuity repair', async () => {
       async () => { calls++; }, async () => ({ remind: false }));
     expect(result.retryFresh).toBe(false);
     expect(result.failed).toBe(status === 400 ? 'terminal' : 'retryable');
-    expect(calls).toBe(1);
+    expect(calls).toBe(status === 400 ? 1 : 0);
   }
 });
 

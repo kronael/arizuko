@@ -40,21 +40,26 @@ persistence (default is fine for one-shots).
 
 Two paths, codex picks up whichever is present:
 
-- **Path A — host login**: works when the operator set `HOST_CODEX_DIR` and the instance has no model gateway; runed mounts a copy of the login into `/home/node/.codex`. ChatGPT-OAuth, no env vars needed. Needs egress to `chatgpt.com` and `auth.openai.com`; a folder without a wildcard needs an operator to run `arizuko network allow <folder> chatgpt.com` (and `auth.openai.com`). Probe: `codex login status`
+- **Path A — host login**: works when the operator set `HOST_CODEX_DIR` and the instance has no model gateway; runed mounts a copy of the login into `/home/node/.codex`. ChatGPT-OAuth, no env vars needed. Needs egress to `chatgpt.com` and `auth.openai.com`; a folder without a wildcard needs an operator to run `arizuko network allow <folder> chatgpt.com` (and `auth.openai.com`).
 - **Path B — env-profile key**: `CODEX_API_KEY`/`OPENAI_API_KEY` either in the platform host `.env` (global — reaches every container via `readSecrets`) or as a user's own key via `/dash/me/env` (BYOC). Model keys scope the same way as Anthropic's: platform-or-user, NEVER folder — the store rejects folder scope. Restart the group container after inserting.
 
 ## Missing-auth fallback
 
-Detect before calling; do NOT crash the turn:
+The call itself is the check; do NOT crash the turn. `codex login status` only
+reads the login file, so it exits 0 on a token the server refuses:
 
 ```bash
-if ! codex login status >/dev/null 2>&1 \
-   && [ -z "${CODEX_API_KEY:-}${OPENAI_API_KEY:-}" ]; then
-  echo "oracle unavailable — no codex login on host mount and no env-profile key"
-  exit 0
+mkdir -p ~/tmp
+if ! codex exec --dangerously-bypass-approvals-and-sandbox -o ~/tmp/oracle.md "$prompt" \
+    >~/tmp/oracle.log 2>&1; then
+  grep -qE '401|refresh_token_reused|token_expired|[Nn]ot logged in' ~/tmp/oracle.log \
+    && echo "oracle unavailable: the codex login is missing or refused; the operator must sign in again" \
+    || tail -5 ~/tmp/oracle.log
 fi
-codex exec --dangerously-bypass-approvals-and-sandbox "$prompt"
 ```
+
+`~/tmp/oracle.md` holds the answer alone; the token count stays in the log. For
+a health check, send a one-word prompt the same way.
 
 ## Output
 

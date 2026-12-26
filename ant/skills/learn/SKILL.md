@@ -35,8 +35,15 @@ itself.
    the rule.
 4. For each new candidate, ALWAYS ask the user with the evidence and the
    proposed skill text: approve, reject or modify.
-5. Write only what was approved, per `wisdom`, under
-   `~/.claude/skills/<name>/SKILL.md`; report what was written.
+5. An agent that misused a tool, broke a rule its manual states, or hit a
+   platform fault is a platform issue, not a skill: append one entry to
+   `~/issues.md` in the entry form of `issues`, with the transcript and the
+   tool call as evidence. The main agent is told of the new lines and sends
+   them; the learn agent needs no `send`.
+6. Write only what was approved, per `wisdom`: a new skill under
+   `~/.claude/skills/<name>/SKILL.md`, a repair to a packaged (read-only)
+   skill as a bullet under `## Skill notes` in `~/CLAUDE.md`. Report what
+   was written.
 
 ## Rules
 

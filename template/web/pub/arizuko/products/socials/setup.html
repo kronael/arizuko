@@ -72,11 +72,9 @@
       <p>For Telegram approval and Discord publishing, select these packages. The existing selections stay.</p>
       <pre><code>arizuko package add -i &lt;instance&gt; teled
 arizuko package add -i &lt;instance&gt; discd</code></pre>
-      <p>Add the tokens to <code>/srv/data/arizuko_&lt;instance&gt;/.env</code>:</p>
-      <pre><code>TELEGRAM_BOT_TOKEN=REPLACE_ME
-DISCORD_TOKEN=Bot REPLACE_ME</code></pre>
       <p>Restart the running instance:</p>
       <pre><code>sudo systemctl restart arizuko_&lt;instance&gt;</code></pre>
+      <p>Open <strong>Services → Settings</strong> and save the credentials for each selected adapter.</p>
       <p>Posting is an adapter action with a grant, so the agent can publish only where it has both. Revoke the grant to stop it. The next turn uses the change. <a href="../../concepts/grants.html">Grants</a> explains the rows.</p>
 
       <h2>The agent must propose and wait</h2>

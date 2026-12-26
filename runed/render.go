@@ -30,6 +30,8 @@ type payload struct {
 	Persona     string            `json:"persona,omitempty"`
 	SystemMd    string            `json:"systemMd,omitempty"`
 	Interactive bool              `json:"interactive,omitempty"`
+	Command     string            `json:"command,omitempty"`
+	CommandSeen string            `json:"commandSeen,omitempty"`
 }
 
 // renderTurn is the ONE renderer: the wire request in, one Turn out. Every fact
@@ -142,6 +144,8 @@ func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) p
 		Folder:      string(req.Folder),
 		MessageID:   req.TurnID,
 		Interactive: req.Interactive,
+		Command:     req.Command,
+		CommandSeen: req.CommandSeen,
 	}
 	var ann []string
 	if req.Topic != "" {

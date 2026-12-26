@@ -299,8 +299,8 @@ func redemptionRowPut(r RedemptionRow) (objstore.Write, error) {
 		return objstore.Write{}, fmt.Errorf("invite redemption id %d is not a row number, "+
 			"and it is what keeps two redemptions of one second apart", r.RowID)
 	}
-	return invites.RedemptionWrite(r.UserSub, invites.RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
-		r.TargetGlob, "")
+	return invites.RedemptionWrite(r.UserSub, invites.RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)), r.TargetGlob, "", "")
+
 }
 
 // gatePut renders a whole gate as the item that stores it, for the migration

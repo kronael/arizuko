@@ -57,7 +57,7 @@ var GroupsMCPNames = map[resreg.Action]string{
 // GroupsMCPDoc is the single owner of the group tools' agent-facing one-liners.
 // Copy verbatim — the agent wire contract.
 var GroupsMCPDoc = map[resreg.Action]string{
-	resreg.Action("register"): "Create a child agent group at `folder` and route `jid` to it — this is the ONLY way a group comes into existence; nothing auto-creates one. Pass the full path (e.g. folder=\"acme/support\") and the chat jid that should land there. Use when onboarding a new chat into its own isolated workspace/session, or before sending work to a child that does not exist yet.",
+	resreg.Action("register"): "Create a child agent group at `folder` and route `jid` to it — this is the ONLY way a group comes into existence; nothing auto-creates one. Pass the full path (e.g. folder=\"acme/support\") and the chat jid that should land there. Use when onboarding a new chat into its own isolated workspace/session, or before sending work to a child that does not exist yet. A folder without a slash is a new world: only a /root turn creates one; give its owner access with add_acl. `host_problem` in the result says why the world's own web host does not open yet.",
 	resreg.ActionList:         "Return folder for every registered group. Use to discover delegation targets or audit the group tree. Not for routing details (inspect_routing) or per-group tasks (inspect_tasks).",
 	resreg.ActionGet:          "Read one group's settings by folder.",
 	resreg.ActionUpdate:       "Update a group harness through JSON settings.",

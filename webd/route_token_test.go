@@ -925,7 +925,7 @@ func TestShieldAnon_AllowsAGuestVisit(t *testing.T) {
 	}
 }
 
-// A hook token takes 60 deliveries a minute (WEBHOOK_RATE_HOOK). A sender has
+// A hook token takes 60 deliveries a minute. A sender has
 // one address, and the anonymous shield in front allows that address 10.
 func TestShieldAnon_AllowsTheHookCeiling(t *testing.T) {
 	s, st := defaultLimitsServer(t)
@@ -936,7 +936,7 @@ func TestShieldAnon_AllowsTheHookCeiling(t *testing.T) {
 	}
 	for i := 1; i <= 20; i++ {
 		if code := guestRequest(s, "POST", "/hook/"+raw, `{"event":"job_finished"}`); code != http.StatusNoContent {
-			t.Fatalf("delivery %d of 20 = %d, want 204: the hook ceiling is %d a minute", i, code, s.cfg.rateHookPerMin)
+			t.Fatalf("delivery %d of 20 = %d, want 204: the hook ceiling is %d a minute", i, code, hookRequestsPerMinute)
 		}
 	}
 }

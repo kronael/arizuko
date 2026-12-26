@@ -31,9 +31,6 @@ var serviceGrants = map[string][]string{
 	// service:routd dispatches runs, resolves identities at authd, and
 	// federates /invite + /gate to onbod, which OWNS those tables.
 	"service:routd": {"runs:run", "runs:kill", "identity:read", "invites:write", "gates:write"},
-	// service:runed holds no grant: runed mints nothing and only VERIFIES its
-	// callers; the turn is credentialed by routd's SO_PEERCRED socket (BUGS
-	// B1/L8).
 	// Channel adapters post inbound to routd's /v1/messages; a missing entry
 	// means empty scope and every inbound 401/403s. Multi-account variants
 	// share the base principal.
@@ -60,7 +57,8 @@ var serviceGrants = map[string][]string{
 		"pending_actions:read", "pending_actions:write",
 		"dead_letters:read", "dead_letters:write",
 		"turn_control:read", "turn_control:write",
-		"tasks:read", "messages:read", "acl:read",
+		"tasks:read", "messages:read", "acl:read", "identity:read",
+		"daemon_settings:read", "daemon_settings:write",
 	},
 }
 
@@ -114,7 +112,7 @@ func (a *Authd) verifyHTTP(r *http.Request) (auth.Subject, error) {
 // mux builds authd's COMPLETE served surface, /openapi.json included: one
 // mounted outside it forces every test to re-supply the resource list by hand
 // (BUGS F40). cfg nil leaves /auth/* unmounted.
-func (s *server) mux(cfg *core.Config) *http.ServeMux {
+func (s *server) mux(cfg *core.Config) settingsMux {
 	m := http.NewServeMux()
 	// /v1/keys is public and mounts before any auth; backends fetch it to
 	// verify offline.
@@ -126,6 +124,7 @@ func (s *server) mux(cfg *core.Config) *http.ServeMux {
 	s.mountAudit(m)
 	s.mountSigningKeys(m)
 	s.mountSessions(m)
+	s.mountSettings(m)
 	// The operator dashboard (dashd/README.md).
 	m.HandleFunc("GET /dash/authd/", s.handleDash)
 	m.HandleFunc("POST /dash/authd/revoke", s.handleDashRevoke)
@@ -138,7 +137,7 @@ func (s *server) mux(cfg *core.Config) *http.ServeMux {
 	if obs.MetricsEnabled() {
 		m.Handle("GET /metrics", obs.MetricsHandler())
 	}
-	return m
+	return settingsMux{m}
 }
 
 func (s *server) handleHealth(w http.ResponseWriter, _ *http.Request) {

@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 )
 
-// EnvInt / EnvBytes / ShortHash
+// EnvInt / ShortHash
 
 func TestEnvInt(t *testing.T) {
 	k := "CHANLIB_TEST_INT"
@@ -32,27 +32,6 @@ func TestEnvInt(t *testing.T) {
 	os.Setenv(k, "abc")
 	if got := core.EnvInt(k, 42); got != 42 {
 		t.Errorf("invalid: got %d, want fallback 42", got)
-	}
-}
-
-func TestEnvBytes(t *testing.T) {
-	k := "CHANLIB_TEST_BYTES"
-	os.Unsetenv(k)
-	if got := EnvBytes(k, 1024); got != 1024 {
-		t.Errorf("unset: got %d, want 1024", got)
-	}
-	os.Setenv(k, "4096")
-	defer os.Unsetenv(k)
-	if got := EnvBytes(k, 1024); got != 4096 {
-		t.Errorf("set: got %d, want 4096", got)
-	}
-	os.Setenv(k, "0")
-	if got := EnvBytes(k, 999); got != 999 {
-		t.Errorf("zero: got %d, want fallback 999", got)
-	}
-	os.Setenv(k, "notanumber")
-	if got := EnvBytes(k, 999); got != 999 {
-		t.Errorf("invalid: got %d, want fallback 999", got)
 	}
 }
 

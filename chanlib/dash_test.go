@@ -50,12 +50,12 @@ func TestEveryAdapterMuxServesItsDashboard(t *testing.T) {
 // quiet — the "healthchecks green but the agent doesn't reply" case — and
 // collapsing it into ok or disconnected loses what separates them.
 func TestStatusDistinguishesStaleFromDownAndOk(t *testing.T) {
-	fresh := adapterOverview("slakd", []string{"slack:"}, true, time.Now().Unix())
+	fresh := adapterOverviewStatus([]string{"slack:"}, "ok", time.Now().Unix())
 	if !strings.Contains(fresh, ">ok<") {
 		t.Error("a connected adapter with fresh inbound is not ok")
 	}
 	old := time.Now().Add(-24 * time.Hour).Unix()
-	stale := adapterOverview("slakd", []string{"slack:"}, true, old)
+	stale := adapterOverviewStatus([]string{"slack:"}, "stale", old)
 	if !strings.Contains(stale, ">stale<") {
 		t.Error("a connected adapter with old inbound is not stale")
 	}
@@ -64,7 +64,7 @@ func TestStatusDistinguishesStaleFromDownAndOk(t *testing.T) {
 	if !strings.Contains(stale, `<div class="warn">`) {
 		t.Error("stale did not render as a warning")
 	}
-	down := adapterOverview("slakd", []string{"slack:"}, false, old)
+	down := adapterOverviewStatus([]string{"slack:"}, "disconnected", old)
 	if !strings.Contains(down, ">disconnected<") || !strings.Contains(down, `<div class="err">`) {
 		t.Error("a disconnected adapter did not render as an error")
 	}

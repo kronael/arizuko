@@ -69,11 +69,11 @@ func TestSplitInviteGrantLandsInRoutd(t *testing.T) {
 
 	token := createInvite(t, obdb, "alice", "cli", 1)
 
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, xdb, obdb)
+	handleInvite(w, req, xdb, obdb, config{})
 
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("want 303, got %d; body: %s", w.Code, w.Body.String())
@@ -171,11 +171,11 @@ func TestSplitInviteGrantAudited(t *testing.T) {
 
 	token := createInvite(t, obdb, "alice", "cli", 1)
 
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, xdb, obdb)
+	handleInvite(w, req, xdb, obdb, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("want 303, got %d; body: %s", w.Code, w.Body.String())
 	}
@@ -202,11 +202,11 @@ func TestInviteIssuerLosesGrantBeforeRedemption(t *testing.T) {
 	xdb := testDB(t)
 	obdb := testDB(t)
 	token := createInvite(t, obdb, "alice", "github:issuer", 1)
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, xdb, obdb)
+	handleInvite(w, req, xdb, obdb, config{})
 	if w.Code == http.StatusSeeOther {
 		t.Fatal("redemption succeeded without issuer authority")
 	}
@@ -223,11 +223,11 @@ func TestInviteOperatorIssuerRedeems(t *testing.T) {
 	obdb := testDB(t)
 	seedMembership(t, xdb, "github:op", folders.RoleOperator, "test")
 	token := createInvite(t, obdb, "alice", "github:op", 1)
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, xdb, obdb)
+	handleInvite(w, req, xdb, obdb, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redemption: %d %s", w.Code, w.Body.String())
 	}
@@ -241,11 +241,11 @@ func TestWorldInviteIssuerNarrowedBeforeCreation(t *testing.T) {
 	seedFolder(t, db, "acme")
 	seedMembership(t, db, "github:issuer", folders.RoleOperator, "test")
 	token := createInvite(t, db, "acme/", "github:issuer", 1)
-	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req := acceptRequest(token)
 	req.SetPathValue("token", token)
 	req.Header.Set("X-User-Sub", "github:bob")
 	w := httptest.NewRecorder()
-	handleInvite(w, req, db, db)
+	handleInvite(w, req, db, db, config{})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redeem: %d %s", w.Code, w.Body.String())
 	}

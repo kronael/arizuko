@@ -42,12 +42,8 @@ func (rl *rateLimiter) ceiling(jid string) float64 {
 }
 
 // allow consumes one token for jid, returning false when the bucket is empty.
-// Concurrency-safe. A non-positive ceiling disables limiting (always allows).
 func (rl *rateLimiter) allow(jid string) bool {
 	cap := rl.ceiling(jid)
-	if cap <= 0 {
-		return true
-	}
 	refill := cap / 60.0 // tokens per second
 
 	rl.mu.Lock()

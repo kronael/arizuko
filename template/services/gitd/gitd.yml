@@ -10,6 +10,7 @@ services:
     entrypoint: ['gitd']
     env_file: ['../env/gitd.env']
     environment:
+      CHANNEL_NAME: github
       ROUTER_URL: 'http://routd:8080'
       LISTEN_ADDR: ':8080'
       LISTEN_URL: 'http://gitd:8080'

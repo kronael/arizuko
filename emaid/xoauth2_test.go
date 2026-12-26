@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/smtp"
+	"os"
 	"strings"
 	"testing"
 
@@ -199,7 +200,7 @@ func TestLoadConfigTokenOnly(t *testing.T) {
 	t.Setenv("EMAIL_REFRESH_TOKEN", "tok")
 	t.Setenv("SURROGATE_GOOGLE_CLIENT_ID", "id")
 	t.Setenv("SURROGATE_GOOGLE_CLIENT_SECRET", "secret")
-	if c := loadConfig(); c.RefreshToken != "tok" || c.Password != "" {
+	if c := loadConfig(os.Getenv); c.RefreshToken != "tok" || c.Password != "" {
 		t.Errorf("config = %+v", c)
 	}
 }

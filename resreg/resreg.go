@@ -248,6 +248,9 @@ type Resource struct {
 	// DIFFERENT type.
 	Responses map[Action]reflect.Type
 
+	// RequestType documents the body of a custom resource's mutation.
+	RequestType reflect.Type
+
 	// EntitySortKey declares this resource's SHAPE: naming RowType fields here
 	// makes the rows objstore ITEMS — Table is an entity, each `db:` tag an
 	// attribute name, and these fields' values joined by EntityKeySep are the
@@ -732,7 +735,7 @@ func decodeRESTArgs(req *http.Request, e Endpoint) (Args, error) {
 		dec := json.NewDecoder(req.Body)
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&raw); err != nil && !errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("invalid JSON: %w", err)
+			return nil, errors.New("invalid JSON")
 		}
 		maps.Copy(args, raw)
 	}

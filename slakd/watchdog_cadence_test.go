@@ -45,13 +45,10 @@ func TestWatchdog_QuietWarnsOnceNotEveryTick(t *testing.T) {
 	mock := newSlackMock()
 	defer mock.Close()
 	b, _ := setupBot(t, mock)
-	b.cfg.StaleSeconds = 1
-	b.cfg.WatchdogEvery = 2 * time.Millisecond
-	b.cfg.StaleFailLimit = 1_000_000 // the backstop must not fire during the test
 	b.lastInboundAt.Store(time.Now().Add(-time.Hour).Unix())
 
 	ctx := t.Context()
-	go b.watchdog(ctx)
+	go b.watchdog(ctx, 1, 2*time.Millisecond, 1000000)
 
 	// Wait for the first warning, then let many more ticks pass.
 	if !waitFor(500*time.Millisecond, func() bool {
@@ -74,13 +71,10 @@ func TestWatchdog_QuietReportsRecovery(t *testing.T) {
 	mock := newSlackMock()
 	defer mock.Close()
 	b, _ := setupBot(t, mock)
-	b.cfg.StaleSeconds = 1
-	b.cfg.WatchdogEvery = 2 * time.Millisecond
-	b.cfg.StaleFailLimit = 1_000_000
 	b.lastInboundAt.Store(time.Now().Add(-time.Hour).Unix())
 
 	ctx := t.Context()
-	go b.watchdog(ctx)
+	go b.watchdog(ctx, 1, 2*time.Millisecond, 1000000)
 
 	if !waitFor(500*time.Millisecond, func() bool {
 		return logs.count("slack inbound quiet") >= 1

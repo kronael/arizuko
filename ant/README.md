@@ -60,6 +60,11 @@ same `check_turn` decision. Pi uses the submission nudge through `submit_turn`.
 Model calls, tool execution, retries and
 session state are all the harness's, never ant's.
 
+A retryable failure makes no `submit_turn`: ant exits 1, and routd retries
+from the run's outcome. A submitted `error` closes the turn, so ant submits one
+only for a failure it will not have retried (exit 78) and for a provider
+refusal, which holds the turn.
+
 A claude run is one session, and the session ends when Claude Code says so,
 not at the first `result`. The prompt stream stays open until Claude Code
 reports `session_state_changed: idle` after a result. It reports `idle` only

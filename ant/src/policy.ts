@@ -96,13 +96,14 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
   };
   return [
     { id: 'reply-owed', event: 'Stop', run: replyOwed(ctx.turnID) },
-    { id: 'reply-length', event: 'PreToolUse', matcher: 'mcp__arizuko__reply|mcp__arizuko__send', run: (ev) => replyLength(ctx.home, ev) },
+    { id: 'reply-length', event: 'PreToolUse', matcher: 'mcp__arizuko__reply|mcp__arizuko__send', run: (ev) => runPython(ctx.home, 'reply_lint.py', ev) },
     // A skill the agent writes today runs in its NEXT session. Scans the file the
     // write would PRODUCE, not the fragment it carries (BUGS J9).
     { id: 'skill-guard', event: 'PreToolUse', matcher: 'Write|Edit|MultiEdit', run: async (ev) => skillGuard(ev) },
     // Refuses the GitHub writes a folder must not make once it holds a shell
     // credential.
     { id: 'gh-write-gate', event: 'PreToolUse', matcher: 'Bash', run: async (ev) => ghWriteGate(ev) },
+    { id: 'gh-text', event: 'PreToolUse', matcher: 'Bash', run: (ev) => runPython(ctx.home, 'gh_text_lint.py', ev) },
     { id: 'tool-log-pre', event: 'PreToolUse', run: async (ev) => toolLogPre(ev) },
     // The catch-all. The write gate above covers claude's write TOOLS only: Bash
     // reaches the same files without them (BUGS J8), and codex writes with
@@ -115,8 +116,8 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
   ];
 }
 
-async function replyLength(home: string, ev: ToolEvent): Promise<Verdict> {
-  const child = spawn('python3', [path.join(claudeConfigDir(home, process.env), 'hooks/reply_lint.py')], { env: { ...process.env, HOME: home } });
+async function runPython(home: string, script: string, ev: ToolEvent): Promise<Verdict> {
+  const child = spawn('python3', [path.join(claudeConfigDir(home, process.env), 'hooks', script)], { env: { ...process.env, HOME: home } });
   const chunks: Buffer[] = [];
   child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
   child.stdin.end(JSON.stringify(ev));
@@ -124,7 +125,7 @@ async function replyLength(home: string, ev: ToolEvent): Promise<Verdict> {
     child.on('error', reject);
     child.on('close', resolve);
   });
-  if (code !== 0) throw new Error(`reply lint exited ${code}`);
+  if (code !== 0) throw new Error(`${script} exited ${code}`);
   const output = Buffer.concat(chunks).toString();
   if (!output) return ALLOW;
   const result = JSON.parse(output).hookSpecificOutput;

@@ -37,13 +37,7 @@ func (l *Loop) reconcileCaps(ctx context.Context, folder, userSub string) error 
 	return l.reconcileUser(ctx, userSub, userCap)
 }
 
-// caps reads the two ceilings the operator set. COST_CAPS_ENABLED off reports
-// both as uncapped, which clears them at the gateway too — or turning it off
-// would leave the gateway refusing turns arizuko does not cap.
 func (l *Loop) caps(folder, userSub string) (folderCap, userCap int, err error) {
-	if !l.costCapsEnabled {
-		return 0, 0, nil
-	}
 	folderCap, err = groups.FolderCap(l.db.Store, folder)
 	if err != nil {
 		return 0, 0, fmt.Errorf("read folder cap %s: %w", folder, err)

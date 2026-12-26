@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
 )
@@ -423,6 +424,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	if !registered {
 		slog.Error("dispatch refused: unregistered group", "folder", folder, "jid", chatJID, "turn_id", turnID)
+		turn.RecordTaskOutcome(l.db.Store, turns.TurnContext{TurnID: turnID}, tasks.RunError, "the group is not registered", nil)
 		if err := l.q.PublishStatus(turns.TurnContext{TurnID: turnID, Folder: folder, ChatJID: chatJID, ReturnTo: last.ForwardedFrom, Topic: topic}, turn.Status{Phase: "setup"}); err != nil {
 			return err
 		}
@@ -453,6 +455,22 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return turn.ErrBlocked
 	}
 	defer l.q.Release(workKey)
+	prior := ""
+	switch {
+	case saved == nil:
+		prior = l.db.GetAgentCursor(chatJID)
+	case firstAttempt(saved):
+		prior = saved.PriorCursor
+	}
+	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
+		if l.db.SessionID(folder, topic) != "" && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
+			slog.Info("session: resetting on idle expiry",
+				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
+			if err := chats.DeleteSession(l.db.Store, folder, topic); err != nil {
+				return err
+			}
+		}
+	}
 	ambientKeys, err := turn.MessageKeys(ambient)
 	if err != nil {
 		return err
@@ -539,21 +557,6 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			}
 		}
 	}()
-
-	prior := ""
-	switch {
-	case saved == nil:
-		prior = l.db.GetAgentCursor(chatJID)
-	case firstAttempt(saved):
-		prior = saved.PriorCursor
-	}
-	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(prior) {
-			slog.Info("session: resetting on idle expiry",
-				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
-			_ = chats.DeleteSession(l.db.Store, folder, topic)
-		}
-	}
 
 	l.emitSystemEvents(folder, topic, prior)
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
@@ -697,6 +700,18 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
 		l.q.FinishTurn(l.channels, turnID, turn.EndFailed)
+		// A run that failed for good without submit_turn still owes the turn's
+		// readers a result. A stopped turn carries no failure cause.
+		if tc.FailureCause != "" {
+			failure := turn.RenderStatus(turn.Status{Phase: "final", Cause: tc.FailureCause})
+			first, err := turns.RecordTurnResult(l.db.Store, folder, turnID, "", "error", failure, turns.TurnUsage{})
+			if err != nil {
+				return err
+			}
+			if first {
+				l.publishRoundDone(tc.ChatJID, turnID, "error", failure)
+			}
+		}
 		return nil
 	}
 	end := turn.EndDone
@@ -712,21 +727,32 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			_ = chats.ClearChatErrored(l.db.Store, jid)
 		}
 	}
-	recorded := result.Status != "pending"
-
-	if out.Outcome == runedv1.OutcomeOK && !recorded && !messages.TurnHasBotReply(l.db.Store, chatJID, turnID) {
-		slog.Error("silent turn: clean run delivered nothing",
-			"folder", folder, "turn_id", turnID, "jid", chatJID)
-		obs.RecordSilentTurn(folder)
-		end = turn.EndFailed
-		current, _ := turns.TurnContextOf(l.db.Store, turnID)
-		if err := l.q.PublishStatus(current, turn.Status{Phase: "silent"}); err != nil {
+	if out.Outcome == runedv1.OutcomeOK && result.Status == "pending" {
+		delivered, err := turn.Delivered(l.db.Store, current)
+		if err != nil {
 			return err
+		}
+		if !delivered {
+			slog.Error("silent turn: clean run delivered nothing",
+				"folder", folder, "turn_id", turnID, "jid", chatJID)
+			obs.RecordSilentTurn(folder)
+			end = turn.EndFailed
+			current, _ := turns.TurnContextOf(l.db.Store, turnID)
+			if err := l.q.PublishStatus(current, turn.Status{Phase: "silent"}); err != nil {
+				return err
+			}
 		}
 	}
 	l.q.FinishTurn(l.channels, turnID, end)
 	l.advanceObserved(folder, topic, observedMark)
 	return nil
+}
+
+// turnDone reports whether a turn ended already: a finished batch that is fed
+// again must not drop the session it opened.
+func (l *Loop) turnDone(turnID string) bool {
+	tc, ok := turns.TurnContextOf(l.db.Store, turnID)
+	return ok && tc.State == schema.TurnDone
 }
 
 func (l *Loop) forkParent(folder string, last core.Message) string {
@@ -927,7 +953,15 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 	if err != nil {
 		return runedv1.RunRequest{}, err
 	}
+	var task core.Task
+	if id := core.ScheduledTaskID(turnID); id != "" {
+		if task, _, err = tasks.TaskByID(l.db.Store, id); err != nil {
+			return runedv1.RunRequest{}, err
+		}
+	}
 	return runedv1.RunRequest{
+		Command:      task.Command,
+		CommandSeen:  task.CommandSeen,
 		Agent:        agent,
 		Packages:     packages,
 		ManagedFiles: managed,

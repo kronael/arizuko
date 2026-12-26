@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
@@ -198,12 +199,10 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		// Invariant 1b: a folder-bound caller routes only chats of its own. A
-		// rule the table already holds grants nothing new and may be resubmitted.
+		// rule that one of the folder's rows already covers grants nothing new.
 		if !operator(x.Caller) {
 			for _, r := range rows {
-				if !slices.ContainsFunc(existing, func(e core.Route) bool {
-					return e.Seq == r.Seq && e.Match == r.Match && e.Target == r.Target
-				}) {
+				if !slices.ContainsFunc(existing, func(e core.Route) bool { return coversRoute(e, r) }) {
 					if err := s.matchOwned(folder, r.Match); err != nil {
 						return nil, err
 					}
@@ -228,7 +227,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 				}
 			}
 			if !keepsDefault {
-				return nil, resreg.Errorf(http.StatusForbidden, "cannot delete own default route")
+				return nil, resreg.Errorf(http.StatusForbidden, selfDefaultRefusal, folder)
 			}
 		}
 		if err := routes.ReplaceFolderRoutesInto(ctx, s.db.Store, x.Writes, folder, rows, x.Caller.Sub, resources.RoutesMCPNames[routesActionSet]); err != nil {
@@ -261,7 +260,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		}
 		// Invariant 2, checked before containment.
 		if isSelfDefault(route, folder) {
-			return nil, resreg.Errorf(http.StatusForbidden, "cannot delete own default route")
+			return nil, resreg.Errorf(http.StatusForbidden, selfDefaultRefusal, folder)
 		}
 		// Invariant 1: the target is resolved from the id, then bound via contain.
 		if err := contain(x.Caller, routesActionDelete, route.Target); err != nil {
@@ -336,8 +335,29 @@ func routeTargetWithin(target, owner string) bool {
 	return folder != "" && groupfolder.Contains(owner, folder)
 }
 
+const selfDefaultRefusal = "cannot delete own default route; to change its mode, " +
+	"set_routes with a seq-0 row for this folder, such as target %s?observe"
+
 // isSelfDefault reports whether r is a folder's seq-0 default route — the one
-// a group cannot delete without orphaning its own inbound traffic.
+// a group cannot delete without orphaning its own inbound traffic. The mode is
+// the folder's to choose: an observed default still stores every message.
 func isSelfDefault(r core.Route, owner string) bool {
-	return r.Seq == 0 && r.Target == owner
+	return r.Seq == 0 && core.ParseRouteTarget(r.Target).Folder == owner
+}
+
+// coversRoute reports whether every message r takes already goes to held's
+// folder: held is for the same folder at the same seq or before it, and r repeats
+// each of its predicates. set_routes mints r a new id, so r stands after every
+// row its seq already has.
+func coversRoute(held, r core.Route) bool {
+	if core.ParseRouteTarget(held.Target).Folder != core.ParseRouteTarget(r.Target).Folder || held.Seq > r.Seq {
+		return false
+	}
+	predicates := strings.Fields(r.Match)
+	for p := range strings.FieldsSeq(held.Match) {
+		if !slices.Contains(predicates, p) {
+			return false
+		}
+	}
+	return true
 }

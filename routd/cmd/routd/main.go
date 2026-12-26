@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -28,23 +29,12 @@ import (
 	_ "github.com/kronael/arizuko/resreg/resources" // side-effect: register cold-tier resources
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/settings"
 )
-
-// logIgnoredRetryEnv names each retired retry variable that is still set
-// (BUGS L886); retry/policy.json holds every retry budget.
-func logIgnoredRetryEnv() {
-	for _, name := range []string{"MAX_TURN_RETRY", "MAX_OUTBOUND_RETRY"} {
-		if _, ok := os.LookupEnv(name); ok {
-			slog.Error(name+" is set and ignored; retry/policy.json sets every retry budget", "var", name)
-		}
-	}
-}
 
 func main() {
 	defer obs.Setup("routd", os.Getenv("ARIZUKO_INSTANCE"))()
 	defer obs.SetupTraces("routd", os.Getenv("ARIZUKO_INSTANCE"))()
-
-	logIgnoredRetryEnv()
 
 	dataDir := os.Getenv("DATA_DIR")
 	if dataDir == "" {
@@ -127,9 +117,7 @@ func main() {
 	}
 
 	// runed client: routd exchanges AUTHD_SERVICE_KEY for an authd-minted
-	// service:routd ES256 token at boot and refreshes it; authd's issuer-pin would
-	// 401 the static ROUTD_SERVICE_TOKEN. When AUTHD_URL or AUTHD_SERVICE_KEY is
-	// unset, fall back to the static env for local dev.
+	// service:routd token at boot and refreshes it.
 	runTimeout := core.RunTimeout()
 	// routd must OUT-WAIT runed's kill-deadline. runed kills the container at
 	// RUNED_RUN_TIMEOUT, so routd's dispatch deadline gets a grace margin on top. If
@@ -138,37 +126,26 @@ func main() {
 	// second container, so the user's message executes twice.
 	runedWait := runTimeout + 2*time.Minute
 	var runedClient *runedv1.Client
-	// identity resolves a sender sub → canonical identity at authd's
-	// GET /v1/identities/{sub} (authd OWNS identity — authd/README.md), reusing the same
-	// service:routd token source as the runed client. nil when authd/the service
-	// key is unwired → inspect_identity answers unclaimed (auth-only deployment).
+	stop, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	runtime, svcSrc, err := settings.LoadRuntime(stop, authdURL, "routd", os.Getenv("AUTHD_SERVICE_KEY"))
+	if stop.Err() != nil {
+		return
+	}
+	if err != nil {
+		slog.Error("routd settings bootstrap failed")
+		os.Exit(1)
+	}
+	lookup, applied := runtime.Resolve("routd", os.LookupEnv)
+	changed := runtime.Changed(stop, authdURL, "routd", svcSrc)
 	var identity routd.IdentityResolver
-	// onbod federates the /invite + /gate slash commands (onbod OWNS invites +
-	// onboarding_gates — resreg/README.md), reusing the same service:routd token source.
-	// nil when ONBOD_URL or the service key is unwired → the commands report the
-	// federation gap, exactly as the pre-federation stubs did.
 	var onbod routd.OnbodClient
-	// svcSrc is the service:routd token source, reused for the adapter-egress
-	// Bearer (chanreg) too: routd→adapter calls (/send, /files, /v1/pane, …)
-	// present this ES256 token (authd/README.md; no CHANNEL_SECRET remains). nil → local
-	// dev (no AUTHD_URL); egress goes out unauthenticated.
-	var svcSrc func(context.Context) (string, error)
-	svcKey := os.Getenv("AUTHD_SERVICE_KEY")
-	if ts, err := auth.ServiceToken(authdURL, "routd", svcKey); err == nil {
-		svcSrc = ts.Token
-		runedClient = runedv1.NewClientWithSource(runedURL, ts.Token, runedWait)
-		identity = routd.NewIdentityResolver(authdURL, ts.Token)
-		onbod = routd.NewOnbodClient(onbodURL, ts.Token)
-		slog.Info("routd service-token bootstrap via authd", "authd", authdURL)
+	if svcSrc != nil {
+		runedClient = runedv1.NewClientWithSource(runedURL, svcSrc, runedWait)
+		identity = routd.NewIdentityResolver(authdURL, svcSrc)
+		onbod = routd.NewOnbodClient(onbodURL, svcSrc)
 	} else {
-		// Split wires authd + a key; a failed exchange there means every federated
-		// call (runed/authd/onbod) will 401 and the static fallback is NOT compose-
-		// provisioned — fail loud instead of looking healthy until the first call.
-		if authdURL != "" && svcKey != "" {
-			slog.Error("routd service-token exchange FAILED though AUTHD_SERVICE_KEY is set; "+
-				"federated calls will 401 — check authd reachability + key", "authd", authdURL, "err", err)
-		}
-		runedClient = runedv1.NewClient(runedURL, os.Getenv("ROUTD_SERVICE_TOKEN"), runedWait)
+		runedClient = runedv1.NewClient(runedURL, "", runedWait)
 	}
 
 	// Channel plane: adapters register their egress URL + owned jid prefixes; the
@@ -177,7 +154,7 @@ func main() {
 	reg := chanreg.New()
 	reg.SetBearer(svcSrc) // service:routd egress token; nil → local dev (no auth)
 	channels := routd.NewChannels(
-		reg, core.ParseCSV(os.Getenv("SEND_DISABLED_CHANNELS")), db.LatestSource)
+		reg, core.ParseCSV(lookup("SEND_DISABLED_CHANNELS")), db.LatestSource)
 
 	// The model gateway pair (routd/README.md). A URL with no master key mints no
 	// key, and every turn would then fail at dispatch; refuse at boot instead,
@@ -191,7 +168,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	engagementTTL := core.DurOr("ENGAGEMENT_TTL", routd.DefaultEngagementTTL)
+	engagementTTL, _ := time.ParseDuration(lookup("ENGAGEMENT_TTL"))
+	observeMessages, _ := strconv.Atoi(lookup("OBSERVE_WINDOW_MESSAGES"))
+	observeChars, _ := strconv.Atoi(lookup("OBSERVE_WINDOW_CHARS"))
+	ttsTimeout, _ := time.ParseDuration(lookup("TTS_TIMEOUT"))
 	loop := routd.NewLoop(db, runedClient, routd.LoopConfig{
 		RunTimeout:    runedWait,
 		IpcDir:        filepath.Join(dataDir, "ipc"),
@@ -201,24 +181,19 @@ func main() {
 		GroupsDir:     filepath.Join(dataDir, "groups"),
 		// Prompt envelope (buildAgentPrompt).
 		InstanceName:          core.EnvOr("ASSISTANT_NAME", core.DefaultAssistantName),
-		ObserveWindowMessages: core.EnvInt("OBSERVE_WINDOW_MESSAGES", 10),
-		ObserveWindowChars:    core.EnvInt("OBSERVE_WINDOW_CHARS", 4000),
-		// Pre-spawn budget gate (routd/README.md); default-on. Off clears the
-		// gateway's budgets too, so the escape hatch reaches what enforces them.
-		CostCapsEnabled: core.EnvOr("COST_CAPS_ENABLED", "true") == "true",
+		ObserveWindowMessages: observeMessages,
+		ObserveWindowChars:    observeChars,
 		// Model gateway (routd/README.md). With a URL set, routd mints one
 		// virtual key per turn against the master key below, and the gateway is
 		// the ledger every spend surface reads. Unset leaves the model
 		// credential in the container and there is no meter at all.
 		GatewayURL: gatewayURL,
 		GatewayKey: gatewayKey,
-		// Spawn-time stale-session reset threshold (default 2 days).
-		// SESSION_IDLE_EXPIRY overrides.
-		SessionIdle: core.DurOr("SESSION_IDLE_EXPIRY", 0),
 		// Chat-initiated onboarding (ONBOARDING_ENABLED / ONBOARDING_PLATFORMS).
 		// A route miss federates an onboarding insert to onbod when enabled.
 		OnboardingEnabled:   core.EnvOr("ONBOARDING_ENABLED", "false") == "true",
-		OnboardingPlatforms: core.ParseCSV(os.Getenv("ONBOARDING_PLATFORMS")),
+		OnboardingPlatforms: core.ParseCSV(lookup("ONBOARDING_PLATFORMS")),
+		WebHost:             webHost,
 		// Inbound media enrichment (download + Whisper transcription); unset
 		// MEDIA_ENABLED leaves it off. The MEDIA_* defaults mirror
 		// core.LoadConfig, which runed reads for the agent's media config.
@@ -254,15 +229,15 @@ func main() {
 	// SEND_DISABLED_GROUPS: muted folders persist outbound but don't deliver it
 	// (DB.mutedGroup). SEND_DISABLED_CHANNELS (jid-prefix) stays in the
 	// channel resolver; group-folder mute is configured on the server.
-	srv.SetDisabledGroups(core.ParseCSV(os.Getenv("SEND_DISABLED_GROUPS")))
+	srv.SetDisabledGroups(core.ParseCSV(lookup("SEND_DISABLED_GROUPS")))
 	// send_voice synthesis config (TTS_* env); unset TTS_ENABLED leaves voice
 	// off. Cache lives under DATA_DIR/tts.
 	srv.SetTTS(routd.TTSConfig(
-		core.EnvOr("TTS_ENABLED", "false") == "true",
+		lookup("TTS_ENABLED") == "true",
 		os.Getenv("TTS_BASE_URL"),
-		core.EnvOr("TTS_VOICE", "af_bella"),
-		core.EnvOr("TTS_MODEL", "kokoro"),
-		core.DurOr("TTS_TIMEOUT", 15*time.Second),
+		lookup("TTS_VOICE"),
+		lookup("TTS_MODEL"),
+		ttsTimeout,
 		filepath.Join(dataDir, "tts"),
 	))
 	srv.SetChannelRegistry(reg)
@@ -270,11 +245,7 @@ func main() {
 	// audit-system.jl in DATA_DIR — observability only, never the routd.db
 	// audit_log table (audit.Init above owns that). AUDIT_ENABLED unset → noop.
 	srv.SetAudit(audit.New(audit.LoadConfig(dataDir, os.Getenv("ARIZUKO_INSTANCE"))))
-	// MCP connectors (EXTENDING.md.toml): load <DATA_DIR>/connectors.toml
-	// (or $CONNECTORS_TOML) and hand the specs to every per-turn MCP socket, which
-	// discovers each catalog with the folder's broker-resolved credential. Nothing
-	// is dialled here: boot has no folder, so it has no token. Missing file is
-	// fine; a bad file is a boot failure (fail-fast).
+	// Each turn discovers the connector catalog with its folder credentials.
 	if conns, cerr := routd.LoadConnectors(dataDir); cerr != nil {
 		slog.Error("connectors: load failed", "err", cerr)
 		os.Exit(1)
@@ -293,17 +264,13 @@ func main() {
 	}
 	reg.StartHealthLoop(ctx)
 	mux := srv.Handler().(*http.ServeMux)
+	mux.HandleFunc("GET "+settings.AppliedPath, applied.Handler(dashKeys))
 	mux.HandleFunc("GET /openapi.json", resreg.OpenAPIHandler("routd", mux))
 	if obs.MetricsEnabled() {
 		mux.Handle("GET /metrics", obs.MetricsHandler())
 	}
 
 	httpd := &http.Server{Addr: listenAddr, Handler: obs.HTTPMiddleware("routd")(mux)}
-	// Register the signal handler BEFORE the listener accepts: a SIGTERM in
-	// between takes Go's default disposition and kills the process, so the
-	// Shutdown below never runs (BUGS L127).
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
 		slog.Info("routd started", "addr", listenAddr, "db", dataDir, "runed", runedURL)
@@ -314,7 +281,7 @@ func main() {
 	}()
 	go loop.Run(ctx)
 
-	<-stop
+	restart := loop.RestartWhenIdle(stop, changed)
 	slog.Info("routd stopping")
 	cancel()
 	sctx, scancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -326,7 +293,12 @@ func main() {
 	if !loop.Wait(loopStopTimeout) {
 		slog.Warn("poll loop still running at shutdown; exiting without closing the DB",
 			"timeout", loopStopTimeout)
-		os.Exit(0)
+		if !restart {
+			os.Exit(0)
+		}
+	}
+	if restart {
+		os.Exit(1)
 	}
 }
 

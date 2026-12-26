@@ -36,13 +36,19 @@ type server struct {
 	uploads     *uploads
 }
 
+const (
+	hookRequestsPerMinute      = 60
+	webRequestsPerMinute       = 20
+	anonymousRequestsPerMinute = 120
+)
+
 func newServer(cfg config, stRoutd *store.Store, h *hub, rc *chanlib.RouterClient, ks *auth.KeySet, svc *auth.TokenSource) *server {
 	s := &server{
 		cfg: cfg, stRoutd: stRoutd, hub: h, rc: rc,
 		proxyd:  newProxydClient(cfg.proxydURL, svc),
 		ks:      ks,
-		limiter: newRateLimiter(cfg.rateHookPerMin, cfg.rateWebPerMin),
-		anonDOS: newAnonShield(cfg.anonDosRPM, time.Minute),
+		limiter: newRateLimiter(hookRequestsPerMinute, webRequestsPerMinute),
+		anonDOS: newAnonShield(anonymousRequestsPerMinute, time.Minute),
 		uploads: newUploads(),
 	}
 	s.requireUser = s.requireIdentified

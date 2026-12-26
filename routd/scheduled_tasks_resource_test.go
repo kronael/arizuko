@@ -249,7 +249,7 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 	if due, err := tasks.DueTasks(db.Store, later); err != nil || len(due) != 2 {
 		t.Fatalf("DueTasks = %d tasks, err %v; want both seeded tasks", len(due), err)
 	}
-	if err := tasks.RescheduleTask(db.Store, "task-a", ""); err != nil {
+	if err := tasks.RescheduleTask(db.Store, "task-a"); err != nil {
 		t.Fatalf("RescheduleTask: %v", err)
 	}
 
@@ -528,7 +528,7 @@ func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
 	}); e != "" {
 		t.Fatalf("reschedule_task win: %s", e)
 	}
-	if err := tasks.RescheduleTask(db.Store, "win", ""); err != nil {
+	if err := tasks.RescheduleTask(db.Store, "win"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := tasks.GetTask(db.Store, "win"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(later) {

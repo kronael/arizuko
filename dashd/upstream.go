@@ -26,6 +26,10 @@ func (d *dash) routdCall(ctx context.Context, method, path string, body any) ([]
 // not. One helper for both callers, because the credential and the header discipline
 // are the thing that must not drift.
 func (d *dash) bearerCall(ctx context.Context, base, method, path string, body any) ([]byte, int, error) {
+	return d.bearerCallAs(ctx, base, method, path, body, "")
+}
+
+func (d *dash) bearerCallAs(ctx context.Context, base, method, path string, body any, operator string) ([]byte, int, error) {
 	var rdr io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -40,6 +44,9 @@ func (d *dash) bearerCall(ctx context.Context, base, method, path string, body a
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if operator != "" {
+		req.Header.Set("X-Operator-Sub", operator)
 	}
 	if d.svc != nil {
 		tok, terr := d.svc(ctx)

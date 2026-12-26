@@ -3,6 +3,7 @@ package invites
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -390,5 +391,52 @@ func TestAConsistentReadSeesAnInviteMintedUnderIt(t *testing.T) {
 		t.Errorf("the consistent read reported %d invites, want 2: a mint committed between "+
 			"the two marker reads, the marker did not move, and an export over this scope "+
 			"reports itself consistent over a state no writer ever saw (BUGS L264)", seen)
+	}
+}
+
+func TestConsumeInviteRecordsRedeemers(t *testing.T) {
+	s := storetest.OpenMem(t)
+	defer s.Close()
+	_, token, err := CreateInvite(s, "alice", "cli", 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"github:bob", "github:carol", "github:bob"} {
+		if _, err := ConsumeInviteNoGrant(s, token, sub); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := GetInvite(s, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"github:bob", "github:carol"}; !slices.Equal(got.Redeemers, want) {
+		t.Errorf("redeemers = %v, want %v", got.Redeemers, want)
+	}
+	rows, err := ExportInvites(t.Context(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || !slices.Equal(rows[0].Redeemers, got.Redeemers) {
+		t.Errorf("export lost the redeemers: %+v", rows)
+	}
+}
+
+// A restored chat invite that lost its chat would be a plain bearer link.
+func TestImportInvitesKeepsTheChatBinding(t *testing.T) {
+	s := storetest.OpenMem(t)
+	defer s.Close()
+	row := ArchiveInviteRow{Ref: schema.TokenRef("tok"), TargetGlob: "/", IssuedBySub: "cli",
+		IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 1,
+		ChatJID: "telegram:user/42", Sender: "telegram:42"}
+	if _, err := ImportInvites(t.Context(), s, []ArchiveInviteRow{row}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetInvite(s, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ChatJID != row.ChatJID || got.Sender != row.Sender {
+		t.Errorf("binding = (%q, %q), want (%q, %q)", got.ChatJID, got.Sender, row.ChatJID, row.Sender)
 	}
 }

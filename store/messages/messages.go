@@ -54,6 +54,7 @@ const (
 	attrMsgReplyToID     = "reply_to_id"
 	attrMsgReplyToText   = "reply_to_text"
 	attrMsgReplyToSender = "reply_to_sender"
+	attrMsgReplyToThread = "reply_to_thread"
 	attrMsgTopic         = "topic"
 	attrMsgTitle         = "title"
 	AttrMsgRoutedTo      = "routed_to"
@@ -127,6 +128,7 @@ func MessageAttrs(m core.Message) map[string]string {
 	schema.SetAttr(attrs, attrMsgReplyToID, m.ReplyToID)
 	schema.SetAttr(attrs, attrMsgReplyToText, m.ReplyToText)
 	schema.SetAttr(attrs, attrMsgReplyToSender, m.ReplyToSender)
+	schema.SetAttr(attrs, attrMsgReplyToThread, m.ReplyToThread)
 	schema.SetAttr(attrs, attrMsgTopic, m.Topic)
 	schema.SetAttr(attrs, attrMsgTitle, m.Title)
 	schema.SetAttr(attrs, AttrMsgRoutedTo, m.RoutedTo)
@@ -157,6 +159,7 @@ func MessageFrom(it objstore.Item) core.Message {
 		ReplyToID:     it.Attrs[attrMsgReplyToID],
 		ReplyToText:   it.Attrs[attrMsgReplyToText],
 		ReplyToSender: it.Attrs[attrMsgReplyToSender],
+		ReplyToThread: it.Attrs[attrMsgReplyToThread],
 		Topic:         it.Attrs[attrMsgTopic],
 		Title:         it.Attrs[attrMsgTitle],
 		RoutedTo:      it.Attrs[AttrMsgRoutedTo],
