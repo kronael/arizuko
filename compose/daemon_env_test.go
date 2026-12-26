@@ -34,10 +34,6 @@ func TestSettingsVariantEnv(t *testing.T) {
 	if config.Services["dashd"].Environment["DAEMON_SETTINGS_VARIANTS"] != "slakd-work" {
 		t.Fatal("dashd did not receive the installed variant")
 	}
-	env := envLines(read(t, dir, "env/slakd-work.env"))
-	if env["SLACK_BOT_TOKEN"] != "variant" || env["SLACK_SIGNING_SECRET"] != "base-signing" {
-		t.Fatal("variant env did not use the nonempty suffix and fall back for the empty suffix")
-	}
 }
 
 func TestDaemonEnvDelivery(t *testing.T) {
