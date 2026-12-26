@@ -212,7 +212,7 @@ func TestOnboardingFlow(t *testing.T) {
 	if respR.StatusCode != http.StatusOK {
 		t.Fatalf("post-create landing: status=%d body=%s", respR.StatusCode, rbody)
 	}
-	routeAddedBy, addedVia, ok := routeAttribution(t, inst.X, "room=42")
+	routeAddedBy, addedVia, ok := routeAttribution(t, inst.X, "platform=telegram room=42")
 	if !ok {
 		t.Fatalf("expected the linked jid routed after the landing; page: %s", rbody)
 	}

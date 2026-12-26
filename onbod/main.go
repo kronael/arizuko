@@ -533,14 +533,14 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 			return
 		case 1:
 
-			if err := insertRoute(db, "room="+core.JidRoom(jid), folders[0],
+			if err := insertRoute(db, chatMatch(jid), folders[0],
 				userSub, routeViaSoleWorld); err != nil {
 				slog.Error("route paired jid", "jid", jid, "target", folders[0], "err", err)
 				http.Error(w, "could not route "+jid+"; try again or contact the operator",
 					http.StatusInternalServerError)
 				return
 			}
-			slog.Info("route added", "match", "room="+core.JidRoom(jid),
+			slog.Info("route added", "match", chatMatch(jid),
 				"target", folders[0], "sub", userSub, "via", routeViaSoleWorld)
 		default:
 			renderWorldPicker(w, jid, folders, csrf)
@@ -866,6 +866,13 @@ func adminFolders(db *store.Store, userSub string) []string {
 	return out
 }
 
+// chatMatch is the route match of one chat. It names the platform, because two
+// adapters can use one room id.
+func chatMatch(jid string) string {
+	return "platform=" + core.JidPlatform(jid) + " room=" + core.JidRoom(jid)
+}
+
+// jidRoutes also takes a match that names the room alone, as older rows do.
 func jidRoutes(routes []core.Route, jid string) []core.Route {
 	room := "room=" + core.JidRoom(jid)
 	platform := "platform=" + core.JidPlatform(jid) + " "
@@ -1090,7 +1097,7 @@ func restoreInvite(ctx context.Context, obdb *store.Store, token, userSub, targe
 // whether this call wrote it. A failure leaves the chat to /onboard, which
 // routes a paired chat that has none.
 func routeInvited(db *store.Store, jid, folder, userSub string) bool {
-	match := "platform=" + core.JidPlatform(jid) + " room=" + core.JidRoom(jid)
+	match := chatMatch(jid)
 	table, err := routes.RouteTable(db)
 	if err == nil {
 		if len(jidRoutes(table, jid)) > 0 {
@@ -1205,10 +1212,10 @@ func renderWorldPicker(w http.ResponseWriter, jid string, folders []string, csrf
 <form method="POST" action="/onboard">
 <input type="hidden" name="action" value="add_route">
 <input type="hidden" name="%s" value="%s">
-<input type="hidden" name="match" value="room=%s">
+<input type="hidden" name="match" value="%s">
 %s
 <button type="submit" style="width:100%%;margin-top:1rem">Route this chat</button>
-</form>`, esc(jid), auth.CSRFField, esc(csrf), esc(core.JidRoom(jid)), opts.String())
+</form>`, esc(jid), auth.CSRFField, esc(csrf), esc(chatMatch(jid)), opts.String())
 	renderPage(w, "Choose a world", template.HTML(body))
 }
 
@@ -1358,23 +1365,10 @@ func handleDeleteRoute(w http.ResponseWriter, r *http.Request,
 	http.Redirect(w, r, "/onboard", http.StatusSeeOther)
 }
 
-var matchRe = regexp.MustCompile(`\A[A-Za-z0-9_.:=@/-]+\z`)
+var matchRe = regexp.MustCompile(`\A(platform=[a-z0-9_-]+ )?[A-Za-z0-9_.:=@/-]+\z`)
 
 func userOwnsMatch(db, obdb *store.Store, sub, match string) bool {
-	const prefix = "room="
-	if !strings.HasPrefix(match, prefix) {
-		return false
-	}
-	room := match[len(prefix):]
-	if room == "" {
-		return false
-	}
-	for _, jid := range membershipJIDs(db, obdb, sub) {
-		if i := strings.Index(jid, ":"); i > 0 && jid[i+1:] == room {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(membershipJIDs(db, obdb, sub), func(jid string) bool { return match == chatMatch(jid) })
 }
 
 const (

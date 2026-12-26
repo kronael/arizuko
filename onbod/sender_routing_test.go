@@ -59,18 +59,18 @@ func TestPairedDiscordDMDoesNotOwnSharedChannel(t *testing.T) {
 		}
 	}
 	routes := routeRows(t, xdb)
-	if len(routes) != 1 || routes[0].Match != "room=dm/456" {
+	if len(routes) != 1 || routes[0].Match != "platform=discord room=dm/456" {
 		t.Errorf("auto-routes = %+v, want only the recorded Discord DM", routes)
 	}
 	w = postOnboardSplit(xdb, obdb, sub, url.Values{
-		"action": {"add_route"}, "match": {"room=channel/shared"},
+		"action": {"add_route"}, "match": {"platform=discord room=channel/shared"},
 		"target": {"alice"}, "csrf": {"c"},
 	})
 	if w.Code != http.StatusForbidden {
 		t.Errorf("shared-channel route control = %d, want 403: %s", w.Code, w.Body.String())
 	}
 	w = postOnboardSplit(xdb, obdb, sub, url.Values{
-		"action": {"add_route"}, "match": {"room=dm/456"}, "target": {"alice"},
+		"action": {"add_route"}, "match": {"platform=discord room=dm/456"}, "target": {"alice"},
 		"csrf": {"c"},
 	})
 	if w.Code != http.StatusSeeOther {
