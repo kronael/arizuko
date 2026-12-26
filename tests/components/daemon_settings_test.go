@@ -303,7 +303,7 @@ func TestDaemonSettingsFlow(t *testing.T) {
 		"AUTHD_SERVICE_KEY=fixture-teled", "ROUTER_URL="+router.URL,
 		"LISTEN_ADDR="+settingsFixtureAddress(t), "LISTEN_URL=http://teled-second:8080", "CHANNEL_NAME=teled-second")
 	registeredAs("telegram:202/")
-	for _, endpoint := range []string{authURL + "/openapi.json", adapterURL + settings.AppliedPath, path} {
+	for _, endpoint := range []string{authURL + "/openapi.json", adapterURL + settings.AppliedPath, authURL + "/v1/daemon_settings/teled"} {
 		if status, _ := call("GET", endpoint, bearer, ""); status != http.StatusOK {
 			t.Fatalf("settings read returned %d", status)
 		}
