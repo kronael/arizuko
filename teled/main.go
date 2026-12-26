@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
+	"strconv"
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
@@ -54,10 +54,8 @@ func configure(ctx context.Context, lookup func(string) string, opts *chanlib.Ru
 	if err != nil {
 		return chanlib.CredentialStatus(err)
 	}
-	if err := b.bindOffset(os.Getenv("TELEGRAM_BOT_TOKEN")); err != nil {
-		slog.Error("cannot bind Telegram offset", "err", err)
-		return "cursor unavailable"
-	}
+	// The cursor belongs to one bot: another bot's update ids are unrelated.
+	b.cfg.StateFile += "-" + strconv.FormatInt(b.api.Self.ID, 10)
 	prefixes := []string{fmt.Sprintf("telegram:%d/", b.api.Self.ID), "telegram:group/"}
 	opts.Prefixes = prefixes
 	opts.Start = func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
@@ -90,10 +88,9 @@ func configure(ctx context.Context, lookup func(string) string, opts *chanlib.Ru
 const teledStateDir = "/srv/app/home/store/teled"
 
 type config struct {
-	Name, TelegramToken, RouterURL       string
-	ListenAddr, ListenURL, AssistantName string
-	StateFile                            string
-	DataDir                              string
+	Name, TelegramToken, ListenURL, AssistantName string
+	StateFile                                     string
+	DataDir                                       string
 }
 
 func loadConfig(lookup func(string) string) config {
@@ -102,8 +99,6 @@ func loadConfig(lookup func(string) string) config {
 	return config{
 		Name:          name,
 		TelegramToken: lookup("TELEGRAM_BOT_TOKEN"),
-		RouterURL:     chanlib.MustEnv("ROUTER_URL"),
-		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
 		ListenURL:     core.EnvOr("LISTEN_URL", "http://telegram:8080"),
 		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
 		StateFile:     dataDir + "/teled-offset-" + name,

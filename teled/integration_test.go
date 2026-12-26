@@ -742,8 +742,8 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.Name != "telegram" {
 		t.Errorf("name = %q", cfg.Name)
 	}
-	if cfg.ListenAddr != ":8080" || cfg.ListenURL != "http://telegram:8080" {
-		t.Errorf("addr = %q", cfg.ListenAddr)
+	if cfg.ListenURL != "http://telegram:8080" {
+		t.Errorf("url = %q", cfg.ListenURL)
 	}
 	if cfg.StateFile == "" {
 		t.Error("StateFile must be set")

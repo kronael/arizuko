@@ -110,23 +110,6 @@ func (c telegramClient) Do(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-func (b *bot) bindOffset(envToken string) error {
-	legacy := b.cfg.StateFile
-	id := strconv.FormatInt(b.api.Self.ID, 10)
-	b.cfg.StateFile = legacy + "-" + id
-	if _, err := os.Stat(b.cfg.StateFile); !os.IsNotExist(err) {
-		return err
-	}
-	envID, _, ok := strings.Cut(envToken, ":")
-	if !ok || envID != id {
-		return nil
-	}
-	if err := os.Rename(legacy, b.cfg.StateFile); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	return nil
-}
-
 // loadOffset reads the persisted getUpdates offset. An absent file is a genuine
 // first run: offset 0, which makes Telegram send its whole retained queue. A
 // file that exists but cannot be read or parsed is NOT a first run — silently
@@ -216,22 +199,8 @@ func writeAtomic(tmp, dst, content string) error {
 }
 
 // do wraps MakeRequest for methods not yet in tgbotapi v6.5's typed surface.
-func (b *bot) safeError(err error) error {
-	if err == nil || b.cfg.TelegramToken == "" || !strings.Contains(err.Error(), b.cfg.TelegramToken) {
-		return err
-	}
-	var apiErr *tgbotapi.Error
-	if errors.As(err, &apiErr) {
-		safe := *apiErr
-		safe.Message = "Telegram request failed"
-		return &safe
-	}
-	return errors.New("telegram request failed")
-}
-
 func (b *bot) do(method string, params tgbotapi.Params) (json.RawMessage, error) {
 	resp, err := b.api.MakeRequest(method, params)
-	err = b.safeError(err)
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +357,7 @@ func (b *bot) handlePress(q *tgbotapi.CallbackQuery, rc *chanlib.RouterClient) b
 		ChatName:   msg.Chat.Title,
 	}
 	if err := rc.SendMessage(im); err != nil {
-		slog.Error("deliver press failed", "jid", jid, "err", b.safeError(err))
+		slog.Error("deliver press failed", "jid", jid, "err", err)
 		return false
 	}
 	b.lastInboundAt.Store(time.Now().Unix())
@@ -475,7 +444,7 @@ func (b *bot) handle(msg *tgbotapi.Message, rc *chanlib.RouterClient) bool {
 		}
 	}
 	if err := rc.SendMessage(im); err != nil {
-		slog.Error("deliver failed", "jid", jid, "err", b.safeError(err))
+		slog.Error("deliver failed", "jid", jid, "err", err)
 		return false
 	}
 	b.lastInboundAt.Store(time.Now().Unix())
@@ -550,7 +519,6 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 			m.MessageThreadID = msgThreadID
 		}
 		sent, err := b.api.Send(m)
-		err = b.safeError(err)
 		if err != nil {
 			var tgErr *tgbotapi.Error
 			if errors.As(err, &tgErr) && tgErr.Code == 400 && m.Text != p {
@@ -565,7 +533,6 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 					pm.MessageThreadID = msgThreadID
 				}
 				sent, err = b.api.Send(pm)
-				err = b.safeError(err)
 			}
 			if err != nil {
 				return "", classifySendErr(err, firstID)
@@ -655,13 +622,12 @@ func (b *bot) SendFile(jid, path, name, caption, replyTo, threadID, _, _ string)
 
 func (b *bot) sendUpload(m tgbotapi.Chattable) (string, error) {
 	resp, err := b.api.Request(m)
-	err = b.safeError(err)
 	if err != nil {
 		var apiErr *tgbotapi.Error
 		if resp != nil && errors.As(err, &apiErr) && apiErr.Code == 0 {
 			apiErr.Code = resp.ErrorCode
 		}
-		return "", classifySendErr(b.safeError(err), "")
+		return "", classifySendErr(err, "")
 	}
 	var sent tgbotapi.Message
 	if err := json.Unmarshal(resp.Result, &sent); err != nil {
@@ -716,7 +682,6 @@ func (b *bot) Forward(req chanlib.ForwardRequest) (string, error) {
 	}
 	cfg := tgbotapi.NewForward(toID, fromID, msgID)
 	sent, err := b.api.Send(cfg)
-	err = b.safeError(err)
 	if err != nil {
 		return "", fmt.Errorf("telegram forward: %w", err)
 	}
@@ -799,7 +764,7 @@ func (b *bot) Edit(req chanlib.EditRequest) error {
 	}
 	cfg := tgbotapi.NewEditMessageText(id, msgID, req.Content)
 	if _, err := b.api.Send(cfg); err != nil {
-		return fmt.Errorf("telegram edit: %w", b.safeError(err))
+		return fmt.Errorf("telegram edit: %w", err)
 	}
 	return nil
 }
@@ -857,7 +822,7 @@ func (b *bot) sendTyping(jid string) bool {
 		return false
 	}
 	if _, err := b.api.Request(tgbotapi.NewChatAction(id, tgbotapi.ChatTyping)); err != nil {
-		slog.Warn("typing failed", "jid", jid, "err", b.safeError(err))
+		slog.Warn("typing failed", "jid", jid, "err", err)
 		return false
 	}
 	return true

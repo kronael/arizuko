@@ -40,7 +40,7 @@ A healthy adapter does not prove routd accepted messages.
 ## State and delivery
 
 `StoreReach["teled"]` opens only `teled`. No routd table is opened directly.
-`DATA_DIR/teled-offset-<CHANNEL_NAME>` stores the next update ID through a synced temporary file and rename.
+`DATA_DIR/teled-offset-<CHANNEL_NAME>-<bot id>` stores the next update ID through a synced temporary file and rename.
 An unreadable offset file aborts startup. An offset save failure logs a warning; three consecutive failures exit the process.
 The file is independent of the remote adapter store. Mount the directory across container recreation.
 
