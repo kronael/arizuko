@@ -821,8 +821,8 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.Name != "discord" {
 		t.Errorf("name = %q", cfg.Name)
 	}
-	if cfg.ListenAddr != ":8080" || cfg.ListenURL != "http://discord:8080" {
-		t.Errorf("addr = %q", cfg.ListenAddr)
+	if cfg.ListenURL != "http://discord:8080" {
+		t.Errorf("url = %q", cfg.ListenURL)
 	}
 }
 

@@ -87,8 +87,6 @@ type config struct {
 	Name          string
 	BotToken      string
 	SigningSecret string
-	RouterURL     string
-	ListenAddr    string
 	ListenURL     string
 	AssistantName string
 	CacheTTL      time.Duration
@@ -100,8 +98,6 @@ func loadConfig(lookup func(string) string) config {
 		Name:          core.EnvOr("CHANNEL_NAME", "slack"),
 		BotToken:      lookup("SLACK_BOT_TOKEN"),
 		SigningSecret: lookup("SLACK_SIGNING_SECRET"),
-		RouterURL:     chanlib.MustEnv("ROUTER_URL"),
-		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
 		ListenURL:     core.EnvOr("LISTEN_URL", "http://slakd:8080"),
 		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
 		CacheTTL:      time.Duration(ttl) * time.Second,

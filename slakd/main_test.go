@@ -30,9 +30,6 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.SigningSecret != "shh" {
 		t.Errorf("signing secret = %q", cfg.SigningSecret)
 	}
-	if cfg.ListenAddr != ":8080" {
-		t.Errorf("addr = %q", cfg.ListenAddr)
-	}
 	if cfg.CacheTTL.Seconds() != 900 {
 		t.Errorf("cache ttl = %v", cfg.CacheTTL)
 	}

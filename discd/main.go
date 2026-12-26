@@ -42,14 +42,7 @@ func configure(ctx context.Context, lookup func(string) string, opts *chanlib.Ru
 		return chanlib.NotConnected
 	}
 	opts.Prefixes = []string{"discord:"}
-	credential := cfg.DiscordToken
-	if !cfg.UserMode && credential != "" {
-		credential = "Bot " + credential
-	}
-	if credential == "" {
-		return "credential refused"
-	}
-	if err := settings.CheckCredential(ctx, "discd", "DISCORD_TOKEN", credential); err != nil {
+	if err := settings.CheckCredential(ctx, "discd", "DISCORD_TOKEN", lookup("DISCORD_TOKEN")); err != nil {
 		return chanlib.CredentialStatus(err)
 	}
 	opts.Start = func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
@@ -90,8 +83,7 @@ func configure(ctx context.Context, lookup func(string) string, opts *chanlib.Ru
 }
 
 type config struct {
-	Name, DiscordToken, RouterURL        string
-	ListenAddr, ListenURL, AssistantName string
+	Name, DiscordToken, ListenURL, AssistantName string
 
 	UserMode bool // true when authenticating as a user account, not a bot
 }
@@ -114,8 +106,6 @@ func loadConfig(lookup func(string) string) config {
 	return config{
 		Name:          core.EnvOr("CHANNEL_NAME", "discord"),
 		DiscordToken:  token,
-		RouterURL:     chanlib.MustEnv("ROUTER_URL"),
-		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
 		ListenURL:     core.EnvOr("LISTEN_URL", "http://discord:8080"),
 		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
 

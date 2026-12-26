@@ -79,8 +79,6 @@ type config struct {
 	Google       *surrogate.Engine // trades RefreshToken for an access token
 	IMAPPort     string
 	SMTPPort     string
-	RouterURL    string
-	ListenAddr   string
 	ListenURL    string
 	Auth         AuthConfig
 }
@@ -95,8 +93,6 @@ func loadConfig(lookup func(string) string) config {
 		RefreshToken: lookup("EMAIL_REFRESH_TOKEN"),
 		IMAPPort:     core.EnvOr("EMAIL_IMAP_PORT", "993"),
 		SMTPPort:     core.EnvOr("EMAIL_SMTP_PORT", "587"),
-		RouterURL:    chanlib.MustEnv("ROUTER_URL"),
-		ListenAddr:   core.EnvOr("LISTEN_ADDR", ":8080"),
 		ListenURL:    core.EnvOr("LISTEN_URL", "http://email:8080"),
 		Auth:         LoadAuthConfig(lookup),
 	}
