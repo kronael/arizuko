@@ -111,7 +111,7 @@ and the container restart takes over.
 
 `POST /v1/pair/start {phone}` links the account to a new device by a pairing
 code instead of a QR scan. `GET /v1/pair/status` reports the state: `idle`,
-`requesting`, `pending` or `unauthenticated`. Both admit `service:routd` and
+`requesting`, `pending` or `unauthenticated`. Both admit only
 `service:dashd`, which serves the operator's page (`verifyPair`,
 `src/auth.ts`); every other endpoint admits `service:routd` only.
 
@@ -167,7 +167,7 @@ whapd ──► authd:8080; credentials and ledgers on disk
 | `POST /send`, `/send-file`, `/send-voice`               | `service:routd`; text, multipart attachments, or audio. |
 | `POST /typing`, `/like`, `/delete`, `/edit`, `/forward` | `service:routd`; socket actions.                        |
 | `POST /quote`, `/dislike`, `/post`                      | `service:routd`; 501 hints.                             |
-| `POST /v1/pair/start`, `GET /v1/pair/status`            | `service:routd`; pairing flow.                          |
+| `POST /v1/pair/start`, `GET /v1/pair/status`            | `service:dashd`; pairing flow.                          |
 | `GET /health`                                           | Public; socket liveness and inbound age.                |
 | `GET /dash/whapd/`                                      | Proxyd-attested operator.                               |
 

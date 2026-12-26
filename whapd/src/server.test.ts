@@ -190,10 +190,7 @@ describe('auth gate', () => {
     expect(await status('/v1/pair/status', 'GET')).toBe(501);
     expect(await status('/v1/pair/start', 'POST')).toBe(501);
     expect(await status('/send', 'POST')).toBe(401);
-    const teled = await signToken('service:teled', 'service');
-    const r = await fetch(`${BASE}/v1/pair/status`, {
-      headers: { Authorization: `Bearer ${teled}` },
-    });
+    const r = await fetch(`${BASE}/v1/pair/status`, { headers: auth() });
     expect(r.status).toBe(401);
   });
 

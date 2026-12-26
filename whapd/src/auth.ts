@@ -6,9 +6,10 @@
 //     as `Authorization: Bearer <jwt>` on every routd call (register +
 //     /v1/messages).
 //   inbound  — verify the caller's ES256 token offline against authd's JWKS and
-//     pin its sub: service:routd drives the adapter, and service:dashd may use
-//     the /v1/pair endpoints behind the operator's pairing page. AUTHD_URL unset → local dev → gate open (no shared secret
-//     remains, mirroring Go's ks==nil branch).
+//     pin its sub: service:routd drives the adapter, and service:dashd uses the
+//     /v1/pair endpoints behind the operator's pairing page. AUTHD_URL unset →
+//     local dev → gate open (no shared secret remains, mirroring Go's ks==nil
+//     branch).
 
 import http from 'node:http';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
@@ -143,7 +144,7 @@ export const verifyRoutd = (req: http.IncomingMessage, jwks: RoutdVerifier) =>
 
 // verifyPair gates /v1/pair/*.
 export const verifyPair = (req: http.IncomingMessage, jwks: RoutdVerifier) =>
-  verifyService(req, jwks, [CallerRoutd, CallerDashd]);
+  verifyService(req, jwks, [CallerDashd]);
 
 // verifyProxyd gates the operator dashboard; the proxyd bearer is what makes the
 // X-User-* headers trustworthy.
