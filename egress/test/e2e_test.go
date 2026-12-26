@@ -43,14 +43,14 @@ type envFixture struct {
 func newEnv(t *testing.T, allowlist []string) *envFixture {
 	t.Helper()
 
-	httpUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	httpUpstream := localServer(t, false, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Upstream", "http")
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, "hello from http upstream")
 	}))
 	t.Cleanup(httpUpstream.Close)
 
-	tlsUpstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	tlsUpstream := localServer(t, true, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Upstream", "tls")
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, "hello from tls upstream")
@@ -63,7 +63,7 @@ func newEnv(t *testing.T, allowlist []string) *envFixture {
 	if err != nil {
 		t.Fatalf("egress.New: %v", err)
 	}
-	// The upstreams are httptest servers on 127.0.0.1, so this harness is the
+	// The upstreams are httptest servers on loopback, so this harness is the
 	// local-development case the option exists for: the destination genuinely
 	// is this host. Everything else about the proxy stays default.
 	p.SetAllowLoopback(true)
@@ -105,7 +105,36 @@ func (e *envFixture) clientWithProxy() *http.Client {
 	}
 }
 
-// asLocalhost rewrites an httptest server URL ("http://127.0.0.1:NNNN/")
+// listenLocal listens on the address the proxy dials for "localhost": the first
+// answer of its lookup, 127.0.0.1 or ::1 by machine.
+func listenLocal(t *testing.T) net.Listener {
+	t.Helper()
+	ips, err := net.DefaultResolver.LookupIP(t.Context(), "ip", "localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", net.JoinHostPort(ips[0].String(), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func localServer(t *testing.T, tls bool, h http.Handler) *httptest.Server {
+	t.Helper()
+	l := listenLocal(t)
+	s := httptest.NewUnstartedServer(h)
+	_ = s.Listener.Close()
+	s.Listener = l
+	if tls {
+		s.StartTLS()
+	} else {
+		s.Start()
+	}
+	return s
+}
+
+// asLocalhost rewrites an httptest server URL
 // into "<scheme>://localhost:NNNN/" so the proxy sees a name.
 func asLocalhost(upstreamURL string) string {
 	u, _ := url.Parse(upstreamURL)

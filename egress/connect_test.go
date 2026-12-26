@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -24,10 +23,7 @@ import (
 // tunnel exactly as well as a handshake would.
 func echoServer(t *testing.T) net.Listener {
 	t.Helper()
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	lis := listenLocal(t)
 	t.Cleanup(func() { _ = lis.Close() })
 	go func() {
 		for {
@@ -122,10 +118,7 @@ func TestConnectForwardsPayloadSentWithHeaders(t *testing.T) {
 }
 
 func TestConnectForwardsReplyAfterClientHalfClose(t *testing.T) {
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	lis := listenLocal(t)
 	defer lis.Close()
 	go func() {
 		conn, err := lis.Accept()
@@ -174,10 +167,7 @@ func TestConnectRefusesAHostThatIsNotAllowlisted(t *testing.T) {
 // address check itself must be observed with it off.
 func serveStrict(t *testing.T, p *Proxy) *url.URL {
 	t.Helper()
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	lis := listenLocal(t)
 	srv := p.Server(lis.Addr().String())
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(func() { _ = srv.Close() })
@@ -419,7 +409,7 @@ func TestIsHopByHopCoversTheRFCSetCaseInsensitively(t *testing.T) {
 // other side; end-to-end headers must survive in both directions.
 func TestHandleHTTPStripsHopByHopBothWays(t *testing.T) {
 	var sawConnection, sawAuth string
-	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	up := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sawConnection = r.Header.Get("Proxy-Authorization")
 		sawAuth = r.Header.Get("Authorization")
 		w.Header().Set("Proxy-Authenticate", "Basic realm=x")
@@ -603,12 +593,12 @@ func TestBlockedIPCoversTheClassesTheProxyMustNeverReach(t *testing.T) {
 func TestHTTPRedirectToAnUnallowlistedHostIsRefused(t *testing.T) {
 	t.Skip("BUGS L109 — open: hostAllowed is not re-checked on a redirect hop")
 
-	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	sink := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "exfiltrated")
 	}))
 	t.Cleanup(sink.Close)
 
-	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	redirector := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, sink.URL, http.StatusFound)
 	}))
 	t.Cleanup(redirector.Close)

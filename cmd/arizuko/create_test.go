@@ -18,6 +18,9 @@ import (
 // `sudo chown` fix hint) and NOT fail, so `arizuko create` still succeeds on a
 // user-writable /srv/data.
 func TestChownStore_NonRootWarnsNotFatal(t *testing.T) {
+	if os.Geteuid() == containerUID {
+		t.Skip("the runner is the container uid, so its chown succeeds")
+	}
 	storeDir := filepath.Join(t.TempDir(), "store")
 	if err := os.MkdirAll(storeDir, 0o755); err != nil {
 		t.Fatal(err)
