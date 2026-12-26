@@ -50,7 +50,7 @@ func TestPickerRouteCarriesAttribution(t *testing.T) {
 		t.Fatalf("want 303, got %d: %s", pw.Code, pw.Body.String())
 	}
 
-	by, via, ok := routeAttribution(t, db, "room=42")
+	by, via, ok := routeAttribution(t, db, "platform=telegram room=42")
 	if !ok {
 		t.Fatal("the chosen world wrote no route")
 	}
@@ -73,7 +73,7 @@ func TestSoleWorldRouteCarriesAttribution(t *testing.T) {
 		t.Fatalf("want 200 dashboard, got %d: %s", w.Code, w.Body.String())
 	}
 
-	by, via, ok := routeAttribution(t, db, "room=42")
+	by, via, ok := routeAttribution(t, db, "platform=telegram room=42")
 	if !ok {
 		t.Fatal("sole world wrote no route")
 	}
@@ -119,7 +119,7 @@ func TestInviteRedemptionRouteCarriesAttribution(t *testing.T) {
 		t.Fatalf("follow redirect: want 200, got %d: %s", gw.Code, gw.Body.String())
 	}
 
-	by, via, ok := routeAttribution(t, db, "room=77")
+	by, via, ok := routeAttribution(t, db, "platform=telegram room=77")
 	if !ok {
 		t.Fatal("the invited world never got the chat routed into it")
 	}
@@ -156,7 +156,7 @@ func TestCreateWorldRouteCarriesAttribution(t *testing.T) {
 		t.Fatalf("follow redirect: want 200, got %d: %s", gw.Code, gw.Body.String())
 	}
 
-	by, via, ok := routeAttribution(t, db, "room=10")
+	by, via, ok := routeAttribution(t, db, "platform=telegram room=10")
 	if !ok {
 		t.Fatal("the new world never got the paired chat routed into it")
 	}
@@ -219,7 +219,7 @@ func TestInviteRedemptionRoutesOnlyTheJIDItConcerns(t *testing.T) {
 	if target := routeTarget(t, db, "room=99"); target != "alpha" {
 		t.Errorf("room=99 now targets %q; a chat bob never named was moved", target)
 	}
-	if _, _, ok := routeAttribution(t, db, "room=77"); !ok {
+	if _, _, ok := routeAttribution(t, db, "platform=telegram room=77"); !ok {
 		t.Error("the unrouted chat was left silent")
 	}
 }

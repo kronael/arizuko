@@ -23,28 +23,6 @@ tests have not run on GitHub for the last 12 pushes, the oldest of 2026-12-18.
 - **Fix:** `working-directory: ant` on that step.
 - **Status:** open — the push needs a token with the `workflow` scope, which the agent's `gh` lacks.
 
-## L1133 — runed's admission counts a run as ended while the dashboard shows it live (2026-12-25, open)
-
-When `EndSpawn` fails, `runed/manager.go` keeps the end in `m.unrecorded` and admits the next run of
-that folder. The dashboard and the run API read the store row, which stays `running` until the next
-admission retries the write. So liveness has two readers with two answers. Found by review; not
-measured on an instance.
-
-- **Severity:** low, traceability.
-- **Fix:** retry the write on a timer, so the store row is right without a new turn.
-- **Status:** open — record only.
-
-## L1134 — onbod's route picker writes `room=<id>` with no platform (2026-12-25, open)
-
-`onbod/main.go` writes and matches `room=<id>` for a chat the person links at `/onboard`
-(`userOwnsMatch`, the first-route branch and the picker). Two adapters with one room id share the
-route: `telegram:user/42` and `email:user/42` both match `room=user/42`. A chat linked by an invite
-gets `platform=<p> room=<id>`. Found by review; no live pair of equal ids is known.
-
-- **Severity:** low, correctness.
-- **Fix:** write both predicates, and rewrite the stored rows in one migration.
-- **Status:** open — record only, because it rewrites live routes.
-
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
@@ -75,55 +53,6 @@ holds the cost at its gateway.
 - **Severity:** low, self-reported usage undercounts failed attempts.
 - **Proposal:** a usage record keyed by attempt, separate from the turn's outcome.
 - **Status:** open
-
-## L1101 — an ant guard test assumes `readdir` returns names in order; on tmpfs it does not (2026-12-19, open)
-
-`ant/src/guards.test.ts:121` asserts `fs.readdirSync(root)` is `['a-blocked', 'z-custom']`
-before it runs the hook. On tmpfs, the default `os.tmpdir()` here, `readdir` returns the newest
-entry first, so the test fails at its precondition and never reaches the quarantine.
-`scanSkills` reads `readdirSync` unsorted (`ant/src/guards.ts:88`), so the order the test wants
-to drive is the file system's.
-**Measured:** `ant/src/guards.test.ts` "a failed quarantine does not skip later writable skills",
-red at 4077799dbadd9163eaa827306d7d388158a38d45.
-
-- **Severity:** low, test.
-- **Proposal:** the test builds the order it needs instead of asserting it, or the scan sorts
-  its entries.
-- **Status:** open (record only)
-
-## L1100 — two `cmd/arizuko` tests depend on the user that runs them (2026-12-19, open)
-
-1. `TestChownStore_NonRootWarnsNotFatal` (`cmd/arizuko/create_test.go:20`) expects the chown to
-   uid 1000 to fail for any non-root runner. A runner that is uid 1000 chowns its own files,
-   so no warning comes and the test fails.
-2. `TestFetchGitTakesTheRefAndDirectory` (`cmd/arizuko/sources_test.go:100`) runs `git commit`
-   under the runner's global git config. With `commit.gpgsign=true` and no secret key, the
-   commit fails.
-
-**Measured:** (1) red at 4077799dbadd9163eaa827306d7d388158a38d45 as uid 1000; (2) red there only when the runner sets `commit.gpgsign=true`.
-
-- **Severity:** low, test.
-- **Proposal:** (1) skip when the runner is `containerUID`, as
-  `TestCreatePackagesWritableByContainer` checks it; (2) pass
-  `-c commit.gpgsign=false -c tag.gpgsign=false` in the test's `git` helper.
-- **Status:** open (record only)
-
-## L1099 — the egress tests fail where `localhost` resolves only to `::1`, and one then blocks the package until its timeout (2026-12-19, open)
-
-`asLocalhost` (`egress/proxy_test.go:64`) rewrites an `httptest` URL, which listens on
-`127.0.0.1`, to `localhost`. Where `localhost` resolves to `::1` only, as on this VM
-(`getent ahosts localhost`), the proxy dials `[::1]` and answers 502. Eleven tests fail:
-nine in `egress/connect_test.go` and `egress/proxy_test.go`, and
-`TestE2E_Case1_HTTPAllowed` and `TestE2E_Case3_HTTPSAllowed` in `egress/test`.
-`TestConnectionNamedHeadersAreNotForwarded` then waits on its origin's channel
-(`egress/proxy_test.go:306`), which no request reaches, so the package runs until `go test`
-kills it, 30 m by default.
-**Measured:** `go test ./egress/... -short -timeout 4m` at 4077799dbadd9163eaa827306d7d388158a38d45.
-
-- **Severity:** low, test.
-- **Proposal:** the tests address the origin at `127.0.0.1` through a resolver the test
-  controls, and the header test fails on a non-200 answer before it reads the channel.
-- **Status:** open (record only)
 
 ## L1097 — the webhooks page says each hook JID can have its own route, and `routd` never reads the route table for one (2026-12-20, open)
 
@@ -1642,12 +1571,9 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1135` — CI stops at `bun install` and runs no check; push the one-line fix with a `workflow` token.
-- `L1133` — runed admits a new run while the dashboard still shows the last one live; record only.
-- `L1134` — onbod's route picker names no platform, so two adapters with one room id share a route; record only.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
-- `L1099`, `L1100`, `L1101` — red tests that predate `arizuko ant`: egress on a `::1`-only `localhost`, two CLI tests that depend on the runner, a guard test that assumes `readdir` order; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.

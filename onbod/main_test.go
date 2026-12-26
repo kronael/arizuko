@@ -450,7 +450,7 @@ func TestWorldPickerFormSatisfiesCSRFCheck(t *testing.T) {
 	if form.Get(auth.CSRFField) == "" {
 		t.Fatalf("rendered form carries no %q field, but handleOnboardPost requires one", auth.CSRFField)
 	}
-	if form.Get("match") != "room=42" || form.Get("target") == "" {
+	if form.Get("match") != "platform=telegram room=42" || form.Get("target") == "" {
 		t.Fatalf("form does not bind the chat to a world: %v", form)
 	}
 
@@ -470,7 +470,7 @@ func TestWorldPickerFormSatisfiesCSRFCheck(t *testing.T) {
 		t.Fatalf("want 303 from the rendered form, got %d: %s", pw.Code, pw.Body.String())
 	}
 
-	target := routeTarget(t, db, "room=42")
+	target := routeTarget(t, db, "platform=telegram room=42")
 	if target != form.Get("target") {
 		t.Errorf("route target = %q, want the chosen %q", target, form.Get("target"))
 	}
@@ -488,7 +488,7 @@ func TestSingleWorldRoutesWithoutAsking(t *testing.T) {
 	if strings.Contains(w.Body.String(), "add_route") {
 		t.Error("asked the owner to choose between one world")
 	}
-	target := routeTarget(t, db, "room=42")
+	target := routeTarget(t, db, "platform=telegram room=42")
 	if target != "acme" {
 		t.Errorf("single world not routed automatically, target=%q", target)
 	}
@@ -1370,7 +1370,7 @@ func TestAddRoute(t *testing.T) {
 
 	w := postOnboard(db, cfg, "alice", url.Values{
 		"action": {"add_route"},
-		"match":  {"room=999"},
+		"match":  {"platform=telegram room=999"},
 		"target": {"myroom"},
 	})
 	if w.Code != http.StatusSeeOther {
@@ -1378,8 +1378,8 @@ func TestAddRoute(t *testing.T) {
 	}
 
 	rules := routesMatching(t, db, func(r resources.RoutesRow) bool { return r.Target == "myroom" })
-	if len(rules) != 1 || rules[0].Match != "room=999" {
-		t.Errorf("routes into myroom = %+v, want one matching room=999", rules)
+	if len(rules) != 1 || rules[0].Match != "platform=telegram room=999" {
+		t.Errorf("routes into myroom = %+v, want one matching telegram room 999", rules)
 	}
 }
 
@@ -1652,14 +1652,14 @@ func TestRouteWriteAcrossDeniedChild(t *testing.T) {
 	}
 
 	w = postOnboard(db, config{}, "alice", url.Values{
-		"action": {"add_route"}, "match": {"room=999"}, "target": {"a/secret"},
+		"action": {"add_route"}, "match": {"platform=telegram room=999"}, "target": {"a/secret"},
 	})
 	if w.Code != http.StatusForbidden {
 		t.Errorf("add across denied child: want 403, got %d", w.Code)
 	}
 
 	w = postOnboard(db, config{}, "alice", url.Values{
-		"action": {"add_route"}, "match": {"room=999"}, "target": {"a/open"},
+		"action": {"add_route"}, "match": {"platform=telegram room=999"}, "target": {"a/open"},
 	})
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("add to sibling: want 303, got %d: %s", w.Code, w.Body.String())
@@ -1909,23 +1909,23 @@ func TestAddRouteNonOperatorForbiddenOnUnownedMatch(t *testing.T) {
 	}
 }
 
-// userOwnsMatch: only canonical "room=<id>" is accepted; malformed prefixes
-// return false.
-func TestUserOwnsMatchRejectsNonRoomPrefix(t *testing.T) {
+// A person may route their own chat only, and the match names its platform: a room
+// id alone would also take the chat of another adapter.
+func TestUserOwnsMatch(t *testing.T) {
 	db := testDB(t)
 	seedMembership(t, db, "telegram:42", "alice", "")
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:42", Status: "approved"})
-	if userOwnsMatch(db, db, "alice", "peer=42") {
-		t.Error("non-room prefix must not match")
-	}
-	if userOwnsMatch(db, db, "alice", "room=") {
-		t.Error("empty room must not match")
-	}
-	if !userOwnsMatch(db, db, "alice", "room=42") {
-		t.Error("valid room=42 should match")
-	}
-	if userOwnsMatch(db, db, "alice", "room=99") {
-		t.Error("wrong room id must not match")
+	for match, want := range map[string]bool{
+		"platform=telegram room=42": true,
+		"platform=email room=42":    false,
+		"platform=telegram room=99": false,
+		"platform=telegram room=":   false,
+		"room=42":                   false,
+		"peer=42":                   false,
+	} {
+		if got := userOwnsMatch(db, db, "alice", match); got != want {
+			t.Errorf("%q: %v, want %v", match, got, want)
+		}
 	}
 }
 
@@ -2344,7 +2344,7 @@ func TestPairedPersonWithoutProfileGetsTheirChatRouted(t *testing.T) {
 	seedAdmission(t, db, onboarding.OnboardingRow{
 		JID: "telegram:42", Sender: "telegram:42", Status: "approved", UserSub: "github:alice"})
 	getOnboard(db, "github:alice")
-	if target := routeTarget(t, db, "room=42"); target != "acme" {
+	if target := routeTarget(t, db, "platform=telegram room=42"); target != "acme" {
 		t.Errorf("the paired chat got route target %q, want acme", target)
 	}
 }

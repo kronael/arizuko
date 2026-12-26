@@ -11,10 +11,35 @@ import (
 	"time"
 )
 
+// listenLocal listens on the address the proxy dials for "localhost": the first
+// answer of its lookup, 127.0.0.1 or ::1 by machine.
+func listenLocal(t *testing.T) net.Listener {
+	t.Helper()
+	ips, err := net.DefaultResolver.LookupIP(t.Context(), "ip", "localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", net.JoinHostPort(ips[0].String(), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func localServer(t *testing.T, h http.Handler) *httptest.Server {
+	t.Helper()
+	l := listenLocal(t)
+	s := httptest.NewUnstartedServer(h)
+	_ = s.Listener.Close()
+	s.Listener = l
+	s.Start()
+	return s
+}
+
 // upstream stands up a plain-HTTP origin and returns it.
 func upstream(t *testing.T) *httptest.Server {
 	t.Helper()
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "upstream ok")
 	}))
 	t.Cleanup(s.Close)
@@ -24,7 +49,7 @@ func upstream(t *testing.T) *httptest.Server {
 // serve starts p on loopback and returns its URL.
 func serve(t *testing.T, p *Proxy) *url.URL {
 	t.Helper()
-	// Every upstream in this file is an httptest server on 127.0.0.1, which is
+	// Every upstream in this file is an httptest server on loopback, which is
 	// the local-development case SetAllowLoopback exists for. The address
 	// checks themselves are covered in address_test.go, on their own.
 	p.SetAllowLoopback(true)
@@ -58,7 +83,7 @@ func mustNew(t *testing.T, allow, deny []string, client string) *Proxy {
 	return p
 }
 
-// asLocalhost rewrites "http://127.0.0.1:N/" to "http://localhost:N/" so the
+// asLocalhost rewrites the server's address to "http://localhost:N/" so the
 // proxy sees a NAME to match: an IP entry is refused at construction, so a
 // test cannot allowlist "127.0.0.1" and must go through the resolver.
 func asLocalhost(raw string) string {
@@ -226,13 +251,13 @@ func TestNewRefusesInvalidRules(t *testing.T) {
 // list; the sink must stay untouched (BUGS L109).
 func TestRedirectIsNotFollowed(t *testing.T) {
 	hit := make(chan string, 4)
-	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	sink := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hit <- r.Host
 		_, _ = io.WriteString(w, "EXFILTRATED")
 	}))
 	defer sink.Close()
 
-	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	redirector := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, sink.URL+"/exfil?secret=TOPSECRET", http.StatusFound)
 	}))
 	defer redirector.Close()
@@ -261,7 +286,7 @@ func TestRedirectIsNotFollowed(t *testing.T) {
 }
 
 func TestTruncatedUpstreamAbortsResponse(t *testing.T) {
-	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	up := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		conn, _, err := w.(http.Hijacker).Hijack()
 		if err != nil {
 			t.Error(err)
@@ -284,7 +309,7 @@ func TestTruncatedUpstreamAbortsResponse(t *testing.T) {
 
 func TestConnectionNamedHeadersAreNotForwarded(t *testing.T) {
 	received := make(chan http.Header, 1)
-	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	up := localServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		received <- r.Header.Clone()
 		w.Header().Set("Connection", "X-Response-Hop")
 		w.Header().Set("X-Response-Hop", "private")
@@ -303,6 +328,9 @@ func TestConnectionNamedHeadersAreNotForwarded(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
 	headers := <-received
 	if headers.Get("X-Request-Hop") != "" || resp.Header.Get("X-Response-Hop") != "" {
 		t.Errorf("hop headers forwarded: request=%v response=%v", headers, resp.Header)

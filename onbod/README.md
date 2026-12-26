@@ -55,7 +55,7 @@ chat: greeting + https://<host>/pair/<token>
 │                  │   0 admin worlds   "no world" page
 └────────┬─────────┘
          ▼
-routes row: room=<id> → world, added_by=<sub>, added_via
+routes row: platform=<p> room=<id> → world, added_by=<sub>, added_via
 the next message reaches the world; history does not move
 ```
 
@@ -102,10 +102,10 @@ pass (`handleAddRoute`, `onbod/main.go`):
 
 - `auth.Authorize` allows `admin` for the caller on the target folder, deny
   rows included (`mayAdminRoute`).
-- The match is `room=<id>`, and `<id>` is the room of a JID paired to the
+- The match is `platform=<p> room=<id>`, and `<id>` is the room of a JID paired to the
   caller (`userOwnsMatch`). An instance operator (`auth.IsOperatorSub`) skips this
-  check. Every match still passes `matchRe`, which allows no space and no
-  wildcard.
+  check. Every match still passes `matchRe`: an optional platform, one more
+  predicate, no wildcard.
 
 The picker offers only folders where the caller holds `admin` (`adminFolders`), the same verdict the write applies.
 

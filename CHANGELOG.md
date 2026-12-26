@@ -19,6 +19,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - `GOOGLE_ALLOWED_EMAILS` guards Dex sign-in too: with a list set, Dex must
   send a verified address that matches. authd asks Dex for the `email` scope.
 
+- A chat that a person links at `/onboard` gets a route that names its platform.
+  A room id alone also took the chat of another adapter with the same id. Older
+  routes keep working.
+- A finished run that the store refused to record is written again within 15
+  seconds, so the dashboard does not show it as live until the next run.
 - Connect Telegram, Discord, Slack and email from **Services → Settings**.
   The host CLI can write the same sealed credentials with the instance
   stopped. Use `arizuko config list` for the managed settings and their

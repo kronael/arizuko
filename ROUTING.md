@@ -141,8 +141,7 @@ new folder as `target`, see `registerGroup` in `routd/mcp.go`. The platform
 keeps the rule off every other platform, so a folder that holds
 `mcp:register_group` registers a chat whose room has a slash, such as the web
 chat of its child. Only an operator registers a `github:` chat or a platform
-glob that matches it. The route write of `onbod` is `room=<the JID after the
-colon>` alone.
+glob that matches it. The route write of `onbod` has the same two predicates.
 
 ```bash
 # All Telegram chats go to atlas/content by default
