@@ -13,16 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1135 — CI on `main` stops at `bun install` and runs no check (2026-12-25, open)
-
-`.github/workflows/ci.yml:28` runs `bun install` in the repository root, which has no `package.json`:
-"Bun could not find a package.json file to install from". Every later step is skipped, so lint and
-tests have not run on GitHub for the last 12 pushes, the oldest of 2026-12-18.
-
-- **Severity:** high, ops. No test — ops.
-- **Fix:** `working-directory: ant` on that step.
-- **Status:** open — the push needs a token with the `workflow` scope, which the agent's `gh` lacks.
-
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
@@ -1570,7 +1560,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1135` — CI stops at `bun install` and runs no check; push the one-line fix with a `workflow` token.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
 - `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
