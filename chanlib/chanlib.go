@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -458,15 +457,6 @@ func EnvDur(k string, fallback time.Duration) time.Duration {
 		}
 	}
 	return fallback
-}
-
-func EnvBytes(k string, def int64) int64 {
-	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
-			return n
-		}
-	}
-	return def
 }
 
 // ProxyFile streams src to w, copying Content-Type, capped at max bytes

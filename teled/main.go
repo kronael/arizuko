@@ -89,7 +89,6 @@ type config struct {
 	ListenAddr, ListenURL, AssistantName string
 	StateFile                            string
 	DataDir                              string
-	MediaMaxBytes                        int64
 }
 
 func loadConfig() config {
@@ -104,6 +103,5 @@ func loadConfig() config {
 		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
 		StateFile:     dataDir + "/teled-offset-" + name,
 		DataDir:       dataDir,
-		MediaMaxBytes: chanlib.EnvBytes("MEDIA_MAX_FILE_BYTES", 20*1024*1024),
 	}
 }

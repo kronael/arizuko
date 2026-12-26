@@ -30,21 +30,9 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
-// logIgnoredRetryEnv names each retired retry variable that is still set
-// (BUGS L886); retry/policy.json holds every retry budget.
-func logIgnoredRetryEnv() {
-	for _, name := range []string{"MAX_TURN_RETRY", "MAX_OUTBOUND_RETRY"} {
-		if _, ok := os.LookupEnv(name); ok {
-			slog.Error(name+" is set and ignored; retry/policy.json sets every retry budget", "var", name)
-		}
-	}
-}
-
 func main() {
 	defer obs.Setup("routd", os.Getenv("ARIZUKO_INSTANCE"))()
 	defer obs.SetupTraces("routd", os.Getenv("ARIZUKO_INSTANCE"))()
-
-	logIgnoredRetryEnv()
 
 	dataDir := os.Getenv("DATA_DIR")
 	if dataDir == "" {
@@ -127,9 +115,7 @@ func main() {
 	}
 
 	// runed client: routd exchanges AUTHD_SERVICE_KEY for an authd-minted
-	// service:routd ES256 token at boot and refreshes it; authd's issuer-pin would
-	// 401 the static ROUTD_SERVICE_TOKEN. When AUTHD_URL or AUTHD_SERVICE_KEY is
-	// unset, fall back to the static env for local dev.
+	// service:routd token at boot and refreshes it.
 	runTimeout := core.RunTimeout()
 	// routd must OUT-WAIT runed's kill-deadline. runed kills the container at
 	// RUNED_RUN_TIMEOUT, so routd's dispatch deadline gets a grace margin on top. If
@@ -161,14 +147,12 @@ func main() {
 		onbod = routd.NewOnbodClient(onbodURL, ts.Token)
 		slog.Info("routd service-token bootstrap via authd", "authd", authdURL)
 	} else {
-		// Split wires authd + a key; a failed exchange there means every federated
-		// call (runed/authd/onbod) will 401 and the static fallback is NOT compose-
-		// provisioned — fail loud instead of looking healthy until the first call.
+		// A split instance needs a service token for calls to runed, authd and onbod.
 		if authdURL != "" && svcKey != "" {
 			slog.Error("routd service-token exchange FAILED though AUTHD_SERVICE_KEY is set; "+
 				"federated calls will 401 — check authd reachability + key", "authd", authdURL, "err", err)
 		}
-		runedClient = runedv1.NewClient(runedURL, os.Getenv("ROUTD_SERVICE_TOKEN"), runedWait)
+		runedClient = runedv1.NewClient(runedURL, "", runedWait)
 	}
 
 	// Channel plane: adapters register their egress URL + owned jid prefixes; the
@@ -203,18 +187,12 @@ func main() {
 		InstanceName:          core.EnvOr("ASSISTANT_NAME", core.DefaultAssistantName),
 		ObserveWindowMessages: core.EnvInt("OBSERVE_WINDOW_MESSAGES", 10),
 		ObserveWindowChars:    core.EnvInt("OBSERVE_WINDOW_CHARS", 4000),
-		// Pre-spawn budget gate (routd/README.md); default-on. Off clears the
-		// gateway's budgets too, so the escape hatch reaches what enforces them.
-		CostCapsEnabled: core.EnvOr("COST_CAPS_ENABLED", "true") == "true",
 		// Model gateway (routd/README.md). With a URL set, routd mints one
 		// virtual key per turn against the master key below, and the gateway is
 		// the ledger every spend surface reads. Unset leaves the model
 		// credential in the container and there is no meter at all.
 		GatewayURL: gatewayURL,
 		GatewayKey: gatewayKey,
-		// Spawn-time stale-session reset threshold (default 2 days).
-		// SESSION_IDLE_EXPIRY overrides.
-		SessionIdle: core.DurOr("SESSION_IDLE_EXPIRY", 0),
 		// Chat-initiated onboarding (ONBOARDING_ENABLED / ONBOARDING_PLATFORMS).
 		// A route miss federates an onboarding insert to onbod when enabled.
 		OnboardingEnabled:   core.EnvOr("ONBOARDING_ENABLED", "false") == "true",
@@ -271,11 +249,7 @@ func main() {
 	// audit-system.jl in DATA_DIR — observability only, never the routd.db
 	// audit_log table (audit.Init above owns that). AUDIT_ENABLED unset → noop.
 	srv.SetAudit(audit.New(audit.LoadConfig(dataDir, os.Getenv("ARIZUKO_INSTANCE"))))
-	// MCP connectors (EXTENDING.md.toml): load <DATA_DIR>/connectors.toml
-	// (or $CONNECTORS_TOML) and hand the specs to every per-turn MCP socket, which
-	// discovers each catalog with the folder's broker-resolved credential. Nothing
-	// is dialled here: boot has no folder, so it has no token. Missing file is
-	// fine; a bad file is a boot failure (fail-fast).
+	// Each turn discovers the connector catalog with its folder credentials.
 	if conns, cerr := routd.LoadConnectors(dataDir); cerr != nil {
 		slog.Error("connectors: load failed", "err", cerr)
 		os.Exit(1)

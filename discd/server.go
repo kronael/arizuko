@@ -5,6 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
+	"github.com/kronael/arizuko/core"
 )
 
 type server struct {
@@ -23,7 +24,7 @@ func (s *server) handler() http.Handler {
 	mux := chanlib.NewAdapterMux(s.cfg.Name, []string{"discord:"}, s.bot, s.isConnected, s.lastInboundAt, s.chanStore)
 	mux.HandleFunc("GET /files/", chanlib.Auth(chanlib.FileProxyHandler(chanlib.FileProxyOpts{
 		Resolve:  s.chanStore.FileURL,
-		MaxBytes: s.cfg.MediaMaxBytes,
+		MaxBytes: core.DefaultMediaMaxBytes,
 	})))
 	return mux
 }

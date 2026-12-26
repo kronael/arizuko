@@ -24,8 +24,8 @@ func holdRule(t *testing.T, d *DB, tool, effect string) {
 // once.
 func waitForVerdict(t *testing.T) {
 	t.Helper()
-	HoldWait = 10 * time.Second
-	t.Cleanup(func() { HoldWait = 0 })
+	holdWait = 10 * time.Second
+	t.Cleanup(func() { holdWait = 0 })
 }
 
 // awaitHeldID waits for the gate goroutine to record its row and returns its id.
@@ -279,7 +279,7 @@ func TestAwaitVerdict_VerdictInTheClosingInstantWins(t *testing.T) {
 	if _, err := resolvePending(d, "a1", PendingApproved, "google:op", ""); err != nil {
 		t.Fatal(err)
 	}
-	// HoldWait is 0 here (TestMain), so the wait ends before any poll — the same
+	// holdWait is 0 here (TestMain), so the wait ends before any poll — the same
 	// position the waiter is in when a verdict lands on its last pass.
 	refusal, held := srv.awaitVerdict("a1", "mcp:delete")
 	if held {

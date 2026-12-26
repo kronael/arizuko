@@ -18,7 +18,7 @@ func TestMain(m *testing.M) { dyntest.Main(m) }
 func TestLoadConfigDefaults(t *testing.T) {
 	for _, k := range []string{
 		"CHANNEL_NAME", "EMAIL_IMAP_PORT", "EMAIL_SMTP_PORT", "LISTEN_ADDR",
-		"LISTEN_URL", "MEDIA_MAX_FILE_BYTES",
+		"LISTEN_URL",
 	} {
 		t.Setenv(k, "")
 	}
@@ -40,9 +40,6 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if c.SMTPPort != "587" {
 		t.Errorf("SMTPPort = %q, want 587 (submission)", c.SMTPPort)
 	}
-	if c.MaxAttachment != 20*1024*1024 {
-		t.Errorf("MaxAttachment = %d, want 20MiB", c.MaxAttachment)
-	}
 	if c.ListenAddr != ":8080" || c.ListenURL != "http://email:8080" {
 		t.Errorf("listener defaults = %q, %q", c.ListenAddr, c.ListenURL)
 	}
@@ -51,18 +48,11 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 
 	t.Setenv("EMAIL_IMAP_PORT", "143")
-	t.Setenv("MEDIA_MAX_FILE_BYTES", "4096")
 	c = loadConfig()
-	if c.IMAPPort != "143" || c.MaxAttachment != 4096 {
+	if c.IMAPPort != "143" {
 		t.Errorf("overrides not read: %+v", c)
 	}
 
-	// A non-numeric byte limit falls back rather than becoming 0, which would
-	// reject every attachment.
-	t.Setenv("MEDIA_MAX_FILE_BYTES", "twenty megs")
-	if got := loadConfig().MaxAttachment; got != 20*1024*1024 {
-		t.Errorf("an unparseable limit gave %d, want the default", got)
-	}
 }
 
 // emaid's tables are adapter-private state nothing else prepares, so

@@ -51,7 +51,6 @@ func (d *dash) handleWhatsappPair(w http.ResponseWriter, r *http.Request) {
 	)
 
 	st := d.fetchPairStatus()
-	phone := os.Getenv("WHATSAPP_PHONE")
 
 	_, _ = fmt.Fprintf(w, `<p class="dim">Operator-only. This links the WhatsApp account that the bot uses. <a href="/pub/arizuko/components/channels.html">channels overview</a>.</p>`)
 	_, _ = fmt.Fprintf(w, `<div id="pair-status" hx-get="/dash/channels/whatsapp/pair/status" hx-trigger="every 2s">%s</div>`, renderPairStatus(st))
@@ -59,10 +58,10 @@ func (d *dash) handleWhatsappPair(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `<p class="dim">Pair proxy unavailable (local dev)</p>`)
 	} else {
 		_, _ = fmt.Fprint(w, `<p class="dim">Enter the number of the phone, then type the code on that phone. A link that works keeps working until the phone accepts the code. At most 5 codes an hour.</p>`)
-		_, _ = fmt.Fprintf(w, `<form method="post" action="/dash/channels/whatsapp/pair/start" hx-post="/dash/channels/whatsapp/pair/start" hx-target="#pair-result" hx-swap="innerHTML">
-<p><label>Phone <input type="text" name="phone" value="%s" placeholder="+420..." required size="20"></label></p>
+		_, _ = fmt.Fprint(w, `<form method="post" action="/dash/channels/whatsapp/pair/start" hx-post="/dash/channels/whatsapp/pair/start" hx-target="#pair-result" hx-swap="innerHTML">
+<p><label>Phone <input type="text" name="phone" placeholder="+420..." required size="20"></label></p>
 <p><button type="submit">Get a code</button></p>
-</form>`, esc(phone))
+</form>`)
 	}
 	_, _ = fmt.Fprint(w, `<div id="pair-result"></div>`)
 	pageClose(w, r)

@@ -76,7 +76,6 @@ func main() {
 		"MEDIA_ENABLED=true", "MEDIA_MAX_FILE_BYTES=1048576",
 		"DASH_PORT=:"+dashdPort, "PROXYD_URL=http://127.0.0.1:"+stubPort, "ONBOD_URL=http://127.0.0.1:"+stubPort,
 		// One browser, many sends: the rate ceilings are for the internet.
-		"CHAT_ANON_DOS_RPM=100000", "WEBHOOK_RATE_WEB=100000", "WEBHOOK_RATE_HOOK=100000",
 	)
 	spawn(env, "stub", "python3", "-I", filepath.Join(*repo, "tests", "chat-playwright", "runed_stub.py"))
 	waitHTTP("http://127.0.0.1:" + stubPort + "/health")

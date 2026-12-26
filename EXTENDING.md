@@ -614,7 +614,7 @@ Authorization = "Bearer {secret:GITHUB_TOKEN}"
   No subprocess exists.
 - Scrubbing replaces every non-empty resolved secret value with `«redacted»` in
   the `mcp.CallToolResult` before the agent sees it.
-- `CONNECTOR_CALL_TIMEOUT_MS` caps each call. The default is 30 seconds.
+- Each call has a 30-second limit.
 
 A folder secret and a daemon environment variable can have the same name and
 hold different values. `GH_TOKEN` in the `.env` of the instance belongs to a

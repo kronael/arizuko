@@ -221,7 +221,7 @@ interactive run too. `runRequest` returns a `groupAgentError` when the group's
 - A topic with no stored session is refused. routd mints nothing and writes
   no row, so a later chat on that topic still starts from its parent topic's
   session (`routd/dispatch.go:571`).
-- The run does not check `SESSION_IDLE_EXPIRY`: the chat's reset reads its
+- The run does not expire an idle session. The chat reset reads the
   chat's cursor (`routd/dispatch.go:600-605`) and no per-topic activity record
   exists, so an expired session resumes in the TUI and the next chat message
   may reset it.

@@ -14,7 +14,7 @@ grants and the secret handling do not change.
 
 **This spec changes a contract.** It adds the resource name `connectors`, the
 REST path `/v1/connectors` and its MCP tools. It deletes the file
-`<data_dir>/connectors.toml` and the env key `CONNECTORS_TOML`. It lets a
+`<data_dir>/connectors.toml`. It lets a
 package manifest carry `connectors:` rows.
 
 **Build when** a package must install a connector without a hand edit. The

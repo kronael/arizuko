@@ -741,24 +741,6 @@ func TestSpawnsZeroCapUncapped(t *testing.T) {
 	}
 }
 
-// TestSpawnsWithCapsDisabled: costCapsEnabled=false spawns even when the
-// gateway's meter is over the cap (the operator escape hatch).
-func TestSpawnsWithCapsDisabled(t *testing.T) {
-	db, loop, runner, fake := gatewayLoop(t, "demo")
-	loop.costCapsEnabled = false
-	if err := groups.SetFolderCap(db.Store, "demo", 10); err != nil {
-		t.Fatal(err)
-	}
-	fake.setTeam("demo", 9999, 10)
-
-	if err := loop.processAndReplay("web:demo"); err != nil {
-		t.Fatalf("process: %v", err)
-	}
-	if runner.req.TurnID == "" {
-		t.Fatal("caps disabled but the turn was not spawned")
-	}
-}
-
 func TestStopCancelsQueuedInput(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

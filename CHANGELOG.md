@@ -13,6 +13,16 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Remove unused daemon environment controls: `MEDIA_MAX_FILE_BYTES` for
+  Telegram, Discord, Slack and email, `SLAKD_STALE_SECONDS`,
+  `SLAKD_WATCHDOG_SECONDS`, `SLAKD_STALE_FAIL_LIMIT`, `WEBHOOK_RATE_HOOK`,
+  `WEBHOOK_RATE_WEB`, `CHAT_ANON_DOS_RPM`, `SESSION_IDLE_EXPIRY`,
+  `CONNECTOR_CALL_TIMEOUT_MS`, `HITL_WAIT`, `MAX_TURN_RETRY`,
+  `MAX_OUTBOUND_RETRY`, `COST_CAPS_ENABLED`, `CONNECTORS_TOML`,
+  `ROUTD_SERVICE_TOKEN`, `WHATSAPP_PHONE`, `PUB_REDIRECT_URL` and
+  `EMAIL_VERIFY_DKIM`. Compose now passes `TRUSTED_PROXIES` to proxyd
+  and `AUTH_BASE_URL` to dashd.
+
 - A Discord reply carries its parent's author and text, a reply to a later
   chunk of a long message included.
 - People link their own accounts online: `/dash/profile/` lists the logins and

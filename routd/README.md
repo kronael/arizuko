@@ -347,9 +347,6 @@ When `MODEL_GATEWAY_URL` is set, the gateway holds the model credential and keep
 - **One `GET /team/info` per turn.** `reconcileCaps` runs before the key mint and creates the team
   when the gateway has none. A key that names an unknown team is accepted, and then every model call
   answers 404. The same call sets the team budget to the cap of the operator. routd reads no spend.
-- **The reconcile runs when `COST_CAPS_ENABLED` is off.** It then reports both caps as uncapped and
-  clears them at the gateway. Otherwise the gateway would keep refusing turns that arizuko does not
-  cap.
 - **The gateway refuses the model call, not the spawn.** routd compares no spend before a spawn.
   LiteLLM answers a call over a team or user cap with `budget_exceeded`, HTTP 422 by default and 429
   when configured. `ant` ends that turn with `submit_turn` status `budget`, and routd publishes
@@ -472,7 +469,6 @@ polled; the waiter retains its deadline and conditional expiry.
 | `LISTEN_ADDR`                                                        | `:8080`                                   | HTTP listener.                                                                                                    |
 | `AUTHD_URL`                                                          | unset                                     | JWKS source; unset opens local development verifier gates.                                                        |
 | `AUTHD_SERVICE_KEY`                                                  | unset                                     | Bootstrap for service:routd; preferred over a static token.                                                       |
-| `ROUTD_SERVICE_TOKEN`                                                | unset                                     | Static token used for runed if no exchange source is configured.                                                  |
 | `RUNED_URL`                                                          | `http://runed:8080`                       | Execution API.                                                                                                    |
 | `RUNED_RUN_TIMEOUT`                                                  | `40m`                                     | Run ceiling; checkpoint at half; router HTTP wait adds 2 minutes.                                                 |
 | `ONBOD_URL`                                                          | unset                                     | Onboarding, invite, and gate federation endpoint.                                                                 |
@@ -484,9 +480,7 @@ polled; the waiter retains its deadline and conditional expiry.
 | `ASSISTANT_NAME`                                                     | `arizuko`                                 | Instance name in prompts.                                                                                         |
 | `MAX_CONCURRENT_AGENTS`                                              | `5`                                       | Live agent admission limit, loaded through core config.                                                           |
 | `ENGAGEMENT_TTL`                                                     | `30m`                                     | Conversation engagement duration; zero disables automatic engagement.                                             |
-| `SESSION_IDLE_EXPIRY`                                                | `0` → 48 hours                            | Session idle threshold; zero selects loop default.                                                                |
 | `ARIZUKO_DEFAULT_PRODUCT`                                            | unset                                     | Default-group product recorded when seeding an empty store.                                                       |
-| `COST_CAPS_ENABLED`                                                  | `true`                                    | Literal true pushes the operator's caps to the gateway.                                                           |
 | `OBSERVE_WINDOW_MESSAGES`                                            | `10`                                      | Default number of observed messages in a prompt.                                                                  |
 | `OBSERVE_WINDOW_CHARS`                                               | `4000`                                    | Default observed-text character ceiling.                                                                          |
 | `SEND_DISABLED_GROUPS, SEND_DISABLED_CHANNELS`                       | unset                                     | CSV of source folders suppressing new messages, or JID prefixes suppressing channel output.                       |
@@ -502,9 +496,6 @@ polled; the waiter retains its deadline and conditional expiry.
 | `HOSTING_DOMAIN, WEB_VHOST_ALIASES`                                  | unset                                     | World-host suffix and comma-separated host=folder aliases.                                                        |
 | `ONBOARDING_ENABLED`                                                 | `false`                                   | Enable chat onboarding.                                                                                           |
 | `ONBOARDING_PLATFORMS`                                               | unset                                     | Comma-separated allowed platform prefixes.                                                                        |
-| `CONNECTORS_TOML`                                                    | `DATA_DIR/connectors.toml`                | Connector definitions loaded at boot.                                                                             |
-| `CONNECTOR_CALL_TIMEOUT_MS`                                          | `30000`                                   | Connector timeout in milliseconds.                                                                                |
-| `HITL_WAIT`                                                          | `10m`                                     | Maximum wait for a held tool verdict.                                                                             |
 | `GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY`                              | unset                                     | App identity and base64 PEM key for turn-scoped installation tokens.                                              |
 | `GITHUB_API_URL`                                                     | `https://api.github.com`                  | GitHub App API base.                                                                                              |
 | `DYNAMODB_URL`                                                       | required                                  | DynamoDB-protocol store endpoint.                                                                                 |
@@ -525,7 +516,7 @@ polled; the waiter retains its deadline and conditional expiry.
 
 `core.LoadConfig` parses shared instance defaults; [core/config.go](../core/config.go) declares them.
 Surrogate credentials use dynamic `SURROGATE_<PROVIDER>_CLIENT_ID` and `SURROGATE_<PROVIDER>_CLIENT_SECRET` reads through the provider library.
-Compose does not forward every process variable ([BUGS L526 and L490](../BUGS.md)); verify the generated env file.
+See [BUGS L490](../BUGS.md) for provider-specific credential delivery.
 
 ## Health signal
 

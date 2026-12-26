@@ -10,6 +10,7 @@ services:
     entrypoint: ['discd']
     env_file: ['../env/discd.env']
     environment:
+      CHANNEL_NAME: discord
       ROUTER_URL: 'http://routd:8080'
       LISTEN_ADDR: ':8080'
       LISTEN_URL: 'http://discd:8080'

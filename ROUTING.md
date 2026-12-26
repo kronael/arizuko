@@ -676,7 +676,7 @@ own Claude session, reply chain and message history.
                     └─────────────────────────┬────────────────────────┘
                                               ▼
                     ┌──────────────────────────────────────────────────┐
-                    │ idle past SESSION_IDLE_EXPIRY ► routd drops it   │
+                    │ idle for two days ► routd drops it              │
                     │ no id ► routd mints one and runs SetSession      │
                     │ BEFORE it calls runed                            │
                     └─────────────────────────┬────────────────────────┘
@@ -705,7 +705,7 @@ own Claude session, reply chain and message history.
   , see `routd/session_continuity_test.go`. Codex and pi start fresh under that id
   and report their own, which `submit_turn` then stores, see BUGS `L432`.
 - **An idle session expires.** When the cursor of the chat is older than
-  `SESSION_IDLE_EXPIRY`, two days by default, `routd` drops the session id of
+  two days, `routd` drops the session id of
   the topic before the spawn. A resume after days makes the agent mix stale
   state into the current turn.
 - **An isolated task has no session.** A `timed-isolated:` turn runs with no

@@ -61,6 +61,7 @@ var serviceGrants = map[string][]string{
 		"dead_letters:read", "dead_letters:write",
 		"turn_control:read", "turn_control:write",
 		"tasks:read", "messages:read", "acl:read", "identity:read",
+		"daemon_settings:read", "daemon_settings:write",
 	},
 }
 
@@ -126,6 +127,7 @@ func (s *server) mux(cfg *core.Config) *http.ServeMux {
 	s.mountAudit(m)
 	s.mountSigningKeys(m)
 	s.mountSessions(m)
+	s.mountSettings(m)
 	// The operator dashboard (dashd/README.md).
 	m.HandleFunc("GET /dash/authd/", s.handleDash)
 	m.HandleFunc("POST /dash/authd/revoke", s.handleDashRevoke)

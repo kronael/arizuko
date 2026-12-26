@@ -64,6 +64,7 @@ func TestServiceDashdIsScopedToWhatItProxiesAndReads(t *testing.T) {
 		// identity:read lists the logins of the caller on /dash/profile/ and lets the
 		// grants form name a sub that is not canonical. Read-only.
 		"identity:read",
+		"daemon_settings:read", "daemon_settings:write",
 	}
 	for _, needed := range want {
 		if !slices.Contains(g, needed) {

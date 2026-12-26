@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/mountsec"
 	"github.com/kronael/arizuko/objstore/dynstore"
+	"github.com/kronael/arizuko/settings"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
@@ -64,7 +65,7 @@ var identRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$`)
 // Per-daemon env scoping: each known daemon gets env/<daemon>.env with only
 // the vars it needs; unknown services fall back to the shared .env.
 var commonKeys = []string{
-	"ASSISTANT_NAME", "DASH_ACCENT_COLOR", "TZ", "LOG_LEVEL", "ARIZUKO_DEV",
+	"ASSISTANT_NAME", "DASH_ACCENT_COLOR", "TZ", "LOG_LEVEL",
 	"HOST_DATA_DIR", "HOST_APP_DIR", "WEB_HOST",
 	"API_PORT",
 	// The daemon's service-token exchange principal, set per daemon by
@@ -105,7 +106,7 @@ var daemonKeys = map[string][]string{
 	// service keys (hashed at compare time) + OAuth provider config.
 	"authd": {
 		"AUTH_SECRET", "AUTH_BASE_URL",
-		"AUTHD_SERVICE_KEY", "AUTHD_SERVICE_KEYS", "GRANTS_URL",
+		"AUTHD_SERVICE_KEY", "AUTHD_SERVICE_KEYS", "GRANTS_URL", "SECRETS_KEY",
 		"GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GITHUB_ALLOWED_ORG",
 		"DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET",
 		"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_ALLOWED_EMAILS",
@@ -146,11 +147,7 @@ var daemonKeys = map[string][]string{
 	// runed: execution plane, the only daemon with SYS_ADMIN and the docker socket.
 	"runed": {
 		"AUTHD_URL",
-		// The turn substrate's settings (spec 8/62). A var runed reads and compose does not emit is SILENTLY
-		// dead — the class that cost three outages (BUGS reference
-		// `ant_env_delivery`) — so `TestRunedEnvKeysCoverEveryRunedVar` derives
-		// this set from runed's own source instead of trusting this list.
-		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_VM_DIR",
+		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_VM_DIR", "ARIZUKO_DEV",
 		// How long runed's own shutdown waits for in-flight handlers
 		// (runed/cmd/runed/main.go). It lives in the daemon's main, which is why the
 		// guard that should have caught its absence could not see it (BUGS `L388`).
@@ -188,6 +185,8 @@ var daemonKeys = map[string][]string{
 	// Connect-GitHub CSRF state and is read with os.Getenv, not
 	// core.LoadConfig (BUGS L7).
 	"dashd": {
+		// The connect flow uses the public auth URL for its redirect.
+		"AUTH_BASE_URL",
 		"AUTH_SECRET", "DASH_PORT", "WHAPD_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY",
 		"SURROGATE_GITHUB_CLIENT_ID", "SURROGATE_GITHUB_CLIENT_SECRET",
 		// dashd writes user secrets into routd's store directly, so it seals
@@ -200,18 +199,22 @@ var daemonKeys = map[string][]string{
 	// webd + proxyd present a service:<daemon> token as the channel proof for
 	// the X-User-* headers they forward; proxyd reads AUTH_SECRET as its
 	// auth-enabled flag.
-	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES"},
-	"proxyd": {"AUTH_SECRET", "AUTHD_URL", "AUTHD_SERVICE_KEY", "HOSTING_DOMAIN", "WEB_VHOST_ALIASES"},
+	"webd": {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES"},
+	"proxyd": {
+		"AUTH_SECRET", "AUTHD_URL", "AUTHD_SERVICE_KEY", "HOSTING_DOMAIN", "WEB_VHOST_ALIASES",
+		// Forward auth uses the client address from trusted edge proxies.
+		"TRUSTED_PROXIES",
+	},
 	// Channel adapters exchange a service:<adapter> JWT presented on EVERY
 	// routd call (authd/README.md).
-	"teled": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "TELEGRAM_BOT_TOKEN"},
-	"discd": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "DISCORD_TOKEN"},
-	"slakd": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLAKD_USERS_CACHE_TTL"},
-	// The five auth keys are load-bearing: with EMAIL_TRUSTED_AUTHSERV absent
-	// emaid classifies EVERY inbound as untrusted (fail-closed, spec 11/17)
-	// and EMAIL_STRICT_AUTH can never take effect, so an operator who sets
-	// them in .env would see no change at all.
-	"emaid": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "EMAIL_IMAP_HOST", "EMAIL_SMTP_HOST", "EMAIL_ACCOUNT", "EMAIL_PASSWORD", "EMAIL_REFRESH_TOKEN", "SURROGATE_GOOGLE_CLIENT_ID", "SURROGATE_GOOGLE_CLIENT_SECRET", "EMAIL_IMAP_PORT", "EMAIL_SMTP_PORT", "EMAIL_TRUSTED_AUTHSERV", "EMAIL_TRUSTED_DOMAINS", "EMAIL_STRICT_AUTH", "EMAIL_UNVERIFIED_SUBJECT_PREFIX", "EMAIL_VERIFY_DKIM"},
+	"teled": {"AUTHD_URL", "AUTHD_SERVICE_KEY"},
+	"discd": {"AUTHD_URL", "AUTHD_SERVICE_KEY"},
+	"slakd": {"AUTHD_URL", "AUTHD_SERVICE_KEY"},
+	"emaid": {
+		"AUTHD_URL", "AUTHD_SERVICE_KEY", "EMAIL_IMAP_HOST", "EMAIL_SMTP_HOST",
+		"SURROGATE_GOOGLE_CLIENT_ID", "SURROGATE_GOOGLE_CLIENT_SECRET",
+		"EMAIL_IMAP_PORT", "EMAIL_SMTP_PORT",
+	},
 	"whapd": {"AUTHD_URL", "AUTHD_SERVICE_KEY"},
 	// gitd unseals github_sources secrets from routd's store, so it needs the
 	// same SECRETS_KEY. GITHUB_TOKEN is optional: it only enables send_text.
@@ -259,6 +262,16 @@ func variantKey(key, label string) string {
 		return '_'
 	}, label)
 	return key + "_" + suffix
+}
+
+// ServiceEnvValue resolves a daemon-owned key from the instance env.
+func ServiceEnvValue(env map[string]string, service, key string) string {
+	if _, label, ok := variantOf(service); ok {
+		if value := env[variantKey(key, label)]; value != "" {
+			return value
+		}
+	}
+	return env[key]
 }
 
 // envFileName returns the env file a service reads. A multi-account variant
@@ -360,13 +373,13 @@ func writeEnvFiles(dataDir string, env map[string]string, perDaemon map[string]m
 		return err
 	}
 	for daemon := range daemonKeys {
-		if err := writeEnvFile(dataDir, daemon, daemon, "", env, perDaemon); err != nil {
+		if err := writeEnvFile(dataDir, daemon, env, perDaemon); err != nil {
 			return err
 		}
 	}
 	for _, name := range services {
-		if base, label, ok := variantOf(name); ok {
-			if err := writeEnvFile(dataDir, name, base, label, env, perDaemon); err != nil {
+		if _, _, ok := variantOf(name); ok {
+			if err := writeEnvFile(dataDir, name, env, perDaemon); err != nil {
 				return err
 			}
 		}
@@ -374,15 +387,22 @@ func writeEnvFiles(dataDir string, env map[string]string, perDaemon map[string]m
 	return nil
 }
 
-// writeEnvFile writes the env file of service name, which runs daemon's keys.
-// A non-empty label makes it a variant: the per-daemon identity keys in perDaemon
+// writeEnvFile writes the env file of service name. The identity keys in perDaemon
 // still win, so every account of one adapter signs as the same service.
-func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, perDaemon map[string]map[string]string) error {
+func writeEnvFile(dataDir, name string, env map[string]string, perDaemon map[string]map[string]string) error {
+	daemon := name
+	if base, _, ok := variantOf(name); ok {
+		daemon = base
+	}
 	var all []string
 	if !foreignImages[daemon] {
 		all = append(all, commonKeys...)
 	}
-	all = append(all, daemonKeys[daemon]...)
+	dedicated := append([]string(nil), daemonKeys[daemon]...)
+	for _, def := range settings.Definitions(daemon) {
+		dedicated = append(dedicated, def.Key)
+	}
+	all = append(all, dedicated...)
 	if daemon == "runed" {
 		for key := range secrets.EnvProfileKeys {
 			all = append(all, key)
@@ -393,7 +413,7 @@ func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, pe
 	}
 	sort.Strings(all)
 	own := map[string]bool{}
-	for _, k := range daemonKeys[daemon] {
+	for _, k := range dedicated {
 		own[k] = true
 	}
 	var b strings.Builder
@@ -403,11 +423,12 @@ func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, pe
 			continue
 		}
 		v := perDaemon[daemon][k]
-		if v == "" && label != "" && own[k] {
-			v = env[variantKey(k, label)]
-		}
 		if v == "" {
-			v = env[k]
+			if own[k] {
+				v = ServiceEnvValue(env, name, k)
+			} else {
+				v = env[k]
+			}
 		}
 		if v != "" {
 			if strings.ContainsAny(v, "\r\n") {
@@ -1218,7 +1239,6 @@ func onbodService(app, flavor, dataDir string) string {
 		profile:     "onbod",
 		environment: map[string]string{
 			"ONBOARDING_ENABLED": "true",
-			"ROUTER_URL":         routdURL,
 		},
 	})
 }

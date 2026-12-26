@@ -21,6 +21,7 @@ import (
 
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/emaid/emaistore"
 )
 
@@ -390,7 +391,7 @@ func (p *poller) handleMsg(
 	if err := p.st.LinkMessageToThread(msgID, threadID, fromAddr, rootMsgID); err != nil {
 		return fmt.Errorf("record thread mapping for %s: %w", msgID, err)
 	}
-	inbound, _ := fetchMsgToInbound(msg, threadID, p.cfg.ListenURL, p.reg, p.cfg.MaxAttachment, p.cfg.Auth)
+	inbound, _ := fetchMsgToInbound(msg, threadID, p.cfg.ListenURL, p.reg, core.DefaultMediaMaxBytes, p.cfg.Auth)
 	if err := rc.SendMessage(inbound); err != nil {
 		return fmt.Errorf("deliver %s: %w", inbound.ChatJID, err)
 	}

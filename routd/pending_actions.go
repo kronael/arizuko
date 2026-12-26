@@ -419,15 +419,17 @@ func (s *Server) holdGate(t turnMCP) func(string, map[string]any) (string, bool)
 	}
 }
 
-// HoldWait bounds how long a blocking hold suspends the agent's tool call. It
+// defaultHoldWait bounds how long a blocking hold suspends the agent's tool call. It
 // must stay under RUNED_RUN_TIMEOUT (20m default): past that the container is
 // killed and the wait ends as a dead turn rather than as an answer.
-var HoldWait = chanlib.EnvDur("HITL_WAIT", 10*time.Minute)
+const defaultHoldWait = 10 * time.Minute
+
+var holdWait = defaultHoldWait
 
 func (s *Server) awaitVerdict(id, tool string) (string, bool) {
 	changed, unsubscribe := s.db.waitForApproval(id)
 	defer unsubscribe()
-	deadline := time.NewTimer(HoldWait)
+	deadline := time.NewTimer(holdWait)
 	defer deadline.Stop()
 	for {
 		p, ok, err := s.db.readPendingAction(id)

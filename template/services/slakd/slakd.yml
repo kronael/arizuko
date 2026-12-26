@@ -12,10 +12,9 @@ services:
       - '${DATA_DIR}/store/slakd:/srv/app/home/store/slakd'
     env_file: ['../env/slakd.env']
     environment:
+      CHANNEL_NAME: slack
       ROUTER_URL: 'http://routd:8080'
-      SLAKD_USERS_CACHE_TTL: '${SLAKD_USERS_CACHE_TTL:-900}'
       LISTEN_ADDR: ':8080'
       LISTEN_URL: 'http://slakd:8080'
-      DATA_DIR: '/srv/app/home/store/slakd'
     depends_on: [routd]
     restart: on-failure

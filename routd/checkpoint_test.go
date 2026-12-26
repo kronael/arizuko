@@ -87,7 +87,8 @@ func TestCheckpointContinuation(t *testing.T) {
 					}
 					return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 				})}
-				loop := NewLoop(db, runner, LoopConfig{MaxAgents: 1, SessionIdle: time.Nanosecond, Channels: deliver})
+				loop := NewLoop(db, runner, LoopConfig{MaxAgents: 1, Channels: deliver})
+				loop.sessionIdle = time.Nanosecond
 				loop.StopQueue()
 				srv = NewServer(db, nil, deliver, nil, 0, "")
 				srv.loop = loop

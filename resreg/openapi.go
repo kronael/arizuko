@@ -28,7 +28,7 @@ import (
 // MountedResources(mux) and never assemble it by hand (BUGS F33). One
 // operation per Endpoint, its real mounted verb+path; there is no convention
 // fallback that could document a resource somewhere it is not served.
-// Deterministic; resources without RowType contribute nothing.
+// Deterministic; resources need a row or a declared request or response schema.
 func OpenAPI(daemon, baseURL string, rs []*Resource) ([]byte, error) {
 	if baseURL == "" {
 		baseURL = "/"
@@ -37,19 +37,30 @@ func OpenAPI(daemon, baseURL string, rs []*Resource) ([]byte, error) {
 	schemas := map[string]any{}
 	paths := map[string]any{}
 	for _, r := range rs {
-		if r.RowType == nil {
+		if r.RowType == nil && r.RequestType == nil && len(r.Responses) == 0 {
 			continue
 		}
-		schema, err := rowSchema(r.RowType)
-		if err != nil {
-			return nil, fmt.Errorf("%s: schema: %w", r.Name, err)
+		var request map[string]any
+		if r.RowType != nil {
+			schema, err := rowSchema(r.RowType)
+			if err != nil {
+				return nil, fmt.Errorf("%s: schema: %w", r.Name, err)
+			}
+			schemas[schemaName(r.Name)] = schema
+			request = map[string]any{"$ref": "#/components/schemas/" + schemaName(r.Name)}
 		}
-		schemas[schemaName(r.Name)] = schema
+		if r.RequestType != nil {
+			var err error
+			request, err = responseFragment(r, r.RequestType, schemas)
+			if err != nil {
+				return nil, fmt.Errorf("%s: request schema: %w", r.Name, err)
+			}
+		}
 		responses, err := responseRefs(r, schemas)
 		if err != nil {
 			return nil, fmt.Errorf("%s: response schema: %w", r.Name, err)
 		}
-		for path, ops := range endpointPaths(r, responses) {
+		for path, ops := range endpointPaths(r, request, responses) {
 			paths[path] = ops
 		}
 	}
@@ -302,8 +313,7 @@ func responseFragment(r *Resource, rt reflect.Type, schemas map[string]any) (map
 // endpointPaths renders one operation per declared Endpoint: the path key +
 // parameters from the mux Path, the request shape from the verb, the response
 // shape ONLY from Resource.Responses.
-func endpointPaths(r *Resource, responses map[Action]map[string]any) map[string]map[string]any {
-	schemaRef := map[string]any{"$ref": "#/components/schemas/" + schemaName(r.Name)}
+func endpointPaths(r *Resource, schemaRef map[string]any, responses map[Action]map[string]any) map[string]map[string]any {
 	out := map[string]map[string]any{}
 	for _, e := range r.Endpoints {
 		// RegisterREST skips MCP-only actions too, so doc and mount stay in step.
@@ -339,11 +349,13 @@ func endpointOp(r *Resource, e Endpoint, schemaRef map[string]any, hasPathParam 
 	switch e.Verb {
 	case http.MethodGet:
 	case http.MethodDelete:
-		if !hasPathParam { // body-addressed delete reads the key from the body
+		if !hasPathParam && schemaRef != nil { // body-addressed delete reads the key from the body
 			op["requestBody"] = requestBody(schemaRef)
 		}
 	default: // POST / PUT / PATCH
-		op["requestBody"] = requestBody(schemaRef)
+		if schemaRef != nil {
+			op["requestBody"] = requestBody(schemaRef)
+		}
 	}
 	op["responses"] = mergeResponses(map[string]any{
 		strconv.Itoa(status): successResponse(status, resp),

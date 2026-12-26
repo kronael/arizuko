@@ -161,7 +161,6 @@ sudo journalctl -u arizuko_&lt;instance&gt; --since "30s ago" --no-pager \
           <tr><td><code>SLAKD_USERS_CACHE_TTL</code></td><td>no</td><td><code>900</code></td><td>seconds that <code>slakd</code> keeps <code>users.info</code> and <code>conversations.info</code> answers</td></tr>
           <tr><td><code>ASSISTANT_NAME</code></td><td>no</td><td>&mdash;</td><td>shown in the pane title, <code>&lt;name&gt; &mdash; chat</code>, and in the typing indicator; without it the title is only "chat"</td></tr>
           <tr><td><code>AUTHD_SERVICE_KEY</code></td><td>yes</td><td>&mdash;</td><td><code>slakd</code> exchanges it at <code>AUTHD_URL</code> for the <code>service:slakd</code> ES256 token that it sends to <code>routd</code>; the channel record is bound to that verified subject</td></tr>
-          <tr><td><code>MEDIA_MAX_FILE_BYTES</code></td><td>no</td><td><code>20971520</code>, 20 MiB</td><td>the largest inbound file; <code>slakd</code> skips a larger upload and logs one line</td></tr>
         </tbody>
       </table>
 

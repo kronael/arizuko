@@ -199,7 +199,6 @@ question and the mutation in one read. Each write proves that policy version.
 | `ROUTER_URL`                               | `http://routd:8080`                             | Conversation, task, cost, and approval APIs.                                          |
 | `ONBOD_URL`                                | `http://onbod:8080`                             | Onboarding/audit API.                                                                 |
 | `WHAPD_URL`                                | `http://whapd:8080`                             | Pairing API base.                                                                     |
-| `WHATSAPP_PHONE`                           | unset                                           | Initial value on the pairing form.                                                    |
 | `SECRETS_KEY`                              | unset                                           | Keyring for user secrets and surrogate OAuth credentials.                             |
 | `AUTH_SECRET`                              | empty                                           | Surrogate OAuth state secret.                                                         |
 | `AUTH_BASE_URL`                            | `WEB_HOST`                                      | Public surrogate callback origin.                                                     |

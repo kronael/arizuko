@@ -152,25 +152,6 @@ func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
 	}
 }
 
-// COST_CAPS_ENABLED off is the operator's escape hatch, and it has to reach the
-// thing doing the enforcing. Leaving the gateway's budget standing would keep it
-// refusing turns arizuko no longer caps, with no arizuko surface showing why.
-func TestReconcileCaps_DisablingCapsClearsTheGatewaysBudget(t *testing.T) {
-	db, loop, _, fake := gatewayLoop(t, "demo")
-	loop.costCapsEnabled = false
-	if err := groups.SetFolderCap(db.Store, "demo", 500); err != nil {
-		t.Fatal(err)
-	}
-	fake.setTeam("demo", 900, 500)
-
-	if err := loop.reconcileCaps(context.Background(), "demo", "user:a"); err != nil {
-		t.Fatal(err)
-	}
-	if cap, _ := fake.teamCap("demo"); cap != 0 {
-		t.Errorf("gateway still enforcing %d cents after caps were disabled", cap)
-	}
-}
-
 // End-to-end through processGroupMessages: a caller at their user cap is
 // spawned, and the cap reaches the gateway as the user's row — the dispatch
 // site passes turnCallerSub(last.Sender).

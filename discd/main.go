@@ -76,8 +76,8 @@ func main() {
 type config struct {
 	Name, DiscordToken, RouterURL        string
 	ListenAddr, ListenURL, AssistantName string
-	MediaMaxBytes                        int64
-	UserMode                             bool // true when authenticating as a user account, not a bot
+
+	UserMode bool // true when authenticating as a user account, not a bot
 }
 
 // parseToken reads DISCORD_TOKEN the way Discord's Authorization header is
@@ -106,7 +106,7 @@ func loadConfig() config {
 		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
 		ListenURL:     core.EnvOr("LISTEN_URL", "http://discord:8080"),
 		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
-		MediaMaxBytes: chanlib.EnvBytes("MEDIA_MAX_FILE_BYTES", 20*1024*1024),
-		UserMode:      userMode,
+
+		UserMode: userMode,
 	}
 }

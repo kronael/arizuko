@@ -46,16 +46,6 @@ func TestRateLimitCeilingByPrefix(t *testing.T) {
 	}
 }
 
-// Unit: a non-positive ceiling disables limiting (always allows).
-func TestRateLimitDisabled(t *testing.T) {
-	rl := newRateLimiter(0, 0)
-	for i := range 1000 {
-		if !rl.allow("web:atlas") {
-			t.Fatalf("disabled limiter denied at req %d", i+1)
-		}
-	}
-}
-
 // Handler-level: a flood of POSTs to one chat token eventually returns 429,
 // and the over-limit response carries the terse rate-limit body.
 func TestRateLimitHandlerFlood(t *testing.T) {

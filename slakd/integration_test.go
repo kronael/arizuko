@@ -1484,9 +1484,6 @@ func TestWatchdog_ReprobesOnStale(t *testing.T) {
 	mock := newSlackMock()
 	defer mock.Close()
 	b, _ := setupBot(t, mock)
-	b.cfg.StaleSeconds = 1
-	b.cfg.WatchdogEvery = 2 * time.Millisecond
-	b.cfg.StaleFailLimit = 1_000_000 // huge so the backstop never exits during the test
 	b.lastInboundAt.Store(time.Now().Add(-time.Hour).Unix())
 	b.connected.Store(false) // watchdog must flip this back on a healthy probe
 
@@ -1495,7 +1492,7 @@ func TestWatchdog_ReprobesOnStale(t *testing.T) {
 	mock.mu.Unlock()
 
 	ctx := t.Context()
-	go b.watchdog(ctx)
+	go b.watchdog(ctx, 1, 2*time.Millisecond, 1000000)
 
 	if !waitFor(500*time.Millisecond, func() bool {
 		mock.mu.Lock()
@@ -1514,9 +1511,6 @@ func TestWatchdog_QuietWhenFresh(t *testing.T) {
 	mock := newSlackMock()
 	defer mock.Close()
 	b, _ := setupBot(t, mock)
-	b.cfg.StaleSeconds = 300
-	b.cfg.WatchdogEvery = 2 * time.Millisecond
-	b.cfg.StaleFailLimit = 3
 	b.lastInboundAt.Store(time.Now().Unix())
 
 	mock.mu.Lock()
@@ -1524,7 +1518,7 @@ func TestWatchdog_QuietWhenFresh(t *testing.T) {
 	mock.mu.Unlock()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	go b.watchdog(ctx)
+	go b.watchdog(ctx, 300, 2*time.Millisecond, 3)
 	time.Sleep(40 * time.Millisecond) // several intervals
 	cancel()
 
@@ -1546,14 +1540,12 @@ func TestWatchdog_QuietHealthyNeverExits(t *testing.T) {
 	mock := newSlackMock()
 	defer mock.Close()
 	b, _ := setupBot(t, mock)
-	b.cfg.StaleSeconds = 1
-	b.cfg.WatchdogEvery = 2 * time.Millisecond
-	b.cfg.StaleFailLimit = 1 // old code would exit on the first stale tick
 	b.lastInboundAt.Store(time.Now().Add(-time.Hour).Unix())
 	b.connected.Store(false)
 
-	ctx := t.Context()
-	go b.watchdog(ctx)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go b.watchdog(ctx, 1, 2*time.Millisecond, 1)
 
 	// Many stale ticks pass; a healthy probe must keep it alive (and restore health).
 	if !waitFor(500*time.Millisecond, func() bool { return b.isConnected() }) {

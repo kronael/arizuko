@@ -74,12 +74,10 @@ Defaults below come from the Go code. Container fragments set `LISTEN_ADDR=:8080
 | `EMAIL_TRUSTED_DOMAINS`                      | unset               | Comma-separated From-domain allowlist, checked after DMARC pass.                                 |
 | `EMAIL_STRICT_AUTH`                          | false               | Drop untrusted mail.                                                                             |
 | `EMAIL_UNVERIFIED_SUBJECT_PREFIX`            | false               | Prefix untrusted subjects with `[UNVERIFIED] `.                                                  |
-| `EMAIL_VERIFY_DKIM`                          | false               | Requests unimplemented independent DKIM verification; startup warns.                             |
 | `ROUTER_URL`                                 | required            | routd base URL.                                                                                  |
 | `CHANNEL_NAME`                               | `email`             | Registration name; prefix stays `email:`.                                                        |
 | `LISTEN_ADDR`                                | `:8080`             | Code listener.                                                                                   |
 | `LISTEN_URL`                                 | `http://email:8080` | Advertised address; compose uses `http://emaid:8080`.                                            |
-| `MEDIA_MAX_FILE_BYTES`                       | `20971520`          | Attachment size cap in bytes.                                                                    |
 | `AUTHD_URL`                                  | required            | authd URL, normally `http://authd:8080`; JWKS and service-token exchange.                        |
 | `AUTHD_SERVICE_KEY`                          | required            | Bootstrap secret exchanged for a service JWT.                                                    |
 | `AUTHD_SERVICE_NAME`                         | channel name        | Exchange as the base daemon name; compose sets this explicitly. Also selects the dashboard path. |

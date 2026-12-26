@@ -27,10 +27,6 @@ type AuthConfig struct {
 	// SubjectPrefix=true asks the caller to prefix "[UNVERIFIED] " on
 	// untrusted subjects. Default false — signal lives in Verb only.
 	SubjectPrefix bool
-	// VerifyDKIM is Tier 3 — independent DKIM verification. Pre-wired
-	// for future implementation; classifier ignores it today.
-	// TODO(spec 11/17-emaid-auth Tier 3): wire to dkim.Verify on the raw message.
-	VerifyDKIM bool
 }
 
 // ClassifyResult is the structured outcome of authenticating one inbound.
@@ -64,7 +60,6 @@ func LoadAuthConfig(getenv func(string) string) AuthConfig {
 		TrustedAuthserv: strings.ToLower(strings.TrimSpace(getenv("EMAIL_TRUSTED_AUTHSERV"))),
 		StrictAuth:      envBool(getenv("EMAIL_STRICT_AUTH")),
 		SubjectPrefix:   envBool(getenv("EMAIL_UNVERIFIED_SUBJECT_PREFIX")),
-		VerifyDKIM:      envBool(getenv("EMAIL_VERIFY_DKIM")),
 	}
 	if raw := getenv("EMAIL_TRUSTED_DOMAINS"); raw != "" {
 		for d := range strings.SplitSeq(raw, ",") {

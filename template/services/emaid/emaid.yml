@@ -9,6 +9,7 @@ services:
     entrypoint: ['emaid']
     env_file: ['../env/emaid.env']
     environment:
+      CHANNEL_NAME: email
       ROUTER_URL: 'http://routd:8080'
       LISTEN_ADDR: ':8080'
       LISTEN_URL: 'http://emaid:8080'

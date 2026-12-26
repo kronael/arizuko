@@ -43,6 +43,7 @@ const mainUsage = `arizuko <command> [-i|--instance name] [arguments]
 	  create [-i instance] [-p product] | run | rm | generate | status
   group | gate | invite | network | route | token | task
   chat | send | ant | pair | secret | user-secret | budget | usage | store
+  config   list | get | set | unset
   talk     [@name] [-g <folder>] [-t <token>] [--thread <name>] [--prompt [text]]  — REPL against a live instance; no DB, config in ~/.config/arizuko/talk.toml
   dump [file] [--quiesced] | apply <dump.tar|rows.yml> [--force] | plan <rows.yml> | get <resource>
   probe    <base-url> [--token|-t T] [--foreign-folder F]  — check a live component against the component contract
@@ -88,6 +89,10 @@ func main() {
 		"apply":        cmdApply, // cmd/arizuko/README.md
 	}
 	remote := map[string]func([]string){"talk": cmdTalk, "probe": cmdProbe}
+	if os.Args[1] == "config" {
+		cmdConfig(os.Args[2:])
+		return
+	}
 	if fn, ok := remote[os.Args[1]]; ok {
 		fn(os.Args[2:])
 		return

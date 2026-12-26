@@ -53,14 +53,7 @@ func newAnonShield(limit int, window time.Duration) *anonShield {
 }
 
 // allow consumes one hit for key, returning false when the window is full.
-// A non-positive limit disables the shield, matching the per-token ceiling in
-// ratelimit.go — two rate limits in one package must not read 0 two ways. In
-// proxyd a 0 denied every anonymous request, so a mistyped CHAT_ANON_DOS_RPM
-// took the whole public chat surface down.
 func (rl *anonShield) allow(key string) bool {
-	if rl.limit <= 0 {
-		return true
-	}
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 	now := time.Now()

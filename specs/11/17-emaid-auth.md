@@ -84,22 +84,9 @@ emaid parses the From: header via `net/mail.ParseAddress`:
   list.
 - Records `from_trusted=true|false` on the inbound.
 
-### 3. Independent DKIM verification (opt-in, expensive)
+### 3. Verb annotation drives routing
 
-New env: `EMAIL_VERIFY_DKIM=true`. When set, emaid runs DKIM
-verification itself against the mail's `DKIM-Signature` header (DNS
-lookup for the public key, RSA/Ed25519 signature check). Use
-**`github.com/emersion/go-msgauth/dkim`** — same library family.
-
-This costs DNS lookup latency per mail (~100ms first time, cached after).
-Only worth it when the operator doesn't trust the upstream MX's
-Authentication-Results — e.g. running their own MX with multiple hops
-that may re-sign. Default OFF; the upstream label is enough for
-gmail/fastmail IMAP setups.
-
-### 4. Verb annotation drives routing
-
-Combining 1–3:
+Combining 1–2:
 
 ```
 auth_state = if dmarc=pass AND (allowlist empty OR from_trusted): "trusted"
@@ -146,7 +133,7 @@ works; routes just compare). The `atlas/quarantine` group is a
 regular sub-group with its own CLAUDE.md instructing the agent how
 to handle it (summarize, ping operator, await ✅).
 
-### 5. Strict mode (opt-in)
+### 4. Strict mode (opt-in)
 
 `EMAIL_STRICT_AUTH=true` (documented in `emaid/README.md` § Configuration,
 not yet wired): emaid DROPS unauthenticated mail entirely instead of
@@ -178,26 +165,8 @@ fragments instead of inventing new policy primitives.
 
 ## Library choice
 
-`github.com/emersion/go-msgauth` covers all three concerns in one
-import path:
-
-- `authres` — parses `Authentication-Results` and produces
-  structured results
-- `dkim` — independent DKIM verification (used by tier 3)
-- `dmarc` — DMARC policy evaluation against DNS
-
-Tradeoffs vs alternatives:
-
-- `go-mail` family — bigger, brings transport code we don't need
-  (emaid already uses `emersion/go-imap` for IMAP)
-- Roll our own — DKIM signature verification is ~500 LOC of
-  cryptography + DNS handling we don't want to maintain
-- Skip DKIM entirely (Tier 1+2 only) — fine for gmail-IMAP setups
-  but rules out self-hosted MX deployments
-
-`go-msgauth` is already a transitive dep of `emersion/go-imap` we use,
-so adding it costs nothing in dependency surface. Production-tested in
-Mox + maddy.
+`github.com/emersion/go-msgauth/authres` parses the upstream
+`Authentication-Results` header.
 
 ## Code surface
 
@@ -205,7 +174,6 @@ Mox + maddy.
 | --------------------------------------- | ----------------------------------------------------------------------- | ---- |
 | `authResultsPass` (was `emaid/imap.go`) | DONE — deleted; classifier is `emaid/auth.go:124`                       | -22  |
 | `emaid/auth.go` (new)                   | A-R parser (pinned authserv-id) + From-domain allowlist + verb decision | ~100 |
-| `emaid/dkim.go` (new)                   | optional independent DKIM verify                                        | ~40  |
 | `emaid/main.go`                         | wire env vars; call `classify(msg)` before deliver                      | ~15  |
 | `emaid/auth_test.go` (new)              | 12 cases (see below)                                                    | ~220 |
 | `routd/server.go`                       | `ROUTING.md` collision: skip mention promotion when verb=="untrusted"   | ~3   |
@@ -245,12 +213,6 @@ dmarc=pass` with no pinned-authserv match → `verb=untrusted`**
 15. `EMAIL_UNVERIFIED_SUBJECT_PREFIX=false` (default) → subject
     unmodified; `=true` → prefixed `[UNVERIFIED] `
 
-`emaid/dkim_test.go` (only if `EMAIL_VERIFY_DKIM=true` path is implemented):
-
-16. Mail with valid DKIM signature + DNS key in test resolver → `dkim=pass`
-17. Mail with tampered body + valid signature → `dkim=fail`
-18. Mail with missing DKIM key in DNS → `dkim=tempfail` (treated as `untrusted`)
-
 ## What this is NOT
 
 - NOT new MCP tools. emaid is an adapter, agent doesn't query it for
@@ -270,7 +232,6 @@ dmarc=pass` with no pinned-authserv match → `verb=untrusted`**
 EMAIL_TRUSTED_AUTHSERV=mx.google.com             # REQUIRED — your upstream MX authserv-id
 EMAIL_TRUSTED_DOMAINS=mycompany.com,partner.com  # comma-separated, optional
 EMAIL_STRICT_AUTH=false                          # true = drop unauthenticated
-EMAIL_VERIFY_DKIM=false                          # true = independent DKIM verify
 EMAIL_UNVERIFIED_SUBJECT_PREFIX=false            # true = prefix [UNVERIFIED] in subject
 
 # Add the quarantine route:

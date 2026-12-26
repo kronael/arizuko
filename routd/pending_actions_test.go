@@ -133,17 +133,17 @@ func TestStringArgs_SkipsNonScalars(t *testing.T) {
 	}
 }
 
-// TestMain makes a hold give up AT ONCE by default: HoldWait 0 ends the wait on
+// TestMain makes a hold give up AT ONCE by default: holdWait 0 ends the wait on
 // the first pass, expires the row and hands the agent the timeout refusal. A test
-// about the wait itself sets HoldWait through waitForVerdict and answers the call
+// about the wait itself sets holdWait through waitForVerdict and answers the call
 // from another goroutine. Without this each hold test would sit through the real
-// HITL_WAIT.
+// the default wait.
 func TestMain(m *testing.M) {
 	if err := dyntest.Setup(); err != nil {
 		fmt.Fprintf(os.Stderr, "dyntest: %v\n", err)
 		os.Exit(1)
 	}
-	HoldWait, hitlPoll = 0, time.Millisecond
+	holdWait, hitlPoll = 0, time.Millisecond
 	code := m.Run()
 	dyntest.Shutdown()
 	os.Exit(code)

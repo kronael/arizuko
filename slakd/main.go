@@ -81,29 +81,18 @@ type config struct {
 	ListenAddr    string
 	ListenURL     string
 	AssistantName string
-	MediaMaxBytes int64
 	CacheTTL      time.Duration
-	// StaleSeconds: inbound silence beyond this marks the link dead (/health 503,
-	// watchdog recovery). WatchdogEvery: how often the watchdog re-checks.
-	// StaleFailLimit: consecutive stale checks (after re-probe) before os.Exit(1).
-	StaleSeconds   int64
-	WatchdogEvery  time.Duration
-	StaleFailLimit int
 }
 
 func loadConfig() config {
 	return config{
-		Name:           core.EnvOr("CHANNEL_NAME", "slack"),
-		BotToken:       chanlib.MustEnv("SLACK_BOT_TOKEN"),
-		SigningSecret:  chanlib.MustEnv("SLACK_SIGNING_SECRET"),
-		RouterURL:      chanlib.MustEnv("ROUTER_URL"),
-		ListenAddr:     core.EnvOr("LISTEN_ADDR", ":8080"),
-		ListenURL:      core.EnvOr("LISTEN_URL", "http://slakd:8080"),
-		AssistantName:  core.EnvOr("ASSISTANT_NAME", ""),
-		MediaMaxBytes:  chanlib.EnvBytes("MEDIA_MAX_FILE_BYTES", 20*1024*1024),
-		CacheTTL:       time.Duration(core.EnvInt("SLAKD_USERS_CACHE_TTL", 900)) * time.Second,
-		StaleSeconds:   int64(core.EnvInt("SLAKD_STALE_SECONDS", 300)),
-		WatchdogEvery:  time.Duration(core.EnvInt("SLAKD_WATCHDOG_SECONDS", 60)) * time.Second,
-		StaleFailLimit: core.EnvInt("SLAKD_STALE_FAIL_LIMIT", 5),
+		Name:          core.EnvOr("CHANNEL_NAME", "slack"),
+		BotToken:      chanlib.MustEnv("SLACK_BOT_TOKEN"),
+		SigningSecret: chanlib.MustEnv("SLACK_SIGNING_SECRET"),
+		RouterURL:     chanlib.MustEnv("ROUTER_URL"),
+		ListenAddr:    core.EnvOr("LISTEN_ADDR", ":8080"),
+		ListenURL:     core.EnvOr("LISTEN_URL", "http://slakd:8080"),
+		AssistantName: core.EnvOr("ASSISTANT_NAME", ""),
+		CacheTTL:      time.Duration(core.EnvInt("SLAKD_USERS_CACHE_TTL", 900)) * time.Second,
 	}
 }

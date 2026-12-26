@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
+	"github.com/kronael/arizuko/core"
 )
 
 const telegramHeaderTimeout = 20 * time.Second
@@ -131,7 +132,7 @@ func (s *server) handleFile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", fmt.Sprintf(
 		`attachment; filename="%s"`, sanitizeFilename(apiResp.Result.FilePath)))
-	chanlib.ProxyFile(w, fileResp, s.cfg.MediaMaxBytes)
+	chanlib.ProxyFile(w, fileResp, core.DefaultMediaMaxBytes)
 }
 
 // fileFailed answers a /files request Telegram did not serve and logs the step

@@ -272,11 +272,10 @@ func gatewayLoop(t *testing.T, folder string) (*DB, *Loop, *keyRunner, *fakeGate
 	fake, url := newFakeGateway(t)
 	runner := &keyRunner{}
 	loop := NewLoop(db, runner, LoopConfig{
-		GroupsDir:       t.TempDir(),
-		RunTimeout:      20 * time.Minute,
-		GatewayURL:      url,
-		GatewayKey:      "sk-master",
-		CostCapsEnabled: true,
+		GroupsDir:  t.TempDir(),
+		RunTimeout: 20 * time.Minute,
+		GatewayURL: url,
+		GatewayKey: "sk-master",
 	})
 	loop.StopQueue()
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
@@ -526,7 +525,7 @@ func TestTurnRecordsTheKeyThatMeteredIt(t *testing.T) {
 func TestNoGatewaySpawnsAndEnforcesNothing(t *testing.T) {
 	db := memDB(t)
 	runner := &keyRunner{}
-	loop := NewLoop(db, runner, LoopConfig{GroupsDir: t.TempDir(), CostCapsEnabled: true})
+	loop := NewLoop(db, runner, LoopConfig{GroupsDir: t.TempDir()})
 	loop.StopQueue()
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = groups.SetFolderCap(db.Store, "demo", 1)

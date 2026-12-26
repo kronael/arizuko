@@ -77,8 +77,6 @@ type Loop struct {
 	nextTurnsAt time.Time
 	nextGCAt    time.Time
 
-	costCapsEnabled bool
-
 	gateway *modelGateway
 
 	media mediaConfig
@@ -114,10 +112,6 @@ type LoopConfig struct {
 
 	GroupsDir string
 
-	// CostCapsEnabled toggles the cap reconcile at the gateway (COST_CAPS_ENABLED).
-	// Default-on at the cmd layer.
-	CostCapsEnabled bool
-
 	// The model gateway pair (MODEL_GATEWAY_URL, MODEL_GATEWAY_KEY). With a
 	// URL, every turn mints its own virtual key and the gateway's measurement
 	// is the ledger (routd/README.md); empty leaves the container holding the
@@ -128,10 +122,6 @@ type LoopConfig struct {
 	// Media is the inbound enrichment config (MEDIA_*/WHISPER_*/VOICE_/VIDEO_
 	// env); the zero value leaves media un-downloaded and voice un-transcribed.
 	Media mediaConfig
-
-	// SessionIdle is the spawn-time stale-session reset threshold
-	// (SESSION_IDLE_EXPIRY); zero → sessionIdleExpiry.
-	SessionIdle time.Duration
 
 	// Chat-initiated onboarding (ONBOARDING_ENABLED / ONBOARDING_PLATFORMS);
 	// empty platforms = all.
@@ -156,9 +146,6 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 	if cfg.MaxAgents == 0 {
 		cfg.MaxAgents = 5
 	}
-	if cfg.SessionIdle == 0 {
-		cfg.SessionIdle = sessionIdleExpiry
-	}
 	l := &Loop{
 		db:              db,
 		done:            make(chan struct{}),
@@ -170,10 +157,9 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 		observeMessages: cfg.ObserveWindowMessages,
 		observeChars:    cfg.ObserveWindowChars,
 		groupsDir:       cfg.GroupsDir,
-		costCapsEnabled: cfg.CostCapsEnabled,
 		gateway:         newGatewayIfConfigured(cfg.GatewayURL, cfg.GatewayKey),
 		media:           cfg.Media,
-		sessionIdle:     cfg.SessionIdle,
+		sessionIdle:     sessionIdleExpiry,
 		folders:         &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir},
 
 		onboardingEnabled:   cfg.OnboardingEnabled,

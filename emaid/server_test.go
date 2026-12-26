@@ -146,23 +146,19 @@ func TestFileProxy(t *testing.T) {
 }
 
 // Transfer decoding happens before the decoded attachment size cap.
-func TestFileProxyDecodesTransferEncoding(t *testing.T) {
-	reg := newAttRegistry()
-	reg.put("42-0", attMeta{Mime: "application/pdf", Filename: "doc.pdf", Part: []int{2}})
+func TestFetchPartDecodesBeforeApplyingSizeLimit(t *testing.T) {
 	serverConn, clientConn := net.Pipe()
 	go serveAttachmentIMAP(t, serverConn, []int{2},
 		"Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n", []byte("aGVsbG8gcGRm"))
 	s := &server{
-		cfg: config{IMAPHost: "fake", IMAPPort: "993", Account: "user", Password: "pass", MaxAttachment: 5},
-		reg: reg,
+		cfg: config{IMAPHost: "fake", IMAPPort: "993", Account: "user", Password: "pass"},
 		dialTLS: func(_ string, _ *imapclient.Options) (*imapclient.Client, error) {
 			return imapclient.New(clientConn, nil), nil
 		},
 	}
-	w := httptest.NewRecorder()
-	s.handleFile(w, httptest.NewRequest("GET", "/files/42/0", nil))
-	if w.Code != 200 || w.Body.String() != "hello" {
-		t.Fatalf("status = %d, body = %q; want decoded hello", w.Code, w.Body.String())
+	data, err := s.fetchPart(42, []int{2}, 5)
+	if err != nil || string(data) != "hello" {
+		t.Fatalf("fetchPart = %q, %v; want decoded hello", data, err)
 	}
 }
 

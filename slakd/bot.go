@@ -239,38 +239,19 @@ func (b *bot) start(ctx context.Context, rc *chanlib.RouterClient) error {
 	// auth.test periodically and flip connected on the result. Bound the probe
 	// to the Start ctx so the goroutine exits on shutdown.
 	go b.healthProbe(ctx, 60*time.Second)
-	go b.watchdog(ctx)
+	go b.watchdog(ctx, staleSeconds, watchdogEvery, staleFailLimit)
 	return nil
 }
 
-// staleConfig captures the watchdog thresholds with sane fallbacks so a
-// zero-value config (tests, missing env) still behaves.
-func (b *bot) staleConfig() (staleSec int64, every time.Duration, limit int) {
-	staleSec, every, limit = b.cfg.StaleSeconds, b.cfg.WatchdogEvery, b.cfg.StaleFailLimit
-	if staleSec <= 0 {
-		staleSec = 300
-	}
-	if every <= 0 {
-		every = 60 * time.Second
-	}
-	if limit <= 0 {
-		limit = 5
-	}
-	return
-}
+const (
+	staleSeconds   = 300
+	watchdogEvery  = time.Minute
+	staleFailLimit = 5
+)
 
-// watchdog distinguishes a genuinely-dead stream from a merely-quiet one. slakd has
-// no socket: Slack PUSHES events to /slack/events, so inbound silence looks identical
-// whether the channel is idle or the subscription is broken. Measuring silence alone
-// bounced the container every 10 min on any quiet instance, and each restart drops
-// the POSTs Slack is mid-delivery — which is what makes Slack disable the
-// subscription (chronic flap on marinade 2026-06-08).
-//
-// The honest liveness signal is auth.test: silence + auth.test OK = quiet, stay up;
-// silence + auth.test FAILING = a real token/connectivity death, exit. auth.test also
-// drives /health every tick.
-func (b *bot) watchdog(ctx context.Context) {
-	staleSec, every, limit := b.staleConfig()
+// Slack pushes events. The watchdog probes auth.test because silence alone
+// cannot distinguish a quiet workspace from a failed connection.
+func (b *bot) watchdog(ctx context.Context, staleSec int64, every time.Duration, limit int) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	fails := 0

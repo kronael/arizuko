@@ -1411,14 +1411,7 @@ message.
 
 ## ✅ FIXED 2026-11-15 2d51e15b6cb2f97fe99fa49aa28657c4a8a73ef8 L886 — turn retries rose from 3 to 10 and the retry env vars are ignored (2026-11-15)
 
-`routd/turn_control.go:269` stops a turn at `retry/policy.json` `max_failures:
-10`. origin/main retried a turn 3 times, honoured `MAX_TURN_RETRY` (0 = 3, -1
-disables, capped at 3) and `MAX_OUTBOUND_RETRY` (default 10, -1 fails on the
-first transient error). The candidate reads neither variable.
-**Measured:** `git grep MAX_TURN_RETRY` finds no reader at `14f2ffda5`; source above.
-**Fix:** plan-09 settles ten failures for every owner, so the budget stays. The
-CHANGELOG states the change, and routd logs an error at startup when either
-variable is set instead of ignoring it silently.
+`retry/policy.json` sets the budget to ten failures for each owner.
 
 ## ✅ FIXED 2026-11-15 a8ce505b3e84fc940958cf875f36f741bf1f384f 76daab8e510404ca389c5f27c9af9d8df075eacf L887 — unmarked agent and runtime failures became terminal (2026-11-15)
 
@@ -1772,10 +1765,6 @@ line; none can be answered from the code.
   loopback binds and the ports above 49000 shipped with v0.70.0; what is
   left is the move itself, which re-addresses every daemon and needs the Go
   suite runnable on the host first.
-- `L422` — thirteen daemons read env keys that generation never delivers, so
-  a key set in `.env` takes its code default and every surface reads healthy.
-  emaid's five auth keys are delivered; each remaining row needs a yes or no
-  before the guard can ship.
 - `L425` — emaid's XOAUTH2 refusal is pinned against a fake shaped to the code:
   treat Google's bare `NO` as permanent now, or measure a Gmail mailbox first?
 - `L430` — a verdict handled at ingress skips message-id dedup and the
@@ -1875,10 +1864,6 @@ reads those words now.
 - `L516` — krons rhias/nemo turns end at the 20-minute deadline with no exit
   frame; find what the turn waits on.
 - `L517` — onbod never sweeps expired pairing rows.
-**Found by the rhias evaluation (2026-10-21).**
-- `L526` — thirteen more variables routd reads are not in `daemonKeys["routd"]`.
-  An operator names which of them to deliver, because delivering one can switch
-  a feature on.
 **Found by the dead-code sweep (2026-10-22).**
 - `L536` — delete the stored numeric route id (−371 lines, astra): the id
   becomes the encoded coordinate. Changes the route API and the tie order.
@@ -3591,9 +3576,7 @@ registry, and `EXTENDING.md:719` tells the operator to set them in `.env`.
 `google` provider (`auth/surrogate/providers/google.toml`) and any provider an
 operator drops into `<datadir>/surrogate/` therefore load with no credentials;
 the engine's comment calls that "inert, not fatal", so the Connect flow errors
-at the first use and nothing at boot says why. Same class as `L422` (a key the
-code reads and generation never delivers); `L422`'s thirteen rows do not
-include these.
+at the first use and nothing at boot says why.
 
 **Fix:** a provider's key pair is dynamic data (`CLAUDE.md` § Conventions: what
 a package can install belongs in a daemon's DB, not a generated env var). The
@@ -3978,24 +3961,6 @@ comment, the locks and the image. The session lifecycle differs between them
 - **Default if nothing is decided:** the image keeps whatever its cached layer
   holds.
 - **Status:** open — needs sign-off (which version policy). No test — config.
-
-## L526 — thirteen variables routd reads are not in `daemonKeys["routd"]`, so a value in `.env` never reaches it (2026-10-21, open)
-
-MEASURED 2026-10-21 by listing every `core.*("KEY"` and `os.Getenv("KEY")` read
-in `routd/` and searching the lists in `compose/compose.go` for each. Not
-delivered: `MAX_TURN_RETRY`, `MAX_OUTBOUND_RETRY`, `COST_CAPS_ENABLED`,
-`CONNECTORS_TOML`, `CONNECTOR_CALL_TIMEOUT_MS` and `SESSION_IDLE_EXPIRY`.
-The operator docs list them as settings
-(`template/web/pub/arizuko/reference/env.html`). Each one falls to its code
-default with no log line. `L388` and `L380` closed this class for runed and
-for `METRICS_ENABLED`; routd has no guard like
-`TestRunedEnvKeysCoverEveryRunedVar`.
-
-- **Severity:** medium — an operator who sets `COST_CAPS_ENABLED=false` gets
-  no effect and no warning.
-- **Fix:** deliver the keys the operator names, and add a routd guard shaped
-  like the runed one.
-- **Status:** open — needs the operator's key list. No test — config.
 
 ## L480 — slakd posts a whole reply as ONE chat.postMessage, so a long reply is cut by Slack (2026-10-20, open)
 
@@ -4407,8 +4372,7 @@ So the documented self-transcription path has never worked: the curl goes to
 `/inference`, which resolves to nothing, and the agent reports a failed
 download rather than a missing grant.
 
-This is [[ant_env_delivery]] — the agent-side instance of the class `L422`
-names and leaves unfiled on this side.
+This is [[ant_env_delivery]].
 
 - **Severity:** medium — silent, and it is advertised to agents in a migration
   broadcast, so the failure reads as the audio being unreachable
@@ -4420,7 +4384,6 @@ names and leaves unfiled on this side.
   the turn's proxy is not in the path); dropping the claim from both skills
   keeps the surface as built and loses the capability. Either way the spec's
   claim goes.
-- **Related:** `L422` (the daemon-side census), [[ant_env_delivery]]
 
 ## L436 — the github_sources target passes containment with `..` in it (2026-10-17, open)
 
@@ -4456,59 +4419,6 @@ for match predicates and the folder for targets. Restoring the original
 match-only helper in `TestGitHubSourceRemoveKeepsOtherTargets` removes both
 owners' child-target routes. L709 binds revocation to the recorded target and
 route identities; legacy rows without that metadata refuse revocation.
-
-## L422 — thirteen daemons read env keys generation never delivers, so setting them in .env does nothing (2026-10-16, open — needs sign-off)
-
-MEASURED 2026-10-16 with a guard written for this entry and parked at
-a session scratchpad draft, not committed (see below). It
-collects every key each daemon reads through `MustEnv`/`EnvOr`/`Getenv`,
-subtracts `daemonKeys`, `commonKeys` and the keys its own
-`template/services/<d>.yml` sets, and reports the rest:
-
-```
-onbod  ROUTER_URL                 authd   LISTEN_ADDR
-dashd  APP_SRC_DIR AUTH_BASE_URL DASH_ACCENT_COLOR DATA_DIR WHATSAPP_PHONE
-routd  CONNECTORS_TOML CONNECTOR_CALL_TIMEOUT_MS
-webd   PROXYD_URL WEBD_LISTEN WEBD_URL
-proxyd PROXYD_LISTEN PUB_REDIRECT_URL TRUSTED_PROXIES VITE_ADDR
-reditd CHANNEL_NAME REDDIT_POLL_INTERVAL REDDIT_USER_AGENT
-linkd  CHANNEL_NAME LINKEDIN_API_BASE LINKEDIN_OAUTH_BASE
-gitd   CHANNEL_NAME GITHUB_API_URL
-teled discd slakd emaid  CHANNEL_NAME
-```
-
-The census counts `MustEnv`/`EnvOr`/`Getenv` only; `EnvInt`/`EnvDur` readers
-are missed, so it is a lower bound — webd also reads `WEBHOOK_RATE_HOOK`,
-`WEBHOOK_RATE_WEB`, `CHAT_ANON_DOS_RPM` (`webd/main.go:48-50`) and slakd
-`SLAKD_STALE_SECONDS`, `SLAKD_WATCHDOG_SECONDS`, `SLAKD_STALE_FAIL_LIMIT`
-(`slakd/main.go:106-108`).
-
-`compose/compose.go:73-77` already names the class: "a var a daemon reads and
-compose never emits is silently dead, and this one left `6/44`'s gate armed
-over a counter nothing could scrape". The operator sets the key, generation
-drops it, the daemon takes its code default, and every surface reports
-healthy.
-
-**The emaid instance of this is FIXED** in the same pass: its five auth keys
-(`EMAIL_TRUSTED_AUTHSERV`, `EMAIL_TRUSTED_DOMAINS`, `EMAIL_STRICT_AUTH`,
-`EMAIL_UNVERIFIED_SUBJECT_PREFIX`, `EMAIL_VERIFY_DKIM`) were all missing, so
-every inbound stayed untrusted and `EMAIL_STRICT_AUTH` could never take
-effect — the whole trust model unreachable.
-
-**Not every row is a defect.** `CHANNEL_NAME` is likely delivered by a
-mechanism the guard does not model, and a key that is only ever a code default
-(`GITHUB_API_URL`, `LINKEDIN_API_BASE`) may be deliberate. Each row needs a
-yes or no before the guard can ship green, which is why the guard is parked
-rather than committed: a test landed with a thirteen-entry exception list
-names its scope by hand and stops covering what moves
-([[guard_names_its_scope]]).
-
-- **Severity:** medium — silent, and it already cost `6/44` a dead gate and
-  emaid its entire trust configuration
-- **Scope:** `compose/compose.go` `daemonKeys`, thirteen daemons
-- **Status:** open — the triage is yours; the guard ships once the real set is
-  known
-- **Related:** [[ant_env_delivery]] is the same class on the agent side
 
 ## L423 — a GitHub outage at gitd's boot withdraws `send_text` for the life of the process, and `/health` says ok (2026-10-16, ✅ FIXED 2026-10-17 — `46cb5578`)
 
@@ -7183,7 +7093,7 @@ correctly discards any inbound `X-Forwarded-For` and stamps the peer.
 
 Three mechanisms degrade together, silently until now:
 
-- the anon chat DoS shield (`CHAT_ANON_DOS_RPM`, default 120/min) is one bucket
+- the anon chat DoS shield (120/min) is one bucket
   for the whole world — one reader locks out the next, which is the 429
   anteval hit;
 - the auth-denied log names the hop, not the scanner — the exact regression
@@ -7215,7 +7125,7 @@ here, so it is the operator's call, not a code fix.
 
 Budget, measured 2026-12-20: opening the guest page costs 4 requests (page, topic
 list, stream, history) and 2 per further conversation opened; a send is one. A
-hook token takes 60 deliveries a minute (`WEBHOOK_RATE_HOOK`) from one sender
+hook token takes 60 deliveries a minute from one sender
 address. The default of 120 a minute per address covers both; 10 refused a guest
 who read two earlier conversations and sent two messages, and the eleventh hook
 delivery of a minute.

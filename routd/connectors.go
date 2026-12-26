@@ -1,6 +1,6 @@
 package routd
 
-// Connector loader: reads <data_dir>/connectors.toml (or $CONNECTORS_TOML) at
+// Connector loader: reads <data_dir>/connectors.toml at
 // boot and returns the validated specs. Discovery does NOT happen here — a
 // remote MCP server authenticates tools/list and the credential is per folder,
 // so the per-turn MCP socket discovers each catalog with the broker-resolved
@@ -48,10 +48,7 @@ type connectorFile struct {
 // Missing file → nil. Bad TOML or an invalid block fails the boot; an
 // unreachable endpoint does not, because nothing is dialled here.
 func LoadConnectors(projectRoot string) ([]ipc.ConnectorSpec, error) {
-	path := os.Getenv("CONNECTORS_TOML")
-	if path == "" {
-		path = filepath.Join(projectRoot, "connectors.toml")
-	}
+	path := filepath.Join(projectRoot, "connectors.toml")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		slog.Info("no connectors.toml; broker connector path disabled", "path", path)
@@ -64,7 +61,7 @@ func LoadConnectors(projectRoot string) ([]ipc.ConnectorSpec, error) {
 	if err := decodeConnectors(path, data, &f); err != nil {
 		return nil, err
 	}
-	callTimeout := connectorCallTimeout()
+	const callTimeout = 30 * time.Second
 	var out []ipc.ConnectorSpec
 	for i := range f.Connectors {
 		blk := &f.Connectors[i]
@@ -141,16 +138,4 @@ func validateConnector(s *ipc.ConnectorSpec) error {
 		return fmt.Errorf("url %q: https required (a header credential must not travel in plaintext)", s.URL)
 	}
 	return nil
-}
-
-func connectorCallTimeout() time.Duration {
-	v := os.Getenv("CONNECTOR_CALL_TIMEOUT_MS")
-	if v == "" {
-		return 30 * time.Second
-	}
-	d, err := time.ParseDuration(v + "ms")
-	if err != nil || d <= 0 {
-		return 30 * time.Second
-	}
-	return d
 }

@@ -35,7 +35,6 @@ import (
 type config struct {
 	port           string
 	webDir         string
-	pubRedirectURL string
 	authSecret     string
 	authdURL       string
 	trustedProxies []*net.IPNet
@@ -50,7 +49,6 @@ func loadConfig() config {
 	}
 	return config{
 		port:           port,
-		pubRedirectURL: strings.TrimRight(core.EnvOr("PUB_REDIRECT_URL", ""), "/"),
 		authdURL:       strings.TrimRight(os.Getenv("AUTHD_URL"), "/"),
 		trustedProxies: parseTrustedProxies(os.Getenv("TRUSTED_PROXIES")),
 		hostingDomain:  strings.ToLower(strings.TrimSuffix(core.EnvOr("HOSTING_DOMAIN", ""), ".")),
@@ -104,7 +102,6 @@ type server struct {
 	authdProxy  *httputil.ReverseProxy
 	ks          *auth.KeySet
 	svc         *auth.TokenSource
-	pubRedir    *pubRedirect
 	warnedEdges sync.Map
 }
 
@@ -146,47 +143,6 @@ func matchWebRoute(routes []ingress.WebRoute, urlPath string) (ingress.WebRoute,
 	return best, found
 }
 
-type pubRedirect struct {
-	url    string
-	ttl    time.Duration
-	probe  func(url string) bool
-	mu     sync.Mutex
-	ok     bool
-	expiry time.Time
-}
-
-func newPubRedirect(url string) *pubRedirect {
-	if url == "" {
-		return nil
-	}
-	return &pubRedirect{url: url, ttl: 30 * time.Second, probe: defaultProbe}
-}
-
-func defaultProbe(url string) bool {
-	c := &http.Client{Timeout: 2 * time.Second}
-	req, err := http.NewRequest("HEAD", url, nil)
-	if err != nil {
-		return false
-	}
-	resp, err := c.Do(req)
-	if err != nil {
-		return false
-	}
-	_ = resp.Body.Close()
-	return resp.StatusCode < 500
-}
-
-func (p *pubRedirect) reachable() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if time.Now().Before(p.expiry) {
-		return p.ok
-	}
-	p.ok = p.probe(p.url)
-	p.expiry = time.Now().Add(p.ttl)
-	return p.ok
-}
-
 func newServer(cfg config, stRoutd *store.Store, ks *auth.KeySet, svc *auth.TokenSource) *server {
 	routes := loadInitialRoutes(stRoutd)
 	rr := newRoutesResource(stRoutd, routes)
@@ -202,7 +158,6 @@ func newServer(cfg config, stRoutd *store.Store, ks *auth.KeySet, svc *auth.Toke
 		authdProxy: ap,
 		ks:         ks,
 		svc:        svc,
-		pubRedir:   newPubRedirect(cfg.pubRedirectURL),
 	}
 }
 
@@ -449,23 +404,10 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if s.pubRedir != nil && s.pubRedir.reachable() {
-			http.Redirect(w, r, s.pubRedir.url+"/", http.StatusFound)
-			return
-		}
 		http.Redirect(w, r, "/pub/", http.StatusFound)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/pub/") {
-		if s.pubRedir != nil &&
-			s.pubRedir.reachable() {
-			rest := strings.TrimPrefix(r.URL.Path, "/pub")
-			if r.URL.RawQuery != "" {
-				rest += "?" + r.URL.RawQuery
-			}
-			http.Redirect(w, r, s.pubRedir.url+rest, http.StatusFound)
-			return
-		}
 
 		web, err := s.webRoutes()
 		if err != nil {
