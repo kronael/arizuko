@@ -23,31 +23,16 @@ import (
 const configUsage = "arizuko config [-i instance] list [service] | get <service> <KEY> | set <service> <KEY> [VALUE] | unset <service> <KEY>"
 
 func cmdConfig(args []string) {
-	flags := flag.NewFlagSet("config", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	var instance string
-	flags.StringVar(&instance, "i", "", "instance")
-	flags.StringVar(&instance, "instance", "", "instance")
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			usage(flag.ErrHelp, configUsage)
-		}
-		usage(nil, configUsage)
-	}
-	args = flags.Args()
-	if len(args) == 1 && wantsHelp(args) {
+	if len(args) == 2 && wantsHelp(args[1:]) {
 		usage(flag.ErrHelp, configUsage)
+	}
+	instance, args := args[0], args[1:]
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
 	}
 	value, err := configValue(args, os.Stdin)
 	if err != nil {
 		usage(err, configUsage)
-	}
-	if instance == "" {
-		defaults, err := instanceArgs(nil)
-		if err != nil {
-			die("Failed: select instance")
-		}
-		instance = defaults[0]
 	}
 	dir, err := instanceDir(instance)
 	if err != nil {
@@ -138,7 +123,14 @@ func runConfig(ctx context.Context, dir string, args []string, value *string, ou
 		if err != nil {
 			return errors.New("identify host operator failed")
 		}
-		return settings.Change(ctx, db.AsCLI(operator.Username), services[0], args[2], value)
+		if err := settings.Change(ctx, db.AsCLI(operator.Username), services[0], args[2], value); err != nil {
+			return err
+		}
+		if value != nil && *value == "" {
+			_, err := fmt.Fprintln(output, "Saved an empty override. It masks the .env value until you unset it.")
+			return err
+		}
+		return nil
 	}
 
 	writer := tabwriter.NewWriter(output, 0, 4, 2, ' ', 0)

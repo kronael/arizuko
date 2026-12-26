@@ -1131,6 +1131,14 @@ Values are never shown after creation. Rows show key name + created date only.
 
 ---
 
+### /dash/settings/{service}/ — Daemon settings
+
+Operators open Settings from the Services hub or the daemon page. Each row
+shows the applied value and its source. Secret fields show only presence.
+Save writes a value, Clear removes its override, and a pending revision stays
+visible until the daemon applies it. On routd, a change applies when no agent
+turn is running.
+
 ### /dash/channels/whatsapp/pair — WhatsApp Re-pair
 
 **Operator only.**

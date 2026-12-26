@@ -119,10 +119,7 @@ var daemonKeys = map[string][]string{
 		"MAX_CONCURRENT_AGENTS",
 		// routd detects the route miss that fires chat-initiated onboarding;
 		// without these a new group is stored, never onboarded.
-		"ONBOARDING_ENABLED", "ONBOARDING_PLATFORMS",
-		"OBSERVE_WINDOW_MESSAGES", "OBSERVE_WINDOW_CHARS",
-		"ENGAGEMENT_TTL",
-		"SEND_DISABLED_CHANNELS", "SEND_DISABLED_GROUPS",
+		"ONBOARDING_ENABLED",
 		// get_web_presence reads the same vhost env proxyd does (proxyd/README.md).
 		"HOSTING_DOMAIN", "WEB_VHOST_ALIASES",
 		// routd OWNS secrets, so it needs the key to decrypt them.
@@ -140,18 +137,14 @@ var daemonKeys = map[string][]string{
 		"MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES",
 		"WHISPER_BASE_URL",
 		"VOICE_TRANSCRIPTION_ENABLED", "VIDEO_TRANSCRIPTION_ENABLED",
-		"TTS_ENABLED", "TTS_BASE_URL", "TTS_VOICE", "TTS_MODEL", "TTS_TIMEOUT",
+		"TTS_BASE_URL",
 		// Surrogate OAuth (SECURITY.md): routd's broker refreshes near-expiry tokens.
 		"SURROGATE_GITHUB_CLIENT_ID", "SURROGATE_GITHUB_CLIENT_SECRET",
 	},
 	// runed: execution plane, the only daemon with SYS_ADMIN and the docker socket.
 	"runed": {
-		"AUTHD_URL",
+		"AUTHD_URL", "RUNED_SHUTDOWN_GRACE",
 		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_VM_DIR", "ARIZUKO_DEV",
-		// How long runed's own shutdown waits for in-flight handlers
-		// (runed/cmd/runed/main.go). It lives in the daemon's main, which is why the
-		// guard that should have caught its absence could not see it (BUGS `L388`).
-		"RUNED_SHUTDOWN_GRACE",
 		"MAX_CONCURRENT_AGENTS",
 		// Gates per-group host mounts; absent from runed's env they are
 		// default-denied.
@@ -175,9 +168,8 @@ var daemonKeys = map[string][]string{
 	"onbod": {
 		"AUTH_BASE_URL",
 		"ONBOARDING_ENABLED",
-		"ONBOARDING_GREETING",
-		"ONBOARD_POLL_INTERVAL", "ONBOD_LISTEN_ADDR",
-		"AUTHD_URL",
+		"ONBOD_LISTEN_ADDR",
+		"AUTHD_URL", "AUTHD_SERVICE_KEY",
 		"HOSTING_DOMAIN", "WEB_VHOST_ALIASES",
 	},
 	// dashd verifies proxyd's transit bearer against authd's JWKS and presents
@@ -219,7 +211,7 @@ var daemonKeys = map[string][]string{
 	// gitd unseals github_sources secrets from routd's store, so it needs the
 	// same SECRETS_KEY. GITHUB_TOKEN is optional: it only enables send_text.
 	"gitd":  {"AUTHD_URL", "AUTHD_SERVICE_KEY", "SECRETS_KEY", "GITHUB_TOKEN", "GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY"},
-	"googd": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "GDRIVE_SA_KEY_JSON", "GDRIVE_IMPERSONATE", "GOOGD_CONNECTOR_TOKEN", "GDRIVE_POLL_INTERVAL", "GDRIVE_API_URL", "SHEETS_API_URL"},
+	"googd": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "GDRIVE_SA_KEY_JSON", "GDRIVE_IMPERSONATE", "GOOGD_CONNECTOR_TOKEN", "GDRIVE_API_URL", "SHEETS_API_URL"},
 	// kokoro's own compose declares everything it reads; TZ only, so its logs
 	// carry the instance's clock.
 	"kokoro": {"TZ"},
@@ -784,24 +776,36 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	// AUTHD_SERVICE_KEYS (hashed at compare time). Keys persist in the
 	// per-daemon env files so a redeploy keeps the same identity.
 	perDaemon := map[string]map[string]string{}
-	_, pinned := env["AUTHD_SERVICE_KEYS"]
-	seedKeys := !pinned
+	seed, pinned := env["AUTHD_SERVICE_KEYS"]
 	var keyPairs []string
-	// wireServiceKey scopes the key into the daemon's env file and, unless the
-	// operator pinned AUTHD_SERVICE_KEYS, registers it in the authd seed.
+	if seed != "" {
+		keyPairs = append(keyPairs, seed)
+	}
 	wireServiceKey := func(daemon string) {
 		if _, done := perDaemon[daemon]; done {
-			return // already wired (two multi-account variants of one adapter)
+			return
 		}
-		key := provisionServiceKey(dataDir, daemon)
-		// AUTHD_SERVICE_NAME pins the exchange principal to the DAEMON name, so
-		// an adapter whose CHANNEL_NAME differs exchanges as service:<daemon>.
+		principal := "service:" + daemon
+		key := ""
+		if pinned && daemon == "onbod" {
+			for pair := range strings.SplitSeq(seed, ",") {
+				name, value, _ := strings.Cut(pair, "=")
+				if strings.TrimSpace(name) == principal {
+					key = strings.TrimSpace(value)
+				}
+			}
+		}
+		if key == "" {
+			key = provisionServiceKey(dataDir, daemon)
+			if !pinned || daemon == "onbod" {
+				keyPairs = append(keyPairs, principal+"="+key)
+			}
+		}
 		perDaemon[daemon] = map[string]string{"AUTHD_SERVICE_KEY": key, "AUTHD_SERVICE_NAME": daemon}
-		if seedKeys {
-			keyPairs = append(keyPairs, fmt.Sprintf("service:%s=%s", daemon, key))
-		}
 	}
+
 	wireServiceKey("routd")
+	wireServiceKey("onbod")
 	wireServiceKey("proxyd")
 	wireServiceKey("webd")
 	wireServiceKey("dashd")
@@ -828,9 +832,7 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 			wireServiceKey(base)
 		}
 	}
-	if seedKeys {
-		env["AUTHD_SERVICE_KEYS"] = strings.Join(keyPairs, ",")
-	}
+	env["AUTHD_SERVICE_KEYS"] = strings.Join(keyPairs, ",")
 
 	// Store credentials (spec 8/42-dynamo-over-postgres): one access key per daemon, written by the
 	// operator into that daemon's env file and carried forward on regenerate.
@@ -896,7 +898,7 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	b.WriteString(runedService(app, instance, dataDir, env))
 	b.WriteString(webdService(app, instance))
 	b.WriteString(proxydService(app, instance, dataDir, env))
-	b.WriteString(dashdService(app, instance, dataDir, env))
+	b.WriteString(dashdService(app, instance, dataDir, env, services))
 	b.WriteString(onbodService(app, instance, dataDir))
 	b.WriteString(davdService(app, instance, dataDir, env))
 	// No egress proxy service: runed enforces each turn's allowlist in its own
@@ -1243,7 +1245,7 @@ func onbodService(app, flavor, dataDir string) string {
 	})
 }
 
-func dashdService(app, flavor, dataDir string, env map[string]string) string {
+func dashdService(app, flavor, dataDir string, env map[string]string, services []string) string {
 	// dashd's stock-skills picker enumerates ant/skills/ through appSrc, not a
 	// host path read from inside the container (BUGS F54).
 	vol, src := appSrc(env)
@@ -1264,6 +1266,16 @@ func dashdService(app, flavor, dataDir string, env map[string]string) string {
 			"APP_SRC_DIR": src,
 		},
 	}
+	var variants []string
+	for _, service := range services {
+		if kind := settings.ServiceKind(service); kind != "" && kind != service {
+			variants = append(variants, service)
+		}
+	}
+	if len(variants) != 0 {
+		def.environment["DAEMON_SETTINGS_VARIANTS"] = strings.Join(variants, " ")
+	}
+
 	if vol != "" {
 		def.volumes = []string{vol}
 	}

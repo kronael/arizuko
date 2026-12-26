@@ -65,16 +65,13 @@ $EDITOR /srv/data/arizuko_acme/.env</code></pre>
       <p>After <code>routd</code> has booted, select the product for the <code>main</code> group. The command installs its manual, skills and <code>group/</code> files. Without it, the instance starts with the generic persona. The rest of this guide assumes the product.</p>
       <pre><code>arizuko package add -i acme -g main github.com/kronael/arizuko/packages/slack-team@v0.75.8</code></pre>
 
-      <h2>.env holds the Slack keys and the OAuth providers</h2>
+      <h2>.env holds the host and OAuth settings</h2>
       <pre><code># Identity + secrets
 ASSISTANT_NAME=acme              # agent display name, also the pane title
 AUTH_SECRET=REPLACE_ME           # arizuko create writes it
 WEB_HOST=acme.example.com        # public hostname for proxyd and OAuth callbacks
 WEB_PORT=8095                    # starts the web layer
 
-# Slack adapter
-SLACK_BOT_TOKEN=xoxb-REPLACE_ME  # from the Slack app page "OAuth &amp; Permissions"
-SLACK_SIGNING_SECRET=REPLACE_ME  # from the Slack app page "Basic Information"
 
 # OAuth providers for linked identities, any subset
 GITHUB_CLIENT_ID=REPLACE_ME
@@ -89,11 +86,11 @@ DISCORD_CLIENT_SECRET=REPLACE_ME</code></pre>
       <p>In <a href="https://api.slack.com/apps">api.slack.com/apps</a>, make a new app from scratch in your workspace. Then:</p>
       <dl>
         <dt>OAuth &amp; Permissions</dt>
-        <dd>Add the bot scopes <code>channels:history</code>, <code>channels:read</code>, <code>groups:history</code>, <code>groups:read</code>, <code>im:history</code>, <code>im:read</code>, <code>mpim:history</code>, <code>mpim:read</code>, <code>chat:write</code>, <code>chat:write.public</code>, <code>reactions:read</code>, <code>reactions:write</code>, <code>files:read</code>, <code>files:write</code>, <code>users:read</code> and <code>assistant:write</code>. The AI pane needs the last one. Install the app and copy the Bot User OAuth Token into <code>SLACK_BOT_TOKEN</code>.</dd>
+        <dd>Add the bot scopes <code>channels:history</code>, <code>channels:read</code>, <code>groups:history</code>, <code>groups:read</code>, <code>im:history</code>, <code>im:read</code>, <code>mpim:history</code>, <code>mpim:read</code>, <code>chat:write</code>, <code>chat:write.public</code>, <code>reactions:read</code>, <code>reactions:write</code>, <code>files:read</code>, <code>files:write</code>, <code>users:read</code> and <code>assistant:write</code>. The AI pane needs the last one. Install the app to get the Bot User OAuth Token.</dd>
         <dt>Event Subscriptions</dt>
         <dd>Enable events and set the request URL to <code>https://&lt;WEB_HOST&gt;/slack/events</code>. Subscribe to the bot events <code>message.channels</code>, <code>message.groups</code>, <code>message.im</code>, <code>message.mpim</code>, <code>reaction_added</code> and <code>member_joined_channel</code>. <code>app_mention</code> is not necessary, because <code>slakd</code> reads the mention from the message text.</dd>
         <dt>Basic Information</dt>
-        <dd>Copy the Signing Secret into <code>SLACK_SIGNING_SECRET</code>.</dd>
+        <dd>Copy the Signing Secret.</dd>
       </dl>
       <p><code>template/services/slakd/arizuko.yml</code> adds the <code>/slack/</code> path to <code>proxyd</code>, so compose needs no edit. <code>slakd</code> checks the Slack request signature with the signing secret.</p>
 
@@ -105,6 +102,7 @@ DISCORD_CLIENT_SECRET=REPLACE_ME</code></pre>
       <p>Start the instance as a systemd service, as <a href="../../howto/">getting started</a> shows. Select the package, then restart the service to start the adapter:</p>
       <pre><code>arizuko package add -i acme slakd
 sudo systemctl restart arizuko_acme</code></pre>
+      <p>Save the bot token and signing secret in <strong>Services → Settings → slakd</strong>. Then verify the Slack event URL.</p>
 
       <h2>Channel use needs no sign-in</h2>
       <p>The route that maps the Slack channel to a group is the fence. Anyone whom the workspace lets into the channel can talk to the bot, and the grants of the channel limit what the agent does. Only three surfaces need an OAuth login, because they need one identity across platforms: the private web chat, per-user <a href="../../concepts/secrets.html">secrets</a>, and memory merged across Slack, GitHub and Discord. A teammate who wants them signs in at <code>https://&lt;WEB_HOST&gt;/auth/login</code>. After that, a login with any linked provider reaches the same user.</p>
@@ -146,7 +144,7 @@ arizuko invite -i acme list</code></pre>
       <h2>One slakd serves one workspace</h2>
       <p><code>slakd</code> reads its bot token once at start, so one process serves one workspace. Two ways cover more workspaces.</p>
       <h3>Option A: one instance with a second slakd service</h3>
-      <p>A second account is its own compose fragment, <code>slakd-&lt;label&gt;.yml</code>, with its own <code>container_name</code>, <code>env_file</code>, <code>LISTEN_URL</code> and <code>CHANNEL_NAME</code>. The fragment reads <code>env/slakd-&lt;label&gt;.env</code>. A <code>&lt;KEY&gt;_&lt;LABEL&gt;</code> line in <code>.env</code> replaces the key for that account, for example <code>SLACK_BOT_TOKEN_BETA</code> and <code>SLACK_SIGNING_SECRET_BETA</code>. Without these lines, the second service reads the first workspace. The second Slack app needs its own event URL with its own <code>proxyd</code> route to the second service. <a href="https://github.com/kronael/arizuko/blob/main/compose/README.md#several-accounts-on-one-platform">[compose README]</a> describes the fragment.</p>
+      <p>A second account is its own compose fragment, <code>slakd-&lt;label&gt;.yml</code>, with its own <code>container_name</code>, <code>env_file</code>, <code>LISTEN_URL</code> and <code>CHANNEL_NAME</code>. Open Settings for the second service and save its own credentials. The second Slack app needs its own event URL with its own <code>proxyd</code> route to the second service. <a href="https://github.com/kronael/arizuko/blob/main/compose/README.md#several-accounts-on-one-platform">[compose README]</a> describes the fragment.</p>
       <p>The JIDs of each workspace carry its team ID, for example <code>slack:T012/channel/C0HJK</code>. So routes and groups stay separate for each workspace with no extra setup.</p>
       <p>Use option A when one operator owns the workspaces and they share state: one model key, one <code>/dash/</code>, one OAuth setup, one store and one set of users. The cost is shared spend and shared failure: a bad skill or an Anthropic outage hits every workspace at once.</p>
       <h3>Option B: one instance for each workspace</h3>
@@ -166,11 +164,8 @@ arizuko route -i acme add 'chat_jid=hook:main/eng/github' main/eng --seq -5
       <p>The hook forwards the request body, not its signature headers. The token in the URL is the bearer credential; rotate it with a new token. Use <a href="../../components/gitd.html">gitd</a> when GitHub signature verification is required. The <a href="../../howto/webhooks.html#security-model">webhooks security model</a> explains this.</p>
 
       <h3>Email uses the emaid adapter</h3>
-      <p>For forwarded alerts and mailing-list digests, use the <code>emaid</code> adapter, not a hook token. It receives over IMAP, sends over SMTP and keeps threads by Message-ID. <a href="../../components/emaid.html">emaid</a> has the connection setup. Three variables decide whether <code>emaid</code> trusts inbound mail:</p>
-      <pre><code># In .env: required to mark ANY inbound as trusted
-EMAIL_TRUSTED_AUTHSERV=mx.google.com   # your upstream MX authserv-id
-EMAIL_TRUSTED_DOMAINS=mycompany.com    # optional; From domains to trust
-EMAIL_STRICT_AUTH=false                # true = drop unauthenticated mail</code></pre>
+      <p>For forwarded alerts and mailing-list digests, use the <code>emaid</code> adapter, not a hook token. It receives over IMAP, sends over SMTP and keeps threads by Message-ID. <a href="../../components/emaid.html">emaid</a> has the connection setup.</p>
+      <p>To configure inbound mail trust, open <strong>Services → Settings → emaid</strong> in the dashboard.</p>
       <p>Without <code>EMAIL_TRUSTED_AUTHSERV</code>, every inbound mail arrives with <code>verb=untrusted</code>, and the slack-team <code>CLAUDE.md</code> tells the agent not to act on its contents. Set <code>EMAIL_TRUSTED_AUTHSERV</code> to the authserv-id of your provider, for example <code>mx.google.com</code> for Gmail or <code>mail.fastmail.com</code> for Fastmail, to trust mail that passes DMARC.</p>
 
       <h2>A child group can run the support product in one channel</h2>
@@ -216,7 +211,7 @@ arizuko route -i acme add 'chat_jid=slack:T123/channel/C456' 'main/support?obser
         <dt>The bot is in the channel and does not answer</dt>
         <dd>Check the route table: a route must match the JID of the channel, and the mention route must not be <code>?observe</code>. <code>arizuko route -i acme list</code> prints the table.</dd>
         <dt>Slack refuses the token</dt>
-        <dd>Someone rotated the token or installed the app again. Copy the new Bot User OAuth Token into <code>SLACK_BOT_TOKEN</code> in <code>.env</code> and restart: <code>sudo systemctl restart arizuko_acme</code>.</dd>
+        <dd>Someone rotated the token or installed the app again. Save the new Bot User OAuth Token in Slack Settings.</dd>
         <dt>The AI pane is slow</dt>
         <dd>The Slack <code>assistant.threads.*</code> endpoints have a low rate limit. Run <code>sudo journalctl -u arizuko_acme | grep 429</code>. If you see throttle warnings, the agent calls <code>pane_set_status</code> or <code>pane_set_prompts</code> more often than Slack allows for the workspace.</dd>
         <dt>Memory does not follow the user after an OAuth login</dt>

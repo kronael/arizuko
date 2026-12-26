@@ -568,3 +568,28 @@ func TestAudioKeepsPlatformMIME(t *testing.T) {
 		t.Fatalf("router received %+v, want MIME %s", atts, msg.Audio.MimeType)
 	}
 }
+
+func TestOffsetFollowsBotID(t *testing.T) {
+	legacy := filepath.Join(t.TempDir(), "teled-offset-atlas")
+	if err := os.WriteFile(legacy, []byte("47"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id   int64
+		want int
+	}{
+		{9, 0},
+		{7, 47},
+		{9, 0},
+		{7, 47},
+	} {
+		b := &bot{api: &tgbotapi.BotAPI{Self: tgbotapi.User{ID: tc.id}}, cfg: config{StateFile: legacy}}
+		if err := b.bindOffset("7:old-token"); err != nil {
+			t.Fatal(err)
+		}
+		offset, err := b.loadOffset()
+		if err != nil || offset != tc.want {
+			t.Fatalf("bot %d offset %d, want %d, err %v", tc.id, offset, tc.want, err)
+		}
+	}
+}

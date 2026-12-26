@@ -17,6 +17,29 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestSettingsVariantEnv(t *testing.T) {
+	dir := seed(t, "SLACK_BOT_TOKEN=base\nSLACK_BOT_TOKEN_WORK=variant\nSLACK_SIGNING_SECRET=base-signing\nSLACK_SIGNING_SECRET_WORK=\n")
+	installAdapters(t, dir, "slakd")
+	if strings.Contains(gen(t, dir), "DAEMON_SETTINGS_VARIANTS:") {
+		t.Fatal("dashd received a variant list with no installed variants")
+	}
+	installAdapters(t, dir, "slakd-work")
+	rendered := gen(t, dir)
+	var config struct {
+		Services map[string]struct{ Environment map[string]string }
+	}
+	if err := yaml.Unmarshal([]byte(rendered), &config); err != nil {
+		t.Fatal(err)
+	}
+	if config.Services["dashd"].Environment["DAEMON_SETTINGS_VARIANTS"] != "slakd-work" {
+		t.Fatal("dashd did not receive the installed variant")
+	}
+	env := envLines(read(t, dir, "env/slakd-work.env"))
+	if env["SLACK_BOT_TOKEN"] != "variant" || env["SLACK_SIGNING_SECRET"] != "base-signing" {
+		t.Fatal("variant env did not use the nonempty suffix and fall back for the empty suffix")
+	}
+}
+
 func TestDaemonEnvDelivery(t *testing.T) {
 	// Standalone listeners and fake backends need addresses outside Compose.
 	local := map[string]string{
@@ -100,7 +123,7 @@ func TestDaemonEnvDelivery(t *testing.T) {
 	shared := map[string]bool{}
 	var coreReads, channelReads map[string]bool
 	for _, pkg := range []string{"chanlib", "core", "objstore/dynstore", "obs", "theme"} {
-		keys, _ := envReaders(t, pkg)
+		keys, _, _ := envReaders(t, pkg)
 		for key := range keys {
 			shared[key] = true
 		}
@@ -121,7 +144,7 @@ func TestDaemonEnvDelivery(t *testing.T) {
 		if len(svc.Entrypoint) != 1 || svc.Entrypoint[0] != daemon || daemon == "whapd" || daemon == "davd" {
 			continue
 		}
-		readers, calls := envReaders(t, daemon)
+		readers, calls, settingReads := envReaders(t, daemon)
 		if len(readers) == 0 {
 			t.Errorf("%s has no Go env readers", daemon)
 			continue
@@ -156,8 +179,15 @@ func TestDaemonEnvDelivery(t *testing.T) {
 				t.Errorf("Compose delivers %s to %s but it has no reader", key, name)
 			}
 		}
+		if settings.ServiceKind(daemon) != "" {
+			for key := range settingReads {
+				if _, err := settings.Lookup(daemon, key); err != nil {
+					t.Errorf("%s reads undeclared setting %s", daemon, key)
+				}
+			}
+		}
 		for _, def := range settings.Definitions(daemon) {
-			if !readers[def.Key] {
+			if !settingReads[def.Key] {
 				t.Errorf("%s declares %s but it has no reader", daemon, def.Key)
 			}
 			if !delivered[def.Key] {
@@ -175,7 +205,7 @@ func TestDaemonEnvDelivery(t *testing.T) {
 	}
 }
 
-func envReaders(t *testing.T, pkg string) (map[string]bool, map[string]bool) {
+func envReaders(t *testing.T, pkg string) (map[string]bool, map[string]bool, map[string]bool) {
 	t.Helper()
 	root := filepath.Join("..", pkg)
 	var files []*ast.File
@@ -205,6 +235,7 @@ func envReaders(t *testing.T, pkg string) (map[string]bool, map[string]bool) {
 	}
 
 	keys := map[string]bool{}
+	settingReads := map[string]bool{}
 	calls := map[string]bool{}
 	constants := map[string]string{"substrate.SelectionEnv": substrate.SelectionEnv}
 	for _, file := range files {
@@ -268,11 +299,14 @@ func envReaders(t *testing.T, pkg string) (map[string]bool, map[string]bool) {
 			}
 			if key != "" {
 				keys[key] = true
+				if name == "lookup" || name == "getenv" {
+					settingReads[key] = true
+				}
 			}
 			return true
 		})
 	}
-	return keys, calls
+	return keys, calls, settingReads
 }
 
 func readsRangeEnv(loop *ast.RangeStmt, index ast.Expr) bool {

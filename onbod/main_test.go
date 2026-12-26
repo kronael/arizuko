@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/settings"
+
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
@@ -2042,7 +2044,7 @@ func TestLoadConfig(t *testing.T) {
 	t.Setenv("AUTH_BASE_URL", "https://auth.example.com")
 	t.Setenv("AUTHD_URL", "http://authd:8080")
 
-	cfg, err := loadConfig()
+	cfg, err := loadConfigForTest()
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
@@ -2065,7 +2067,7 @@ func TestLoadConfigBadPollInterval(t *testing.T) {
 	t.Setenv("ONBOARD_POLL_INTERVAL", "not-a-duration")
 	t.Setenv("AUTHD_URL", "http://authd:8080")
 
-	cfg, err := loadConfig()
+	cfg, err := loadConfigForTest()
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
@@ -2172,11 +2174,11 @@ func TestLoadConfigWithoutOutboundCredentials(t *testing.T) {
 	t.Setenv("ARIZUKO_DEV", "true")
 	t.Setenv("AUTHD_URL", "http://authd:8080")
 	t.Setenv("AUTHD_SERVICE_KEY", "")
-	if _, err := loadConfig(); err != nil {
+	if _, err := loadConfigForTest(); err != nil {
 		t.Fatalf("unused outbound credential required: %v", err)
 	}
 	t.Setenv("AUTHD_URL", "")
-	if _, err := loadConfig(); err == nil {
+	if _, err := loadConfigForTest(); err == nil {
 		t.Fatal("inbound verifier URL became optional")
 	}
 }
@@ -2369,4 +2371,9 @@ func TestGoogleGateAdmitsAGoogleAccount(t *testing.T) {
 	if got := admissionStatus(t, db, "telegram:42"); got != "queued" {
 		t.Errorf("a Google account behind the google gate is %q, want queued", got)
 	}
+}
+
+func loadConfigForTest() (config, error) {
+	lookup, _ := (settings.Runtime{}).Resolve("onbod", os.LookupEnv)
+	return loadConfig(lookup)
 }

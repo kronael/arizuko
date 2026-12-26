@@ -111,7 +111,7 @@ arizuko route -i shop add '' supermarket                # catch-all: every chann
 $EDITOR /srv/data/arizuko_shop/groups/supermarket/facts/retailers.md
 $EDITOR /srv/data/arizuko_shop/groups/supermarket/SYSTEM.md
 </code></pre>
-      <p>An empty match matches every message. For Telegram, set <code>TELEGRAM_BOT_TOKEN</code>, run <code>arizuko package add teled</code> and restart the service. Use the narrower match <code>'platform=telegram'</code> when the bot is the only entrance. Without Telegram, <code>arizuko token -i shop issue chat supermarket</code> creates a web chat link.</p>
+      <p>An empty match matches every message. For Telegram, run <code>arizuko package add teled</code>, restart the service and save the token in Telegram Settings. Use the narrower match <code>'platform=telegram'</code> when the bot is the only entrance. Without Telegram, <code>arizuko token -i shop issue chat supermarket</code> creates a web chat link.</p>
       <p><code>facts/retailers.md</code> lists each retailer with its URL and notes, for example &ldquo;Prices update Thursday&rdquo;. The agent searches no other retailer. The shape ships no <code>SYSTEM.md</code>, so write one that makes the cache and the citations true:</p>
       <pre><code># Supermarket price agent
 
@@ -163,7 +163,7 @@ arizuko network -i shop allow supermarket lidl.co.uk</code></pre>
 
       <h3>A running instance and Discord bot support the team</h3>
       <p>Start an instance named <code>acme</code>. Set the token, run <code>arizuko package add -i acme discd</code> and restart the service. The <a href="../howto/discord.html">Discord guide</a> has the steps.</p>
-      <pre><code>$EDITOR /srv/data/arizuko_acme/.env    # WEB_HOST, WEB_PORT, DISCORD_TOKEN, a model key
+      <pre><code>$EDITOR /srv/data/arizuko_acme/.env    # WEB_HOST, WEB_PORT, a model key
 arizuko group -i acme add discord:123456789/987654321 main
 </code></pre>
       <p>No <code>discord-team</code> template exists, so the <code>main</code> group starts with the generic persona. The nearest start is <code>packages/slack-team/</code>: copy its <code>PERSONA.md</code> into <code>groups/main/</code> and adapt the package's <code>CLAUDE.md</code> as that group's <code>SYSTEM.md</code>. For linked identities, add <code>GITHUB_CLIENT_ID</code>, <code>GOOGLE_CLIENT_ID</code> or <code>DISCORD_CLIENT_ID</code> with its secret to <code>.env</code>.</p>
@@ -173,7 +173,7 @@ arizuko group -i acme add discord:123456789/987654321 main
 -2   chat_jid=discord:dm/*                main
 -1   chat_jid=discord:*/* verb=mention    main
 0    chat_jid=discord:*/*                 main?observe</code></pre>
-      <p>To check the shape, send <code>@acme hello</code> in a channel that the bot can see; the agent replies. When the bot answers in DMs and not in channels, the channel routes are <code>?observe</code> only: add a <code>verb=mention</code> route to <code>main</code>. When <code>discd</code> is unhealthy, the token changed or the bot left the guild: copy the new token into <code>DISCORD_TOKEN</code> and restart the instance. A new channel is one more group: <code>arizuko group -i acme add 'discord:123456789/987654321' dev-chat</code>.</p>
+      <p>To check the shape, send <code>@acme hello</code> in a channel that the bot can see; the agent replies. When the bot answers in DMs and not in channels, the channel routes are <code>?observe</code> only: add a <code>verb=mention</code> route to <code>main</code>. If the Discord token changes, save the new token in Discord Settings. A new channel is one more group: <code>arizuko group -i acme add 'discord:123456789/987654321' dev-chat</code>.</p>
 
       <h2 id="team-brain">The team brain runs one agent for each team</h2>
       <p>A network of per-team agents, each with its own inbox and memory,
@@ -226,8 +226,8 @@ arizuko group -i acme add discord:123456789/987654321 main
       </dl>
 
       <h3>The setup makes folders, routes and tasks</h3>
-      <p>Start an instance named <code>corp</code>. Set the Slack keys, run <code>arizuko package add -i corp slakd</code> and restart the service. The <a href="../howto/slack.html">Slack guide</a> has the steps.</p>
-      <pre><code>$EDITOR /srv/data/arizuko_corp/.env     # SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET, ANTHROPIC_API_KEY
+      <p>Start an instance named <code>corp</code>. Run <code>arizuko package add -i corp slakd</code>, restart the service and save the credentials in Slack Settings. The <a href="../howto/slack.html">Slack guide</a> has the steps.</p>
+      <pre><code>$EDITOR /srv/data/arizuko_corp/.env     # ANTHROPIC_API_KEY
 
 # one folder for each team: the JID first, then the folder; the route is written for you
 arizuko group -i corp add 'slack:T012ABCD/channel/C0ONCALL' corp/eng/sre/oncall

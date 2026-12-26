@@ -80,7 +80,7 @@ combination is the platform thesis arizuko ships toward.
 | [11/](11/)       | operator tools — branding, usage limits                                                                                                                          | queued    |
 | [12/](12/)       | _dissolved 2026-07-14 → consolidated into [8/](8/); self-learning (`ARCHITECTURE.md` § Decided, and why) and skill-guard → `SECURITY.md`_               | dissolved |
 | [13/](13/)       | standalone + reusable — ant, workflows, self-eval                                                                                                                | planned   |
-| [14/](14/index.md) | future features — pinned, CLI, dynamic channels                                                                                                                  | planned   |
+| [14/](14/index.md) | future features and daemon settings                                                                                                                  | planned   |
 | [15/](15/)       | later — committed direction, not scheduled                                                                                                                       | planned   |
 | [16/](16/)       | multiplayer — shared sessions, durable streams, presence                                                                                                         | drafting  |
 | [17/](17/)       | products — persona templates, publishing surface                                                                                                                 | queued    |

@@ -1,1 +1,5 @@
 name: teled-atlas
+proxyd_routes:
+  - path: /dash/teled-atlas/
+    backend: http://teled-atlas:8080
+    auth: user

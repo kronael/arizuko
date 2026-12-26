@@ -22,6 +22,12 @@ func TestDaemonSettingsAccess(t *testing.T) {
 	dash := token("dashd", "service", serviceGrants["service:dashd"])
 	email := token("emaid", "service", serviceGrants["service:emaid"])
 	slack := token("slakd", "service", serviceGrants["service:slakd"])
+	onbodScopes := serviceGrants["service:onbod"]
+	if len(onbodScopes) != 0 {
+		t.Fatal("onbod has grants beyond settings self-read")
+	}
+	onbod := token("onbod", "service", onbodScopes)
+	runed := token("runed", "service", nil)
 	const path = "/v1/daemon_settings/emaid-second/EMAIL_PASSWORD"
 	const self = "/internal/daemon_settings/emaid-second"
 	const canary = "settings-test-secret"
@@ -33,6 +39,11 @@ func TestDaemonSettingsAccess(t *testing.T) {
 		secret                           bool
 	}{
 		{"PUT", path, dash, "", body, 400, false},
+		{"PUT", path + "?value=" + canary, dash, "alice", "", 400, false},
+		{"GET", self, email, "", "", 200, false},
+		{"PUT", path, dash, "alice", `{"value":"` + canary + `","extra":1}`, 400, false},
+		{"PUT", path, dash, "alice", body + ` {}`, 400, false},
+		{"PUT", path, dash, "alice", body + strings.Repeat(" ", 50000), 413, false},
 		{"PUT", path, email, "alice", body, 403, false},
 		{"PUT", path, dash, "alice", `{}`, 400, false},
 		{"PUT", path, dash, "alice", `{"value":123}`, 400, false},
@@ -46,7 +57,10 @@ func TestDaemonSettingsAccess(t *testing.T) {
 		{"GET", self, dash, "", "", 403, false},
 		{"GET", self, slack, "", "", 403, false},
 		{"GET", self, email, "", "", 200, true},
+		{"HEAD", self, email, "", "", 200, false},
 		{"GET", "/internal/daemon_settings/emaid", email, "", "", 200, false},
+		{"GET", "/internal/daemon_settings/onbod", onbod, "", "", 200, false},
+		{"GET", "/internal/daemon_settings/runed", runed, "", "", 403, false},
 		{"GET", "/openapi.json", "", "", "", 200, false},
 		{"DELETE", path, dash, "alice", "", 204, false},
 		{"GET", self, email, "", "", 200, false},
@@ -63,6 +77,9 @@ func TestDaemonSettingsAccess(t *testing.T) {
 		}
 		if tc.path == self && rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal("self-read is cacheable")
+		}
+		if tc.method == http.MethodHead && (rec.Header().Get("X-Settings-Revision") != "1" || rec.Body.Len() != 0) {
+			t.Fatal("revision check must return only the revision header")
 		}
 		if tc.path == path && tc.method == http.MethodGet && tc.status == 200 && !strings.Contains(output, `"value":"set"`) {
 			t.Fatal("management read did not show a set flag")

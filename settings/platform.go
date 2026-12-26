@@ -16,6 +16,15 @@ var platformClient = http.Client{CheckRedirect: func(*http.Request, []*http.Requ
 	return http.ErrUseLastResponse
 }}
 
+// CheckCredential uses the declared platform check for a startup credential.
+func CheckCredential(ctx context.Context, service, key, value string) error {
+	def, err := Lookup(service, key)
+	if err != nil {
+		return err
+	}
+	return def.check(ctx, value)
+}
+
 func checkTelegram(ctx context.Context, value string) error {
 	if value == "" {
 		return nil

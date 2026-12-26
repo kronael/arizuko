@@ -8,6 +8,11 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // syncBuf is an io.Writer a slog handler and the test goroutine can share.
@@ -87,5 +92,69 @@ func TestLoopShutdownDropsNoMessage(t *testing.T) {
 	if got := logs.String(); strings.Contains(got, "message dropped") ||
 		strings.Contains(got, "database is closed") {
 		t.Fatalf("shutdown logged a route-miss drop:\n%s", got)
+	}
+}
+
+func TestSettingsRestartWaitsForActiveTurns(t *testing.T) {
+	runner := newGateRunner("a1", "b1")
+	db, loop, put := webTopicLoop(t, runner)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer func() {
+		runner.open("a1")
+		runner.open("b1")
+		stop()
+		if !loop.Wait(5 * time.Second) {
+			t.Error("poll loop did not stop")
+		}
+	}()
+	go loop.Run(ctx)
+	put("a1", "a", "finish this turn")
+	loop.Enqueue("web:demo")
+	runner.awaitStart(t, "a1")
+
+	changed := make(chan struct{})
+	restart := make(chan bool, 1)
+	go func() {
+		restart <- loop.RestartWhenIdle(ctx, changed)
+		stop()
+	}()
+	select {
+	case changed <- struct{}{}:
+	case <-time.After(5 * time.Second):
+		t.Fatal("restart wait did not receive the revision change")
+	}
+
+	if err := db.PutMessage(core.Message{
+		ID: "b1", ChatJID: "web:other", Sender: "u", Content: "start another turn",
+		Timestamp: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loop.Enqueue("web:other")
+	runner.awaitStart(t, "b1")
+	runner.open("a1")
+	awaitCond(t, "first turn did not finish", func() bool {
+		row, ok := turns.TurnContextOf(db.Store, "a1")
+		return ok && row.State == schema.TurnDone
+	})
+	if loop.Wait(250 * time.Millisecond) {
+		t.Fatal("poll loop stopped while the second turn was active")
+	}
+
+	runner.open("b1")
+	select {
+	case ready := <-restart:
+		if !ready {
+			t.Fatal("cancelled while waiting to restart")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("restart did not proceed after both turns finished")
+	}
+	row, ok := turns.TurnContextOf(db.Store, "b1")
+	if !ok || row.State != schema.TurnDone {
+		t.Fatal("second turn did not finish before restart")
 	}
 }

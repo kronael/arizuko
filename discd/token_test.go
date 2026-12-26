@@ -2,8 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
-	"strings"
 	"testing"
 )
 
@@ -31,27 +29,11 @@ func TestParseToken(t *testing.T) {
 func TestLoadConfigModeFromPrefix(t *testing.T) {
 	t.Setenv("ROUTER_URL", "http://router:7000")
 	t.Setenv("DISCORD_TOKEN", "Bot tok")
-	if c := loadConfig(); c.DiscordToken != "tok" || c.UserMode {
+	if c := loadConfig(os.Getenv); c.DiscordToken != "tok" || c.UserMode {
 		t.Errorf("bot: %+v", c)
 	}
 	t.Setenv("DISCORD_TOKEN", "utok")
-	if c := loadConfig(); c.DiscordToken != "utok" || !c.UserMode {
+	if c := loadConfig(os.Getenv); c.DiscordToken != "utok" || !c.UserMode {
 		t.Errorf("user: %+v", c)
-	}
-}
-
-func TestLoadConfigRefusesEmptyToken(t *testing.T) {
-	if os.Getenv("DISCD_REFUSE_CHILD") == "1" {
-		loadConfig()
-		return
-	}
-	cmd := exec.Command(os.Args[0], "-test.run=TestLoadConfigRefusesEmptyToken")
-	cmd.Env = append(os.Environ(), "DISCD_REFUSE_CHILD=1", "DISCORD_TOKEN=", "ROUTER_URL=http://r:1")
-	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatalf("empty DISCORD_TOKEN started; output:\n%s", out)
-	}
-	if !strings.Contains(string(out), "DISCORD_TOKEN") {
-		t.Errorf("refusal does not name DISCORD_TOKEN:\n%s", out)
 	}
 }

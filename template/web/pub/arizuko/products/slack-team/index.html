@@ -163,7 +163,7 @@
       <h2>A package selection installs Slack</h2>
       <pre><code>arizuko create -i acme
 arizuko package add -i acme -g main github.com/kronael/arizuko/packages/slack-team@v0.75.8
-$EDITOR /srv/data/arizuko_acme/.env    # SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET, ANTHROPIC_API_KEY</code></pre>
+$EDITOR /srv/data/arizuko_acme/.env    # ANTHROPIC_API_KEY</code></pre>
       <p>Start the instance as a service, select <code>slakd</code> and restart it.</p>
       <pre><code>arizuko package add -i acme slakd
 sudo systemctl restart arizuko_acme

@@ -817,7 +817,7 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	t.Setenv("CHANNEL_NAME", "")
 	t.Setenv("LISTEN_ADDR", "")
 	t.Setenv("LISTEN_URL", "")
-	cfg := loadConfig()
+	cfg := loadConfig(os.Getenv)
 	if cfg.Name != "discord" {
 		t.Errorf("name = %q", cfg.Name)
 	}

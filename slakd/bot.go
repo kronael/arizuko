@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/settings"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
 )
@@ -70,6 +71,7 @@ type bot struct {
 	teamID    atomic.Value
 
 	connected     atomic.Bool
+	refused       atomic.Bool
 	lastInboundAt atomic.Int64
 
 	// mark is the 👀 on the message that started a turn.
@@ -96,6 +98,22 @@ type bot struct {
 	userIDs    map[string]string
 	userSyncMu sync.Mutex
 	userSyncAt time.Time
+}
+
+func (b *bot) recordAuthTest(err error) {
+	b.connected.Store(err == nil)
+	if err == nil {
+		b.refused.Store(false)
+	} else if errors.Is(err, settings.ErrInvalid) && !b.refused.Swap(true) {
+		slog.Error("slack credential refused")
+	}
+}
+
+func (b *bot) AdapterFault() string {
+	if b.refused.Load() {
+		return chanlib.CredentialStatus(settings.ErrInvalid)
+	}
+	return ""
 }
 
 func (b *bot) isConnected() bool    { return b.connected.Load() }
@@ -224,12 +242,8 @@ func (b *bot) reaction(endpoint, channel, ts, gone string) error {
 	return nil
 }
 
-func (b *bot) start(ctx context.Context, rc *chanlib.RouterClient) error {
+func (b *bot) start(ctx context.Context, rc *chanlib.RouterClient, user, team string) {
 	b.rc = rc
-	user, team, err := b.authTest(ctx)
-	if err != nil {
-		return fmt.Errorf("slack auth.test: %w", err)
-	}
 	b.botUserID.Store(user)
 	b.teamID.Store(team)
 	b.connected.Store(true)
@@ -240,7 +254,6 @@ func (b *bot) start(ctx context.Context, rc *chanlib.RouterClient) error {
 	// to the Start ctx so the goroutine exits on shutdown.
 	go b.healthProbe(ctx, 60*time.Second)
 	go b.watchdog(ctx, staleSeconds, watchdogEvery, staleFailLimit)
-	return nil
 }
 
 const (
@@ -283,7 +296,11 @@ func (b *bot) watchdog(ctx context.Context, staleSec int64, every time.Duration,
 			if ctx.Err() != nil {
 				return
 			}
-			b.connected.Store(authErr == nil)
+			b.recordAuthTest(authErr)
+			if b.refused.Load() {
+				fails = 0
+				continue
+			}
 			if authErr == nil {
 				fails = 0
 				if !quiet {
@@ -316,11 +333,13 @@ func (b *bot) healthProbe(ctx context.Context, interval time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if _, _, err := b.authTest(ctx); err != nil {
-				b.connected.Store(false)
+			_, _, err := b.authTest(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			b.recordAuthTest(err)
+			if err != nil && !errors.Is(err, settings.ErrInvalid) {
 				slog.Warn("slack health probe failed", "err", err)
-			} else {
-				b.connected.Store(true)
 			}
 			b.pruneSentTS(10 * time.Minute)
 		}
@@ -1649,6 +1668,8 @@ func (b *bot) Quote(chanlib.QuoteRequest) (string, error) {
 // ===== Slack Web API helpers =====
 
 func (b *bot) authTest(ctx context.Context) (userID, teamID string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	var resp struct {
 		OK     bool   `json:"ok"`
 		Error  string `json:"error"`
@@ -1656,10 +1677,18 @@ func (b *bot) authTest(ctx context.Context) (userID, teamID string, err error) {
 		TeamID string `json:"team_id"`
 	}
 	if err := b.postForm(ctx, "/auth.test", url.Values{}, &resp); err != nil {
-		return "", "", err
+		var status *chanlib.StatusError
+		if errors.As(err, &status) && (status.Code == http.StatusUnauthorized || status.Code == http.StatusForbidden) {
+			return "", "", settings.ErrInvalid
+		}
+		return "", "", settings.ErrUnavailable
 	}
 	if !resp.OK {
-		return "", "", fmt.Errorf("auth.test: %s", resp.Error)
+		switch resp.Error {
+		case "invalid_auth", "not_authed", "account_inactive", "token_revoked", "not_allowed_token_type":
+			return "", "", settings.ErrInvalid
+		}
+		return "", "", settings.ErrUnavailable
 	}
 	return resp.UserID, resp.TeamID, nil
 }

@@ -143,6 +143,15 @@ their owners. `davd` serves none, `davd/README.md`.
 - **Approvals** (2): `GET /dash/approvals/`, `POST /dash/approvals/{id}/resolve` — held calls and recent verdicts, with routd's rendered request and standing rule, approve/reject controls and a note. The proxyd-verified sub forwards as `reviewer`. routd lists and resolves only folders that human holds `admin` on (`resolveHoldInto`). Both routes use routd's `/v1/pending_actions` with the `service:dashd` bearer and `pending_actions:read` or `pending_actions:write`. The verdict releases the original suspended call. `reviewed_by` names the human. The portal count uses the same folder check. (`approvals_page.go`)
 - **Audit** (2): `GET /dash/audit/` — operator-only (`**`) view of the audit trail, FEDERATED across routd, runed, authd and onbod via each daemon's `GET /v1/audit` with the service:dashd bearer (`audit:read`), NOT by opening runed's or authd's tables: dashd reaches routd's and onbod's tables and nobody else's, and a second reader of a table whose owner publishes no contract is a recorded defect class. Merged newest-first with a Source column; the "older" cursor is composite because an `audit_log` id is unique within one owner and not across them, and paging on the instant alone would drop rows that share one. A source that fails gets a banner naming it and the survivors still render — silence would report "nothing happened in runed" when runed simply did not answer. onbod joins only when its store opens: it is an optional profile, and a daemon that was never deployed is not a source that failed. (`audit_page.go`)
 
+### Daemon settings
+
+**Services → Settings** and each managed daemon page link to
+`/dash/settings/{service}/`. The page shows the daemon's applied values
+and sources, plus any saved revision that is pending. Operators can save
+a value or clear its override. A secret shows only its presence. Save
+requires a nonempty secret. Disable saves an empty override when a secret
+from `.env` is in force. Clear restores the fallback.
+
 ## Auth
 
 Every non-public route runs through `d.guard` — verifies proxyd's ES256 service:proxyd bearer (proves transit through proxyd, which stamps X-User-Sub/-Groups) before trusting the end-user identity. No verifier (AUTHD_URL unset) → open (local dev). Then:
@@ -177,7 +186,7 @@ question and the mutation in one read. Each write proves that policy version.
 - `core` — `MsgID` for audit rows
 - `container` — group folder bootstrap on create
 - `groupfolder` — folder path validation, parent resolution, `JidFolder`
-- `chanlib` — request log middleware, `EnvOr`
+- `chanlib` — request log middleware
 - `diary` — `ExtractSummary` for memory listings
 - `theme` — shared CSS + theme toggle script
 
@@ -194,6 +203,7 @@ question and the mutation in one read. Each write proves that policy version.
 | `AUTHD_URL`                                | unset for verifier; `http://authd:8080` for API | JWKS gate and authd control-plane base.                                               |
 | `AUTHD_SERVICE_KEY`                        | unset                                           | Bootstrap secret for service:dashd.                                                   |
 | `AUTHD_SERVICE_NAME`                       | `dashd`                                         | Service-token exchange principal.                                                     |
+| `DAEMON_SETTINGS_VARIANTS`                 | unset                                           | Space-separated installed service variants. Compose sets it for the Settings index. |
 | `RUNED_URL`                                | `http://runed:8080`                             | Execution/audit API.                                                                  |
 | `PROXYD_URL`                               | `http://proxyd:8080`                            | Proxy route inventory.                                                                |
 | `ROUTER_URL`                               | `http://routd:8080`                             | Conversation, task, cost, and approval APIs.                                          |

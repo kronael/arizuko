@@ -17,7 +17,7 @@ import (
 func testMux(t *testing.T, cfg *core.Config) *http.ServeMux {
 	t.Helper()
 	_, a := auditTestAuthd(t)
-	return (&server{a: a}).mux(cfg)
+	return (&server{a: a}).mux(cfg).ServeMux
 }
 
 // TestAuthdOpenAPI_AdvertisesOnlyWhatItMounts pins authd's whole documented

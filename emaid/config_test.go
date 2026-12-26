@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/kronael/arizuko/chanlib/chanstore"
@@ -28,7 +29,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		t.Setenv(k, "set-"+k)
 	}
 
-	c := loadConfig()
+	c := loadConfig(os.Getenv)
 	if c.Name != "email" {
 		t.Errorf("Name = %q, want the email default", c.Name)
 	}
@@ -48,7 +49,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 
 	t.Setenv("EMAIL_IMAP_PORT", "143")
-	c = loadConfig()
+	c = loadConfig(os.Getenv)
 	if c.IMAPPort != "143" {
 		t.Errorf("overrides not read: %+v", c)
 	}

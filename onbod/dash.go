@@ -43,7 +43,7 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var b strings.Builder
-	b.WriteString(theme.Crumb("onbod") + `<h1>onbod</h1>`)
+	b.WriteString(theme.Crumb("onbod") + `<h1>onbod</h1><p><a href="/dash/settings/onbod/">Settings</a></p>`)
 	if len(gates) == 0 {
 		b.WriteString(`<p>No gate is configured, so nobody waits for approval and an approval creates no world. ` +
 			`Send the chat a link with <strong>send invite</strong> on its row, or add a gate with <code>/gate add</code>.</p>`)

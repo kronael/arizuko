@@ -161,7 +161,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	d := &dash{routd: routdOwn.Obj(), onbod: onbodHandle, groupsDir: groupsDir, appDir: appDir, ks: ks, svc: svcSrc, runedURL: backendURL("RUNED_URL", "runed"), proxydURL: backendURL("PROXYD_URL", "proxyd"), routdURL: backendURL("ROUTER_URL", "routd"), authdURL: backendURL("AUTHD_URL", "authd"), onbodURL: backendURL("ONBOD_URL", "onbod"), secretKeyring: secretKeyring, surrogate: surrogateEng, stateSecret: []byte(os.Getenv("AUTH_SECRET")), connBaseURL: connBaseURL}
+	d := &dash{routd: routdOwn.Obj(), onbod: onbodHandle, groupsDir: groupsDir, settingsVariants: strings.Fields(os.Getenv("DAEMON_SETTINGS_VARIANTS")), appDir: appDir, ks: ks, svc: svcSrc, runedURL: backendURL("RUNED_URL", "runed"), proxydURL: backendURL("PROXYD_URL", "proxyd"), routdURL: backendURL("ROUTER_URL", "routd"), authdURL: backendURL("AUTHD_URL", "authd"), onbodURL: backendURL("ONBOD_URL", "onbod"), secretKeyring: secretKeyring, surrogate: surrogateEng, stateSecret: []byte(os.Getenv("AUTH_SECRET")), connBaseURL: connBaseURL}
 	d.registerRoutes(mux)
 	if obs.MetricsEnabled() {
 		mux.Handle("GET /metrics", obs.MetricsHandler())
@@ -190,12 +190,13 @@ func backendURL(envKey, service string) string {
 type dash struct {
 	routd objstore.Store
 
-	onbod     objstore.Store
-	groupsDir string
-	appDir    string
-	ks        *auth.KeySet
-	svc       func(context.Context) (string, error)
-	runedURL  string
+	onbod            objstore.Store
+	groupsDir        string
+	settingsVariants []string
+	appDir           string
+	ks               *auth.KeySet
+	svc              func(context.Context) (string, error)
+	runedURL         string
 
 	proxydURL string
 
@@ -277,6 +278,9 @@ func (d *dash) registerRoutes(mux *http.ServeMux) {
 	g := d.guard
 	mux.HandleFunc("GET /dash/", g(d.handlePortal))
 	mux.HandleFunc("GET /dash/services/", g(d.handleServices))
+	mux.HandleFunc("GET /dash/settings/{$}", g(d.handleSettingsIndex))
+	mux.HandleFunc("GET /dash/settings/{service}/{$}", g(d.handleSettings))
+	mux.HandleFunc("POST /dash/settings/{service}/{$}", g(d.handleSettings))
 	mux.HandleFunc("GET /dash/packages/", g(d.handlePackages))
 	mux.HandleFunc("GET /dash/audit/", g(d.handleAudit))
 	mux.HandleFunc("GET /dash/approvals/", g(d.handleApprovals))

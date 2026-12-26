@@ -72,12 +72,9 @@
       <p>For Telegram approval, select <code>teled</code>. For Slack publishing, also select <code>slakd</code>. The existing package selections stay.</p>
       <pre><code>arizuko package add -i &lt;instance&gt; teled
 arizuko package add -i &lt;instance&gt; slakd</code></pre>
-      <p>Add the adapter keys to <code>/srv/data/arizuko_&lt;instance&gt;/.env</code>:</p>
-      <pre><code>TELEGRAM_BOT_TOKEN=REPLACE_ME
-SLACK_BOT_TOKEN=REPLACE_ME
-SLACK_SIGNING_SECRET=REPLACE_ME</code></pre>
       <p>Restart the running instance:</p>
       <pre><code>sudo systemctl restart arizuko_&lt;instance&gt;</code></pre>
+      <p>Open <strong>Services → Settings</strong> and save the credentials for each selected adapter.</p>
       <p>Publishing is a normal adapter call, so the agent can post only where you installed an adapter and granted the action. Without an adapter, the agent does not publish, and the drafts come back in the chat.</p>
 
       <h2>The agent must ask for a brief</h2>

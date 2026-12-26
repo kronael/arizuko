@@ -79,6 +79,7 @@ func main() {
 		"package":      cmdPackage,
 		"secret":       cmdSecret,
 		"store":        cmdStore,
+		"config":       cmdConfig,
 		"user-secret":  cmdUserSecret,
 		"budget":       cmdBudget,
 		"usage":        cmdUsage,
@@ -89,10 +90,6 @@ func main() {
 		"apply":        cmdApply, // cmd/arizuko/README.md
 	}
 	remote := map[string]func([]string){"talk": cmdTalk, "probe": cmdProbe}
-	if os.Args[1] == "config" {
-		cmdConfig(os.Args[2:])
-		return
-	}
 	if fn, ok := remote[os.Args[1]]; ok {
 		fn(os.Args[2:])
 		return
@@ -106,6 +103,9 @@ func main() {
 	}
 	args, err := instanceArgs(os.Args[2:])
 	if err != nil {
+		if os.Args[1] == "config" {
+			die("Failed: load instance configuration")
+		}
 		die("Failed: %v", err)
 	}
 	fn(args)

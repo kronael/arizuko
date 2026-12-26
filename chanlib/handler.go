@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/chanlib/chanstore"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/settings"
 )
 
 type SendRequest struct {
@@ -304,12 +305,9 @@ func NewAdapterMux(name string, prefixes []string, bot BotHandler, isConnected f
 	mux.HandleFunc("POST /edit", Auth(handleEdit(bot)))
 	mux.HandleFunc("POST /pin", Auth(handlePin(bot)))
 	mux.HandleFunc("POST /unpin", Auth(handleUnpin(bot)))
-	mux.HandleFunc("GET /health", handleHealth(name, prefixes, isConnected, lastInboundAt, st))
-	// The operator dashboard (chanlib/README.md), routed by DAEMON name: the manifest
-	// publishes /dash/teled/ while `name` is the platform, so the path is read
-	// from AUTHD_SERVICE_NAME, never derived — deriving it made every adapter
-	// dashboard 404 at its own URL.
-	mux.HandleFunc("GET /dash/"+core.EnvOr("AUTHD_SERVICE_NAME", name)+"/",
+	mux.HandleFunc("GET /health", handleHealth(name, prefixes, isConnected, lastInboundAt, st, bot))
+	service := settings.RuntimeService(core.EnvOr("AUTHD_SERVICE_NAME", name), os.Getenv("LISTEN_URL"))
+	mux.HandleFunc("GET /dash/"+service+"/{$}",
 		handleAdapterDash(name, prefixes, bot, isConnected, lastInboundAt, AuthdKeys()))
 	if hp, ok := bot.(HistoryProvider); ok {
 		mux.HandleFunc("GET /v1/history", Auth(handleHistory(hp)))
@@ -614,31 +612,47 @@ func adapterStatus(name string, connected bool, last int64) string {
 	return "ok"
 }
 
-func handleHealth(name string, prefixes []string, isConnected func() bool, lastInboundAt func() int64, st *chanstore.Store) http.HandlerFunc {
+func currentAdapterStatus(name string, bot BotHandler, connected bool, last int64) string {
+	if reporter, ok := bot.(interface{ AdapterFault() string }); ok {
+		if fault := reporter.AdapterFault(); fault != "" {
+			return fault
+		}
+	}
+	return adapterStatus(name, connected, last)
+}
+
+func handleHealth(name string, prefixes []string, isConnected func() bool, lastInboundAt func() int64, st *chanstore.Store, bot BotHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		last := lastInboundAt()
-		status, code := adapterStatus(name, isConnected(), last), http.StatusOK
-		if status == "disconnected" {
-			code = http.StatusServiceUnavailable
-		}
-		resp := map[string]any{
-			"status": status, "name": name, "jid_prefixes": prefixes,
-			"last_inbound_at": last,
-		}
-		if status == "stale" {
-			resp["stale_seconds"] = time.Now().Unix() - last
-		}
-		// Inbound routd has not accepted yet (BUGS L25). Reported, not fatal:
-		// the sweep is working through it and the adapter is otherwise healthy.
-		if n, err := PendingInboundCount(r.Context(), st); err != nil {
+		status := currentAdapterStatus(name, bot, isConnected(), last)
+		pending, err := PendingInboundCount(r.Context(), st)
+		if err != nil {
 			slog.Error("health: pending inbound count failed", "err", err)
-		} else if n > 0 {
-			resp["pending_inbound"] = n
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(resp)
+		writeAdapterHealth(w, name, prefixes, status, last, pending)
 	}
+}
+
+func healthyAdapterStatus(status string) bool {
+	return status == "ok" || status == "stale" || status == NotConnected
+}
+
+func writeAdapterHealth(w http.ResponseWriter, name string, prefixes []string, status string, last int64, pending int) {
+	resp := map[string]any{
+		"status": status, "name": name, "jid_prefixes": prefixes, "last_inbound_at": last,
+	}
+	if status == "stale" {
+		resp["stale_seconds"] = time.Now().Unix() - last
+	}
+	if pending > 0 {
+		resp["pending_inbound"] = pending
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if !healthyAdapterStatus(status) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	// A write failure means the caller disconnected.
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // FileProxyOpts wires a /files/<id> handler that resolves an opaque id to a

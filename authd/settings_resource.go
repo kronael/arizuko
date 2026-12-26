@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
@@ -15,6 +18,65 @@ import (
 	"github.com/kronael/arizuko/settings"
 	"github.com/kronael/arizuko/store"
 )
+
+type settingsMux struct{ *http.ServeMux }
+
+func (m settingsMux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/v1/"+resources.DaemonSettingsName+"/") {
+		if !checkSettingsRequest(w, r) {
+			return
+		}
+	}
+	m.ServeMux.ServeHTTP(w, r)
+}
+
+func checkSettingsRequest(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.RawQuery != "" || r.URL.ForceQuery {
+		http.Error(w, "settings requests do not accept a query string", http.StatusBadRequest)
+		return false
+	}
+	// A JSON escape can use six bytes for one byte of the value.
+	const maxBody = 6*settings.MaxValueBytes + 64
+	if r.Body == nil {
+		r.Body = http.NoBody
+	}
+	body := http.MaxBytesReader(w, r.Body, maxBody)
+	defer func() { _ = body.Close() }()
+	raw, err := io.ReadAll(body)
+	if err != nil {
+		var oversized *http.MaxBytesError
+		if errors.As(err, &oversized) {
+			http.Error(w, "settings request body too large", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "invalid settings request body", http.StatusBadRequest)
+		}
+		return false
+	}
+	if r.Method != http.MethodPut {
+		if len(raw) != 0 {
+			http.Error(w, "unexpected settings request body", http.StatusBadRequest)
+			return false
+		}
+		r.Body = http.NoBody
+		return true
+	}
+
+	var input resources.DaemonSettingInput
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&input); err != nil || input.Value == nil || dec.Decode(new(json.RawMessage)) != io.EOF {
+		http.Error(w, "expected a JSON object with a string value", http.StatusBadRequest)
+		return false
+	}
+	if len(*input.Value) > settings.MaxValueBytes {
+		http.Error(w, "setting value too large", http.StatusUnprocessableEntity)
+		return false
+	}
+	// The REST decoder requires the canonical field name.
+	raw, _ = json.Marshal(input)
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	return true
+}
 
 func (s *server) mountSettings(mux *http.ServeMux) {
 	db := store.NewOver(s.a.obj)
@@ -96,6 +158,7 @@ func handleSettings(ctx context.Context, db *store.Store, x resreg.Execution) (a
 		if err != nil {
 			return nil, settingsHTTPError(err)
 		}
+		view.Revision = snapshot.Revision
 		views = append(views, view)
 	}
 	return views, nil
@@ -138,6 +201,10 @@ func (s *server) readOwnSettings(db *store.Store, w http.ResponseWriter, r *http
 	snapshot, err := settings.Read(r.Context(), db, service)
 	if err != nil {
 		http.Error(w, "read settings failed", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set(settings.RevisionHeader, strconv.FormatUint(snapshot.Revision, 10))
+	if r.Method == http.MethodHead {
 		return
 	}
 	values, err := snapshot.Overrides(db, service)

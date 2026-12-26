@@ -566,6 +566,11 @@ func TestServiceKeyWiring(t *testing.T) {
 	if strings.Contains(runed, "AUTHD_SERVICE_KEY=") || strings.Contains(runed, "AUTHD_SERVICE_NAME=") || strings.Contains(authd, "service:runed=") || !strings.Contains(runed, "AUTHD_URL=") {
 		t.Error("runed must verify tokens without a service identity")
 	}
+	onbod := envLines(read(t, dir, "env/onbod.env"))
+	key := onbod["AUTHD_SERVICE_KEY"]
+	if key == "" || onbod["AUTHD_URL"] == "" || !strings.Contains(authd, "service:onbod="+key) {
+		t.Error("onbod settings identity is missing")
+	}
 	// kokoro never posts inbound — no message principal.
 	if strings.Contains(authd, "service:kokoro=") {
 		t.Errorf("kokoro must not be wired as a message principal; got:\n%s", authd)
@@ -576,13 +581,24 @@ func TestServiceKeyWiring(t *testing.T) {
 	}
 }
 
+func TestSettingsServiceKeysWithPinnedSeed(t *testing.T) {
+	dir := seed(t, "AUTHD_SERVICE_KEYS=service:routd=fixture-router,service:onbod=fixture-onboard\n")
+	gen(t, dir)
+	seeds := envLines(read(t, dir, "env/authd.env"))["AUTHD_SERVICE_KEYS"]
+	onbod := envLines(read(t, dir, "env/onbod.env"))["AUTHD_SERVICE_KEY"]
+	if onbod != "fixture-onboard" ||
+		seeds != "service:routd=fixture-router,service:onbod=fixture-onboard" {
+		t.Fatal("settings identities do not preserve the pinned seed")
+	}
+}
+
 // AUTHD_URL reaches every consumer; each keyed daemon's key is distinct and survives
 // a redeploy (otherwise in-flight tokens are invalidated on every restart).
 func TestServiceKeysDistinctAndStable(t *testing.T) {
 	dir := seed(t, "AUTH_SECRET=s\nWEB_PORT=8095\nONBOARDING_ENABLED=true\n")
 	gen(t, dir)
 	seen := map[string]string{}
-	for _, d := range []string{"routd", "proxyd", "webd"} {
+	for _, d := range []string{"routd", "proxyd", "webd", "onbod"} {
 		env := read(t, dir, "env/"+d+".env")
 		if !strings.Contains(env, "AUTHD_URL=http://authd:8080") {
 			t.Errorf("%s env missing AUTHD_URL", d)
@@ -596,9 +612,7 @@ func TestServiceKeysDistinctAndStable(t *testing.T) {
 		}
 		seen[key] = d
 	}
-	if onbod := read(t, dir, "env/onbod.env"); strings.Contains(onbod, "AUTHD_SERVICE_KEY") || !strings.Contains(onbod, "AUTHD_URL=") {
-		t.Errorf("onbod verifies identities and holds no service key; got:\n%s", onbod)
-	}
+
 	before := readEnvFileKey(filepath.Join(dir, "env", "routd.env"), "AUTHD_SERVICE_KEY")
 	gen(t, dir)
 	if after := readEnvFileKey(filepath.Join(dir, "env", "routd.env"), "AUTHD_SERVICE_KEY"); after != before {

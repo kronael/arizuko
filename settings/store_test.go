@@ -66,6 +66,31 @@ func TestPlatformChecks(t *testing.T) {
 	}
 }
 
+func TestSettingValidation(t *testing.T) {
+	for _, tc := range []struct {
+		service, key, value string
+		valid               bool
+	}{
+		{"routd", "ENGAGEMENT_TTL", "0", true},
+		{"routd", "ENGAGEMENT_TTL", "0s", true},
+		{"routd", "ENGAGEMENT_TTL", "-1s", false},
+		{"googd", "GDRIVE_POLL_INTERVAL", "1s", false},
+		{"googd", "GDRIVE_POLL_INTERVAL", "10s", true},
+		{"routd", "OBSERVE_WINDOW_MESSAGES", "-5", false},
+		{"routd", "OBSERVE_WINDOW_CHARS", "0", true},
+		{"routd", "TTS_VOICE", "", false},
+		{"routd", "TTS_MODEL", "", false},
+	} {
+		def, err := Lookup(tc.service, tc.key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := def.check(t.Context(), tc.value); (err == nil) != tc.valid {
+			t.Errorf("%s rejected or accepted %q incorrectly: %v", tc.key, tc.value, err)
+		}
+	}
+}
+
 func TestSettingsChangeBatchesSealedOverrideAndAudit(t *testing.T) {
 	ctx := t.Context()
 	driver := dyntest.Store(t)

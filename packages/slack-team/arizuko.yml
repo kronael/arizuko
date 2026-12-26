@@ -3,18 +3,6 @@ brand: slack-team
 tagline: One agent in your team's Slack — channel persona, per-teammate memory, email
   ingest.
 env:
-  SLACK_BOT_TOKEN:
-    required: true
-    hint: xoxb-... from your Slack App's OAuth & Permissions page
-  SLACK_SIGNING_SECRET:
-    required: true
-    hint: from Slack App's Basic Information page
-  EMAIL_ACCOUNT:
-    hint: 'Optional: shared inbox the agent reads (e.g. atlas@yourdomain.com). Enables
-      email-as-data-ingest.'
-  EMAIL_PASSWORD:
-    hint: App password for EMAIL_ACCOUNT. Gmail requires app-specific passwords (Google
-      account > Security > 2FA > App passwords).
   EMAIL_IMAP_HOST:
     hint: e.g. imap.gmail.com
   EMAIL_SMTP_HOST:

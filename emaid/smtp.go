@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/smtp"
 	"strings"
@@ -32,7 +33,7 @@ func defaultSMTPSender(addr string, a smtp.Auth, from string, to []string, msg [
 		return fmt.Errorf("starttls: %w", err)
 	}
 	if err := c.Auth(a); err != nil {
-		return fmt.Errorf("smtp auth: %w", err)
+		return errors.New("smtp authentication failed")
 	}
 	if err := c.Mail(from); err != nil {
 		return fmt.Errorf("smtp MAIL: %w", err)
@@ -87,7 +88,7 @@ func sendReply(cfg config, to, rootMsgID, inReplyTo, text string) error {
 	if cfg.RefreshToken != "" {
 		token, err := cfg.accessToken(context.Background())
 		if err != nil {
-			return err
+			return errors.New("mail OAuth refresh failed")
 		}
 		auth = xoauth2SMTP{cfg.Account, token}
 	}

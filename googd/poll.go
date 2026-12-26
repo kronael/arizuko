@@ -38,10 +38,6 @@ type poller struct {
 	interval time.Duration
 }
 
-func pollInterval() time.Duration {
-	return max(10*time.Second, chanlib.EnvDur("GDRIVE_POLL_INTERVAL", 30*time.Second))
-}
-
 func (p *poller) pollLoop(ctx context.Context) {
 	for {
 		p.sweep(ctx, time.Now())

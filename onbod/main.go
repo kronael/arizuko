@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kronael/arizuko/settings"
+
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
@@ -66,7 +68,20 @@ func main() {
 		os.Exit(0)
 	}
 
-	cfg, err := loadConfig()
+	stop, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stopSignals()
+	authdURL := strings.TrimRight(os.Getenv("AUTHD_URL"), "/")
+	runtime, token, err := settings.LoadRuntime(stop, authdURL, "onbod", os.Getenv("AUTHD_SERVICE_KEY"))
+	if stop.Err() != nil {
+		return
+	}
+	if err != nil {
+		slog.Error("onbod settings bootstrap failed")
+		os.Exit(1)
+	}
+	lookup, applied := runtime.Resolve("onbod", os.LookupEnv)
+	changed := runtime.Changed(stop, authdURL, "onbod", token)
+	cfg, err := loadConfig(lookup)
 	if err != nil {
 		slog.Error("config", "err", err)
 		os.Exit(1)
@@ -112,7 +127,7 @@ func main() {
 	defer cancel()
 	go audit.PruneLoop(ctx, obdb.Obj())
 	var ks *auth.KeySet
-	if authdURL := strings.TrimRight(os.Getenv("AUTHD_URL"), "/"); authdURL != "" {
+	if authdURL != "" {
 		var kerr error
 		if ks, kerr = auth.FetchKeys(ctx, authdURL); kerr != nil {
 			slog.Error("fetch authd keys", "err", kerr)
@@ -120,13 +135,12 @@ func main() {
 		}
 	}
 
+	mux := newOnbodMux(xdb, obdb, cfg, ks)
+	mux.HandleFunc("GET "+settings.AppliedPath, applied.Handler(ks))
 	srv := &http.Server{
 		Addr:    cfg.listenAddr,
-		Handler: obs.HTTPMiddleware("onbod")(newOnbodMux(xdb, obdb, cfg, ks)),
+		Handler: obs.HTTPMiddleware("onbod")(mux),
 	}
-
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
 		slog.Info("onbod listening", "addr", cfg.listenAddr)
@@ -139,15 +153,26 @@ func main() {
 	defer tick.Stop()
 
 	pollOnboarding(xdb, obdb, cfg)
+	restart := false
+poll:
 	for {
 		select {
 		case <-tick.C:
 			pollOnboarding(xdb, obdb, cfg)
-		case <-stop:
-			_ = srv.Close()
-			slog.Info("onbod stopped")
-			return
+		case <-stop.Done():
+			break poll
+		case <-changed:
+			restart = true
+			break poll
 		}
+	}
+	drain, stopDrain := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stopDrain()
+	// The listener and its active handlers can already have closed.
+	_ = srv.Shutdown(drain)
+	slog.Info("onbod stopped")
+	if restart {
+		os.Exit(1)
 	}
 }
 
@@ -215,7 +240,7 @@ func stripUnsignedGuard(ks *auth.KeySet) func(http.HandlerFunc) http.HandlerFunc
 	}
 }
 
-func loadConfig() (config, error) {
+func loadConfig(lookup func(string) string) (config, error) {
 	coreCfg, err := core.LoadConfig()
 	if err != nil {
 		return config{}, err
@@ -227,15 +252,10 @@ func loadConfig() (config, error) {
 		core:         coreCfg,
 		authBaseURL:  coreCfg.AuthBaseURL,
 		secureCookie: strings.HasPrefix(coreCfg.AuthBaseURL, "https://"),
-		greeting:     os.Getenv("ONBOARDING_GREETING"),
+		greeting:     lookup("ONBOARDING_GREETING"),
 		listenAddr:   core.EnvOr("ONBOD_LISTEN_ADDR", ":8080"),
-		pollInterval: 10 * time.Second,
 	}
-	if iv := os.Getenv("ONBOARD_POLL_INTERVAL"); iv != "" {
-		if d, err := time.ParseDuration(iv); err == nil {
-			cfg.pollInterval = d
-		}
-	}
+	cfg.pollInterval, _ = time.ParseDuration(lookup("ONBOARD_POLL_INTERVAL"))
 
 	if os.Getenv("AUTHD_URL") == "" {
 		return config{}, fmt.Errorf("onbod: AUTHD_URL required")

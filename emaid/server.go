@@ -36,6 +36,7 @@ type server struct {
 	dialTLS       func(string, *imapclient.Options) (*imapclient.Client, error)
 	isConnected   func() bool
 	lastInboundAt func() int64
+	poller        *poller
 }
 
 func newServer(cfg config, chanStore *chanstore.Store, st *emaistore.Store, reg *attRegistry, isConnected func() bool, lastInboundAt func() int64) *server {
@@ -72,6 +73,13 @@ func (s *server) Dislike(chanlib.DislikeRequest) error {
 }
 func (s *server) Edit(chanlib.EditRequest) error {
 	return chanlib.Unsupported("edit", "email", "Sent email is immutable. Compose a corrigendum via `send` referencing the original Message-ID in In-Reply-To.")
+}
+
+func (s *server) AdapterFault() string {
+	if s.poller != nil && s.poller.refused.Load() {
+		return "credential refused"
+	}
+	return ""
 }
 
 func (s *server) handler() http.Handler {

@@ -27,12 +27,13 @@ type Snapshot struct {
 }
 
 type View struct {
-	Service string `json:"service"`
-	Key     string `json:"key"`
-	Source  string `json:"source"`
-	Value   string `json:"value"`
-	Help    string `json:"help"`
-	Secret  bool   `json:"secret"`
+	Revision uint64 `json:"revision,omitempty"`
+	Service  string `json:"service"`
+	Key      string `json:"key"`
+	Source   string `json:"source"`
+	Value    string `json:"value"`
+	Help     string `json:"help"`
+	Secret   bool   `json:"secret"`
 }
 
 func Read(ctx context.Context, s *store.Store, service string) (Snapshot, error) {

@@ -26,49 +26,53 @@ func capsFor(credentialed bool) map[string]bool {
 
 func main() {
 	cfg := loadConfig()
-	b, err := prepareBot(context.Background(), cfg)
 	chanlib.Run(chanlib.RunOpts{
 		Name:       cfg.Name,
 		RouterURL:  cfg.RouterURL,
 		ListenAddr: cfg.ListenAddr,
 		ListenURL:  cfg.ListenURL,
 		Prefixes:   []string{"gdrive:"},
-		Caps:       capsFor(err == nil),
-		Start: func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
-			if err != nil {
-				slog.Error("service account credential unusable", "err", err)
+		Configure: func(ctx context.Context, lookup func(string) string, opts *chanlib.RunOpts) string {
+			b, err := prepareBot(ctx, cfg)
+			opts.Caps = capsFor(err == nil)
+			interval, _ := time.ParseDuration(lookup("GDRIVE_POLL_INTERVAL"))
+			opts.Start = func(ctx context.Context, rc *chanlib.RouterClient) (http.Handler, func(), error) {
+				as, openErr := chanlib.OpenAdapterStore("googd")
+				if openErr != nil {
+					return nil, nil, openErr
+				}
+				st, openErr := store.OpenOwner(schema.OwnerRoutd)
+				if openErr != nil {
+					_ = as.Close()
+					return nil, nil, openErr
+				}
+				if openErr = as.Driver.CreateEntity(ctx, googstore.PollEntity); openErr != nil {
+					_ = st.Close()
+					_ = as.Close()
+					return nil, nil, openErr
+				}
+				pollDB, openErr := googstore.Open(ctx, as.Driver, cfg.Name)
+				if openErr != nil {
+					_ = st.Close()
+					_ = as.Close()
+					return nil, nil, openErr
+				}
+				pollCtx, cancel := context.WithCancel(ctx)
+				done := make(chan struct{})
+				p := &poller{b: b, bindings: st, db: pollDB, router: rc, name: cfg.Name, interval: interval}
+				b.poll = p
+				if err != nil {
+					slog.Error("service account credential unusable", "err", err)
+				}
+				if b.cred.src != nil {
+					go reacquire(pollCtx, b, rc, credentialRetryEvery)
+				}
+				go func() { defer close(done); p.pollLoop(pollCtx) }()
+				mux := chanlib.NewAdapterMux(cfg.Name, []string{"gdrive:"}, b, b.isConnected, b.LastInboundAt, as.Chan)
+				mux.Handle("/google/", b.passthrough(cfg.ConnectorToken))
+				return mux, func() { cancel(); <-done; b.stop(); _ = st.Close(); _ = as.Close() }, nil
 			}
-			if b.cred.src != nil {
-				go reacquire(ctx, b, rc, credentialRetryEvery)
-			}
-			as, openErr := chanlib.OpenAdapterStore("googd")
-			if openErr != nil {
-				return nil, nil, openErr
-			}
-			st, openErr := store.OpenOwner(schema.OwnerRoutd)
-			if openErr != nil {
-				_ = as.Close()
-				return nil, nil, openErr
-			}
-			if openErr = as.Driver.CreateEntity(ctx, googstore.PollEntity); openErr != nil {
-				_ = st.Close()
-				_ = as.Close()
-				return nil, nil, openErr
-			}
-			pollDB, openErr := googstore.Open(ctx, as.Driver, cfg.Name)
-			if openErr != nil {
-				_ = st.Close()
-				_ = as.Close()
-				return nil, nil, openErr
-			}
-			pollCtx, cancel := context.WithCancel(ctx)
-			done := make(chan struct{})
-			p := &poller{b: b, bindings: st, db: pollDB, router: rc, name: cfg.Name, interval: pollInterval()}
-			b.poll = p
-			go func() { defer close(done); p.pollLoop(pollCtx) }()
-			mux := chanlib.NewAdapterMux(cfg.Name, []string{"gdrive:"}, b, b.isConnected, b.LastInboundAt, as.Chan)
-			mux.Handle("/google/", b.passthrough(cfg.ConnectorToken))
-			return mux, func() { cancel(); <-done; b.stop(); _ = st.Close(); _ = as.Close() }, nil
+			return ""
 		},
 	})
 }

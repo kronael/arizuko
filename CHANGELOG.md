@@ -13,6 +13,12 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Connect Telegram, Discord, Slack and email from **Services → Settings**.
+  The host CLI can write the same sealed credentials with the instance
+  stopped. Use `arizuko config list` for the managed settings and their
+  `.env` fallbacks. A saved change restarts the owning daemon. Routd waits
+  until no agent turn is running.
+
 - Remove unused daemon environment controls: `MEDIA_MAX_FILE_BYTES` for
   Telegram, Discord, Slack and email, `SLAKD_STALE_SECONDS`,
   `SLAKD_WATCHDOG_SECONDS`, `SLAKD_STALE_FAIL_LIMIT`, `WEBHOOK_RATE_HOOK`,

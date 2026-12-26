@@ -123,10 +123,16 @@ in-memory state and never open its files or tables.
 - A control appears only where a mechanism exists. whapd's pair form is the
   one control; a missing affordance is absent, never greyed out.
 
-The route to the page is the adapter's own manifest:
-`template/services/<adapter>.yaml` declares `/dash/<name>/`, gated by the
-adapter's credential, so the route and the hub tile exist exactly when the
-adapter runs.
+The adapter manifest at `template/services/<adapter>/arizuko.yml` declares
+`/dash/<service>/`. The route is available without a platform credential.
+
+A managed adapter uses its Compose service name to read its settings from
+authd. Telegram, Discord, Slack and email serve a **not connected** page and
+HTTP 200 health until they have credentials. A failed start deregisters and
+stops the attempt before retrying. A refused credential waits for a new
+revision. The adapter page links to Settings. The applied endpoint reports the active
+revision and redacts secret values. A saved revision change stops the worker
+and exits nonzero so Compose starts the adapter again.
 
 ### Inbound media is appended to the transcript and kept
 
@@ -192,7 +198,7 @@ the common unavailable notice once. Observed context gets one attempt.
 - `WriteJSON`, `WriteErr`, `Chunk`, `ProxyFile`, `LogMiddleware`
 - `ShortHash(s)` — 4-byte hex of sha256(s) for logging sensitive strings
 - `CopyDirNoSymlinks`, `CopyFile` — fs utilities
-- `EnvOr`, `EnvInt`, `EnvDur`, `EnvBytes`, `MustEnv` — env helpers
+- `EnvDur`, `MustEnv` — env helpers
 - `InboundMsg`, `InboundAttachment`, `SendRequest`, `PostRequest`, etc.
 
 ## Health reports one of three states

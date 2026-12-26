@@ -209,7 +209,7 @@ func TestDexRoutesMountOnlyWhenConfigured(t *testing.T) {
 	s := &server{a: newTestAuthd(t, testDB(t))}
 	cfg := &core.Config{AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example", GoogleClientID: "gid"}
 
-	get := func(m *http.ServeMux, path string) *httptest.ResponseRecorder {
+	get := func(m http.Handler, path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		m.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 		return rec

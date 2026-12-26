@@ -235,6 +235,25 @@ func (l *Loop) Wait(timeout time.Duration) bool {
 	}
 }
 
+// RestartWhenIdle waits for a new revision and checks for active turns.
+func (l *Loop) RestartWhenIdle(ctx context.Context, changed <-chan struct{}) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-changed:
+	}
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for l.q.ActiveCount() != 0 {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
+	}
+	return ctx.Err() == nil
+}
+
 func (l *Loop) publishRoundDone(chatJID, turnID, status, failure string) {
 	if l == nil || l.channels == nil {
 		return

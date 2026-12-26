@@ -472,8 +472,14 @@ has its own spender.
   every later turn of every folder starts from that login. A turn can also
   spend the subscription: codex needs `chatgpt.com` and `auth.openai.com`
   through the egress allowlist (`arizuko network allow`).
-- **Infrastructure anchors** are `SECRETS_KEY`, `AUTHD_SERVICE_KEY` and bot
-  tokens. They live in the host `.env` only and are never a `secrets` row.
+- **Infrastructure credentials** belong to the operator. Bootstrap keys and
+  store credentials come from the host. Daemon credentials managed in
+  **Services → Settings** are sealed in authd's `daemon_settings` table.
+  Authd gives the plaintext only to the owning daemon principal on its
+  internal read. Each account selects its own service row. Accounts of one
+  adapter share that adapter's trust boundary. The dashboard and CLI show
+  only whether a secret is set. Audit rows contain the setting name and actor.
+  These stored credentials stay in the daemon and never enter agent sandboxes.
 
 A folder secret and a daemon environment variable can have the same name and
 hold different values. `GH_TOKEN` in `.env` belongs to a daemon. `GH_TOKEN` in
