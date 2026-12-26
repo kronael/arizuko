@@ -96,11 +96,9 @@ func serveAdapter(parent context.Context, opts RunOpts, ln net.Listener) int {
 			WriteErr(w, http.StatusServiceUnavailable, current.status)
 		}
 	})}
-	failed := make(chan struct{})
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("adapter HTTP server failed", "err", err)
-			close(failed)
 			cancel()
 		}
 	}()
@@ -119,7 +117,6 @@ func serveAdapter(parent context.Context, opts RunOpts, ln net.Listener) int {
 	}
 	rc := NewRouterClient(opts.RouterURL)
 	rc.SetServiceToken(src.Token)
-	changed := make(chan struct{})
 	var applied *settings.Applied
 	update := func(status string) {
 		state.Store(&adapterHTTP{status: status, applied: applied})
@@ -134,7 +131,7 @@ func serveAdapter(parent context.Context, opts RunOpts, ln net.Listener) int {
 			go func() {
 				defer close(watchDone)
 				if runtime.Watch(ctx, authdURL, service, src.Token) {
-					close(changed)
+					slog.Info("settings revision changed", "service", service)
 					cancel()
 				}
 			}()
@@ -155,28 +152,15 @@ func serveAdapter(parent context.Context, opts RunOpts, ln net.Listener) int {
 
 	if ctx.Err() == nil && status == "" {
 		update("waiting for routd")
-		deadline := routerTimeout
-		if managed {
-			deadline = 5 * time.Second
-		}
-		register := func() (string, error) {
-			attempt, stop := context.WithTimeout(ctx, deadline)
-			defer stop()
-			rc.registerMu.Lock()
-			defer rc.registerMu.Unlock()
-			return rc.register(attempt, opts.Name, opts.ListenURL, opts.Prefixes, opts.Caps)
-		}
 		deregister := func() {
-			drain, stop := context.WithTimeout(context.Background(), 5*time.Second)
-			defer stop()
-			if err := rc.deregister(drain); err != nil {
+			if err := rc.Deregister(); err != nil {
 				slog.Warn("adapter deregistration failed")
 			}
 		}
 		var handler http.Handler
 		var stop func()
 		start := func() (bool, error) {
-			if _, err := register(); err != nil {
+			if _, err := rc.Register(opts.Name, opts.ListenURL, opts.Prefixes, opts.Caps); err != nil {
 				update("waiting for routd")
 				return false, err
 			}
@@ -233,11 +217,6 @@ func serveAdapter(parent context.Context, opts RunOpts, ln net.Listener) int {
 	update("shutting down")
 	if parent.Err() != nil {
 		return 0
-	}
-	select {
-	case <-changed:
-		slog.Info("settings revision changed", "service", service)
-	case <-failed:
 	}
 	return 1
 }

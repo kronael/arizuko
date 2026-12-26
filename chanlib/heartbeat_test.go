@@ -46,7 +46,7 @@ func TestRegistrationKeepsNewCaps(t *testing.T) {
 					if (i == 0) == setFirst {
 						done <- rc.SetCaps(map[string]bool{"send_text": true})
 					} else {
-						done <- rc.reregister(context.Background())
+						done <- rc.reregister()
 					}
 					if i == 1 {
 						close(secondDone)
