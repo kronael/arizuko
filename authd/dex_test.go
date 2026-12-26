@@ -3,6 +3,8 @@ package main
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,21 +20,22 @@ import (
 	"github.com/kronael/arizuko/core"
 )
 
-// fakeDex is the slice of Dex a login touches; its token endpoint redeems any code for claims.
-type fakeDex struct {
+// fakeIssuer is the slice of an OIDC provider a login touches; its token endpoint redeems any code
+// for claims.
+type fakeIssuer struct {
 	*httptest.Server
 	key      *rsa.PrivateKey
 	claims   map[string]any
 	tokenReq url.Values
 }
 
-func newFakeDex(t *testing.T) *fakeDex {
+func newFakeIssuer(t *testing.T) *fakeIssuer {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeDex{key: key}
+	f := &fakeIssuer{key: key}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{
@@ -51,14 +54,14 @@ func newFakeDex(t *testing.T) *fakeDex {
 			t.Error(err)
 		}
 		f.tokenReq = r.Form
-		writeJSON(w, map[string]any{"id_token": f.sign(t), "token_type": "bearer"})
+		writeJSON(w, map[string]any{"access_token": "at", "id_token": f.sign(t), "token_type": "bearer"})
 	})
 	f.Server = httptest.NewServer(mux)
 	t.Cleanup(f.Close)
 	return f
 }
 
-func (f *fakeDex) sign(t *testing.T) string {
+func (f *fakeIssuer) sign(t *testing.T) string {
 	t.Helper()
 	opts := (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k1")
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: f.key}, opts)
@@ -81,7 +84,7 @@ func (f *fakeDex) sign(t *testing.T) string {
 }
 
 // idClaims is what Dex v2.45.1 put on the ID token in the spike (authd/README.md).
-func idClaims(f *fakeDex) map[string]any {
+func idClaims(f *fakeIssuer) map[string]any {
 	now := time.Now()
 	return map[string]any{
 		"iss": f.URL, "sub": "ChI4MTEyOTU2NzA3MDIwNDcyNzISB2Rpc2NvcmQ", "aud": "arizuko",
@@ -91,33 +94,46 @@ func idClaims(f *fakeDex) map[string]any {
 	}
 }
 
-func dexCfg(f *fakeDex) *core.Config {
+func dexCfg(f *fakeIssuer) *core.Config {
 	return &core.Config{
 		AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example",
 		DexIssuer: f.URL, DexClientID: "arizuko", DexSecret: "spike-secret",
 	}
 }
 
-// dexLogin runs the browser's two hops: the redirect writes the cookies the callback presents.
-func dexLogin(t *testing.T, o *oauth) *httptest.ResponseRecorder {
+// oidcLogin runs the browser's two hops: the redirect writes the cookies the callback presents,
+// and f signs the nonce the redirect asked for unless the case already claims one.
+func oidcLogin(t *testing.T, f *fakeIssuer, provider string, start, callback http.HandlerFunc) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	o.redirect("dex")(rec, httptest.NewRequest("GET", "/auth/dex", nil))
+	start(rec, httptest.NewRequest("GET", "/auth/"+provider, nil))
 	if rec.Code != http.StatusTemporaryRedirect {
 		t.Fatalf("redirect status %d: %s", rec.Code, rec.Body.String())
 	}
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, set := f.claims["nonce"]; !set {
+		f.claims["nonce"] = loc.Query().Get("nonce")
+	}
 	state := cookieValue(rec.Result().Cookies(), "oauth_state")
-	cb := httptest.NewRequest("GET", "/auth/dex/callback?code=abc&state="+url.QueryEscape(state), nil)
+	cb := httptest.NewRequest("GET", "/auth/"+provider+"/callback?code=abc&state="+url.QueryEscape(state), nil)
 	for _, c := range rec.Result().Cookies() {
 		cb.AddCookie(c)
 	}
 	out := httptest.NewRecorder()
-	o.dexCallback(out, cb)
+	f.tokenReq = nil
+	callback(out, cb)
+	verifier := sha256.Sum256([]byte(f.tokenReq.Get("code_verifier")))
+	if f.tokenReq != nil && base64.RawURLEncoding.EncodeToString(verifier[:]) != loc.Query().Get("code_challenge") {
+		t.Errorf("the code verifier %q does not match the challenge", f.tokenReq.Get("code_verifier"))
+	}
 	return out
 }
 
 func TestDexRedirectAsksForFederatedID(t *testing.T) {
-	f := newFakeDex(t)
+	f := newFakeIssuer(t)
 	o := newOAuth(t, newTestAuthd(t, testDB(t)), dexCfg(f), nil)
 
 	rec := httptest.NewRecorder()
@@ -132,7 +148,7 @@ func TestDexRedirectAsksForFederatedID(t *testing.T) {
 	q := loc.Query()
 	want := map[string]string{
 		"client_id": "arizuko", "redirect_uri": "https://auth.example/auth/dex/callback",
-		"response_type": "code", "scope": "openid profile federated:id", "code_challenge_method": "S256",
+		"response_type": "code", "scope": "openid profile email federated:id", "code_challenge_method": "S256",
 	}
 	for k, v := range want {
 		if q.Get(k) != v {
@@ -146,13 +162,13 @@ func TestDexRedirectAsksForFederatedID(t *testing.T) {
 
 // The principal is <connector_id>:<user_id>, so one grant row serves either login path.
 func TestDexCallbackMintsTheNativeProviderPrincipal(t *testing.T) {
-	f := newFakeDex(t)
+	f := newFakeIssuer(t)
 	f.claims = idClaims(f)
 	db := testDB(t)
 	a := newTestAuthd(t, db)
 	o := newOAuth(t, a, dexCfg(f), nil)
 
-	out := dexLogin(t, o)
+	out := oidcLogin(t, f, "dex", o.redirect("dex"), o.dexCallback)
 	if out.Code != http.StatusSeeOther {
 		t.Fatalf("callback status %d: %s", out.Code, out.Body.String())
 	}
@@ -178,6 +194,7 @@ func TestDexCallbackRejectsWhatIsNotOurs(t *testing.T) {
 		"another client's token": func(c map[string]any) { c["aud"] = "someone-else" },
 		"another issuer":         func(c map[string]any) { c["iss"] = "https://evil.example" },
 		"expired":                func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() },
+		"wrong nonce":            func(c map[string]any) { c["nonce"] = "another-sign-in" },
 		"no federated_claims":    func(c map[string]any) { delete(c, "federated_claims") },
 		// Without the connector id dispatch would create the account ":811…".
 		"no connector id": func(c map[string]any) {
@@ -186,13 +203,13 @@ func TestDexCallbackRejectsWhatIsNotOurs(t *testing.T) {
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
-			f := newFakeDex(t)
+			f := newFakeIssuer(t)
 			f.claims = idClaims(f)
 			mutate(f.claims)
 			db := testDB(t)
 			o := newOAuth(t, newTestAuthd(t, db), dexCfg(f), nil)
 
-			out := dexLogin(t, o)
+			out := oidcLogin(t, f, "dex", o.redirect("dex"), o.dexCallback)
 			if out.Code != http.StatusBadGateway {
 				t.Fatalf("status %d want 502: %s", out.Code, out.Body.String())
 			}
@@ -203,9 +220,45 @@ func TestDexCallbackRejectsWhatIsNotOurs(t *testing.T) {
 	}
 }
 
+// The e-mail list guards Dex as it guards Google: an address that is missing,
+// unverified or not listed creates no user.
+func TestDexCallbackAppliesAllowedEmails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		email    any
+		verified bool
+		status   int
+		users    int
+	}{
+		"listed and verified": {"kron@example.com", true, http.StatusSeeOther, 1},
+		"listed, unverified":  {"kron@example.com", false, http.StatusTemporaryRedirect, 0},
+		"not listed":          {"kron@evil.test", true, http.StatusTemporaryRedirect, 0},
+		"no address":          {nil, false, http.StatusTemporaryRedirect, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeIssuer(t)
+			f.claims = idClaims(f)
+			if tc.email != nil {
+				f.claims["email"], f.claims["email_verified"] = tc.email, tc.verified
+			}
+			cfg := dexCfg(f)
+			cfg.GoogleAllowedEmails = "*@example.com"
+			db := testDB(t)
+			o := newOAuth(t, newTestAuthd(t, db), cfg, nil)
+
+			out := oidcLogin(t, f, "dex", o.redirect("dex"), o.dexCallback)
+			if out.Code != tc.status {
+				t.Errorf("status %d want %d: %s", out.Code, tc.status, out.Body.String())
+			}
+			if users := entityCount(t, db, authstore.AuthUsers); users != tc.users {
+				t.Errorf("users = %d want %d", users, tc.users)
+			}
+		})
+	}
+}
+
 // With DEX_* unset nothing changes: no route, no button.
 func TestDexRoutesMountOnlyWhenConfigured(t *testing.T) {
-	f := newFakeDex(t)
+	f := newFakeIssuer(t)
 	s := &server{a: newTestAuthd(t, testDB(t))}
 	cfg := &core.Config{AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example", GoogleClientID: "gid"}
 

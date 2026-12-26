@@ -2,7 +2,8 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"crypto/rand"
+	"crypto/rsa"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
@@ -28,7 +30,7 @@ func (p *providerStub) seen() []string {
 	return append([]string(nil), p.calls...)
 }
 
-// stubProviders answers the four provider hosts from reply (keyed "host/path",
+// stubProviders answers the GitHub hosts from reply (keyed "host/path",
 // an unlisted path answers 500). auth's http client sets no transport, so the
 // swap of http.DefaultTransport is the seam; other hosts pass through.
 func stubProviders(t *testing.T, reply map[string][2]string) *providerStub {
@@ -36,7 +38,6 @@ func stubProviders(t *testing.T, reply map[string][2]string) *providerStub {
 	p := &providerStub{reply: reply}
 	prev := http.DefaultTransport
 	hosts := map[string]bool{
-		"oauth2.googleapis.com": true, "www.googleapis.com": true,
 		"github.com": true, "api.github.com": true,
 	}
 	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
@@ -88,11 +89,158 @@ func callback(mux http.Handler, provider string, cfg *core.Config) *httptest.Res
 	return rec
 }
 
-func googleReplies(email string, verified bool) map[string][2]string {
-	return map[string][2]string{
-		"oauth2.googleapis.com/token": {"200", `{"access_token":"g-tok"}`},
-		"www.googleapis.com/oauth2/v3/userinfo": {"200", fmt.Sprintf(
-			`{"sub":"g-42","name":"Gee","email":%q,"email_verified":%t}`, email, verified)},
+// newFakeGoogle serves a fakeIssuer as https://accounts.google.com through http.DefaultTransport.
+func newFakeGoogle(t *testing.T) *fakeIssuer {
+	t.Helper()
+	f := newFakeIssuer(t)
+	f.URL = googleIssuer
+	prev := http.DefaultTransport
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if "https://"+r.URL.Host != googleIssuer {
+			return prev.RoundTrip(r)
+		}
+		rec := httptest.NewRecorder()
+		f.Config.Handler.ServeHTTP(rec, r)
+		return rec.Result(), nil
+	})
+	t.Cleanup(func() { http.DefaultTransport = prev })
+	return f
+}
+
+func googleClaims(email string, verified bool) map[string]any {
+	now := time.Now()
+	return map[string]any{
+		"iss": googleIssuer, "sub": "g-42", "aud": "gid",
+		"exp": now.Add(time.Hour).Unix(), "iat": now.Unix(),
+		"name": "Gee", "email": email, "email_verified": verified,
+	}
+}
+
+func googleCfg() *core.Config {
+	cfg := loginCfg()
+	cfg.GoogleClientID, cfg.GoogleSecret = "gid", "gsecret"
+	return cfg
+}
+
+func googleLogin(t *testing.T, f *fakeIssuer, mux *http.ServeMux) *httptest.ResponseRecorder {
+	t.Helper()
+	return oidcLogin(t, f, "google", mux.ServeHTTP, mux.ServeHTTP)
+}
+
+func TestGoogleLoginRedeemsAndMintsTheSubPrincipal(t *testing.T) {
+	f := newFakeGoogle(t)
+	f.claims = googleClaims("ann@acme.io", true)
+	mux, a, exists := loginMux(t, googleCfg())
+
+	start := httptest.NewRecorder()
+	mux.ServeHTTP(start, httptest.NewRequest("GET", "/auth/google", nil))
+	loc, err := url.Parse(start.Header().Get("Location"))
+	if err != nil || !strings.HasPrefix(loc.String(), googleIssuer+"/auth?") {
+		t.Fatalf("redirect must land on the discovered authorization endpoint: %s", loc)
+	}
+	q := loc.Query()
+	want := map[string]string{
+		"client_id": "gid", "redirect_uri": "https://auth.example/auth/google/callback",
+		"response_type": "code", "scope": "openid email profile", "code_challenge_method": "S256",
+	}
+	for k, v := range want {
+		if q.Get(k) != v {
+			t.Errorf("%s = %q want %q", k, q.Get(k), v)
+		}
+	}
+	if q.Get("nonce") == "" || q.Get("state") == "" || q.Get("code_challenge") == "" {
+		t.Errorf("redirect must carry nonce, state and PKCE challenge: %s", loc)
+	}
+
+	rec := googleLogin(t, f, mux)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status %d want 303: %s", rec.Code, rec.Body.String())
+	}
+	sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
+	if err != nil || sub.Sub != "user:google:g-42" {
+		t.Fatalf("token sub %v err %v want user:google:g-42", sub, err)
+	}
+	if !exists("google:g-42") {
+		t.Fatal("user not created")
+	}
+	if got := f.tokenReq; got.Get("code") != "abc" || got.Get("code_verifier") == "" ||
+		got.Get("client_secret") != "gsecret" ||
+		got.Get("redirect_uri") != "https://auth.example/auth/google/callback" {
+		t.Fatalf("token request must carry code, PKCE verifier, secret and redirect: %v", got)
+	}
+}
+
+func TestGoogleCallbackRejectsWhatIsNotOurs(t *testing.T) {
+	foreign, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]func(*fakeIssuer){
+		"another client's token": func(f *fakeIssuer) { f.claims["aud"] = "someone-else" },
+		"another issuer":         func(f *fakeIssuer) { f.claims["iss"] = "https://evil.example" },
+		"wrong nonce":            func(f *fakeIssuer) { f.claims["nonce"] = "another-sign-in" },
+		"expired":                func(f *fakeIssuer) { f.claims["exp"] = time.Now().Add(-time.Hour).Unix() },
+		// The key set still publishes the fake's own key under the same kid.
+		"foreign signing key": func(f *fakeIssuer) { f.key = foreign },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeGoogle(t)
+			f.claims = googleClaims("ann@acme.io", true)
+			mutate(f)
+			mux, _, exists := loginMux(t, googleCfg())
+
+			rec := googleLogin(t, f, mux)
+			if rec.Code != http.StatusBadGateway {
+				t.Fatalf("status %d want 502: %s", rec.Code, rec.Body.String())
+			}
+			if exists("google:g-42") {
+				t.Fatal("a rejected token must not create a user")
+			}
+		})
+	}
+}
+
+// Dex discovery hangs, then fails: Google sign-in completes during both.
+func TestDeadDexLeavesGoogleWorking(t *testing.T) {
+	asked, released := make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(released) })
+	dex := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked <- struct{}{}
+		<-released
+		http.Error(w, "down", http.StatusInternalServerError)
+	}))
+	t.Cleanup(dex.Close)
+	t.Cleanup(release)
+	f := newFakeGoogle(t)
+	cfg := googleCfg()
+	cfg.DexIssuer, cfg.DexClientID = dex.URL, "arizuko"
+	mux, _, _ := loginMux(t, cfg)
+
+	hung := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		mux.ServeHTTP(hung, httptest.NewRequest("GET", "/auth/dex", nil))
+	}()
+	<-asked
+	for _, when := range []string{"hung", "failed"} {
+		f.claims = googleClaims("ann@acme.io", true)
+		if rec := googleLogin(t, f, mux); rec.Code != http.StatusSeeOther {
+			t.Fatalf("Dex %s: Google login = %d: %s", when, rec.Code, rec.Body.String())
+		}
+		if when == "hung" {
+			select {
+			case <-done:
+				t.Fatal("Google waited until the hung Dex request ended")
+			default:
+			}
+			release()
+			<-done
+		}
+	}
+	if hung.Code != http.StatusBadGateway {
+		t.Fatalf("/auth/dex with Dex down = %d want 502", hung.Code)
 	}
 }
 
@@ -116,13 +264,13 @@ func TestGoogleCallbackAppliesAllowedEmails(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := loginCfg()
-			cfg.GoogleClientID, cfg.GoogleSecret = "gid", "gsecret"
+			cfg := googleCfg()
 			cfg.GoogleAllowedEmails = tc.allowed
 			mux, a, exists := loginMux(t, cfg)
-			stubProviders(t, googleReplies(tc.email, tc.verified))
+			f := newFakeGoogle(t)
+			f.claims = googleClaims(tc.email, tc.verified)
 
-			rec := callback(mux, "google", cfg)
+			rec := googleLogin(t, f, mux)
 
 			if tc.admit {
 				if rec.Code != http.StatusSeeOther {
@@ -270,18 +418,15 @@ func TestOAuthLinkClickFromABrowserLinksTheSessionAccount(t *testing.T) {
 	cfg.GoogleClientID, cfg.GoogleSecret = "gid", "gsecret"
 	cfg.GitHubClientID, cfg.GitHubSecret = "ghid", "ghsecret"
 	mux, a, _ := loginMux(t, cfg)
-	replies := googleReplies("ann@acme.io", true)
-	replies["github.com/login/oauth/access_token"] = [2]string{"200", `{"access_token":"gh-tok"}`}
-	replies["api.github.com/user"] = [2]string{"200", `{"login":"octo","name":"Octo Cat"}`}
-	stubProviders(t, replies)
+	stubProviders(t, map[string][2]string{
+		"github.com/login/oauth/access_token": {"200", `{"access_token":"gh-tok"}`},
+		"api.github.com/user":                 {"200", `{"login":"octo","name":"Octo Cat"}`},
+	})
+	f := newFakeGoogle(t)
+	f.claims = googleClaims("ann@acme.io", true)
 
 	// Ann signs in with Google, as a browser: the session is the refresh cookie.
-	state := auth.SignState([]byte(cfg.AuthSecret), auth.StateIntent{})
-	login := httptest.NewRequest("GET", "/auth/google/callback?code=c0de&state="+url.QueryEscape(state), nil)
-	login.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
-	login.AddCookie(&http.Cookie{Name: "oauth_pkce", Value: "verifier"})
-	loginRec := httptest.NewRecorder()
-	mux.ServeHTTP(loginRec, login)
+	loginRec := googleLogin(t, f, mux)
 	session := cookieValue(loginRec.Result().Cookies(), "refresh_token")
 	if session == "" {
 		t.Fatalf("fixture: the Google login set no refresh cookie: %d %s", loginRec.Code, loginRec.Body.String())
@@ -323,9 +468,10 @@ func TestSessionTokenCarriesThePersonsName(t *testing.T) {
 	cfg := loginCfg()
 	cfg.GoogleClientID, cfg.GoogleSecret = "gid", "gsecret"
 	mux, a, _ := loginMux(t, cfg)
-	stubProviders(t, googleReplies("ann@acme.io", true))
+	f := newFakeGoogle(t)
+	f.claims = googleClaims("ann@acme.io", true)
 
-	rec := callback(mux, "google", cfg)
+	rec := googleLogin(t, f, mux)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("fixture: login = %d: %s", rec.Code, rec.Body.String())
 	}

@@ -88,32 +88,6 @@ func getUser(ctx context.Context, provider, endpoint, token string, out any) err
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
 
-func ExchangeGoogle(ctx context.Context, cfg *core.Config, code, verifier string) (string, error) {
-	return exchangeCode(ctx, "google", "https://oauth2.googleapis.com/token", url.Values{
-		"code":          {code},
-		"client_id":     {cfg.GoogleClientID},
-		"client_secret": {cfg.GoogleSecret},
-		"redirect_uri":  {AuthBaseURL(cfg) + "/auth/google/callback"},
-		"grant_type":    {"authorization_code"},
-	}, verifier)
-}
-
-func FetchGoogleUser(ctx context.Context, token string) (sub, name, email string, verified bool, err error) {
-	var u struct {
-		Sub           string `json:"sub"`
-		Name          string `json:"name"`
-		Email         string `json:"email"`
-		EmailVerified bool   `json:"email_verified"`
-	}
-	if err := getUser(ctx, "google", "https://www.googleapis.com/oauth2/v3/userinfo", token, &u); err != nil {
-		return "", "", "", false, err
-	}
-	if u.Sub == "" {
-		return "", "", "", false, fmt.Errorf("google userinfo: empty sub")
-	}
-	return u.Sub, u.Name, u.Email, u.EmailVerified, nil
-}
-
 func MatchEmailAllowlist(email, allowlist string) bool {
 	for pat := range strings.SplitSeq(allowlist, ",") {
 		pat = strings.TrimSpace(pat)

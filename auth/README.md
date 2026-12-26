@@ -154,9 +154,10 @@ Shared auth primitives used across daemons. Four concerns:
 3. **Identity resolution.** `Identity` is a folder's non-elevated authz
    coordinate. The path carries ZERO authorization — only its own name and the
    root predicate.
-4. **The OAuth exchange half.** Pure exchange/userinfo wrappers plus state,
-   PKCE and cookie helpers; authd owns every route. Login and surrogate OAuth
-   are two engines on purpose: the login exchange is per-provider code in
+4. **The OAuth exchange half.** GitHub and Discord exchange/user wrappers plus
+   state, PKCE and cookie helpers; authd owns every route, and its Google and
+   Dex logins are OIDC (`authd/oidc.go`). Login and surrogate OAuth are two
+   engines on purpose: the GitHub and Discord exchange is per-provider code in
    `oauth.go`, and `surrogate/` reads provider files. They share only
    `PostForm`, the PKCE helpers and the signed state, so a change to the
    surrogate engine cannot break the login path.
@@ -208,7 +209,7 @@ header for rotation):
 The crypto stack is fixed. go-oidc's `RemoteKeySet` fetches and caches
 authd's JWKS. arizuko checks its own claims rather than run
 `IDTokenVerifier`, because it mints its own tokens; `IDTokenVerifier` checks
-only an external provider's ID token (Dex). go-jose signs ES256. arizuko is
+only an external provider's ID token (Google, Dex). go-jose signs ES256. arizuko is
 not an OAuth or OIDC server, so it links no server framework and no
 hand-rolled JWT code.
 
@@ -256,8 +257,7 @@ hand-rolled JWT code.
   cookie-authenticated HTML forms. One implementation, because a second would
   drift.
 - OAuth wrappers (authd drives `/auth/*`, this lib has no mount layer):
-  `ExchangeGitHub`/`FetchGitHubUser`, `ExchangeGoogle`/`FetchGoogleUser`,
-  `ExchangeDiscord`/`FetchDiscordUser`,
+  `ExchangeGitHub`/`FetchGitHubUser`, `ExchangeDiscord`/`FetchDiscordUser`,
   `SignState`/`VerifyState`/`StateIntent`, `WritePKCE`/`ConsumePKCE`,
   `WriteStateCookie`, `SafeReturn`, `JSSafe`, `MatchEmailAllowlist`,
   `CheckGitHubOrgMember`, `AuthBaseURL`.
