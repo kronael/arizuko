@@ -112,7 +112,7 @@ func (a *Authd) verifyHTTP(r *http.Request) (auth.Subject, error) {
 // mux builds authd's COMPLETE served surface, /openapi.json included: one
 // mounted outside it forces every test to re-supply the resource list by hand
 // (BUGS F40). cfg nil leaves /auth/* unmounted.
-func (s *server) mux(cfg *core.Config) settingsMux {
+func (s *server) mux(cfg *core.Config) *http.ServeMux {
 	m := http.NewServeMux()
 	// /v1/keys is public and mounts before any auth; backends fetch it to
 	// verify offline.
@@ -137,7 +137,7 @@ func (s *server) mux(cfg *core.Config) settingsMux {
 	if obs.MetricsEnabled() {
 		m.Handle("GET /metrics", obs.MetricsHandler())
 	}
-	return settingsMux{m}
+	return m
 }
 
 func (s *server) handleHealth(w http.ResponseWriter, _ *http.Request) {

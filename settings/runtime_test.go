@@ -79,7 +79,7 @@ func TestRuntimeNormalizesEnv(t *testing.T) {
 		{"routd", "ENGAGEMENT_TTL", "-1s", "30m", "default"},
 		{"routd", "OBSERVE_WINDOW_CHARS", "bad", "4000", "default"},
 		{"googd", "GDRIVE_POLL_INTERVAL", "", "30s", "default"},
-		{"googd", "GDRIVE_POLL_INTERVAL", "1s", "10s", ".env"},
+		{"googd", "GDRIVE_POLL_INTERVAL", "1s", "30s", "default"},
 		{"googd", "GDRIVE_POLL_INTERVAL", " 45s ", "45s", ".env"},
 	} {
 		t.Run(tc.key+"/"+tc.input, func(t *testing.T) {

@@ -117,8 +117,7 @@ directly against the authd store. The writer seals secrets with `SECRETS_KEY`
 and records a value-free audit event with each change.
 
 A daemon uses its own service bearer to read
-`/internal/daemon_settings/{service}`. A HEAD request returns only the
-revision. Variants select their own row with the adapter's base principal.
+`/internal/daemon_settings/{service}`. Variants select their own row with the adapter's base principal.
 Onbod uses its service identity for this self-read. Authd
 starts from its own bootstrap environment.
 

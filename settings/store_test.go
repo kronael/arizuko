@@ -85,8 +85,8 @@ func TestSettingValidation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := def.check(t.Context(), tc.value); (err == nil) != tc.valid {
-			t.Errorf("%s rejected or accepted %q incorrectly: %v", tc.key, tc.value, err)
+		if _, ok := def.env(tc.value); ok != tc.valid {
+			t.Errorf("%s rejected or accepted %q incorrectly", tc.key, tc.value)
 		}
 	}
 }
@@ -111,8 +111,8 @@ func TestSettingsChangeBatchesSealedOverrideAndAudit(t *testing.T) {
 	if strings.Contains(snapshot.values[key], value) || !strings.HasPrefix(snapshot.values[key], store.SecretV2Prefix) {
 		t.Fatal("secret was not sealed")
 	}
-	values, err := snapshot.Overrides(db, service)
-	if err != nil || values[key] != value {
+	runtime, err := snapshot.Runtime(db, service)
+	if err != nil || runtime.Overrides[key] != value {
 		t.Fatal("secret did not round-trip")
 	}
 	if err := Change(ctx, db, service, key, nil); err != nil {
@@ -197,8 +197,8 @@ func TestSettingsChangeFencesPlatformCheck(t *testing.T) {
 	if err != nil || snapshot.Revision != 2 {
 		t.Fatalf("revision after conflict %d: %v", snapshot.Revision, err)
 	}
-	values, err := snapshot.Overrides(db, "teled")
-	if err != nil || len(values) != 0 {
+	runtime, err := snapshot.Runtime(db, "teled")
+	if err != nil || len(runtime.Overrides) != 0 {
 		t.Fatal("failed writes changed the saved settings")
 	}
 	rows, err := audit.Query(ctx, driver, audit.Filter{})

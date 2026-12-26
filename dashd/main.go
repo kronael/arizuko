@@ -278,7 +278,6 @@ func (d *dash) registerRoutes(mux *http.ServeMux) {
 	g := d.guard
 	mux.HandleFunc("GET /dash/", g(d.handlePortal))
 	mux.HandleFunc("GET /dash/services/", g(d.handleServices))
-	mux.HandleFunc("GET /dash/settings/{$}", g(d.handleSettingsIndex))
 	mux.HandleFunc("GET /dash/settings/{service}/{$}", g(d.handleSettings))
 	mux.HandleFunc("POST /dash/settings/{service}/{$}", g(d.handleSettings))
 	mux.HandleFunc("GET /dash/packages/", g(d.handlePackages))

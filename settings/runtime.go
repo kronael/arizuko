@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,8 +15,6 @@ import (
 )
 
 const AppliedPath = "/internal/daemon_settings/applied"
-
-const RevisionHeader = "X-Settings-Revision"
 
 type Applied struct {
 	Revision uint64 `json:"revision"`
@@ -72,17 +69,13 @@ func (runtime Runtime) Resolve(service string, env func(string) (string, bool)) 
 var errRuntimeUnavailable = errors.New("authd settings unavailable")
 
 func ReadRuntime(ctx context.Context, base, service string, token func(context.Context) (string, error)) (Runtime, error) {
-	return readRuntime(ctx, http.MethodGet, base, service, token)
-}
-
-func readRuntime(ctx context.Context, method, base, service string, token func(context.Context) (string, error)) (Runtime, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	bearer, err := token(ctx)
 	if err != nil || bearer == "" {
 		return Runtime{}, errRuntimeUnavailable
 	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(base, "/")+"/internal/daemon_settings/"+url.PathEscape(service), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/internal/daemon_settings/"+url.PathEscape(service), nil)
 	if err != nil {
 		return Runtime{}, errRuntimeUnavailable
 	}
@@ -96,15 +89,7 @@ func readRuntime(ctx context.Context, method, base, service string, token func(c
 		return Runtime{}, errRuntimeUnavailable
 	}
 	var runtime Runtime
-	if method == http.MethodHead {
-		runtime.Revision, err = strconv.ParseUint(resp.Header.Get(RevisionHeader), 10, 64)
-	} else {
-		err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&runtime)
-		if runtime.Overrides == nil {
-			return Runtime{}, errRuntimeUnavailable
-		}
-	}
-	if err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&runtime); err != nil || runtime.Overrides == nil {
 		return Runtime{}, errRuntimeUnavailable
 	}
 	return runtime, nil
@@ -121,7 +106,7 @@ func (runtime Runtime) Watch(ctx context.Context, base, service string, token fu
 			return false
 		case <-ticker.C:
 		}
-		current, err := readRuntime(ctx, http.MethodHead, base, service, token)
+		current, err := ReadRuntime(ctx, base, service, token)
 		if err != nil {
 			if !outage && ctx.Err() == nil {
 				slog.Warn("settings revision check failed", "service", service)
@@ -136,12 +121,8 @@ func (runtime Runtime) Watch(ctx context.Context, base, service string, token fu
 	}
 }
 
-// WaitRuntime waits for the service snapshot until ctx ends. An unwired local
-// daemon uses its startup environment.
+// WaitRuntime waits for the service snapshot until ctx ends.
 func WaitRuntime(ctx context.Context, base, service string, token func(context.Context) (string, error)) (Runtime, bool) {
-	if base == "" && token == nil {
-		return Runtime{}, true
-	}
 	for backoff := time.Second; ctx.Err() == nil; backoff = min(backoff*2, 15*time.Second) {
 		runtime, err := ReadRuntime(ctx, base, service, token)
 		if err == nil {

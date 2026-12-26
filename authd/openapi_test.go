@@ -17,7 +17,7 @@ import (
 func testMux(t *testing.T, cfg *core.Config) *http.ServeMux {
 	t.Helper()
 	_, a := auditTestAuthd(t)
-	return (&server{a: a}).mux(cfg).ServeMux
+	return (&server{a: a}).mux(cfg)
 }
 
 // TestAuthdOpenAPI_AdvertisesOnlyWhatItMounts pins authd's whole documented
@@ -37,7 +37,6 @@ func TestAuthdOpenAPI_AdvertisesOnlyWhatItMounts(t *testing.T) {
 		"DELETE /v1/sessions/{family_id}",
 		"GET /v1/audit",
 		"GET /v1/daemon_settings/{service}",
-		"GET /v1/daemon_settings/{service}/{key}",
 		"GET /v1/sessions",
 		"GET /v1/signing_keys",
 		"PUT /v1/daemon_settings/{service}/{key}",

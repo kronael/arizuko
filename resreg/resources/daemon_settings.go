@@ -20,13 +20,11 @@ func init() {
 		RequestType: reflect.TypeFor[DaemonSettingInput](),
 		Endpoints: []resreg.Endpoint{
 			{Verb: http.MethodGet, Path: service, Action: resreg.ActionList},
-			{Verb: http.MethodGet, Path: key, Action: resreg.ActionGet},
 			{Verb: http.MethodPut, Path: key, Action: resreg.ActionUpdate, Status: http.StatusNoContent},
 			{Verb: http.MethodDelete, Path: key, Action: resreg.ActionDelete, Status: http.StatusNoContent},
 		},
 		Responses: map[resreg.Action]reflect.Type{
-			resreg.ActionList: reflect.TypeFor[[]settings.View](),
-			resreg.ActionGet:  reflect.TypeFor[settings.View](),
+			resreg.ActionList: reflect.TypeFor[settings.Applied](),
 		},
 	})
 }

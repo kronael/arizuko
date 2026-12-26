@@ -173,7 +173,6 @@ func (d *dash) handleServices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pageTopFor(w, r, "Services")
-	_, _ = fmt.Fprint(w, `<p><a href="/dash/settings/">Settings</a></p>`)
 
 	// One route read per render, shared by every tile: the hub asks proxyd once,
 	// not once per daemon.

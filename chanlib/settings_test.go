@@ -13,7 +13,6 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 
@@ -42,10 +41,6 @@ func TestManagedAdapterLifecycle(t *testing.T) {
 				return
 			}
 			current := revision.Load()
-			w.Header().Set(settings.RevisionHeader, fmt.Sprint(current))
-			if r.Method == http.MethodHead {
-				return
-			}
 			overrides := map[string]string{}
 			if current == 1 {
 				overrides["SLACK_BOT_TOKEN"] = "refused"
@@ -240,44 +235,5 @@ func TestAppliedSettingsRequiresDashd(t *testing.T) {
 		if tc.code == 200 && !strings.Contains(w.Body.String(), `"revision":7`) {
 			t.Fatal("applied revision was not reported")
 		}
-	}
-}
-
-func TestManagedAdapterSIGTERMExitsCleanly(t *testing.T) {
-	authd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/service-token" {
-			_, _ = fmt.Fprint(w, `{"token":"test-service-bearer"}`)
-			return
-		}
-		_, _ = fmt.Fprint(w, `{"revision":0,"overrides":{}}`)
-	}))
-	defer authd.Close()
-	t.Setenv("AUTHD_URL", authd.URL)
-	t.Setenv("AUTHD_SERVICE_NAME", "teled")
-	t.Setenv("AUTHD_SERVICE_KEY", "test-service-key")
-	ready := make(chan struct{})
-	exit := make(chan int, 1)
-	go func() {
-		exit <- runAdapter(RunOpts{Name: "telegram", ListenAddr: "127.0.0.1:0",
-			Configure: func(context.Context, func(string) string, *RunOpts) string {
-				close(ready)
-				return NotConnected
-			}})
-	}()
-	select {
-	case <-ready:
-	case <-time.After(5 * time.Second):
-		t.Fatal("adapter did not reach idle")
-	}
-	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case code := <-exit:
-		if code != 0 {
-			t.Fatalf("SIGTERM exited with %d", code)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("adapter did not exit on SIGTERM")
 	}
 }

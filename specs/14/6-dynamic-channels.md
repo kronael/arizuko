@@ -54,11 +54,11 @@ directly. Secret input is stdin. Management output shows source and help, and
 shows only whether a secret is set.
 
 The REST resource `daemon_settings` exposes GET on
-`/v1/daemon_settings/{service}` and GET, PUT and DELETE on its `/{key}` child.
+`/v1/daemon_settings/{service}` and PUT and DELETE on its `/{key}` child.
 Only `service:dashd` holds management access. It attests the operator's bare
 subject in `X-Operator-Sub` on writes. PUT accepts a JSON string field `value`
-of at most 8 KiB in the request body. Authd bounds the JSON body and refuses
-query strings and unknown fields. Management errors, response schemas and audit
+of at most 8 KiB in the request body. Authd refuses query
+strings, because a URL reaches logs. Management errors, response schemas and audit
 events omit secret values. The resource has no MCP, export or apply surface.
 Dashd and the CLI check installed variants. Authd checks the daemon kind and key.
 
@@ -69,7 +69,7 @@ for that service to its own daemon principal. A variant `<adapter>-<label>`
 shares the base adapter's principal and key. Each variant keeps its own row,
 `CHANNEL_NAME` and env file. The adapter uses the Compose hostname in
 `LISTEN_URL` to select its row. Compose passes installed variant names to dashd
-for the settings index and applied reads. The internal read stays off OpenAPI and ingress
+for the hub links and applied reads. The internal read stays off OpenAPI and ingress
 and sets `Cache-Control: no-store`.
 
 One declaration gives daemon, key, secrecy, help, check and default. Compose
@@ -100,8 +100,7 @@ daemon startup dependency. Routd and onbod wait for authd's settings read
 before opening their listeners. Runed reads `RUNED_SHUTDOWN_GRACE` from its
 environment.
 
-Every 15 seconds the daemon checks its exact service revision with a bounded
-`HEAD /internal/daemon_settings/{service}` request. A changed revision
+Every 15 seconds the daemon repeats its self-read. A changed revision
 starts shutdown and the process exits nonzero so Compose starts it again.
 Routd continues all work while it waits for the active turn count to reach
 zero. It checks the count on a short tick and then uses the SIGTERM shutdown
@@ -111,8 +110,7 @@ An adapter deregisters and stops a failed start attempt before retrying with
 bounded backoff. A refused credential waits for a new revision. The HTTP
 shell reports the current wait. Stored secrets stay in
 the daemon's configuration in memory. Telegram binds its cursor to
-the authenticated bot ID and channel name. It uses a legacy cursor only when
-the authenticated bot ID matches the bot ID in the host env token.
+the authenticated bot ID and channel name.
 
 ## The dashboard shows applied values
 
@@ -122,16 +120,15 @@ daemon page → dashd form ───┤
                             └─ daemon: applied revision, values and sources
 ```
 
-Dashd serves `/dash/settings/` and `/dash/settings/{service}/`. The daemon page
-and Services hub link to settings. The live instance operator role and a
-matching Origin gate writes.
+Dashd serves `/dash/settings/{service}/`. The daemon page
+and Services hub link to settings. The live instance operator role gates
+writes, and an Origin that does not match is refused.
 Dashd uses management for writes and reads the daemon's applied revision,
 effective nonsecret values, source and secret set flags through a service-only
 endpoint, `GET /internal/daemon_settings/applied`, open to `service:dashd`.
 The page shows a pending revision when the saved and applied revisions differ.
-Each field compares its own source and value. Secret fields compare only source
-and presence. The page shows saved values or defaults when the daemon cannot
-report applied settings. A rejected form shows the message at its field and
+The page shows saved values or defaults when the daemon cannot
+report applied settings, and an error when authd cannot answer. A rejected form shows the message at its field and
 keeps the submitted text for non-secret fields. The routd page says a change
 applies when no agent turn is running.
 
@@ -147,15 +144,15 @@ Compose's guard verifies every declared key has a reader and delivery.
 | S1 | `settings/definitions.go`, `settings/platform.go` | Declare 12 adapter keys and validate candidates. |
 | S1 | `settings/store.go`, `store/schema/entities.go` | Prepare the entity, read snapshots and commit revision-guarded writes with audit. |
 | S1 | `cmd/arizuko/config.go`, `cmd/arizuko/main.go`, `cmd/arizuko/store.go` | Open the store directly, read secret stdin and include settings in instance removal. |
-| S1 | `authd/settings_resource.go`, `authd/http.go`, `authd/storage.go` | Bound and validate management requests. Serve internal self-read with the instance keyring. |
+| S1 | `authd/settings_resource.go`, `authd/http.go`, `authd/storage.go` | Validate management requests. Serve internal self-read with the instance keyring. |
 | S1 | `resreg/resources/daemon_settings.go`, `resreg/resources/names.go`, `resreg/resreg.go`, `resreg/openapi.go` | Mount REST requests and document their schemas. |
 | S1 | `compose/compose.go`, `compose/daemon_env_test.go` | Deliver declared env keys and check variant precedence. |
 | S1 | `settings/store_test.go`, `authd/settings_resource_test.go`, `cmd/arizuko/config_test.go` | Verify platform checks, revision fencing, audit, access and offline CLI operation. |
 | R8 | `compose/daemon_env_test.go`, `compose/compose.go`, `template/services/` | Match Go daemon env readers to generated env files and Compose service environments. |
-| S2 | `settings/runtime.go`, `settings/store.go`, `authd/settings_resource.go` | Resolve values and sources, expose the saved revision and watch it without returning secrets on each check. |
+| S2 | `settings/runtime.go`, `settings/store.go`, `authd/settings_resource.go` | Resolve values and sources, read the saved overrides and watch their revision. |
 | S2 | `chanlib/run.go`, `chanlib/chanlib.go`, `chanlib/dash.go`, `chanlib/handler.go` | Bind HTTP, retry dependencies and start failures, report state and applied revision, and drain on a revision change. |
 | S2 | `teled/main.go`, `teled/bot.go`, `discd/main.go`, `slakd/main.go`, `slakd/bot.go`, `emaid/main.go`, `emaid/imap.go`, `emaid/server.go`, `emaid/smtp.go`, `settings/platform.go` | Read the adapter keys, keep missing or refused credentials visible, and bind Telegram's cursor to the authenticated bot. |
-| S2 | `dashd/settings.go`, `dashd/main.go`, `dashd/upstream.go`, `dashd/services.go`, `compose/compose.go`, adapter and atlas `arizuko.yml` manifests | Link routed status pages. Show saved and applied field states, and write through authd as the operator. |
+| S2 | `dashd/settings.go`, `dashd/main.go`, `dashd/upstream.go`, `dashd/services.go`, `compose/compose.go`, adapter and atlas `arizuko.yml` manifests | Show applied values and the pending revision, and write through authd as the operator. |
 | S2 | `settings/runtime_test.go`, `chanlib/settings_test.go`, `teled/bot_test.go`, `dashd/settings_test.go` | Verify value sources, waiting, refusal, restart, cursor isolation and operator forms. |
 | S3 | `settings/definitions.go`, `settings/runtime.go`, `compose/daemon_env_test.go`, `compose/compose.go` | Declare, normalize and deliver the remaining settings. Guard readers and service identities. |
 | S3 | `routd/cmd/routd/main.go`, `onbod/main.go`, `googd/main.go` and daemon pages | Load and report settings. Restart on change. |

@@ -27,13 +27,12 @@ type Snapshot struct {
 }
 
 type View struct {
-	Revision uint64 `json:"revision,omitempty"`
-	Service  string `json:"service"`
-	Key      string `json:"key"`
-	Source   string `json:"source"`
-	Value    string `json:"value"`
-	Help     string `json:"help"`
-	Secret   bool   `json:"secret"`
+	Service string `json:"service"`
+	Key     string `json:"key"`
+	Source  string `json:"source"`
+	Value   string `json:"value"`
+	Help    string `json:"help"`
+	Secret  bool   `json:"secret"`
 }
 
 func Read(ctx context.Context, s *store.Store, service string) (Snapshot, error) {
@@ -63,45 +62,22 @@ func Read(ctx context.Context, s *store.Store, service string) (Snapshot, error)
 	return snapshot, nil
 }
 
-func (snapshot Snapshot) View(s *store.Store, service string, def Definition, fallback string) (View, error) {
-	value, stored := snapshot.values[def.Key]
-	source := "not stored"
-	if stored {
-		source = "stored"
-	} else {
-		value = fallback
-	}
-	if def.Secret {
-		if stored {
-			plain, err := openSecret(s, value)
-			if err != nil {
-				return View{}, err
-			}
-			value = plain
-		}
-		if value != "" {
-			value = "set"
-		}
-	}
-	return View{Service: service, Key: def.Key, Source: source, Value: value, Help: def.Help, Secret: def.Secret}, nil
-}
-
-func (snapshot Snapshot) Overrides(s *store.Store, service string) (map[string]string, error) {
+func (snapshot Snapshot) Runtime(s *store.Store, service string) (Runtime, error) {
 	values := make(map[string]string, len(snapshot.values))
 	for key, value := range snapshot.values {
 		def, err := Lookup(service, key)
 		if err != nil {
-			return nil, err
+			return Runtime{}, err
 		}
 		if def.Secret {
 			value, err = openSecret(s, value)
 			if err != nil {
-				return nil, err
+				return Runtime{}, err
 			}
 		}
 		values[key] = value
 	}
-	return values, nil
+	return Runtime{Revision: snapshot.Revision, Overrides: values}, nil
 }
 
 func openSecret(s *store.Store, value string) (string, error) {
@@ -139,7 +115,11 @@ func Change(ctx context.Context, s *store.Store, service, key string, value *str
 		if def.Secret && !s.HasSecretsKey() {
 			return store.ErrNoSecretsKey
 		}
-		if err := def.check(ctx, candidate); err != nil {
+		if def.env != nil {
+			if _, ok := def.env(candidate); !ok {
+				return ErrInvalid
+			}
+		} else if err := def.check(ctx, candidate); err != nil {
 			return err
 		}
 		if def.Secret {

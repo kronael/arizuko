@@ -76,9 +76,6 @@ func configValue(args []string, input io.Reader) (*string, error) {
 				return nil, errors.New("read secret from stdin failed")
 			}
 			value := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
-			if len(value) > settings.MaxValueBytes {
-				return nil, settings.ErrInvalid
-			}
 			return &value, nil
 		}
 	}
@@ -138,26 +135,26 @@ func runConfig(ctx context.Context, dir string, args []string, value *string, ou
 		return err
 	}
 	for _, service := range services {
-		defs := settings.Definitions(service)
 		if action == "get" {
-			def, err := settings.Lookup(service, args[2])
-			if err != nil {
+			if _, err := settings.Lookup(service, args[2]); err != nil {
 				return err
 			}
-			defs = []settings.Definition{def}
 		}
 		snapshot, err := settings.Read(ctx, db, service)
 		if err != nil {
 			return err
 		}
-		for _, def := range defs {
-			fallback := compose.ServiceEnvValue(env, service, def.Key)
-			if fallback == "" {
-				fallback = def.Default
-			}
-			view, err := snapshot.View(db, service, def, fallback)
-			if err != nil {
-				return err
+		runtime, err := snapshot.Runtime(db, service)
+		if err != nil {
+			return err
+		}
+		_, saved := runtime.Resolve(service, func(key string) (string, bool) {
+			value := compose.ServiceEnvValue(env, service, key)
+			return value, value != ""
+		})
+		for _, view := range saved.Keys {
+			if action == "get" && view.Key != args[2] {
+				continue
 			}
 			if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\n",
 				view.Service, view.Key, view.Source, view.Value, view.Help); err != nil {
