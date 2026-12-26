@@ -205,7 +205,7 @@ and session issuance. Keep the ES256 mint and rotation, JWKS, refresh families,
 service-token exchange, and the grant evaluator.
 Relevant boundaries are `authd/oauth.go:279`, `authd/oauth.go:305`,
 `authd/server.go:185`, `authd/server.go:209`, and `authd/http.go:164`.
-`auth.PostForm` also serves Dex and surrogate credentials. Deleting native login
+`auth.PostForm` also serves surrogate credentials. Deleting native login
 does not delete that shared transport or `auth/surrogate/`.
 
 The cost is a required broker process, its supported persistent storage, connector

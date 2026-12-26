@@ -34,18 +34,22 @@ type oidcIssuer struct {
 }
 
 // Discovery on first use: authd boots with an issuer down (no depends_on).
+// The request runs outside the lock, so a hung issuer queues no sign-in behind another.
 func (i *oidcIssuer) discover(url string) (*oidc.Provider, error) {
 	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.provider != nil {
-		return i.provider, nil
+	known := i.provider
+	i.mu.Unlock()
+	if known != nil {
+		return known, nil
 	}
 	// The key set refetches JWKS for authd's lifetime, not a request's.
 	p, err := oidc.NewProvider(oidc.ClientContext(context.Background(), oidcHTTP), url)
 	if err != nil {
 		return nil, err
 	}
+	i.mu.Lock()
 	i.provider = p
+	i.mu.Unlock()
 	return p, nil
 }
 

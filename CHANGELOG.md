@@ -18,6 +18,7 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   and accounts, settings and routes are unchanged.
 - `GOOGLE_ALLOWED_EMAILS` guards Dex sign-in too: with a list set, Dex must
   send a verified address that matches. authd asks Dex for the `email` scope.
+  A Dex session from before the list stays until `DELETE /v1/sessions/{family_id}`.
 
 - A chat that a person links at `/onboard` gets a route that names its platform.
   A room id alone also took the chat of another adapter with the same id. Older
