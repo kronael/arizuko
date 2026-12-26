@@ -59,3 +59,30 @@ func TestFailedRunEndIsRetriedAndHoldsNoSlot(t *testing.T) {
 		t.Errorf("first run state=%q outcome=%q, want exited ok", first.State, first.Outcome)
 	}
 }
+
+// With no further run, the timer's own pass writes the end the store refused.
+func TestFailedRunEndSettlesWithoutAnotherRun(t *testing.T) {
+	db := openTestDB(t)
+	cfg, folders := renderWiring(t)
+	m := NewManager(OpenOver(&failingRunEnd{Store: db.Obj(), failures: 1}), FakeRuntime{},
+		ManagerConfig{Cfg: cfg, Folders: folders})
+	out, err := m.Run(t.Context(), runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}})
+	if err != nil || out.Busy {
+		t.Fatalf("busy=%t err=%v", out.Busy, err)
+	}
+	state := func() string {
+		t.Helper()
+		sp, err := db.SpawnByRunID(t.Context(), out.RunID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sp.State
+	}
+	if got := state(); got == "exited" {
+		t.Fatal("the store accepted the end; the test proves nothing")
+	}
+	m.settleEnds()
+	if got := state(); got != "exited" || len(m.unrecorded) != 0 {
+		t.Errorf("state=%q with %d ends left, want exited and none", got, len(m.unrecorded))
+	}
+}

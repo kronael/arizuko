@@ -229,10 +229,24 @@ func (m *Manager) retryEnds(ctx context.Context) {
 
 func (m *Manager) endSpawn(ctx context.Context, runID string, end spawnEnd) {
 	if err := m.db.EndSpawn(ctx, runID, end.state, end.outcome); err != nil {
-		slog.Error("runed: EndSpawn failed — the next admission retries it", "run_id", runID, "err", err)
+		slog.Error("runed: EndSpawn failed; it is retried", "run_id", runID, "err", err)
 		m.mu.Lock()
-		defer m.mu.Unlock()
 		m.unrecorded[runID] = end
+		m.mu.Unlock()
+		time.AfterFunc(endRetryEvery, m.settleEnds)
+	}
+}
+
+const endRetryEvery = 15 * time.Second
+
+// settleEnds writes the ends that the store refused, so the row and its readers
+// do not wait for the next admission. It comes back until none is left.
+func (m *Manager) settleEnds() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.retryEnds(context.Background())
+	if len(m.unrecorded) > 0 {
+		time.AfterFunc(endRetryEvery, m.settleEnds)
 	}
 }
 
