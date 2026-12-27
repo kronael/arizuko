@@ -24,10 +24,10 @@ jobs:
       # The one gate. `make lint` is gofmt + go vet + golangci-lint; installing
       # the linter here is what makes its half of that gate real in CI rather
       # than a skipped notice.
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: latest
-          args: --version
+          install-only: true
 
       - name: Lint
         run: make lint
