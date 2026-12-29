@@ -88,7 +88,7 @@ func (s *server) handler() http.Handler {
 
 	mux.HandleFunc("POST /send", chanlib.Auth(s.handleSend))
 	mux.HandleFunc("POST /edit", chanlib.Auth(s.handleEdit))
-	mux.HandleFunc("GET /files/{id}", chanlib.AuthWith(s.ks, s.handleFile))
+	mux.HandleFunc("GET /files/{id}", chanlib.Auth(s.handleFile))
 	mux.HandleFunc("POST /delete", chanlib.Auth(s.handleDelete))
 	mux.HandleFunc("POST /v1/round_done", chanlib.Auth(s.handleRoundDone))
 	mux.HandleFunc("GET /health", s.handleHealth)
