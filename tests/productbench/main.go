@@ -490,6 +490,9 @@ func (r *recorder) result(req rpc) any {
 			return map[string]any{"isError": true, "content": []map[string]string{{"type": "text", "text": answer}}}
 		}
 		answer, usual := usualAnswers[tool.Name]
+		if set := r.arguments([]string{"schedule_task"}); len(set) > 0 && strings.HasSuffix(tool.Name, "_tasks") {
+			answer = fmt.Sprintf(`{"tasks":[{"id":"eval-1","status":"active","arguments":%s}],"health":{"eval-1":"no run yet"}}`, set[0])
+		}
 		if !usual {
 			answer = `{"ok":true}`
 		}
