@@ -2,12 +2,14 @@ package routd
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
@@ -120,9 +122,8 @@ func TestABreakerOpeningDuringBindingHoldsTheChat(t *testing.T) {
 }
 
 // A saved turn's claim carries the same turn_control condition, and its refusal
-// answers no error: the replay ends with nothing run and nothing logged as failed.
+// fails the replay with an error that names the claim.
 func TestARefusedClaimOfASavedTurnFails(t *testing.T) {
-	t.Skip("L1103: Admit answers a refused ClaimControlledTurn as not live, with no error")
 	db := memDB(t)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -144,7 +145,11 @@ func TestARefusedClaimOfASavedTurnFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := l.replay("m1"); err == nil {
-		t.Fatal("the replay ran nothing and answered no error")
+	err = l.replay("m1")
+	if !errors.Is(err, turns.ErrBindingRefused) || !strings.Contains(err.Error(), "claim saved turn m1") {
+		t.Fatalf("the replay ran nothing and did not name the refused claim: %v", err)
+	}
+	if failure := retry.FromError(err, time.Now()); failure.Kind != "transient" {
+		t.Errorf("a refused claim is %q, so nothing retries it", failure.Kind)
 	}
 }

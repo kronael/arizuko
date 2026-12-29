@@ -174,11 +174,28 @@ func (e *Engine) Admit(tc turns.TurnContext, admission *turns.TurnAdmission, sav
 		admission.ControlAfter = &after
 		work.Probe, work.Successor = &after, after.Successor
 	}
+	var ok bool
 	if saved != nil {
-		ok, err := turns.ClaimControlledTurn(ctx, e.st, *saved, admission, e.now())
-		return work, ok, err
+		ok, err = turns.ClaimControlledTurn(ctx, e.st, *saved, admission, e.now())
+		switch {
+		case err != nil || ok:
+		case !groupExists(e.st, tc.Folder):
+			err = fmt.Errorf("claim saved turn %s: %w", tc.TurnID, turns.ErrGroupMissing)
+		default:
+			current, exists, readErr := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
+			switch {
+			case readErr != nil:
+				err = readErr
+			// A turn another pass, a stop or a retry moved is theirs to run.
+			case exists && current.Revision == saved.Revision:
+				err = &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: fmt.Errorf(
+					"claim saved turn %s: %w; compare its turn_contexts item, group %q, the cursor of chat %s and turn_control/singleton",
+					tc.TurnID, turns.ErrBindingRefused, tc.Folder, tc.ChatJID)}
+			}
+		}
+	} else {
+		ok, err = turns.OpenTurnContext(e.st, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
 	}
-	ok, err := turns.OpenTurnContext(e.st, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
 	if errors.Is(err, turns.ErrBindingRefused) {
 		// A breaker that moved since this admission read it, and now holds the
 		// folder, holds the chat like any breaker.
