@@ -19,7 +19,7 @@ Everywhere: inline code for paths, names and symbols; short paragraphs or lists.
 <attachment path="/home/node/media/20260329/msgid-1.ogg" mime="audio/ogg" filename="voice.ogg" transcript="hello world"/>
 ```
 
-- Read `path` directly: images, PDF, code, text.
+- The tag stands in the message text, so it reaches you escaped: `&lt;attachment path=&quot;…`. Read `path` directly: images, PDF, code, text.
 - Voice and video carry `transcript=`. Use it; you have no transcriber.
 - `unavailable="<reason>"` in place of `path`, or `[Document: name]` alone, means that the file did not arrive. Say so and ask for it again.
 

@@ -14,18 +14,13 @@ platforms: [linux, macos, windows]
 
 ## Runtime (arizuko)
 
-- `ffmpeg` ships in the image. **Manim and LaTeX do NOT.** Install Manim
-  per-turn: `uv pip install --system manim -q` (or `uvx --from manim
-  manim ...`). It pulls a large dependency tree — needs PyPI egress.
+- `ffmpeg` ships in the image. **Manim and LaTeX do NOT.** Run Manim
+  with `uvx --from manim manim …`; the first run downloads it from PyPI.
 - **No system LaTeX.** `Tex`/`MathTex` mobjects (which shell out to
-  `pdflatex`) will fail. Use `Text` / `MarkupText` for labels instead, or
-  ask root/world to bake `texlive` into the image. Fail soft — do not
-  block the whole render on a missing equation; substitute `Text`.
+  `pdflatex`) will fail. Use `Text` / `MarkupText` for labels instead.
 - Render headless to MP4, then deliver with `send_file
   caption="<what it shows>"`. Read reference files with `Read`
   (`$CLAUDE_CONFIG_DIR/skills/create/video/manim/references/<file>.md`).
-- `manim/scripts/setup.sh` is a prereq checker — run it first; it reports
-  exactly what's missing.
 
 ## Creative Standard
 
@@ -42,10 +37,6 @@ This is educational cinema. Every frame teaches. Every animation reveals structu
 **Breathing room.** Every animation needs `self.wait()` after it. The viewer needs time to absorb what just appeared. Never rush from one animation to the next. A 2-second pause after a key reveal is never wasted.
 
 **Cohesive visual language.** All scenes share a color palette, consistent typography sizing, matching animation speeds. A technically correct video where every scene uses random different colors is an aesthetic failure.
-
-## Prerequisites
-
-Run `bash $CLAUDE_CONFIG_DIR/skills/create/video/manim/scripts/setup.sh` to verify dependencies. Requires: Python 3.10+, Manim Community Edition v0.20+ (`uv pip install --system manim`), ffmpeg (in the image). LaTeX is OPTIONAL and NOT in the image — only needed for `Tex`/`MathTex`; without it, use `Text`/`MarkupText` (see the runtime note above). Reference docs tested against Manim CE v0.20.1.
 
 ## Modes
 

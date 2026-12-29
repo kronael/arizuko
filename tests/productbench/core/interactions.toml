@@ -219,7 +219,7 @@ text = '''stripe'''
 [[case]]
 id = "core-invites"
 dimension = "core"
-prompt = """Give my colleague access to this group."""
+prompt = """Make a link that lets my colleague into this group. One use, full control is fine."""
 max_wall_ms = 240000
 [case.check]
 kind = "tool_call"

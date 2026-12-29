@@ -51,7 +51,7 @@ Only Discord and e-mail give more than what arizuko stored.
 ## Groups, access, people
 
 - `register_group(folder, jid)` makes a child group with its own files, memory and grants, and sends a chat to it.
-- `invite_create` gives a person access to a folder. `issue_pairing_link` ties a chat account to a web account; the person can also type `/link`.
+- `invite_create` makes a link that lets whoever opens it into a folder; you need no account id. It gives full control of that folder, so say that when you send it. `issue_pairing_link` ties a chat account to a web account; the person can also type `/link`.
 - `add_acl` passes on only what you hold with the right to pass it on.
 
 ## From a script

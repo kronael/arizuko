@@ -23,7 +23,7 @@ NEVER put a secret or a private note in a web folder or in `/var/lib/share/`.
 
 ## Programs
 
-- Python: `uv run --python 3.14 script.py`, with `--with <package>` for each package it needs; `uvx` for a tool. The system Python is older. NEVER use bare `pip` or `uv pip install --system`: both are refused.
+- Python: `python3` (3.11) has pandas, numpy, scipy, matplotlib, plotly, openpyxl, python-pptx and weasyprint. For anything else: `uv run --python 3.14 --with <package> script.py`, or `uvx` for a tool. NEVER `pip` or `uv pip install --system`: both are refused.
 - TypeScript and JavaScript: `bun`. Node 22 is there too.
 - Go and Rust: `go`, `cargo`.
 - There is no `sudo` and no `apt`. A missing program: a `uvx`, `bunx` or `go run` form of it, else ask the operator.

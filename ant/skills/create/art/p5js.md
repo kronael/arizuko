@@ -6,7 +6,6 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [creative-coding, generative-art, p5js, canvas, interactive, visualization, webgl, shaders, animation]
-    related_skills: [ascii-video, manim-video, excalidraw]
 ---
 
 <!-- CREDITS: adapted from NousResearch/hermes-agent skills/creative/p5js
@@ -19,12 +18,15 @@ metadata:
 ## Runtime (arizuko)
 
 - p5.js loads from CDN — needs `cdnjs.cloudflare.com` on your egress
-  allowlist (root/world can `network_allow` it). The sketch HTML is
+  allowlist (`self/egress.md`). The sketch HTML is
   self-contained otherwise; no build step.
 - `chromium`, `node`/`bun`, and `ffmpeg` ship in the image. There is no
-  display — preview/export is HEADLESS. To "open in a browser" use
-  `chromium --headless` via `p5js/scripts/export-frames.js` (Puppeteer drives
-  the bundled chromium); never `open`/`xdg-open` (no GUI, no macOS).
+  display: look at a still with
+  `chromium --headless --no-sandbox --virtual-time-budget=3000 --window-size=1080,1350 --screenshot=$HOME/tmp/still.png file://$PWD/sketch.html`.
+- Several frames or a video go through `p5js/scripts/export-frames.js`, which
+  needs Puppeteer beside the sketch:
+  `PUPPETEER_SKIP_DOWNLOAD=1 npm install puppeteer`, then run it with
+  `NODE_PATH=$PWD/node_modules PUPPETEER_EXECUTABLE_PATH=$(command -v chromium)`.
 - Read reference files with the `Read` tool (e.g.
   `$CLAUDE_CONFIG_DIR/skills/create/art/p5js/references/visual-effects.md`).
 - **Deliver**: a still/GIF/MP4 via `send_file` (caption = what it shows),
@@ -267,9 +269,7 @@ Key implementation patterns:
 ### Step 4: Preview & Iterate
 
 - No GUI display in the container — "preview" means a headless screenshot.
-  Capture one with the bundled Puppeteer script (it launches the image's
-  chromium): `node $CLAUDE_CONFIG_DIR/skills/create/art/p5js/scripts/export-frames.js
-  sketch.html --frames 1`, then `Read` the PNG to inspect it.
+  Take one with `chromium --headless` (§ Runtime), then `Read` the PNG.
 - For `loadImage()`/`loadFont()` from local files, serve over HTTP first:
   `python3 -m http.server 8080` (or `p5js/scripts/serve.sh`) in the sketch dir.
 - Test at the target export resolution, not just the window size.
@@ -504,10 +504,9 @@ When building p5.js sketches (no GUI — everything headless):
    under `~/tmp/` or `~/workspace/` (use the `Write` tool)
 2. **Local assets** (fonts, images) require a server: `python3 -m
    http.server 8080` in the project directory
-3. **Headless screenshot / export** — `node
+3. **Look at a still** (§ Runtime), then export frames with `node
    $CLAUDE_CONFIG_DIR/skills/create/art/p5js/scripts/export-frames.js sketch.html --frames N`
-   drives the image's chromium via Puppeteer (sketch must use `noLoop()`
-   + `_p5Ready` for >1 frame); `Read` the PNG to inspect quality
+   (the sketch must use `noLoop()` + `_p5Ready` for >1 frame)
 4. **MP4 rendering** — `bash $CLAUDE_CONFIG_DIR/skills/create/art/p5js/scripts/render.sh
    sketch.html output.mp4 --duration 30`
 5. **Deliver** — still/GIF/MP4 via `send_file caption="…"`, or publish the
