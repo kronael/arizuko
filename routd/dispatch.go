@@ -467,7 +467,8 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	// Sessions are per topic, so a topic with a session is idle since its own
 	// newest input, not since the chat's cursor. A topic with none before this
 	// one keeps the cursor.
-	if prior != "" && l.db.SessionID(folder, topic) != "" {
+	resumable := prior != "" && l.db.SessionID(folder, topic) != ""
+	if resumable {
 		row, found, err := l.db.lastTopicInput(ctx, chatJID, topic, messages.MessageCursor(trigger[0]))
 		if err != nil {
 			return err
@@ -477,7 +478,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}
 	}
 	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		if l.db.SessionID(folder, topic) != "" && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
+		if resumable && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
 			slog.Info("session: resetting on idle expiry",
 				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
 			if err := chats.DeleteSession(l.db.Store, folder, topic); err != nil {
