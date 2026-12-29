@@ -9,6 +9,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   type BaileysEventMap,
   type WAMessage,
+  type WAMessageKey,
   type WASocket,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
@@ -66,38 +67,12 @@ const ledger = new DedupLedger(`${stateDir}/outbound-dedup`);
 // the message survives a routd restart (BUGS L39).
 const inbound = new InboundLedger(`${stateDir}/inbound-pending`);
 const INBOUND_SWEEP_MS = 30000;
-function recoverCredsIfEmpty(dir: string): void {
-  const creds = `${dir}/creds.json`;
-  const backup = `${dir}/creds.json.bak`;
-  try {
-    const missing = !fs.existsSync(creds) || fs.statSync(creds).size === 0;
-    if (!missing) return;
-    if (!fs.existsSync(backup)) return;
-    const bs = fs.statSync(backup);
-    if (bs.size > 0) {
-      fs.copyFileSync(backup, creds);
-      log('warn', 'restored creds.json from backup', { size: bs.size });
-    }
-  } catch {}
-}
-function backupCreds(dir: string): void {
-  const creds = `${dir}/creds.json`;
-  try {
-    if (fs.statSync(creds).size > 0)
-      fs.copyFileSync(creds, `${dir}/creds.json.bak`);
-  } catch {}
-}
 async function makeSocket(dir = authDir): Promise<{
   s: WASocket;
   saveCreds: () => Promise<void>;
 }> {
   fs.mkdirSync(dir, { recursive: true });
-  recoverCredsIfEmpty(dir);
-  const { state, saveCreds: rawSave } = await useMultiFileAuthState(dir);
-  const saveCreds = async () => {
-    await rawSave();
-    backupCreds(dir);
-  };
+  const { state, saveCreds } = await useMultiFileAuthState(dir);
   const { version } = await fetchLatestWaWebVersion({}).catch(() => ({
     version: undefined,
   }));
@@ -405,8 +380,16 @@ async function connect(): Promise<void> {
       await deliverMessage(received);
       // The library folds a reaction into the message when both arrive together,
       // and then emits no reaction event.
-      for (const reaction of received.reactions ?? [])
-        await deliverReaction({ key: received.key, reaction });
+      for (const reaction of received.reactions ?? []) {
+        const key: WAMessageKey = { ...reaction.key };
+        // Both are in one chat, and the message can carry its number alone.
+        if (key.remoteJid === received.key.remoteJid)
+          key.remoteJidAlt ??= received.key.remoteJidAlt;
+        await deliverReaction({
+          key: received.key,
+          reaction: { ...reaction, key },
+        });
+      }
     }
   });
 }

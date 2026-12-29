@@ -161,6 +161,28 @@ it('delivers a reaction that arrives together with its message', async () => {
   ]);
 }, 10000);
 
+/** A reaction folded into its message shares its chat, also when only the message carries the number. */
+it('keeps a folded reaction in the chat of its message', async () => {
+  const { received } = await deliver(
+    [
+      upsert({
+        key: {
+          remoteJid: '666@lid',
+          remoteJidAlt: '123@s.whatsapp.net',
+          id: 'target',
+        },
+        message: { conversation: 'hi' },
+        reactions: [{ text: '👍', key: { remoteJid: '666@lid', id: 'react' } }],
+      }),
+    ],
+    2,
+  );
+  expect(received.map((m) => [m.id, m.chat_jid, m.sender])).toEqual([
+    ['target', 'whatsapp:123@s.whatsapp.net', 'whatsapp:123@s.whatsapp.net'],
+    ['react', 'whatsapp:123@s.whatsapp.net', 'whatsapp:123@s.whatsapp.net'],
+  ]);
+}, 10000);
+
 /** A phone number that cannot be read costs neither its message nor the next one. */
 it('delivers under the private id when the phone number is unreadable', async () => {
   const { received } = await deliver(

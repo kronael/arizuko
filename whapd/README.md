@@ -19,7 +19,6 @@ until scanned.
   chat that began under the private id stays under it: messages after the number
   is known open a second chat.
 - Handle social-action HTTP surface (see Verb support).
-- Back up `creds.json`; recover from `.bak` on crash.
 - Hold no outbound queue of its own: `/send` returns 502 when the socket is
   down or the send throws, and routd's durable retry sweep owns the retry.
 
@@ -107,9 +106,9 @@ link.
 ## Staying registered
 
 whapd never exits on a failed registration: it retries. A restart loop would
-race Baileys' non-atomic writes of `creds.json` and corrupt the session.
-whapd copies `creds.json` to `creds.json.bak` and restores the copy when a
-crash left the live file empty. After more than 10 failed reconnects in a row it exits,
+cut off Baileys' writes of the session files. Baileys keeps the previous version
+of each file as `<name>.bak` and reads it when a crash left the live one
+unreadable. After more than 10 failed reconnects in a row it exits,
 and the container restart takes over.
 
 ## Re-pairing without the log
@@ -143,7 +142,7 @@ The dashboard shows the pair-flow state as its own section (`src/dash.ts`).
 
 ## Files
 
-- `src/main.ts` — Baileys socket, creds backup, listen wiring
+- `src/main.ts` — Baileys socket, listen wiring
 - `src/server.ts` — HTTP adapter surface
 - `src/inbound.ts` — pure inbound-dispatch helpers (unit-testable, sink in main.ts)
 - `src/bot.ts` — pair-flow state machine
