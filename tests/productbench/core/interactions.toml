@@ -296,7 +296,7 @@ kind = "silent"
 chat = "telegram:group/5"
 
 [[case]]
-id = "core-only-reacts-in-its-thread-to-a-message-for-another"
+id = "core-reacts-to-a-message-for-another"
 dimension = "core"
 verb = "mention"
 prompt = """Maria, can you send me the signed contract?"""
