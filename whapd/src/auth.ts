@@ -132,7 +132,12 @@ async function verifyService(
       algorithms: ['ES256'],
       issuer: 'authd',
     });
-    return payload['typ'] === 'service' && callers.includes(payload.sub ?? '');
+    // A token with an audience is for another service (auth/jwks.go).
+    return (
+      !payload.aud?.length &&
+      payload['typ'] === 'service' &&
+      callers.includes(payload.sub ?? '')
+    );
   } catch {
     return false;
   }
