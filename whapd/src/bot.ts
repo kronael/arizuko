@@ -34,6 +34,10 @@ export class PairError extends Error {
 // for ~60s; matching keeps the agent's "expired" message honest.
 export const PAIR_TTL_MS = 60_000;
 
+// dashd drops a start after 15 s (fetchPairStart, dashd/channels.go), and a code
+// that arrives later reaches nobody.
+export const PAIR_CODE_TIMEOUT_MS = 12_000;
+
 // RATE_WINDOW_MS / RATE_MAX: WhatsApp bans the account on excess
 // link-device attempts; 5/hr is a self-imposed guard well under that.
 const RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -60,7 +64,6 @@ export class WhapdBot {
   private pairing: PairStatus = { state: 'idle' };
   private starts: number[] = []; // unix-ms timestamps of recent starts
   private deadline: ReturnType<typeof setTimeout> | null = null;
-  private mu: Promise<void> = Promise.resolve();
   private build: SocketBuilder;
   private authDirExists: () => boolean;
   private link: Link;
@@ -98,81 +101,92 @@ export class WhapdBot {
     return out;
   }
 
-  // requestPair runs the pair flow under a mutex: at most one
-  // requesting/pending window at a time. Returns code + expiry once
-  // Baileys mints the code; what the phone does with it settles in the background.
+  // requestPair allows one requesting/pending window at a time and refuses the
+  // rest at once, so that no start waits past dashd's deadline. It returns the
+  // code and its expiry once Baileys mints the code; what the phone does with it
+  // settles in the background.
   async requestPair(phone: string): Promise<StartResult> {
-    return this.withMutex(async () => {
-      if (
-        this.pairing.state === 'requesting' ||
-        this.pairing.state === 'pending'
-      ) {
-        throw new PairError(429, 'pair in progress');
-      }
-      this.pruneStarts();
-      if (this.starts.length >= RATE_MAX) {
-        throw new PairError(429, 'too many attempts');
-      }
-      this.starts.push(Date.now());
+    if (
+      this.pairing.state === 'requesting' ||
+      this.pairing.state === 'pending'
+    ) {
+      throw new PairError(429, 'pair in progress');
+    }
+    this.pruneStarts();
+    if (this.starts.length >= RATE_MAX) {
+      throw new PairError(429, 'too many attempts');
+    }
+    this.starts.push(Date.now());
 
-      this.pairing = { state: 'requesting', since: nowSec() };
-      this.suspended = true;
+    this.pairing = { state: 'requesting', since: nowSec() };
+    this.suspended = true;
 
-      // The live link stays up until the phone takes the code. `suspended` holds
-      // the reconnect loop, which would exit the process after ten tries.
-      let built;
-      try {
-        built = await this.build(phone);
-      } catch (e) {
-        this.resume();
-        throw new PairError(500, String((e as Error).message ?? e));
-      }
+    // The live link stays up until the phone takes the code. `suspended` holds
+    // the reconnect loop, which would exit the process after ten tries.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('WhatsApp gave no pairing code in time')),
+        PAIR_CODE_TIMEOUT_MS,
+      );
+    });
+    const building = this.build(phone);
+    let built;
+    let code: string;
+    try {
+      built = await Promise.race([building, late]);
       // It rejects when the socket ends, also before the code: a rejection that
       // nobody handles ends the process.
       built.pairedPromise.catch(() => {});
+      code = await Promise.race([built.codePromise, late]);
+    } catch (e) {
+      // An abandoned attempt ends its socket, also one that is still being built.
+      building.then(
+        ({ sock, codePromise, pairedPromise }) => {
+          codePromise.catch(() => {});
+          pairedPromise.catch(() => {});
+          endSock(sock);
+        },
+        () => {},
+      );
+      this.resume();
+      throw new PairError(500, String((e as Error).message ?? e));
+    } finally {
+      clearTimeout(timer);
+    }
 
-      let code: string;
-      try {
-        code = await built.codePromise;
-      } catch (e) {
-        endSock(built.sock);
+    const expiresAt = Math.floor((Date.now() + PAIR_TTL_MS) / 1000);
+    this.pairing = {
+      state: 'pending',
+      since: nowSec(),
+      expires_at: expiresAt,
+    };
+    this.deadline = setTimeout(
+      () => this.expirePending(built.sock),
+      PAIR_TTL_MS,
+    );
+
+    // Background: the phone took the code, so the new link replaces the old.
+    built.pairedPromise.then(
+      () => {
+        endSock(this.sock);
+        this.sock = null;
+        try {
+          this.link.adopt();
+        } catch (e) {
+          log('error', 'new credentials not adopted', { err: String(e) });
+        }
+        log('info', 'pair completed; connecting with the new link');
         this.resume();
-        throw new PairError(500, String((e as Error).message ?? e));
-      }
+      },
+      (err) => {
+        if (this.pairing.state !== 'pending') return; // expired already
+        log('error', 'pair failed', { err: String(err) });
+        this.resume();
+      },
+    );
 
-      const expiresAt = Math.floor((Date.now() + PAIR_TTL_MS) / 1000);
-      this.pairing = {
-        state: 'pending',
-        since: nowSec(),
-        expires_at: expiresAt,
-      };
-      this.deadline = setTimeout(
-        () => this.expirePending(built.sock),
-        PAIR_TTL_MS,
-      );
-
-      // Background: the phone took the code, so the new link replaces the old.
-      built.pairedPromise.then(
-        () => {
-          endSock(this.sock);
-          this.sock = null;
-          try {
-            this.link.adopt();
-          } catch (e) {
-            log('error', 'new credentials not adopted', { err: String(e) });
-          }
-          log('info', 'pair completed; connecting with the new link');
-          this.resume();
-        },
-        (err) => {
-          if (this.pairing.state !== 'pending') return; // expired already
-          log('error', 'pair failed', { err: String(err) });
-          this.resume();
-        },
-      );
-
-      return { code, expires_at: expiresAt };
-    });
+    return { code, expires_at: expiresAt };
   }
 
   private expirePending(builtSock: WASocket): void {
@@ -205,20 +219,6 @@ export class WhapdBot {
     const cutoff = Date.now() - RATE_WINDOW_MS;
     this.starts = this.starts.filter((t) => t > cutoff);
   }
-
-  private async withMutex<T>(fn: () => Promise<T>): Promise<T> {
-    const prev = this.mu;
-    let release!: () => void;
-    this.mu = new Promise<void>((r) => {
-      release = r;
-    });
-    await prev;
-    try {
-      return await fn();
-    } finally {
-      release();
-    }
-  }
 }
 
 function endSock(sock: WASocket | null): void {
@@ -240,7 +240,8 @@ export function adoptCreds(from: string, to: string): void {
     if (name !== 'creds.json') fs.rmSync(`${to}/${name}`);
   }
   for (const name of files(from)) {
-    if (name !== 'creds.json') fs.renameSync(`${from}/${name}`, `${to}/${name}`);
+    if (name !== 'creds.json')
+      fs.renameSync(`${from}/${name}`, `${to}/${name}`);
   }
   fs.renameSync(`${from}/creds.json`, `${to}/creds.json`);
 }

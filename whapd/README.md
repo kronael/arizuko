@@ -124,9 +124,12 @@ code instead of a QR scan. `GET /v1/pair/status` reports the state: `idle`,
   restart. A refused or expired code changes nothing.
 - **The code is returned once**, by `start`. `status` never carries it,
   because anyone who can read `status` could then link a device.
-- **One flow at a time.** A mutex guards the flow; a second `start` while one
-  is `requesting` or `pending` gets 429. The code is valid for 60 s, and the
-  reconnect loop is suspended while a flow runs.
+- **One flow at a time.** A second `start` while one is `requesting` or
+  `pending` gets 429 at once. The code is valid for 60 s, and the reconnect loop
+  is suspended while a flow runs.
+- **A start answers within 12 s**, before the dashboard stops waiting at 15 s.
+  A code that has not come by then is an error, the attempt's socket ends, and a
+  new `start` works.
 - **A refusal is an error, not a code.** `start` waits for WhatsApp to accept
   the request, so a code that it returns can link.
 - **The number is digits only.** `start` drops a plus sign and spaces.

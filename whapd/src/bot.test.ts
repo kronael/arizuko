@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  PAIR_CODE_TIMEOUT_MS,
   PAIR_TTL_MS,
   PairError,
   WhapdBot,
@@ -95,13 +96,11 @@ describe('WhapdBot.requestPair', () => {
     const h = makeBuilder();
     const bot = new WhapdBot(h.builder, () => credsExist, link);
     const p1 = bot.requestPair('+1');
-    // Run the second start concurrently; mutex serialises.
-    const p2 = bot.requestPair('+2').catch((e) => e);
-    // Drive first.
-    queueMicrotask(() => h.resolveCode('CODE1'));
+    // The second start is refused while the first still waits for its code.
+    const r2 = await bot.requestPair('+2').catch((e) => e);
+    h.resolveCode('CODE1');
     const r1 = await p1;
     expect(r1.code).toBe('CODE1');
-    const r2 = await p2;
     expect(r2).toBeInstanceOf(PairError);
     expect((r2 as PairError).status).toBe(429);
     expect((r2 as PairError).message).toBe('pair in progress');
@@ -258,6 +257,81 @@ describe('WhapdBot.requestPair', () => {
     expect(live.isEnded()).toBe(false);
     expect(events).toEqual([]);
     expect(bot.getStatus().state).toBe('idle');
+  });
+});
+
+// Runs `run` with the wait for a code under the test's control; `expire` ends it.
+async function withCodeDeadline(run: (expire: () => void) => Promise<void>) {
+  const real = setTimeout;
+  let expire = () => {};
+  (globalThis as any).setTimeout = (fn: () => void, ms: number) => {
+    if (ms !== PAIR_CODE_TIMEOUT_MS) return real(fn, ms);
+    expire = fn;
+    return real(() => {}, 0);
+  };
+  try {
+    await run(() => expire());
+  } finally {
+    (globalThis as any).setTimeout = real;
+  }
+}
+
+describe('a pairing code that does not come', () => {
+  /** whapd answers before dashd stops waiting. */
+  it('is given up on before the dashboard deadline', () => {
+    const channels = fs.readFileSync(
+      path.join(import.meta.dir, '../../dashd/channels.go'),
+      'utf-8',
+    );
+    const dashboard = channels.match(
+      /func \(d \*dash\) fetchPairStart[^\n]*\n\s*ctx, cancel := context\.WithTimeout\(ctx, (\d+)\*time\.Second\)/,
+    );
+    expect(PAIR_CODE_TIMEOUT_MS).toBeLessThan(Number(dashboard![1]) * 1000);
+  });
+
+  /** The start fails, its socket ends, a late code changes nothing and a retry gets a code. */
+  it('ends the attempt, so that a retry works', async () => {
+    const h = makeBuilder();
+    const bot = new WhapdBot(h.builder, () => true, link);
+    await withCodeDeadline(async (expire) => {
+      const first = bot.requestPair('+1').catch((e) => e);
+      await new Promise((r) => setImmediate(r));
+      expire();
+      expect(await Promise.race([first, Bun.sleep(100)])).toMatchObject({
+        status: 500,
+      });
+    });
+    h.resolveCode('LATE');
+    await new Promise((r) => setImmediate(r));
+    expect(h.built[0].sock.isEnded()).toBe(true);
+    expect(bot.getStatus().state).toBe('unauthenticated');
+    const second = bot.requestPair('+1');
+    await new Promise((r) => setImmediate(r));
+    h.resolveCode('C2');
+    expect((await second).code).toBe('C2');
+  });
+
+  /** A socket that is ready only after the start was given up is ended too. */
+  it('ends a socket that arrives late', async () => {
+    const h = makeBuilder();
+    let arrive = () => {};
+    const slow: SocketBuilder = async (phone) => {
+      await new Promise<void>((r) => (arrive = r));
+      return h.builder(phone);
+    };
+    const bot = new WhapdBot(slow, () => true, link);
+    await withCodeDeadline(async (expire) => {
+      const first = bot.requestPair('+1').catch((e) => e);
+      await new Promise((r) => setImmediate(r));
+      expire();
+      expect(await Promise.race([first, Bun.sleep(100)])).toMatchObject({
+        status: 500,
+      });
+    });
+    arrive();
+    await new Promise((r) => setImmediate(r));
+    expect(h.built[0].sock.isEnded()).toBe(true);
+    expect(bot.suspended).toBe(false);
   });
 });
 
