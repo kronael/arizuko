@@ -917,6 +917,16 @@ func (e *Engine) runForGroup(groupJid string) {
 	}
 }
 
+// ForgetFailure drops the retry state of a work key, so the next check runs it:
+// the operator asked for a retry.
+func (e *Engine) ForgetFailure(groupJid string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if s, ok := e.groups[groupJid]; ok {
+		s.decision = retry.Decision{}
+	}
+}
+
 // retryDue is a retry timer's wake; a wake or a later pass since it was set
 // makes it obsolete.
 func (e *Engine) retryDue(groupJid string, at time.Time) {

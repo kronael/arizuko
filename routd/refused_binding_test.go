@@ -3,7 +3,9 @@ package routd
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -179,5 +181,61 @@ func TestARefusedSaveOfAPendingTurnNamesItsGuard(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("folder %s: error = %v, want it to say %s", tc.folder, err, tc.want)
 		}
+	}
+}
+
+// stoppedHost fails every pass for good, and counts them.
+type stoppedHost struct {
+	loopHost
+	passes *atomic.Int32
+}
+
+func (h stoppedHost) ProcessMessages(string) error {
+	h.passes.Add(1)
+	return errors.New("permanent")
+}
+
+// A saved turn whose replay stopped retrying waits through the recovery tick,
+// and the operator's retry runs it again.
+func TestTheOperatorsRetryRunsAStoppedReplay(t *testing.T) {
+	db := memDB(t)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	l := NewLoop(db, newGateRunner(), LoopConfig{})
+	defer l.StopQueue()
+	srv := NewServer(db, l, &recChannel{}, nil, 0, "")
+	var passes atomic.Int32
+	l.q.SetHost(stoppedHost{loopHost{l}, &passes})
+	at := time.Now().Add(-time.Minute)
+	putRowAt(t, db, &at, "telegram:1", "m1", "telegram:u1", "a question")
+	msgs, _, err := l.pendingBatch("telegram:1", "", pollBatch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := l.savePendingBatches("telegram:1", "demo", "", [][]core.Message{msgs}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick := func() {
+		l.q.Tick()
+		for l.q.Busy() {
+			runtime.Gosched()
+		}
+	}
+	l.q.EnqueueMessageCheck(keys[0])
+	for l.q.Busy() {
+		runtime.Gosched()
+	}
+	tick()
+	if got := passes.Load(); got != 1 {
+		t.Fatalf("passes after a tick = %d, want the stopped replay left alone", got)
+	}
+	if w := doJSON(t, srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "m1"}); w.Code != 200 {
+		t.Fatalf("retry=%d %s", w.Code, w.Body.String())
+	}
+	tick()
+	if got := passes.Load(); got != 2 {
+		t.Errorf("passes after the operator's retry = %d, want 2", got)
 	}
 }
