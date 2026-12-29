@@ -203,6 +203,11 @@ func TestRenderTurnGolden(t *testing.T) {
 		"ARIZUKO_QUERY_TIMEOUT_MS": "1200000",
 		"ARIZUKO_BACKEND":          "claude",
 		"ARIZUKO_IS_ROOT":          "",
+		"ARIZUKO_ASSISTANT_NAME":   "krons",
+		"ARIZUKO_GROUP_FOLDER":     "atlas/support",
+		"ARIZUKO_GROUP_NAME":       "support",
+		"ARIZUKO_WORLD":            "atlas",
+		"WEB_HOST":                 "krons.fiu.wtf",
 		"ARIZUKO_GH_WRITE":         "1",
 		"ARIZUKO_PROGRESS":         "1",
 		"CLAUDE_CONFIG_DIR":        gvisorClaudeDir,
@@ -343,17 +348,22 @@ func TestRenderTurnGoldenElevated(t *testing.T) {
 	}
 
 	wantEnv := map[string]string{
-		"TZ":                "Europe/Prague",
-		"ARIZUKO_BACKEND":   "claude",
-		"ARIZUKO_MODEL":     "opus",
-		"ARIZUKO_EFFORT":    "xhigh",
-		"MODEL_GATEWAY_URL": "http://litellm:4000",
-		"MODEL_GATEWAY_KEY": "sk-virtual-turn",
-		"ARIZUKO_IS_ROOT":   "1",
-		"ARIZUKO_GH_WRITE":  "",
-		"ARIZUKO_PROGRESS":  "",
-		"CLAUDE_CONFIG_DIR": gvisorClaudeDir,
-		"CODEX_HOME":        gvisorCodexDir,
+		"TZ":                     "Europe/Prague",
+		"ARIZUKO_BACKEND":        "claude",
+		"ARIZUKO_MODEL":          "opus",
+		"ARIZUKO_EFFORT":         "xhigh",
+		"MODEL_GATEWAY_URL":      "http://litellm:4000",
+		"MODEL_GATEWAY_KEY":      "sk-virtual-turn",
+		"ARIZUKO_ASSISTANT_NAME": "krons",
+		"ARIZUKO_GROUP_FOLDER":   "main",
+		"ARIZUKO_GROUP_NAME":     "main",
+		"ARIZUKO_WORLD":          "",
+		"WEB_HOST":               "krons.fiu.wtf",
+		"ARIZUKO_IS_ROOT":        "1",
+		"ARIZUKO_GH_WRITE":       "",
+		"ARIZUKO_PROGRESS":       "",
+		"CLAUDE_CONFIG_DIR":      gvisorClaudeDir,
+		"CODEX_HOME":             gvisorCodexDir,
 	}
 	if len(turn.Env) != len(wantEnv) {
 		t.Errorf("env has %d keys, want %d: %v", len(turn.Env), len(wantEnv), turn.Env)
@@ -504,6 +514,9 @@ func TestTurnEnvEmissions(t *testing.T) {
 		"ARIZUKO_GH_WRITE":         "1",
 		"ARIZUKO_PROGRESS":         "1",
 	}
+	for key, value := range identityEnv(full, runedv1.RunRequest{Elevated: true}) {
+		want[key] = value
+	}
 	if len(got) != len(want) {
 		t.Errorf("env has %d keys, want %d: %v", len(got), len(want), got)
 	}
@@ -520,6 +533,9 @@ func TestTurnEnvEmissions(t *testing.T) {
 		"ARIZUKO_IS_ROOT":  "",
 		"ARIZUKO_GH_WRITE": "",
 		"ARIZUKO_PROGRESS": "",
+	}
+	for key, value := range identityEnv(&core.Config{}, runedv1.RunRequest{}) {
+		wantBare[key] = value
 	}
 	if len(bare) != len(wantBare) {
 		t.Errorf("bare env has %d keys, want %d: %v", len(bare), len(wantBare), bare)

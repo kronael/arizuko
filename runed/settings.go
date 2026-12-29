@@ -21,7 +21,6 @@ func seedSettings(
 	req runedv1.RunRequest, queryTimeout int64,
 ) error {
 	folder := string(req.Folder)
-	elevated := req.Elevated
 	fp := filepath.Join(claudeDir, "settings.json")
 	var settings map[string]any
 	data, err := safefs.ReadFile(cfg.GroupsDir, fp, maxGroupFile)
@@ -55,17 +54,11 @@ func seedSettings(
 		}
 	}
 
-	env["WEB_HOST"] = cfg.WebHost
-	env["ARIZUKO_ASSISTANT_NAME"] = cfg.Name
-	env["ARIZUKO_IS_ROOT"] = ""
-	if elevated {
-		env["ARIZUKO_IS_ROOT"] = "1"
-	}
 	delete(env, "WEB_PREFIX")
 	delete(env, "ARIZUKO_GROUP_PARENT")
-	env["ARIZUKO_GROUP_FOLDER"] = folder
-	env["ARIZUKO_GROUP_NAME"] = groupfolder.NameOf(folder)
-	env["ARIZUKO_WORLD"] = worldOf(folder, elevated)
+	for key, value := range identityEnv(cfg, req) {
+		env[key] = value
+	}
 	if queryTimeout > 0 {
 		env["ARIZUKO_QUERY_TIMEOUT_MS"] = strconv.FormatInt(queryTimeout, 10)
 	}
@@ -154,4 +147,19 @@ func readPackageHooks(dataDir string, names []string, rel string) (map[string][]
 		}
 	}
 	return hooks, nil
+}
+
+// identityEnv tells the agent who and where it is. Its skills read these names
+// in a shell. Claude Code gives its shell the settings file's env; codex and pi
+// give theirs the environment of the turn.
+func identityEnv(cfg *core.Config, req runedv1.RunRequest) map[string]string {
+	folder := string(req.Folder)
+	return map[string]string{
+		"WEB_HOST":               cfg.WebHost,
+		"ARIZUKO_ASSISTANT_NAME": cfg.Name,
+		"ARIZUKO_IS_ROOT":        flag(req.Elevated),
+		"ARIZUKO_GROUP_FOLDER":   folder,
+		"ARIZUKO_GROUP_NAME":     groupfolder.NameOf(folder),
+		"ARIZUKO_WORLD":          worldOf(folder, req.Elevated),
+	}
 }

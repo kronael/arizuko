@@ -89,7 +89,8 @@ func renderTurn(
 }
 
 func turnEnv(cfg *core.Config, req runedv1.RunRequest, queryTimeout int64) map[string]string {
-	env := map[string]string{"TZ": cfg.Timezone}
+	env := identityEnv(cfg, req)
+	env["TZ"] = cfg.Timezone
 	if len(req.Harness) > 0 {
 		env["ARIZUKO_HARNESS"] = string(req.Harness)
 	}
@@ -113,7 +114,6 @@ func turnEnv(cfg *core.Config, req runedv1.RunRequest, queryTimeout int64) map[s
 	}
 	// Always emitted, "1" or "", so each gate reads present-and-false rather
 	// than absent-and-ambiguous.
-	env["ARIZUKO_IS_ROOT"] = flag(req.Elevated)
 	env["ARIZUKO_GH_WRITE"] = flag(req.GHWrite)
 	env["ARIZUKO_PROGRESS"] = flag(req.Progress)
 	return env
