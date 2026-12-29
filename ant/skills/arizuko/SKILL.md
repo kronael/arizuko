@@ -50,20 +50,14 @@ source is `https://github.com/kronael/arizuko`.
    ```
 2. `Read` the one or two best matches. Do not read the whole site.
 3. Answer from the page.
-4. Cite the source. Format: `Source: /pub/arizuko/concepts/routing.html`.
-   On web chat, prefer the public URL — `echo "https://$WEB_HOST/pub/arizuko/concepts/routing.html"`.
+4. Cite the page.
+   Send the full URL: `echo "https://$WEB_HOST/pub/arizuko/concepts/routing.html"`.
 
 ## Setup pages are user-facing
 
 Product setup happens off-bot. When the user asks "set this up for
 me", point them at `https://$WEB_HOST/pub/arizuko/products/<slug>/setup.html`
 — do not walk them through the steps in chat.
-
-## Deployment direction
-
-For questions about the minimum deployment, single-world composition, or package
-import adapters, read [deployment.md](deployment.md). Distinguish the target
-design from the current installation instructions.
 
 ## When the docs are silent
 
