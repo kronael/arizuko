@@ -73,6 +73,9 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if target == "" {
 			target = folder
 		}
+		if !groupfolder.IsValidFolder(target) {
+			return nil, resreg.Errorf(http.StatusBadRequest, "invalid target_folder %q", target)
+		}
 		// AGENT: the injected Gate (minting is default-deny: /root or an
 		// operator-delegated grant only). REST: target must equal/descend from
 		// the owner folder, already bound to the caller's JWT subtree.

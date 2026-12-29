@@ -190,3 +190,45 @@ func routeCount(t *testing.T, db *DB) int {
 	}
 	return len(rows)
 }
+
+// Containment is a prefix test, so `acme/../other` reads as inside `acme`: every
+// door that stores a target refuses it.
+func TestStoredTargetsRefuseADotDotStep(t *testing.T) {
+	const escape = "acme/../other"
+	db := memDB(t)
+	db.SetSecretKeys([]byte("k1"))
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	h := NewServer(db, nil, nil, nil, 0, "krons.test").Handler()
+	rec := doJSON(t, h, "POST", "/v1/github_sources", "", map[string]string{
+		"owner_folder": "acme", "kind": "app", "name": "bot", "target_folder": escape})
+	if rec.Code != 400 {
+		t.Errorf("github source: %d %s, want 400", rec.Code, rec.Body.String())
+	}
+
+	grantMCPTools(t, db, "acme", append([]string{"issue_chat_link", "issue_webhook"}, routeToolNames...)...)
+	tokens := serveRouteTokensMCP(t, db, "acme", "folder:acme", "")
+	for tool, args := range map[string]map[string]any{
+		"issue_chat_link": {"target_folder": escape},
+		"issue_webhook":   {"target_folder": escape, "source_label": "ci"},
+	} {
+		if _, failure := callToolText(t, tokens, tool, args); !strings.Contains(failure, "invalid target_folder") {
+			t.Errorf("%s: failure = %q", tool, failure)
+		}
+	}
+	table := serveRoutesMCP(t, db, "acme", "folder:acme")
+	for tool, args := range map[string]map[string]any{
+		"add_route":  {"route": `{"seq":1,"match":"chat_jid=web:acme","target":"acme/../other"}`},
+		"set_routes": {"routes": `[{"seq":1,"match":"chat_jid=web:acme","target":"acme/../other#t"}]`},
+	} {
+		if _, failure := callToolOverSock(t, table, tool, args); !strings.Contains(failure, "invalid route target") {
+			t.Errorf("%s: failure = %q", tool, failure)
+		}
+	}
+
+	if n := routeCount(t, db); n != 0 {
+		t.Errorf("refused calls left %d routes", n)
+	}
+	if rows, err := db.ListRouteTokens("acme"); err != nil || len(rows) != 0 {
+		t.Errorf("refused calls left tokens: %+v %v", rows, err)
+	}
+}
