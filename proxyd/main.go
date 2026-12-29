@@ -284,7 +284,7 @@ func logging(next http.Handler, aud *audit.Audit) http.Handler {
 		next.ServeHTTP(sw, r)
 		peer := clientIP(r)
 		slog.Log(r.Context(), chanlib.RequestLevel(r, sw.Code), "request",
-			"method", r.Method, "path", r.URL.Path,
+			"method", r.Method, "path", obs.LogPath(r.URL.Path),
 			"status", sw.Code, "dur", time.Since(start).String(),
 			"actor_sub", r.Header.Get("X-User-Sub"),
 			"remote", peer, "host", r.Host)
@@ -292,7 +292,7 @@ func logging(next http.Handler, aud *audit.Audit) http.Handler {
 			aud.EmitWeb(audit.WebEvent{
 				TS:        start.UTC().Format(time.RFC3339Nano),
 				Method:    r.Method,
-				Path:      r.URL.Path,
+				Path:      obs.LogPath(r.URL.Path),
 				Status:    sw.Code,
 				LatencyMS: time.Since(start).Milliseconds(),
 				ActorSub:  r.Header.Get("X-User-Sub"),
@@ -887,7 +887,7 @@ func (s *server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		// (BUGS L6), so the login flow cannot complete without it. Denying
 		// here keeps the failure at the door rather than mid-flow.
 		if s.cfg.authSecret == "" {
-			slog.Warn("auth denied", "reason", "auth_secret_unset", "path", r.URL.Path)
+			slog.Warn("auth denied", "reason", "auth_secret_unset", "path", obs.LogPath(r.URL.Path))
 			http.NotFound(w, r)
 			return
 		}
@@ -900,7 +900,7 @@ func (s *server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		slog.Warn("auth denied", "reason", "no_valid_credential",
-			"path", r.URL.Path, "remote", clientIP(r))
+			"path", obs.LogPath(r.URL.Path), "remote", clientIP(r))
 		if r.Header.Get("Authorization") != "" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,6 +162,34 @@ func TestAnonShield_IdentifiedCallerSkips(t *testing.T) {
 	for i := range 4 {
 		if c := get(); c != 200 {
 			t.Fatalf("identified request %d = %d, want 200 (shield must not apply)", i, c)
+		}
+	}
+}
+
+// A guest link's token is in the path, and neither the request line nor any
+// warning about the request may carry it.
+func TestRequestLogsDoNotCarryTheGuestToken(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "main", "Main")
+	token := seedChatToken(t, st, "main")
+	s.anonDOS = newAnonShield(1, time.Minute)
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	h := s.handler()
+	for _, path := range []string{"/chat/" + token + "/", "/chat/" + token + "/config", "/pair/" + token} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
+	}
+
+	got := logs.String()
+	if strings.Contains(got, token) {
+		t.Errorf("the log holds the token:\n%s", got)
+	}
+	for _, want := range []string{"path=/chat/{token}/config", "anon route-token shield", "path=/pair/{token}"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("log lacks %q:\n%s", want, got)
 		}
 	}
 }

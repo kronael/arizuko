@@ -231,7 +231,7 @@ func stripUnsignedGuard(ks *auth.KeySet) func(http.HandlerFunc) http.HandlerFunc
 				return
 			}
 			slog.Warn("onbod: unproven identity stripped",
-				"path", r.URL.Path, "attempted_sub", r.Header.Get("X-User-Sub"))
+				"path", obs.LogPath(r.URL.Path), "attempted_sub", r.Header.Get("X-User-Sub"))
 			for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups"} {
 				r.Header.Del(h)
 			}

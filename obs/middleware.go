@@ -40,7 +40,7 @@ func httpMiddleware(daemon string, public bool) func(http.Handler) http.Handler 
 				ctx = ExtractRequest(r)
 			}
 			ctx, end := StartSpan(ctx, "cross_daemon",
-				"target", daemon, "method", r.Method, "path", r.URL.Path)
+				"target", daemon, "method", r.Method, "path", LogPath(r.URL.Path))
 			r2 := r.WithContext(ctx)
 			if public {
 				r2.Header = r.Header.Clone()

@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/obs"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -70,12 +71,12 @@ func (s *server) routeTokenRow(r *http.Request, token string) (routes.RouteToken
 	row, ok := routes.LookupRouteToken(s.stRoutd, token)
 	if !ok {
 		slog.Warn("route token not found",
-			"path", r.URL.Path, "token_hash", chanlib.ShortHash(token))
+			"path", obs.LogPath(r.URL.Path), "token_hash", chanlib.ShortHash(token))
 		return routes.RouteToken{}, false
 	}
 	if folder := row.Folder(); !s.groupExists(folder) {
 		slog.Error("route token names a deleted folder; refusing at ingress",
-			"path", r.URL.Path, "jid", row.JID, "folder", folder,
+			"path", obs.LogPath(r.URL.Path), "jid", row.JID, "folder", folder,
 			"token_hash", chanlib.ShortHash(token))
 		return routes.RouteToken{}, false
 	}

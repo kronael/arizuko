@@ -64,7 +64,7 @@ func (s *server) requireIdentified(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.identified(r) {
 			slog.Warn("webd: identity verify failed",
-				"path", r.URL.Path, "attempted_sub", r.Header.Get("X-User-Sub"))
+				"path", obs.LogPath(r.URL.Path), "attempted_sub", r.Header.Get("X-User-Sub"))
 			if isAPI(r) {
 				apiErr(w, http.StatusUnauthorized, "unauthorized", "You are signed out. Sign in again.")
 				return
@@ -202,7 +202,7 @@ func (s *server) requireFolder(next http.HandlerFunc) http.HandlerFunc {
 		folder := folderParam(r)
 		if !s.mayFolder(r, folder) {
 			slog.Warn("folder access denied",
-				"sub", userSub(r), "folder", folder, "path", r.URL.Path)
+				"sub", userSub(r), "folder", folder, "path", obs.LogPath(r.URL.Path))
 			if isAPI(r) {
 				apiErr(w, http.StatusForbidden, "forbidden", "You do not have access to "+folder+".")
 				return
