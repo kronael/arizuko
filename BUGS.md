@@ -13,6 +13,17 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2026-12-29 4292a0a8778b1862ef81a36f9575a3a84f0956b6 L1146 — the digest could not post a new message (2026-12-29)
+
+`post_blocks.py` called `send` without `output_type`, which routd requires since c49c95d5d
+(2026-12-25). An edit of a stored message worked; a first post, a new block, a preview and the
+replacement of a deleted message were refused.
+
+- **Severity:** high, correctness. `packages/company-brain`; not on an instance before its next deploy.
+- **Fix:** each send declares `plain`. The fake `mcpc` of `tests/digest_post_test.go` refuses a send
+  without it, as routd does.
+- **Status:** fixed
+
 ## ✅ FIXED 2026-12-29 3dbdb3412900c3ab86b21257dcdf66ea22270154 L1143 — a "tell me when X changes" task could stay silent on the change (2026-12-29)
 
 A task with a `command` starts the agent only when the output or the exit code differs from the last

@@ -24,6 +24,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- The digest posts a new message again. Its script sent no `output_type`, so
+  only edits of older messages passed (BUGS L1146).
+- A nightly memory job that is retried a day late keeps the day it was for.
 - A "tell me when this changes" task says that the output has changed, so the
   agent reports it and does not look for the old value (BUGS L1143).
 - An agent on Codex or pi starts with the group's memory: `~/work.md`, the
