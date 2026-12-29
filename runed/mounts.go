@@ -2,13 +2,18 @@ package runed
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
@@ -403,6 +408,54 @@ func endCodexStage(cfg *core.Config, ipcDir string) {
 	}
 	// a dir with a socket in it refuses the removal, which is the intent
 	_ = os.Remove(ipcDir)
+}
+
+// turnDirName is the shape groupfolder.TurnIpcDir gives a turn's dir.
+var turnDirName = regexp.MustCompile(`^t-[0-9a-f]{12}$`)
+
+// SweepTurnDirs removes the turn dirs, untouched since before, that no live
+// spawn of their folder owns, and answers how many. A turn killed with the
+// daemons leaves its dir, credential copies included. before must leave routd
+// and `arizuko ant` time to claim a run for a dir they have just made.
+func (m *Manager) SweepTurnDirs(ctx context.Context, before time.Time) (int, error) {
+	root := m.cfg.IpcDir
+	removed := 0
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			// a turn dir can vanish under the walk as its own turn ends
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if !entry.IsDir() || !turnDirName.MatchString(entry.Name()) {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil || !info.ModTime().Before(before) {
+			return fs.SkipDir
+		}
+		folder, err := filepath.Rel(root, filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		live, err := m.db.LiveSpawnsInFolder(ctx, folder)
+		if err != nil {
+			return err
+		}
+		for _, spawn := range live {
+			if groupfolder.TurnIpcDir(filepath.Dir(path), spawn.TurnID) == path {
+				return fs.SkipDir
+			}
+		}
+		endCodexStage(m.cfg, path)
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+		removed++
+		return fs.SkipDir
+	})
+	return removed, err
 }
 
 // writeBackCodexLogin replaces HOST_CODEX_DIR/auth.json with the staged copy when

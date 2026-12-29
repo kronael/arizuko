@@ -2,6 +2,9 @@ package runed
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -15,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/types"
 )
 
@@ -778,5 +782,44 @@ func TestCodexLoginGatewayStagesAndWritesNothing(t *testing.T) {
 	endCodexStage(cfg, ipcDir)
 	if got := readFile(t, operator); got != loginOld {
 		t.Errorf("gateway mode wrote %q back to the operator file", got)
+	}
+}
+
+// A turn killed with the daemons leaves its dir and the credential copies in it:
+// the sweep removes that one, and keeps a live run's dir and a dir just made.
+func TestSweepRemovesOnlyTheTurnDirNoLiveRunOwns(t *testing.T) {
+	db, mgr := newMgr(t, FakeRuntime{}, 1)
+	ctx := context.Background()
+	if err := db.CreateSpawn(ctx, runstore.Spawn{
+		RunID: "run-live", Folder: "acme/eng", TurnID: "turn-live", State: "running",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	folderDir := filepath.Join(mgr.cfg.IpcDir, "acme", "eng")
+	old := time.Now().Add(-2 * time.Hour)
+	turnDir := func(turnID string, modified time.Time) string {
+		dir := groupfolder.TurnIpcDir(folderDir, turnID)
+		write(t, filepath.Join(dir, codexStagePrefix+codexLoginFile), "{}")
+		write(t, groupfolder.IpcSocket(dir), "")
+		if err := os.Chtimes(dir, modified, modified); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	orphan := turnDir("turn-killed", old)
+	live := turnDir("turn-live", old)
+	justMade := turnDir("turn-not-yet-claimed", time.Now())
+
+	removed, err := mgr.SweepTurnDirs(ctx, time.Now().Add(-time.Hour))
+	if err != nil || removed != 1 {
+		t.Fatalf("swept %d dirs, err %v; want 1", removed, err)
+	}
+	if _, err := os.Stat(orphan); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the killed turn's dir is still there: %v", err)
+	}
+	for _, dir := range []string{live, justMade} {
+		if _, err := os.Stat(filepath.Join(dir, codexStagePrefix+codexLoginFile)); err != nil {
+			t.Errorf("an owned dir lost its files: %v", err)
+		}
 	}
 }
