@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -2489,7 +2490,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 // addFacadeTools derives them from the SAME resreg specs routd uses, so the
 // browser shows exactly the agent's surface.
 func ListTools(folder string, visible func(name string) bool) []mcp.Tool {
-	srv := buildMCPServer(RoutdFns{}, StoreFns{Visible: visible}, folder, false, "")
+	store := everyFunc[StoreFns]()
+	store.Visible = visible
+	srv := buildMCPServer(everyFunc[RoutdFns](), store, folder, false, "")
 	addFacadeTools(srv, visible)
 	m := srv.ListTools()
 	out := make([]mcp.Tool, 0, len(m))
@@ -2498,6 +2501,28 @@ func ListTools(folder string, visible func(name string) bool) []mcp.Tool {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// everyFunc fills each function field of T with a stub, because some tools
+// register only beside their function. ListTools serves names and schemas, so
+// no stub runs.
+func everyFunc[T any]() T {
+	var fns T
+	fields := reflect.ValueOf(&fns).Elem()
+	for i := range fields.NumField() {
+		field := fields.Field(i)
+		if field.Kind() != reflect.Func {
+			continue
+		}
+		field.Set(reflect.MakeFunc(field.Type(), func([]reflect.Value) []reflect.Value {
+			zeros := make([]reflect.Value, field.Type().NumOut())
+			for j := range zeros {
+				zeros[j] = reflect.Zero(field.Type().Out(j))
+			}
+			return zeros
+		}))
+	}
+	return fns
 }
 
 // addFacadeTools registers the cold-tier facade tools onto srv for DISPLAY only.

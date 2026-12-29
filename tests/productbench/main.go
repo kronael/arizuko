@@ -1,0 +1,388 @@
+// Command productbench runs a product's eval cases (packages/<name>/eval) on
+// the ant agent of this checkout, without an instance: the real harness, skills
+// and group files, and a recording socket in routd's place. It proves what a
+// product says and which tools it reaches for. anteval proves the platform.
+//
+//	go run ./tests/productbench [-j N] [-case ID] [-o DIR] <package>...
+//
+// It needs a Codex login in ~/.codex and spends its quota. NEVER wire it into CI.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/kronael/arizuko/anteval/pkg/check"
+	"github.com/kronael/arizuko/anteval/pkg/spec"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/ipc"
+	_ "github.com/kronael/arizuko/resreg/resources" // the management tools register themselves
+	"github.com/kronael/arizuko/router"
+)
+
+const folder = "eval"
+
+func main() {
+	jobs := flag.Int("j", 3, "cases at a time")
+	only := flag.String("case", "", "run the case with this id alone")
+	out := flag.String("o", "", "keep each case's files under this directory")
+	flag.Parse()
+	if flag.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: productbench [-j N] [-case ID] [-o DIR] <package>...")
+		os.Exit(2)
+	}
+	failed, err := run(flag.Args(), *only, *out, *jobs)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "productbench:", err)
+		os.Exit(1)
+	}
+	if failed > 0 {
+		os.Exit(1)
+	}
+}
+
+type job struct {
+	product string
+	eval    spec.Case
+}
+
+func run(products []string, only, out string, jobs int) (failed int, err error) {
+	root, err := os.Getwd()
+	if err != nil {
+		return 0, err
+	}
+	if out == "" {
+		if out, err = os.MkdirTemp("", "productbench-"); err != nil {
+			return 0, err
+		}
+	}
+	var queue []job
+	for _, product := range products {
+		cases, err := spec.Load(filepath.Join(root, "packages", product, "eval"))
+		if err != nil {
+			return 0, err
+		}
+		for _, c := range cases {
+			if only == "" || only == c.ID {
+				queue = append(queue, job{product, c})
+			}
+		}
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, jobs)
+	for _, j := range queue {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			start := time.Now()
+			verdict := "PASS"
+			ok, reason, runErr := runCase(root, out, j)
+			if runErr != nil {
+				ok, reason = false, runErr.Error()
+			}
+			if !ok {
+				verdict = "FAIL"
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !ok {
+				failed++
+			}
+			fmt.Printf("%s %-44s %4.0fs  %s\n", verdict, j.eval.ID, time.Since(start).Seconds(), reason)
+		}()
+	}
+	wg.Wait()
+	fmt.Printf("%d of %d passed; files in %s\n", len(queue)-failed, len(queue), out)
+	return failed, nil
+}
+
+func runCase(root, out string, j job) (ok bool, reason string, err error) {
+	dir := filepath.Join(out, j.eval.ID)
+	turn, err := stage(root, dir, j)
+	if err != nil {
+		return false, "", err
+	}
+	routd, err := listen(filepath.Join(dir, "ipc", "gated.sock"))
+	if err != nil {
+		return false, "", err
+	}
+	defer routd.close()
+	wall := time.Duration(j.eval.MaxWallMs) * time.Millisecond
+	if wall == 0 {
+		wall = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wall)
+	defer cancel()
+	log, runErr := runAnt(ctx, root, dir, j.product, turn, wall)
+	if err := errors.Join(os.WriteFile(filepath.Join(dir, "ant.log"), log, 0o644), routd.save(filepath.Join(dir, "calls.jl"))); err != nil {
+		return false, "", err
+	}
+	if _, submitted := routd.reply(); !submitted {
+		return false, "", fmt.Errorf("ant ended without a result (%w): %s", errors.Join(runErr, ctx.Err()), lastLine(log))
+	}
+	ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, j.eval.Check)
+	if !ok {
+		text, _ := routd.reply()
+		reason += "; said: " + clip(text, 200)
+	}
+	if routd.nudged {
+		reason += " (replied only after a reminder)"
+	}
+	return ok, reason, nil
+}
+
+type turn struct {
+	nonce string
+	stdin []byte
+}
+
+func (t turn) expand(text string) (string, error) {
+	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", "web:"+folder, "{folder}", folder).Replace(text), nil
+}
+
+// stage lays a turn out as runed mounts it: the package's group files in the
+// group home, both manuals and every skill in the Claude directory. facts/ and
+// workspace/ are there too, because each setup page has the operator copy them.
+func stage(root, dir string, j job) (turn, error) {
+	product := filepath.Join(root, "packages", j.product)
+	for _, sub := range []string{"home", "ipc", "claude/skills", "codex"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			return turn{}, err
+		}
+	}
+	for _, tree := range [][2]string{
+		{filepath.Join(product, "group"), "home"},
+		{filepath.Join(product, "facts"), "home/facts"},
+		{filepath.Join(product, "workspace"), "home/workspace"},
+		{filepath.Join(root, "ant/skills"), "claude/skills"},
+		{filepath.Join(product, "skills"), "claude/skills"},
+	} {
+		if err := copyTree(tree[0], filepath.Join(dir, tree[1])); err != nil {
+			return turn{}, err
+		}
+	}
+	manual, err := os.ReadFile(filepath.Join(root, "ant/CLAUDE.md"))
+	if err != nil {
+		return turn{}, err
+	}
+	extra, err := os.ReadFile(filepath.Join(product, "CLAUDE.md"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return turn{}, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "claude/CLAUDE.md"), append(append(manual, '\n'), extra...), 0o644); err != nil {
+		return turn{}, err
+	}
+	persona, err := os.ReadFile(filepath.Join(dir, "home/PERSONA.md"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return turn{}, err
+	}
+
+	t := turn{nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
+	prompt, _ := t.expand(j.eval.Prompt)
+	now := time.Now().UTC()
+	message := core.Message{ID: "m1", ChatJID: "web:" + folder, Sender: "google:eval", Name: "Sam", Content: prompt, Timestamp: now}
+	t.stdin, err = json.Marshal(map[string]string{
+		"prompt": fmt.Sprintf("<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n%s",
+			now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
+		"chatJid": message.ChatJID, "groupFolder": folder, "messageId": message.ID, "persona": string(persona),
+	})
+	return t, err
+}
+
+func copyTree(from, to string) error {
+	if _, err := os.Stat(from); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err := os.MkdirAll(to, 0o755); err != nil {
+		return err
+	}
+	return exec.Command("cp", "-r", from+"/.", to).Run()
+}
+
+// box hides this machine from the agent: it sees the turn's directories, the
+// checkout read-only and the Codex login, which it may refresh.
+const box = `set -e
+mount --bind "$DIR/home" /home/node
+mount --bind "$DIR/ipc" /run/ipc
+mount --bind "$DIR/claude" /run/arizuko/.claude
+touch "$DIR/codex/auth.json"
+mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
+mount --rbind "$DIR/codex" /run/arizuko/.codex
+mount --bind "$ROOT/ant" /app
+mount --bind "$ROOT/retry" /retry
+mount --bind "$ROOT/ant" /opt/arizuko/packages/core
+mount --bind "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
+for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
+cd /
+exec env -i PATH="$PATH" HOME=/home/node CLAUDE_CONFIG_DIR=/run/arizuko/.claude CODEX_HOME=/run/arizuko/.codex \
+  ARIZUKO_BACKEND=codex ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME="$PRODUCT" \
+  WEB_HOST=bench.example ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
+  setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all bun /app/src/index.ts`
+
+func runAnt(ctx context.Context, root, dir, product string, t turn, wall time.Duration) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "unshare", "--user", "--map-current-user", "--keep-caps", "--mount",
+		"--pid", "--fork", "--kill-child", "bash", "-c", box)
+	cmd.Env = append(os.Environ(), "DIR="+dir, "ROOT="+root, "PRODUCT="+product, fmt.Sprintf("WALL_MS=%d", wall.Milliseconds()))
+	cmd.Stdin = bytes.NewReader(t.stdin)
+	cmd.WaitDelay = 5 * time.Second
+	return cmd.CombinedOutput()
+}
+
+// recorder stands in routd's place: it lists the tools an agent of this release
+// sees, answers every call and keeps what was asked.
+type recorder struct {
+	listener net.Listener
+	mu       sync.Mutex
+	calls    []rpc
+	nudged   bool
+}
+
+// nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
+const nudge = "[deliver] You were addressed and delivered nothing. Call reply now (a like counts)."
+
+type rpc struct {
+	ID     json.RawMessage `json:"id,omitempty"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+func listen(path string) (*recorder, error) {
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		return nil, err
+	}
+	r := &recorder{listener: listener}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go r.serve(conn)
+		}
+	}()
+	return r, nil
+}
+
+func (r *recorder) close() { _ = r.listener.Close() }
+
+func (r *recorder) serve(conn net.Conn) {
+	defer conn.Close() //nolint:errcheck // the agent is gone
+	lines := bufio.NewReader(conn)
+	for {
+		line, err := lines.ReadBytes('\n')
+		if err != nil {
+			return
+		}
+		var req rpc
+		if json.Unmarshal(line, &req) != nil {
+			return
+		}
+		r.mu.Lock()
+		r.calls = append(r.calls, req)
+		r.mu.Unlock()
+		if req.ID == nil {
+			continue
+		}
+		answer, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": r.result(req)})
+		if _, err := conn.Write(append(answer, '\n')); err != nil {
+			return
+		}
+	}
+}
+
+func (r *recorder) result(req rpc) any {
+	switch req.Method {
+	case "initialize":
+		return map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}},
+			"serverInfo": map[string]string{"name": "arizuko", "version": "bench"}}
+	case "tools/list":
+		return map[string]any{"tools": ipc.ListTools(folder, func(string) bool { return true })}
+	case "tools/call":
+		return map[string]any{"content": []map[string]string{{"type": "text", "text": `{"ok":true}`}}}
+	case "submit_turn":
+		if text, _ := r.reply(); text == "" && !r.nudged {
+			r.nudged = true
+			return map[string]string{"nudge": nudge}
+		}
+		return map[string]string{}
+	case "submit_status":
+		return map[string]bool{"remind": false}
+	default:
+		return map[string]string{}
+	}
+}
+
+// reply is everything the agent sent to the chat, and whether its turn ended.
+func (r *recorder) reply() (text string, submitted bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var sent []string
+	for _, call := range r.calls {
+		submitted = submitted || call.Method == "submit_turn"
+		var tool struct {
+			Name      string
+			Arguments struct{ Text, Content, Caption string }
+		}
+		if call.Method != "tools/call" || json.Unmarshal(call.Params, &tool) != nil {
+			continue
+		}
+		switch tool.Name {
+		case "reply", "send", "send_file", "post":
+			sent = append(sent, tool.Arguments.Text+tool.Arguments.Content+tool.Arguments.Caption)
+		}
+	}
+	return strings.Join(sent, "\n"), submitted
+}
+
+func (r *recorder) RestMessages(string) ([]check.Msg, error) {
+	text, _ := r.reply()
+	return []check.Msg{{FromBot: true, Text: text}}, nil
+}
+
+func (r *recorder) McpMessages(chat, _ string) ([]check.Msg, error) { return r.RestMessages(chat) }
+
+func (r *recorder) save(path string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var lines bytes.Buffer
+	for _, call := range r.calls {
+		if call.Method == "tools/call" || call.Method == "submit_turn" {
+			line, err := json.Marshal(call)
+			if err != nil {
+				return err
+			}
+			lines.Write(append(line, '\n'))
+		}
+	}
+	return os.WriteFile(path, lines.Bytes(), 0o644)
+}
+
+func lastLine(log []byte) string {
+	lines := strings.Split(strings.TrimSpace(string(log)), "\n")
+	return clip(lines[len(lines)-1], 300)
+}
+
+func clip(text string, n int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	if len(text) > n {
+		return text[:n] + "…"
+	}
+	return text
+}
