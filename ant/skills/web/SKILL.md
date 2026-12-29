@@ -43,6 +43,24 @@ curl -sI "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/" | grep -iE '^HTTP|
 | 302 to another path | the file is fine; a web route sends the address elsewhere. NEVER move the file and NEVER try other addresses: report the target and ask an operator to change that route (`list_web_routes`) |
 | 403 on every path | your network does not allow this host (`self/egress.md`); say that you could not check |
 
+## Keep versions
+
+`.git` in a web folder is public, so keep the history outside of it. Once:
+
+```bash
+git init --bare ~/workspace/web.git
+printf '%s\n' node_modules/ .cache/ '*.log' > ~/workspace/web.git/info/exclude
+```
+
+After each change you have checked:
+
+```bash
+git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html add <app>
+git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html commit -m '<what changed>'
+```
+
+For the pages behind a login use `private.git` and `/var/lib/private_html`.
+
 ## The web folder is missing
 
 Then your group lacks the `web:publish` grant. It is no broken mount: NEVER ask for a `chown` and NEVER look for another place. A grant on a parent folder does not cover you. Send this:

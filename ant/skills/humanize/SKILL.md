@@ -24,4 +24,14 @@ For technical prose apply `writing`. Preserve claims, uncertainty,
 technical terms and quotations. Read the rewrite aloud and cut any
 remaining filler. Return the final rewrite or the requested file edit.
 
+## Talks and slides
+
+Write for the ear, one idea on a slide. Show it in the picture and do not read
+the picture out. Open with the listener's own situation, not with a joke. Give
+one sentence they can repeat to someone else, and end on it, not on "thank you".
+
+> Slide: "Q3 retention analysis: key drivers and learnings", six bullets.
+> Rewritten: one falling line, and the words "You lost every third customer in
+> week two." Last sentence: "Call them on day ten."
+
 [Siqi Chen's humanizer](https://github.com/blader/humanizer), MIT.

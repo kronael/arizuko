@@ -86,7 +86,8 @@ status is a claim. The operator empties `~/issues.md`; only append to it.
 After an append to `~/issues.md`, `send` the new lines once, with `chatJid:
 "#issues"`, `output_type: "plain"` and the same text. A hook may remind you of
 them; one send is enough. `ok:false` means that no destination is set: the entry
-stands, do not retry.
+stands, do not retry. Tell the person that you recorded it with `reply` and the
+`chat_id` of their message, NEVER in another chat.
 
 ## Board
 

@@ -34,6 +34,10 @@ ffmpeg -i ~/tmp/video.mp4 -vf "fps=1/30" ~/tmp/frame_%03d.jpg
 YouTube, Twitter/X, Reddit, TikTok, Vimeo, 1000+ more sites.
 `yt-dlp --list-extractors` to check.
 
+"Sign in to confirm you're not a bot" means that the site refuses this server's
+address. NEVER retry and NEVER ask for the person's cookies: ask for the file or
+the transcript, and say which site refused.
+
 ## Audio transcription
 
 A voice or video message in the chat already carries its text in

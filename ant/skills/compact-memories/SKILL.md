@@ -20,7 +20,9 @@ the chat gets one line.
 | diary | Daily files written by `diary` | `~/diary/<period>.md` |
 | episodes | Group transcripts listed by `recall-memories` | `~/episodes/<period>.md` |
 
-1. Use the last completed UTC day, ISO week or calendar month. Accept an
+1. Use the last completed UTC day, ISO week or calendar month before the
+   `time` of the message that asks. A retry can run a day later: NEVER count
+   from the clock. Accept an
    explicit period in `YYYYMMDD`, `YYYY-WNN` or `YYYY-MM` form.
    Replace an existing output only for an explicitly named period.
 2. For an episode day, use records timestamped within the day even if a

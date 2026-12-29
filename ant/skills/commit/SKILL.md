@@ -25,3 +25,8 @@ Commit finished, checked work without asking. NEVER amend, stash or commit with
 `-a`, NEVER skip a hook, and leave edits that are not yours alone. No
 `Co-Authored-By` line unless the repository asks for one. Use `merge` for the
 index of an in-progress merge.
+
+NEVER put a token or a password in a clone URL or a remote, and NEVER print a
+remote that holds one. Clone with the plain `https://` URL, then
+`git remote set-url origin <plain URL>` where one has a credential in it, and
+tell the operator which one to renew.
