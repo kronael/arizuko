@@ -86,10 +86,10 @@ it('retains a reaction after a router failure', async () => {
   }
 }, 10000);
 
-/** A bot whose link is dead gets a new one through /v1/pair, with no restart. */
-it('links again with a code after a logout', async () => {
+// Starts whapd over the pair fixture with these credentials in its auth dir.
+async function startPairing(creds: string, env: Record<string, string> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whapd-pair-'));
-  fs.writeFileSync(`${dir}/creds.json`, '{"dead":true}');
+  fs.writeFileSync(`${dir}/creds.json`, creds);
   fs.writeFileSync(`${dir}/session-old.json`, '{}');
   const router = http.createServer((_, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -111,37 +111,83 @@ it('links again with a code after a logout', async () => {
       WHATSAPP_AUTH_DIR: dir,
       ROUTER_URL: `http://127.0.0.1:${port(router.address())}`,
       LISTEN_ADDR: base.slice('http://'.length),
+      ...env,
     },
     stdout: 'inherit',
     stderr: 'inherit',
   });
-  const until = async (state: string) => {
+  const until = async (want: string, read: () => Promise<string>) => {
     let last = '';
     for (let i = 0; i < 80; i++) {
-      last = await fetch(`${base}/v1/pair/status`)
-        .then(async (r) => ((await r.json()) as { state: string }).state)
-        .catch(() => 'down');
-      if (last === state) return;
+      last = await read().catch(() => 'down');
+      if (last === want) return;
       await Bun.sleep(50);
     }
-    throw new Error(`state is ${last}, want ${state}`);
+    throw new Error(`got ${last}, want ${want}`);
   };
+  return {
+    dir,
+    state: (want: string) =>
+      until(want, async () => {
+        const r = await fetch(`${base}/v1/pair/status`);
+        return ((await r.json()) as { state: string }).state;
+      }),
+    health: (want: number) =>
+      until(String(want), async () =>
+        String((await fetch(`${base}/health`)).status),
+      ),
+    pair: async () => {
+      const r = await fetch(`${base}/v1/pair/start`, {
+        method: 'POST',
+        body: JSON.stringify({ phone: '+420 735 544 891' }),
+      });
+      return (await r.json()) as { code: string };
+    },
+    stop: async () => {
+      child.kill();
+      await child.exited;
+      router.close();
+    },
+  };
+}
+
+/** A bot whose link is dead gets a new one through /v1/pair, with no restart. */
+it('links again with a code after a logout', async () => {
+  const whapd = await startPairing('{"dead":true}');
+  const { dir } = whapd;
   try {
-    await until('unauthenticated');
-    const r = await fetch(`${base}/v1/pair/start`, {
-      method: 'POST',
-      body: JSON.stringify({ phone: '+420 735 544 891' }),
-    });
-    expect(await r.json()).toMatchObject({ code: 'ABCD1234' });
-    await until('idle');
-    expect((await fetch(`${base}/health`)).status).toBe(200);
+    await whapd.state('unauthenticated');
+    expect(await whapd.pair()).toMatchObject({ code: 'ABCD1234' });
+    await whapd.state('idle');
+    await whapd.health(200);
     expect(JSON.parse(fs.readFileSync(`${dir}/creds.json`, 'utf-8'))).toEqual({
       me: '420735544891',
     });
     expect(fs.existsSync(`${dir}/session-old.json`)).toBe(false);
   } finally {
-    child.kill();
-    await child.exited;
-    router.close();
+    await whapd.stop();
   }
 }, 15_000);
+
+/** Replacing a working link opens one new connection, and health reads down until that one is open. */
+it('replaces a working link with exactly one new connection', async () => {
+  const whapd = await startPairing('{"me":"420000000000"}', {
+    WHAPD_FIXTURE_OPEN_MS: '500',
+  });
+  try {
+    await whapd.health(200);
+    await whapd.pair();
+    await whapd.health(503);
+    await whapd.health(200);
+    // Longer than the 3 s wait before a first reconnect.
+    await Bun.sleep(3600);
+    const connections = fs
+      .readFileSync(`${whapd.dir}/state/connections`, 'utf-8')
+      .split('\n')
+      .filter((dir) => dir === whapd.dir);
+    expect(connections).toHaveLength(2);
+    await whapd.health(200);
+  } finally {
+    await whapd.stop();
+  }
+}, 20_000);

@@ -5,23 +5,31 @@ import fs from 'node:fs';
 if (process.env['WHAPD_FIXTURE'] === 'pair') {
   // WhatsApp as the pair flow meets it: dead credentials close with 401, a new
   // identity gets a code and closes with 515 once the phone took it, and the
-  // credentials of that identity then open.
+  // credentials of that identity then open. As in the library, end() emits
+  // `close` only after its shutdown, and once.
   type Creds = { dead?: boolean; me?: string };
   const make = ({ auth }: { auth: { creds: Creds } }) => {
     const ev = new EventEmitter();
-    const close = (statusCode?: number) =>
+    let closed = false;
+    const close = (statusCode?: number) => {
+      if (closed) return;
+      closed = true;
       ev.emit('connection.update', {
         connection: 'close',
         lastDisconnect: { error: { output: { statusCode } } },
       });
-    setTimeout(() => {
-      if (auth.creds.dead) close(401);
-      else if (auth.creds.me)
-        ev.emit('connection.update', { connection: 'open' });
-    }, 10);
+    };
+    setTimeout(
+      () => {
+        if (auth.creds.dead) close(401);
+        else if (auth.creds.me && !closed)
+          ev.emit('connection.update', { connection: 'open' });
+      },
+      Number(process.env['WHAPD_FIXTURE_OPEN_MS'] ?? 10),
+    );
     return {
       ev,
-      end: () => close(),
+      end: () => void setTimeout(close, 20),
       sendPresenceUpdate: async () => {},
       requestPairingCode: async (phone: string) => {
         if (auth.creds.dead) throw new Error('Connection Closed');
@@ -41,6 +49,11 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
     fetchLatestWaWebVersion: async () => ({}),
     makeCacheableSignalKeyStore: (keys: unknown) => keys,
     useMultiFileAuthState: async (dir: string) => {
+      // One line per connection, naming the credentials it was opened with.
+      fs.appendFileSync(
+        `${process.env['WHAPD_STATE_DIR']}/connections`,
+        `${dir}\n`,
+      );
       const file = `${dir}/creds.json`;
       const creds: Creds = fs.existsSync(file)
         ? JSON.parse(fs.readFileSync(file, 'utf-8'))

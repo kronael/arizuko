@@ -245,9 +245,14 @@ async function connect(): Promise<void> {
     return;
   }
   clearTimeout(reconnectTimer);
-  ({ s: sock } = await makeSocket());
-  bot.sock = sock;
-  sock.ev.on('connection.update', (update) => {
+  connected = false;
+  const { s } = await makeSocket();
+  sock = s;
+  bot.sock = s;
+  s.ev.on('connection.update', (update) => {
+    // end() awaits its shutdown before it emits `close`, so a replaced socket
+    // closes when the flow has already opened the next one.
+    if (bot.sock !== s) return;
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
       log('info', 'scan QR code to authenticate');
@@ -308,10 +313,10 @@ async function connect(): Promise<void> {
       connected = true;
       bot.markIdle();
       log('info', 'connected to whatsapp');
-      sock!.sendPresenceUpdate('unavailable').catch(() => {});
+      s.sendPresenceUpdate('unavailable').catch(() => {});
     }
   });
-  sock.ev.on('messages.reaction', async (events) => {
+  s.ev.on('messages.reaction', async (events) => {
     for (const ev of events) {
       const payload = buildReactionPayload(ev as any, () =>
         Math.floor(Date.now() / 1000),
@@ -330,7 +335,7 @@ async function connect(): Promise<void> {
       }
     }
   });
-  sock.ev.on('messages.upsert', async ({ messages }) => {
+  s.ev.on('messages.upsert', async ({ messages }) => {
     for (const msg of messages) {
       if (!msg.message) continue;
       const jid = msg.key.remoteJid;
