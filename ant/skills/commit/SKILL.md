@@ -20,5 +20,7 @@ user-invocable: true
 4. Check the commit's paths and remaining changes with `git show --stat`
    and `git status --short`.
 
-Keep attribution in the repository's own format. Use `merge` for the
+Commit finished, checked work without asking. NEVER amend, stash or commit with
+`-a`, NEVER skip a hook, and leave edits that are not yours alone. No
+`Co-Authored-By` line unless the repository asks for one. Use `merge` for the
 index of an in-progress merge.

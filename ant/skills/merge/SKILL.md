@@ -24,13 +24,15 @@ push to the PR head.
    conflicts for changes that would disappear. Preserve complementary work.
    Ask only when incompatible behavior remains unresolved by the request,
    tests or contract.
-3. Stage each resolved path by name. Finish a merge with `git commit`
+3. "Keep my work" is the incoming side of a rebase or cherry-pick, not HEAD.
+   Stage each resolved path by name. Finish a merge with `git commit`
    using the staged resolutions. For a replay, run
    `GIT_EDITOR=true git rebase --continue`, `git cherry-pick --continue`
    or `git revert --continue` as appropriate. Repeat for later conflicts.
    Skip a commit only after establishing its change is already present
    or intentionally obsolete.
-4. Check for an empty conflict list and run the project's checks on the
+4. NEVER leave a half-finished operation: finish it, or `--abort` it and say so.
+   Check for an empty conflict list and run the project's checks on the
    resulting tree. Deliver to the requested ref.
 
 If a local line was squash-merged and has new commits, identify the

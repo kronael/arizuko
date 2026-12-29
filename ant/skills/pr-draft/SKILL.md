@@ -25,6 +25,10 @@ user-invocable: true
    `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@/home/node/tmp/pr-body.md`.
    `gh pr edit` can require the unavailable `read:org` scope.
 
+A hook refuses a post whose body fails that check or that it cannot read.
+Without the `gh:write` grant on the folder, `gh pr create` and `gh pr merge` are
+refused: report that with the title and body, NEVER take another route.
+
 ## Format
 
 Use the repository's title convention, a ticket prefix when present,

@@ -14,7 +14,7 @@ user-invocable: true
    one. Stop if that range is empty.
 2. Run `refine` on the release range. Use the project's canonical version
    and update lockfiles or docs that consume it. Default to the next patch
-   unless the user or contract calls for minor or major. On a first
+   (`0.3.99` → `0.3.100`) unless the user or contract calls for minor or major. On a first
    release use the version already declared, or start at `v0.1.0`.
 3. Update the changelog where the project keeps one. Group changes by what
    a user, operator or caller needs to know. Preserve breaking changes,
