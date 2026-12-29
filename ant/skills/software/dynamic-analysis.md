@@ -80,7 +80,7 @@ Targets: `miri`, `test-san`, `fuzz`, `mutants`.
 
   ```sh
   PYTHONPATH=<what the tests need> \
-    uv run --no-sync python ~/.claude/skills/software/mut_changed.py <base> [<component dir>]
+    uv run --no-sync python $CLAUDE_CONFIG_DIR/skills/software/mut_changed.py <base> [<component dir>]
   ```
 
   Run it on the project's interpreter (`uv run --no-sync python`): the script

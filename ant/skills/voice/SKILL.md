@@ -1,49 +1,20 @@
 ---
 name: voice
 description: >
-  `send_voice` MCP tool reference — voice-name resolution, platform
-  support, 5000-char cap. USE for "reply with voice", "send a voice
-  note", "speak this", voice/audio inbound messages, PERSONA `voice:`
-  field, before calling `send_voice` first time. NOT for music or
-  pre-recorded files (use send_file).
+  Answer with a spoken message through `send_voice`. USE for "reply with
+  voice", "send a voice note", "speak this", an incoming voice message, before
+  the first `send_voice`. NOT for music or a finished audio file (use
+  `send_file`).
 user-invocable: true
 ---
 
 # Voice
 
-`send_voice` synthesizes `text` via the configured TTS backend and delivers as a platform-native voice message. Prefer `send`/`reply` otherwise — voice is heavier and not searchable.
+`send_voice(chatJid, text)` speaks `text`: a voice note on Telegram and WhatsApp, an audio file on Discord. It counts as the answer, so NEVER send the same text again with `reply`. Other channels refuse it: `reply` with text there.
 
-## Voice resolution (highest precedence first)
+- Use it when the person sent voice or asks for it. Text is easier to search and to read later.
+- Write for the ear: short sentences, no lists, links, tables or code. Send a link or a number they must copy as text.
+- The limit is 5000 bytes, about 5000 English or 2500 Cyrillic letters.
+- The voice comes from the `voice` argument, else `voice:` in `~/PERSONA.md`, else the instance. `no voice configured` means that the operator has set none.
 
-1. Explicit `voice:` arg passed to `send_voice`
-2. `voice:` field in the group's `~/PERSONA.md` YAML frontmatter
-3. Instance default `TTS_VOICE` env (typically `af_bella` for Kokoro)
-
-Empty at every step → tool errors with "no voice configured".
-
-## Platform support
-
-| Platform | Mode                          | Adapter behaviour            |
-| -------- | ----------------------------- | ---------------------------- |
-| telegram | push-to-talk voice note       | native sendVoice             |
-| whatsapp | push-to-talk voice note       | native PTT                   |
-| discord  | audio attachment              | `audio/ogg` file in channel  |
-| others   | unsupported                   | adapter returns `ErrUnsupported` — fall back to `send` |
-
-On `ErrUnsupported`, `send_voice` returns a structured unsupported
-response. Catch it and re-deliver as text via `send` / `reply`.
-
-## Constraints
-
-- `text` cap: **5000 chars**. Trim or split before calling.
-- No caption / accompanying text — voice stands alone. Don't pair with `send`.
-- Not for music or pre-recorded audio files; use `send_file` for those.
-
-## Call shape
-
-```
-send_voice chatJid:="telegram:<bot_id>/user/<user_id>" text:="..." [voice:="<name>"]
-```
-
-Returns `{"ok": true, "id": "<platform-id>"}`. The outbound is recorded
-in the local DB under the calling folder.
+An incoming voice message already carries its text in `transcript=`.

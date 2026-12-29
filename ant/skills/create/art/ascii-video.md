@@ -17,7 +17,7 @@ platforms: [linux, macos, windows]
   (e.g. `opencv-python-headless`). Run pipeline code with
   `uv run --python 3.14 <script>.py` from `~/tmp/` or `~/workspace/`.
 - Read reference files with the `Read` tool
-  (`~/.claude/skills/create/art/ascii-video/references/<file>.md`).
+  (`$CLAUDE_CONFIG_DIR/skills/create/art/ascii-video/references/<file>.md`).
 - Deliver the rendered MP4/GIF with `send_file caption="<what it shows>"`.
   Large renders: write to `~/tmp/` (never `/tmp/` — wiped at turn end).
 - The optional ElevenLabs narration path needs an API key + egress; skip

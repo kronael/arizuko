@@ -17,7 +17,7 @@ user-invocable: true
 ---
 name: short-name        # kebab-case, ≤20 chars
 description: >          # one-sentence what-it-does + USE/NOT triggers
-  Deploy web apps to ~/public_html/. USE for "build a page",
+  Deploy web apps to /var/lib/public_html/. USE for "build a page",
   "deploy a site", dashboards. NOT for /howto pages (use howto).
 user-invocable: true    # default true — user can /slash it
 disable-model-invocation: true  # optional — user-only, Claude never auto-triggers
@@ -68,7 +68,7 @@ If a human might ever type `/<skillname>`, it's `true`.
   invocation. Overflow goes to sibling files the SKILL.md links.
 - NEVER "This skill helps you..." marketing prose
 - NEVER duplicate logic between skills or with the manual
-  (`~/.claude/CLAUDE.md`) — one rule lives in the file that owns it; the
+  (`$CLAUDE_CONFIG_DIR/CLAUDE.md`) — one rule lives in the file that owns it; the
   others point
 - NEVER store transient info in skills (releases, dates, in-flight work) — use diary/memory
 - Minimality may be violated by examples that pinpoint a real past failure mode — those earn their lines because they re-anchor the rule to a concrete cost. Hypothetical examples don't earn lines.

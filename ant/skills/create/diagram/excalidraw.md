@@ -57,7 +57,7 @@ and prints a shareable URL. Requires the `cryptography` package and
 
 ```bash
 uv pip install --system cryptography -q
-uv run --python 3.14 ~/.claude/skills/create/diagram/excalidraw/scripts/upload.py ~/tmp/my_diagram.excalidraw
+uv run --python 3.14 $CLAUDE_CONFIG_DIR/skills/create/diagram/excalidraw/scripts/upload.py ~/tmp/my_diagram.excalidraw
 ```
 
 If the host is denied (403 on every path) the upload fails — fall back

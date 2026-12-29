@@ -88,7 +88,7 @@ change. The layer is pulled and never pushed into a prompt, like
   job: the mount table
   names:
     - "/var/lib/share: the world's shared files; facts/ holds its shared facts"
-- path: ant/skills/self/storage.md (changed)
+- path: ant/skills/self/workspace.md (changed)
   job: the storage table, same row as the manual
 ```
 

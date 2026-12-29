@@ -1,165 +1,54 @@
 ---
 name: web
 description: >
-  Deploy web apps, pages, sites, dashboards to your group's web slot —
-  `~/public_html/` (public) or `~/private_html/` (OAuth/JWT). USE for
-  "build a page", "deploy this site", "publish a dashboard", "show my
-  web", static sites, index.html, single-page apps. NOT for
-  howto/getting-started (use howto), knowledge hubs (use hub), or REST
-  APIs (use software).
+  Publish pages, sites and small web apps of this group — public or behind a
+  login. USE for "build a page", "deploy this site", "publish a dashboard",
+  "show my web", "is my page live", index.html, static sites. NOT for the
+  getting-started page (use howto), a research page (use hub) or a REST API
+  (use software).
 user-invocable: true
 ---
 
 # Web
 
-On gVisor (`/proc/gvisor/kernel_is_gvisor` exists), substitute
-`/var/lib/public_html` and `/var/lib/private_html` for the home-relative
-paths in this skill.
+A file you write into a web folder is live at once. There is no build, no server to start and no compiler: ship HTML, CSS and JavaScript that a browser runs as it is.
 
-Deploy by writing files to `~/public_html/<app>/`. Any directory with
-`index.html` is served by vite MPA. The bind mount projects each path
-into the unified `<data>/web/pub/<your-folder>/` tree.
+| Folder | Address | Who sees it |
+| --- | --- | --- |
+| `/var/lib/public_html/<app>/` | `https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/<app>/` | everyone |
+| `/var/lib/private_html/<app>/` | `https://$WEB_HOST/priv/$ARIZUKO_GROUP_FOLDER/<app>/` | people with a login and access to this folder |
 
-## Two slots, two URL spaces
+## Make a page
 
-| Slot              | URL                                          | Auth      |
-| ----------------- | -------------------------------------------- | --------- |
-| `~/public_html/`  | `https://$WEB_HOST/pub/<your-folder>/...`    | none      |
-| `~/private_html/` | `https://$WEB_HOST/priv/<your-folder>/...`   | OAuth/JWT |
+1. Read `/var/lib/public_html/CLAUDE.md` and the `CLAUDE.md` of the folder you write into, when they exist: they name the style sheet and the page shape. A site without a style of its own can link `/pub/arizuko/assets/hub.css`.
+2. Write `<app>/index.html`. A page is read on a phone first (the manual's § Images are read on a phone).
+3. Add it to the list in `/var/lib/public_html/index.html`; take it off when you remove the page.
+4. Check it (below), then send the full URL and one line on what it is.
 
-`https://$WEB_HOST/pub/<X>` (public) and `https://$WEB_HOST/<X>`
-(JWT-rewrite) serve the SAME file. `https://$WEB_HOST/priv/<X>`
-serves a DIFFERENT file from a separate filesystem tree.
+Put only what the page serves into a web folder. Everything there is public, `.git` clones and notes too: keep those in `~/workspace/` and link to the source. Child groups have their folder inside yours (`acme/support` → `/pub/acme/support/`), so NEVER use a child's name for an app.
 
-## Other web URL prefixes
+What other groups publish: `ls /var/lib/www/` (read-only).
 
-- `/pub/*` — public, no login (your `~/public_html/`)
-- `/priv/*` — JWT, OAuth-gated (your `~/private_html/`)
-- `/dash/`, `/chat/`, `/api/`, `/x/` — JWT-gated (not static)
-- `/auth/*` — OAuth flow
-
-ALWAYS place public apps under `~/public_html/<app>/`. ALWAYS place
-OAuth-gated apps under `~/private_html/<app>/`. NEVER write to
-`/workspace/web/...` — that path is gone (v0.45.11).
-
-## Pages only
-
-Every file under `~/public_html/` is served to anyone, and the dev server
-indexes and watches all of it. Put there ONLY what a page serves. A source
-clone you read for research, a reference checkout, notes, `.claude/`, caches
-— all of that is `~/workspace/` (say `~/workspace/refs/<name>`), and a page
-links to the upstream URL. Cost: krons kept two 21k-file reference trees
-under `pub/*/agents/refs`, 7.6 G each with their `.git` public, and the
-server paid 145 MB of memory idle to watch them (BUGS L360, L393).
-
-## Create a public app
-
-1. `mkdir -p ~/public_html/myapp && cat > ~/public_html/myapp/index.html`
-2. Live at `https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/`
-3. Vite handles TypeScript, CSS, hot reload natively
-
-## Create an OAuth-gated app
-
-1. `mkdir -p ~/private_html/admin && cat > ~/private_html/admin/index.html`
-2. Live at `https://$WEB_HOST/priv/$ARIZUKO_GROUP_FOLDER/admin/`
-3. Requires a logged-in user with JWT (operator + invited users)
-
-## Stack
-
-- Vite MPA (no build step)
-- Vanilla HTML + CSS + JS/TS
-- ALWAYS read `~/public_html/CLAUDE.md` and the `CLAUDE.md` of the subtree you write into before adding or changing a page, and use its stylesheet, page skeleton and link rules; link `/pub/arizuko/assets/hub.css` only for a site with no style of its own.
-- Rich apps: Tailwind CDN, Alpine CDN
-
-## Browse what other groups publish
-
-`/var/lib/www/` mounts the whole public web tree read-only. To see
-what's already published or link to operator-curated docs:
+## Check before you send the link
 
 ```bash
-ls /var/lib/www/
-# link in your HTML:
-# <link rel="stylesheet" href="/pub/arizuko/assets/hub.css">
+curl -sI "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/" | grep -iE '^HTTP|^location'
 ```
 
-You cannot write to `/var/lib/www/` directly — it is mounted read-only.
-Your writable view is `~/public_html/`. Both appear only if your folder
-holds the `web:publish` grant. Without it the one subtree you still see
-there is `arizuko/`, the doc site — so `arizuko/` alone under
-`/var/lib/www/` means you do NOT hold the grant.
+| Answer | Meaning |
+| --- | --- |
+| 200 on `/pub/` | live |
+| 303 to `/auth/login` on `/priv/` | live, and the login guards it |
+| 404 | the file is not where you think. Do not send the link |
+| 302 to another path | the file is fine; a web route sends the address elsewhere. NEVER move the file and NEVER try other addresses: report the target and ask an operator to change that route (`list_web_routes`) |
+| 403 on every path | your network does not allow this host (`self/egress.md`); say that you could not check |
 
-## Nested subgroups
+## The web folder is missing
 
-A subgroup `atlas/support` has `~/public_html/` projecting to
-`<data>/web/pub/atlas/support/` — URL: `/pub/atlas/support/...`.
-The parent group `atlas` SEES this subdir as RO via
-`/var/lib/www/atlas/support/`. Treat subgroup directory names as
-reserved.
+Then your group lacks the `web:publish` grant. It is no broken mount: NEVER ask for a `chown` and NEVER look for another place. A grant on a parent folder does not cover you. Send this:
 
-## Hub page
+> I need `web:publish` on `<your folder>`. An operator can send: `/root grant folder:<your folder> web:publish on <your folder>`
 
-Root `~/public_html/index.html` lists deployed apps for your folder.
-Update when adding/removing apps.
+## A chat on the page
 
-## Web chat
-
-Each group has a route token for public chat at
-`https://$WEB_HOST/chat/<token>/`. Mint via `issue_chat_link`. For a
-custom chat page inside your web slot, use the round-handle JSON API.
-
-## Verify before you announce (mandatory)
-
-Public `/pub/*` MUST return 200. JWT-gated `/priv/*` MUST return 401 from
-your unauthenticated container (or 200 with a session cookie) — 401
-confirms the file is there AND the gate is engaged. 404 means the file
-isn't where you think — do NOT announce.
-
-```bash
-url="https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/"
-curl -sI "$url" | head -1   # MUST be 200
-curl -sI "https://$WEB_HOST/priv/$ARIZUKO_GROUP_FOLDER/admin/" | head -1   # MUST be 401, NOT 404
-```
-
-**A 302 is neither 200 nor 404: the file is fine, the ROUTE is wrong.** A
-`web_routes` row on a path that covers yours redirects your page somewhere
-that does not exist. Read the target and stop: `curl -sI "$url" | grep -i
-location`. Report the redirect target and say an operator must narrow or drop
-that row. NEVER move the file, NEVER probe host and path variants — sloth
-2026-09-19 had one `/pub/` → `/pub/atlas/` row that broke publishing for every
-folder except `atlas`, and the hunt for a working URL cost a whole turn.
-
-**Elevated `/root`:** the web mounts are the same as for any folder.
-`~/public_html/` is `<data>/web/pub/<folder>/` read-write, and the whole
-public tree is mounted read-only at `/var/lib/www/`. An elevated turn can
-write another group's pages only through `/var/lib/groups/`, never through
-`/var/lib/www/`.
-
-## `~/public_html` not writable, or missing
-
-That is a MISSING GRANT, never a broken mount. The platform bind-mounts
-`~/public_html` and `~/private_html` only when your folder holds
-`web:publish`. With no grant there is no mount, so you see a root-owned
-directory you cannot write, or none at all. Do NOT ask for a `chown`, do
-NOT hunt for a static-file source repo, do NOT report a broken container
-— none of those is the cause and the chown would write to a directory
-nothing serves. Say exactly this instead: "I need `web:publish` on
-`<your folder>`. Ask an operator: `/root arizuko group -i <inst> grant
-'folder:<your folder>' '<your folder>' web:publish`."
-
-A grant scoped to a PARENT folder does not reach you — a path carries
-zero authorization (spec `5/33`), so `main` covers `main` and never
-`main/sub`. Cost: every subgroup on one instance silently lost web
-publishing after the tier removal, and the agent that hit it filed a
-chown request four separate times. Egress has the same shape:
-`self/egress.md`.
-
-## Anti-patterns (each shipped to a real user)
-
-- Announcing a URL from env vars without curl-verifying.
-- Writing to `/workspace/web/...` (gone — v0.45.11 renamed the mounts to
-  FHS).
-- Treating `curl -sI` 4xx as transient — almost always the file isn't
-  where you think, not slow DNS/cache.
-- Spending the turn hunting for a URL that serves. Report the first answer
-  you have, then diagnose; a report that arrives after the caller gave up is
-  the same as no report.
+`issue_chat_link` gives a public chat page to link or to frame; a page of your own can call the same address (`self/chat-link.md`).

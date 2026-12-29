@@ -12,7 +12,7 @@ metadata:
 <!-- CREDITS: adapted from NousResearch/hermes-agent skills/creative/p5js
      (MIT). References + scripts + viewer template unchanged; the serve /
      preview / export / delivery steps are adapted to the arizuko runtime
-     (chromium headless, ~/public_html web slots, send_file). -->
+     (chromium headless, /var/lib/public_html web slots, send_file). -->
 
 # p5.js Production Pipeline
 
@@ -26,10 +26,10 @@ metadata:
   `chromium --headless` via `p5js/scripts/export-frames.js` (Puppeteer drives
   the bundled chromium); never `open`/`xdg-open` (no GUI, no macOS).
 - Read reference files with the `Read` tool (e.g.
-  `~/.claude/skills/create/art/p5js/references/visual-effects.md`).
+  `$CLAUDE_CONFIG_DIR/skills/create/art/p5js/references/visual-effects.md`).
 - **Deliver**: a still/GIF/MP4 via `send_file` (caption = what it shows),
   OR publish the interactive sketch to your public web slot —
-  `~/public_html/<name>/index.html` → `/pub/<folder>/<name>/`. Verify the
+  `/var/lib/public_html/<name>/index.html` → `/pub/<folder>/<name>/`. Verify the
   URL returns 200 before announcing (see the publish rules in CLAUDE.md).
 
 ## Creative Standard
@@ -268,7 +268,7 @@ Key implementation patterns:
 
 - No GUI display in the container — "preview" means a headless screenshot.
   Capture one with the bundled Puppeteer script (it launches the image's
-  chromium): `node ~/.claude/skills/create/art/p5js/scripts/export-frames.js
+  chromium): `node $CLAUDE_CONFIG_DIR/skills/create/art/p5js/scripts/export-frames.js
   sketch.html --frames 1`, then `Read` the PNG to inspect it.
 - For `loadImage()`/`loadFont()` from local files, serve over HTTP first:
   `python3 -m http.server 8080` (or `p5js/scripts/serve.sh`) in the sketch dir.
@@ -505,16 +505,16 @@ When building p5.js sketches (no GUI — everything headless):
 2. **Local assets** (fonts, images) require a server: `python3 -m
    http.server 8080` in the project directory
 3. **Headless screenshot / export** — `node
-   ~/.claude/skills/create/art/p5js/scripts/export-frames.js sketch.html --frames N`
+   $CLAUDE_CONFIG_DIR/skills/create/art/p5js/scripts/export-frames.js sketch.html --frames N`
    drives the image's chromium via Puppeteer (sketch must use `noLoop()`
    + `_p5Ready` for >1 frame); `Read` the PNG to inspect quality
-4. **MP4 rendering** — `bash ~/.claude/skills/create/art/p5js/scripts/render.sh
+4. **MP4 rendering** — `bash $CLAUDE_CONFIG_DIR/skills/create/art/p5js/scripts/render.sh
    sketch.html output.mp4 --duration 30`
 5. **Deliver** — still/GIF/MP4 via `send_file caption="…"`, or publish the
-   interactive HTML to `~/public_html/<name>/index.html` and send the
+   interactive HTML to `/var/lib/public_html/<name>/index.html` and send the
    verified `/pub/<folder>/<name>/` URL
 6. **Load references on demand** — `Read`
-   `~/.claude/skills/create/art/p5js/references/<file>.md` as needed during
+   `$CLAUDE_CONFIG_DIR/skills/create/art/p5js/references/<file>.md` as needed during
    implementation
 
 ## Performance Targets

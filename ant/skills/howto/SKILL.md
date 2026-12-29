@@ -2,7 +2,7 @@
 name: howto
 description: >
   Build and deploy the product-branded user-facing howto page under
-  `~/public_html/howto/`. Reads `~/BRANDING.md` for product name,
+  `/var/lib/public_html/howto/`. Reads `~/BRANDING.md` for product name,
   tagline, voice notes, accent colour, channels, and setup link. USE
   for "create howto", "generate docs", "set up getting started page",
   "show me my web", landing page, onboarding page. NOT for general web
@@ -107,8 +107,8 @@ Substitutions in CONTENT.md still apply:
 ## 5 — Write and verify
 
 ```bash
-mkdir -p ~/public_html/howto
-# write HTML to ~/public_html/howto/index.html
+mkdir -p /var/lib/public_html/howto
+# write HTML to /var/lib/public_html/howto/index.html
 curl -sL -o /dev/null -w '%{http_code}' "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/howto/"
 ```
 
@@ -117,7 +117,7 @@ Report URL, product name, chosen style axes.
 ## Rules
 
 - NEVER use a pre-written HTML template — always generate fresh
-- Output path is always `~/public_html/howto/index.html` — one
+- Output path is always `/var/lib/public_html/howto/index.html` — one
   howto per group (served at `/pub/<your-folder>/howto/`), matching
   the one primary product this group represents
 - Footer MUST read: `powered by <a href="https://arizuko.example/arizuko">arizuko</a>`

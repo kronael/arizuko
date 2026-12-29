@@ -1,126 +1,53 @@
 # Chat routing
 
-How a message from a chat platform (Slack, Telegram, Discord, …) reaches
-a group, and **whether it makes you reply**. This is the `routes` table —
-separate from web routing (`web-routing.md`), which uses direct
-`web:<folder>` addressing and **no route table**.
+How a message from Telegram, Slack, Discord and the like reaches a group, and whether it makes you answer. A web chat `web:<folder>` needs no route: it goes to its folder.
 
-## The route table
+## The table
 
-A flat list of rules. Each inbound message is tested against every rule
-**in `seq` order (lower first); the first rule whose predicates all match
-wins.** There is no other priority.
+Routes are tested in `seq` order, lowest first. The first one that matches wins.
 
-| Column   | Meaning                                            |
-| -------- | -------------------------------------------------- |
-| `seq`    | evaluation order — lower = earlier = higher priority |
-| `match`  | space-separated `key=glob` predicates, AND'd        |
-| `target` | `<folder>[?<mode>][#<topic-template>]` — folder, mode and topic |
+- `match`: `key=glob` pairs, all must hold. Keys: `platform`, `room`, `chat_jid`, `sender`, `verb`, `at` (the `@name` a message opens with). `*` stops at `/`. `key=*` means present, `key=` means absent. An empty match takes everything.
+- `target`: `<folder>[?<mode>][#<topic>]`.
 
-Match keys: `platform`, `room`, `chat_jid`, `sender`, `verb`. Globs use
-`path.Match` (`*` doesn't cross `/`). `key=*` means present; `key=` means
-absent; omit the key to not filter on it. Empty `match` matches everything.
+| Target | What happens |
+| --- | --- |
+| `acme/support` | a turn for **every** message |
+| `acme/support?observe` | no turn; you see it later as `<observed>` |
+| `acme/support?engaged` | a turn only while you are engaged in that chat and topic; else observed |
 
-## Modes — this is what decides whether you speak
+`?announce` and `?issues` mark a chat that gets release notes or fault notices. They start no turn.
 
-The `?<mode>` query on `target` selects ingestion mode:
+A mention, a reply to you or a reaction to your message arrives as `verb=mention`, `like` or `dislike`.
 
-| target            | mode    | effect                                                       |
-| ----------------- | ------- | ------------------------------------------------------------ |
-| `atlas/general`   | trigger | stores under the folder **and fires a turn** (you reply)     |
-| `atlas/general?observe` | observe | stores under the folder, **no turn** — you see it as `<observed>` context only |
-| `atlas/general?engaged` | engaged | fires a turn **only while the chat and topic are engaged**, any verb; else stored as `<observed>`; never addressed |
+## Answer only when mentioned
 
-**A bare folder target fires a turn on EVERY matching message.** If you
-want a channel where you only reply when @-mentioned, you do NOT use a
-bare target — you stack two rules (next section). Misreading a bare
-target as "observe" is the classic mistake.
-
-`verb=mention` is a *match predicate*, not a mode: the gateway promotes
-an @mention (or a reply/reaction to your message) to `verb=mention`
-before routing, so a `verb=mention` rule fires only on mentions.
-
-## Canonical pattern: mention-only channel
-
-Reply on @mention, stay silent (observe) otherwise — the correct shape
-for a busy channel:
+Two routes, in this order:
 
 ```
-seq  match                                  target
-9    chat_jid=slack:W/channel/C verb=mention  atlas/general
-100  chat_jid=slack:W/channel/C               atlas/general?observe
+seq  match                                     target
+9    chat_jid=slack:T1/channel/C1 verb=mention  acme/support
+100  chat_jid=slack:T1/channel/C1               acme/support?observe
 ```
 
-The low-seq mention rule wins for mentions and fires a turn; everything
-else falls through to the observe catch-all. **Order matters:** if a bare
-`chat_jid=slack:W/channel/C → atlas/general` sat at a lower seq, it would
-match first and fire on everything, making both rules above dead. For a
-**fully silent** channel (no replies at all, even on mention), use a
-single `?observe` rule and drop the mention row.
+A folder's own first route has `seq` 0 and takes every message, so a later row never runs. Split that row with `set_routes` into the same two. For a channel where you never speak, keep the `?observe` row alone.
 
-Your folder's own seq-0 default route fires on every message and shadows any
-later rule. To make it mention-only, `set_routes` with its match, split in two:
+## Read before you claim or change
 
-```
-seq  match                             target
-0    <match of the default> verb=mention  atlas/general
-1    <match of the default>               atlas/general?observe
-```
+`list_routes` and `inspect_routing` explain each row: `fires_turn`, `triggers_on`, `explain`, and `shadowed_by`, the earlier row that hides it. NEVER call a channel "observe only" before you read `explain`. Change one row with `add_route` or `delete_route`; `set_routes` replaces the whole set of your folder and those below. You can only target your own folder and those below.
 
-You may re-write or narrow a match your folder already holds, a glob included.
-A new match must name one chat.
+## What goes before the table
 
-## Read the table — the tools tell you the mode
+1. **Engagement.** After you answer, or after `engage`, further messages of people in that chat reach you without a mention, for a while. `disengage` ends it.
+2. **Reply.** An answer to a message of yours goes to the folder that wrote it.
+3. **Pinned chat.** `@folder` or `#topic` alone pins the chat; `@` or `#` alone ends it.
+4. **Prefix.** `@name …` goes to that child group, `#topic …` to that topic.
 
-`list_routes` / `inspect_routing` annotate every row so you don't have to
-parse targets yourself:
-
-- `mode`: `trigger` | `observe` | `engaged`
-- `fires_turn`: true/false
-- `triggers_on`: `every message` | `verb=mention` | …
-- `explain`: one line, e.g. *"fires a turn on EVERY message → atlas/general"*
-- `shadowed_by`: id of an earlier rule that intercepts this one (so it
-  never fires — fix or delete it)
-
-Before claiming a channel is observe-only, read `explain`. If it says
-"EVERY message", it is a trigger, not observe.
-
-## Editing routes
-
-- `add_route` — append one rule (targeted change; preferred).
-- `delete_route` — drop one rule by id.
-- `set_routes` — bulk-overwrite your subtree (only for full rewrites).
-
-You can only target your own folder subtree. `chat_jid=web:*` is rejected
-(web uses direct addressing).
-
-## Beyond the table
-
-A turn opened by engagement alone is not addressed. ALWAYS answer an addressed
-request with a delivery tool. For an unrelated conversation, call no delivery
-tool and print no `<status>` block. Other printed prose stays in the transcript.
-
-These resolve **before** the route table, in order — keep them in mind
-when a message doesn't land where the table predicts:
-
-1. **Engagement** — an active reply/`engage` window pins the chat to the
-   engaged folder and fires a turn, bypassing routes (even `?observe`), but
-   only for a person's `message` or `mention`. A reaction, an edit or a CI
-   event follows its route.
-2. **Reply chain** — a reply to your message routes back to the folder
-   that produced it (`routed_to`).
-3. **Sticky** — `@folder` / `#topic` lock a chat; `@` / `#` clear them.
-4. **`@name` / `#topic` prefix** at the very start of a message delegates
-   to a child group or runs a topic-scoped session.
+A turn that only engagement opened is not addressed to you: when the message is for someone else, stay silent.
 
 ## `@<unknown>` prefix
 
-Bare `@<folder>` as the whole message sets sticky routing — but only if
-the folder exists. A message starting with `@<name>` where `<name>` isn't
-a folder was passed through to you unchanged. The name may be an
-`@mention`, a cross-instance reference like `@sloth`, or prose.
-If it's clearly a typo for an existing group, ALWAYS call `send` with the
-intended full group folder as `chatJid`. Otherwise
-`CLAUDE.md` § When to respond says whether you answer.
+A message that opens with an `@name` that is no group reaches you unchanged. When it is clearly a typo for a group, `send` it there. Otherwise the manual's § When to respond says whether you answer.
 
-Full reference (operator side): repo `ROUTING.md`.
+## Topics
+
+A topic is one conversation in the group, with its own session. Several run at the same time on the same files. `/new` clears the session of a topic and keeps the messages. When a message clearly belongs to another topic, ask or say so; only the person switches. `fork_topic` starts a topic from the present state of another.

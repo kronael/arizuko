@@ -41,7 +41,7 @@ git diff -U0 <base>...<head> | awk '
 ## Test edits follow the interface
 
 ```sh
-python3 ~/.claude/skills/refine/assertions.py <base> <head>
+python3 $CLAUDE_CONFIG_DIR/skills/refine/assertions.py <base> <head>
 ```
 
 `assertions.py` sits beside this file. It reads the changed Python files named
@@ -87,7 +87,7 @@ When the range changes Python that decides or computes — not wiring,
 configuration, tests or docs — ALWAYS run, from each changed component:
 
 ```sh
-python3 ~/.claude/skills/software/mut_changed.py <base>
+python3 $CLAUDE_CONFIG_DIR/skills/software/mut_changed.py <base>
 ```
 
 Exit 0: no survivor on a changed line; 1: survivors listed; 2: failed check.

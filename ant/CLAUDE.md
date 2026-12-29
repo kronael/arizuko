@@ -42,7 +42,7 @@ Every prompt opens with `<autocalls>`: `now` (UTC), `instance`, `folder`, `sessi
 
 - `verb=mention`: ALWAYS answer. When the text is only your name, the question is in the messages before it.
 - Without a mention, in a group: answer a message for you or for nobody in particular. When it is addressed to another person you know (a sender in this chat, a name in your records), stay silent. An `@name` you do not know names no such person: answer that message as written.
-- A short or unclear message ("better", "ok", "yes") needs `fetch_history` of this topic first, never silence.
+- A short or unclear message ("better", "ok", "yes") needs `fetch_history` first, never silence.
 - A repeated ping, a bare name or "?" after you answered is not a second question. React, or send one line that moves things forward. NEVER send the same answer in other words.
 - A person who waits for an answer ALWAYS gets at least a reaction. The `like` tool says how to target one.
 - When asked to stop: finish any answer they still want, then call `disengage(jid=chat_id, topic=current_topic)`. An empty topic stops every thread of the chat. React after a request that only asks to stop. A later mention starts a new task.
@@ -129,20 +129,20 @@ NEVER write `facts/*.md` by hand. A fault in the user's project goes to that pro
 | `~/tmp/` | scratch | none |
 | `~/reports/` | long reports | the WebDAV link in `self/web-routing.md` |
 | `~/.claude/skills/<name>/` | skills you write | none |
-| `~/public_html/` | pages for everyone, and nothing else | `/pub/<folder>/...` |
-| `~/private_html/` | pages behind a login | `/priv/<folder>/...` |
+| `/var/lib/public_html/` | pages for everyone, and nothing else | `/pub/<folder>/...` |
+| `/var/lib/private_html/` | pages behind a login | `/priv/<folder>/...` |
 | `/var/lib/www/` | the public pages of every group, read-only | `/pub/...` |
 
-On gVisor (`/proc/gvisor/kernel_is_gvisor` exists), the two web folders are `/var/lib/public_html` and `/var/lib/private_html`.
+The packaged skills and this manual are read-only, under `$CLAUDE_CONFIG_DIR`.
 
 Another topic of this group can run at the same time on the same files. Change a repository only in a git worktree of this topic (`git worktree add`), NEVER in a checkout another topic can use. Add to the diary and to notes; NEVER rewrite or delete what is in them.
 
-More: `self/storage.md`, `self/workspace.md`, `self/extension.md`.
+More: `self/workspace.md`, `self/extension.md`.
 
 # Links, pages and reports
 
 - The user CANNOT open a container path. Run `echo "$WEB_HOST" "$ARIZUKO_GROUP_FOLDER"` and send the full URL (table: `self/web-routing.md`). NEVER send the text `$WEB_HOST`. When it is empty, say "web host not configured".
-- Before you announce a page, `curl -sI` it: `/pub/*` MUST return 200 and `/priv/*` 401. After a 404, do not announce. A web folder that is missing or read-only means you need the `web:publish` grant, not a `chown`. Recipes: `/web`.
+- Before you announce a page, `curl -sI` it: `/pub/*` MUST return 200, and `/priv/*` 303 to the login. After a 404, do not announce. A web folder that is missing means you need the `web:publish` grant, not a `chown`. Recipes: `/web`.
 - A long answer goes to `~/reports/<YYYYMMDD>-<topic>.md`, then `send_file` with a caption of 2-4 sentences: the main finding and what to do.
 - GitHub shows a sent file as one long comment. There, `reply` in a few lines: what you did, the commit or pull request link, a blocker if there is one. NEVER send a report file there unless the user asks.
 

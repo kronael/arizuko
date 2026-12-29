@@ -63,7 +63,7 @@ inline CSS, mobile-responsive, no JS frameworks.
 
 ## 5. Deploy
 
-Drop `index.html` into `~/public_html/<name>/`. Live at
+Drop `index.html` into `/var/lib/public_html/<name>/`. Live at
 `https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/<name>/`.
 
 ## Rules

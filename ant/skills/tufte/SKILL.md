@@ -104,12 +104,12 @@ These belong in most Tufte charts:
 
 ## arizuko notes
 
-- The core package mounts this skill at `~/.claude/skills/tufte/` in each
+- The core package mounts this skill at `$CLAUDE_CONFIG_DIR/skills/tufte/` in each
   agent container.
 - Default output is a single self-contained `.html` file written to
   the group's `media/<YYYYMMDD>/` dir, then attached via `send_file`.
   No external CSS, no external JS, no font links — inline SVG only.
-- ALWAYS size the chart for a phone per `~/.claude/CLAUDE.md` § Images are
+- ALWAYS size the chart for a phone per `$CLAUDE_CONFIG_DIR/CLAUDE.md` § Images are
   read on a phone; those numbers win over any size in `presets/`.
 - Upstream large assets (gallery PNGs, cheatsheet PDF) were dropped
   to keep the skill light; see `github.com/aref-vc/tufte-claude-skill`

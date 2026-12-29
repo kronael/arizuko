@@ -23,7 +23,7 @@ platforms: [linux, macos, windows]
   block the whole render on a missing equation; substitute `Text`.
 - Render headless to MP4, then deliver with `send_file
   caption="<what it shows>"`. Read reference files with `Read`
-  (`~/.claude/skills/create/video/manim/references/<file>.md`).
+  (`$CLAUDE_CONFIG_DIR/skills/create/video/manim/references/<file>.md`).
 - `manim/scripts/setup.sh` is a prereq checker — run it first; it reports
   exactly what's missing.
 
@@ -45,7 +45,7 @@ This is educational cinema. Every frame teaches. Every animation reveals structu
 
 ## Prerequisites
 
-Run `bash ~/.claude/skills/create/video/manim/scripts/setup.sh` to verify dependencies. Requires: Python 3.10+, Manim Community Edition v0.20+ (`uv pip install --system manim`), ffmpeg (in the image). LaTeX is OPTIONAL and NOT in the image — only needed for `Tex`/`MathTex`; without it, use `Text`/`MarkupText` (see the runtime note above). Reference docs tested against Manim CE v0.20.1.
+Run `bash $CLAUDE_CONFIG_DIR/skills/create/video/manim/scripts/setup.sh` to verify dependencies. Requires: Python 3.10+, Manim Community Edition v0.20+ (`uv pip install --system manim`), ffmpeg (in the image). LaTeX is OPTIONAL and NOT in the image — only needed for `Tex`/`MathTex`; without it, use `Text`/`MarkupText` (see the runtime note above). Reference docs tested against Manim CE v0.20.1.
 
 ## Modes
 

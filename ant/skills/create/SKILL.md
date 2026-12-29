@@ -53,7 +53,7 @@ real references first, not vibes.
 - Manim via the script-to-video pipeline → `video/render.md` flavor table;
   Manim as the primary deliverable → `video/manim.md`.
 - ALWAYS size a still image (diagram, logo sheet, poster) for a phone per
-  `~/.claude/CLAUDE.md` § Images are read on a phone.
+  `$CLAUDE_CONFIG_DIR/CLAUDE.md` § Images are read on a phone.
 - Reviewing drafts: ALWAYS review local files by default; publish only when
   the user asks. For published drafts, ALWAYS use your OWN draft directory
   and a plain file-listing index OF THAT DIR. NEVER auto-index a shared root —

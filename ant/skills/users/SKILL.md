@@ -13,7 +13,7 @@ argument-hint: "<user-id or action>"
 # User Context
 
 `~/users/` stores per-user memory files. One file per sender, named by
-channel + platform ID: `tg-123456.md`, `wa-5551234.md`, `dc-789.md`,
+channel + platform ID: `tg-123456.md`, `wa-5551234@s.whatsapp.net.md`, `dc-789.md`,
 `em-user@example.com.md`. Use the `id` from the gateway's `<user>` tag.
 
 ## File format
