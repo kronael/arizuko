@@ -551,7 +551,7 @@ them.
 - **Default if nothing is decided:** (a).
 - **Status:** open — needs the owner's decision.
 
-## L1070 — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches (2026-12-17, open)
+## ✅ FIXED 2026-12-29 dbb20ef7233b70c63e0ba6cc4de22039b1cf6f82 L1070 — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches (2026-12-17)
 
 `installedPackagesRESTGate` and the agent gate (`routd/packages_resource.go:53,69`)
 ask `Authorize` for `installed_packages:<action>` or `mcp:<tool>` on `**`.
@@ -565,7 +565,7 @@ these tools (`TestInstalledPackagesMCP_ListAndGet`).
 - **Fix:** match a want that carries a glob only against a held scope that
   covers it (the rule `scopeCovers` applies to delegation), or require the held
   row to be scoped exactly `**` at these two gates.
-- **Status:** open (record only)
+- **Status:** fixed: `auth.rowReaches` matches a pattern target only against a row that covers it.
 
 ## L1051 — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree (2026-12-16, open)
 
@@ -1583,7 +1583,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1049` — the refresh broker writes a refreshed token with no version condition; record only.
 - `L1050` — OAuth connect binds no subject or provider into its state; record only.
 - `L1071` — an operator cannot remove a tenant's deny through any door; the host CLI removes it; the owner decides.
-- `L1070` — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches; record only.
 - `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
