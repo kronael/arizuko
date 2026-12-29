@@ -88,6 +88,11 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 	return raw, w, nil
 }
 
+// SweepExpiredPairings deletes the pairing tokens nobody can redeem any more.
+func SweepExpiredPairings(ctx context.Context, s *store.Store) (int, error) {
+	return routes.SweepRouteTokens(ctx, s, schema.RouteTokenKindPair, time.Now().Add(-PairingTTL))
+}
+
 // PeekPairing resolves a live pairing token to the channel JID it binds WITHOUT
 // consuming it. GET on the pairing URL must be side-effect-free: chat platforms
 // unfurl links, and an unfurl bot must not spend a pairing.

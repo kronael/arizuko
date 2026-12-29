@@ -297,6 +297,11 @@ func pollOnboarding(xdb, obdb *store.Store, cfg config) {
 	}
 	promptUnprompted(xdb, obdb, cfg, awaiting)
 	consumePairings(xdb, obdb, cfg)
+	if n, err := onboarding.SweepExpiredPairings(context.Background(), xdb); err != nil {
+		slog.Error("expired pairing links not deleted; the next poll tries again", "err", err)
+	} else if n > 0 {
+		slog.Info("deleted expired pairing links", "count", n)
+	}
 	admitFromQueue(obdb)
 	queueNotices(xdb, obdb, cfg)
 }

@@ -108,6 +108,22 @@ func routeTokensOfKind(ctx context.Context, q store.EntityQuerier, kind string) 
 	return items, nil
 }
 
+// SweepRouteTokens deletes the tokens of kind created before cutoff and answers
+// how many there were.
+func SweepRouteTokens(ctx context.Context, s *store.Store, kind string, cutoff time.Time) (int, error) {
+	items, err := routeTokensOfKind(ctx, s.Obj(), kind)
+	if err != nil {
+		return 0, err
+	}
+	var writes []objstore.Write
+	for _, it := range items {
+		if it.Attrs[AttrTokCreatedAt] < core.TS(cutoff) {
+			writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: schema.RouteTokens, Key: it.Key})
+		}
+	}
+	return s.ApplyInChunks(ctx, "sweep the expired "+kind+" tokens", writes)
+}
+
 // GenRouteToken returns a 256-bit base64url-encoded random token. The raw token
 // is returned to the caller exactly once; only the sha256 hash is persisted.
 func GenRouteToken() string {
