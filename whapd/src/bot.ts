@@ -169,6 +169,9 @@ export class WhapdBot {
     // Background: the phone took the code, so the new link replaces the old.
     built.pairedPromise.then(
       () => {
+        // end() finishes later, and a save it does then would put the old
+        // credentials back over the adopted ones.
+        this.sock?.ev.removeAllListeners('creds.update');
         endSock(this.sock);
         this.sock = null;
         try {

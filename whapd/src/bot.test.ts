@@ -16,6 +16,7 @@ import {
 function stubSock(onEnd?: () => void) {
   let ended = false;
   return {
+    ev: { removeAllListeners: () => {} },
     end: () => {
       ended = true;
       onEnd?.();

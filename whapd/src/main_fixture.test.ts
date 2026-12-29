@@ -15,6 +15,8 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
     const close = (statusCode?: number) => {
       if (closed) return;
       closed = true;
+      // The library can save the credentials once more while it shuts down.
+      ev.emit('creds.update');
       ev.emit('connection.update', {
         connection: 'close',
         lastDisconnect: { error: { output: { statusCode } } },

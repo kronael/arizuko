@@ -270,6 +270,9 @@ it('replaces a working link with exactly one new connection', async () => {
       .split('\n')
       .filter((dir) => dir === whapd.dir);
     expect(connections).toHaveLength(2);
+    expect(JSON.parse(fs.readFileSync(`${whapd.dir}/creds.json`, 'utf-8')).me).toBe(
+      '420735544891',
+    );
     await whapd.health(200);
   } finally {
     await whapd.stop();
