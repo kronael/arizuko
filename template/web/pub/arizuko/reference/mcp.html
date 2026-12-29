@@ -471,7 +471,7 @@
     <p class="returns"><strong>Params:</strong> none. <strong>Returns:</strong> JSON <code>{content, exists}</code>.</p>
 
     <h3 id="inject_message"><code>inject_message</code></h3>
-    <p>Write a synthetic inbound message into the store as if received from chat, triggering the normal agent loop. Use for programmatic prompts, tests, or scheduling one-off runs from tool code. The <code>hops</code> limit of <a href="#send"><code>send</code></a> applies: a message that would reach two hops is refused.</p>
+    <p>Store a message in a chat as if it had arrived there; nothing is posted. The route of the chat decides what happens, and the message carries no mention: where the group only listens (<code>?observe</code>, or mentions only) it is context and starts no turn. To hand work to another turn, use <a href="#schedule_task"><code>schedule_task</code></a>. The <code>hops</code> limit of <a href="#send"><code>send</code></a> applies: a message that would reach two hops is refused.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1972"><code>ipc/ipc.go:1972</code></a> &middot; Grant action: <code>inject_message</code></p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>

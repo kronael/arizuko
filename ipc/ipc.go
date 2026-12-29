@@ -2046,7 +2046,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "observer": folder, "source": src})
 		})
 
-	granted("inject_message", "Write a synthetic inbound message into the store as if received from chat, triggering the normal agent loop. The message carries the sender of the turn that injects it; `senderName` is a display name only. Use for programmatic prompts, tests, or scheduling one-off runs from tool code. Not for clearing context (reset_session) or sending output to users (`send`).",
+	granted("inject_message", "Store a message in a chat as if it had arrived there; nothing is posted. The chat's route decides what happens, and the message carries no mention: where the group only listens (`?observe`, or mentions only, as in most repositories and busy channels) it is context and starts NO turn. To hand work to another turn, write the context into a file and call `schedule_task` with `targetJid`. The message carries the sender of the turn that injects it; `senderName` is a display name only. Not for clearing context (reset_session) or sending output to users (`send`).",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("content", mcp.Required()),
