@@ -390,3 +390,21 @@ func TestRegistry_EmbeddedSecretKeysUnique(t *testing.T) {
 		t.Fatalf("embedded registry must load: %v", err)
 	}
 }
+
+func TestRevoke_RefusalIsAnError(t *testing.T) {
+	for status, want := range map[int]bool{http.StatusOK: false, http.StatusNoContent: false,
+		http.StatusNotFound: true, http.StatusInternalServerError: true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		e := NewEngineWith(
+			map[string]Provider{"github": {RevokeURL: srv.URL}},
+			map[string]ClientCreds{"github": {ID: "cid", Secret: "csecret"}},
+		)
+		err := e.Revoke(context.Background(), "github", "token")
+		if got := err != nil; got != want {
+			t.Errorf("status %d: err = %v", status, err)
+		}
+		srv.Close()
+	}
+}
