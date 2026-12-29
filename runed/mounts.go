@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -430,6 +431,10 @@ func (m *Manager) SweepTurnDirs(ctx context.Context, before time.Time) (int, err
 		}
 		if !entry.IsDir() || !turnDirName.MatchString(entry.Name()) {
 			return nil
+		}
+		// A turn dir holds files alone; a group can carry a name of this shape.
+		if held, err := os.ReadDir(path); err != nil || slices.ContainsFunc(held, os.DirEntry.IsDir) {
+			return err
 		}
 		info, err := entry.Info()
 		if err != nil || !info.ModTime().Before(before) {

@@ -810,6 +810,20 @@ func TestSweepRemovesOnlyTheTurnDirNoLiveRunOwns(t *testing.T) {
 	live := turnDir("turn-live", old)
 	justMade := turnDir("turn-not-yet-claimed", time.Now())
 
+	// a group may be named like a turn dir
+	inGroup := groupfolder.TurnIpcDir(filepath.Join(mgr.cfg.IpcDir, "acme", "t-0123456789ab"), "turn-of-the-group")
+	write(t, filepath.Join(inGroup, codexStagePrefix+codexLoginFile), "{}")
+	if err := db.CreateSpawn(ctx, runstore.Spawn{
+		RunID: "run-group", Folder: "acme/t-0123456789ab", TurnID: "turn-of-the-group", State: "running",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{inGroup, filepath.Dir(inGroup)} {
+		if err := os.Chtimes(dir, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	removed, err := mgr.SweepTurnDirs(ctx, time.Now().Add(-time.Hour))
 	if err != nil || removed != 1 {
 		t.Fatalf("swept %d dirs, err %v; want 1", removed, err)
@@ -817,7 +831,7 @@ func TestSweepRemovesOnlyTheTurnDirNoLiveRunOwns(t *testing.T) {
 	if _, err := os.Stat(orphan); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the killed turn's dir is still there: %v", err)
 	}
-	for _, dir := range []string{live, justMade} {
+	for _, dir := range []string{live, justMade, inGroup} {
 		if _, err := os.Stat(filepath.Join(dir, codexStagePrefix+codexLoginFile)); err != nil {
 			t.Errorf("an owned dir lost its files: %v", err)
 		}
