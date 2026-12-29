@@ -175,7 +175,7 @@ func newSlackMock() *slackMock {
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{
-			"ok": true, "ts": "1700000099.000200",
+			"ok": true, "ts": fmt.Sprintf("1700000099.%06d", 199+len(m.posted)),
 		})
 	})
 	mux.HandleFunc("/api/chat.delete", func(w http.ResponseWriter, r *http.Request) {

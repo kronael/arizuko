@@ -134,8 +134,8 @@ func TestSend_LongReplyArrivesInParts(t *testing.T) {
 	defer mock.Close()
 	b, _ := setupBot(t, mock)
 	long := strings.Repeat("a", maxSlackText) + strings.Repeat("b", maxSlackText) + "c"
-	if _, err := b.Send(chanlib.SendRequest{ChatJID: "slack:T012/channel/C1", Content: long, ThreadID: "1700.1"}); err != nil {
-		t.Fatal(err)
+	if first, err := b.Send(chanlib.SendRequest{ChatJID: "slack:T012/channel/C1", Content: long, ThreadID: "1700.1"}); err != nil || first != "1700000099.000200" {
+		t.Fatalf("Send = %q, %v; want the first part's ts", first, err)
 	}
 	mock.mu.Lock()
 	defer mock.mu.Unlock()
