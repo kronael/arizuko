@@ -13,6 +13,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -137,7 +138,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if err != nil {
 		return false, "", err
 	}
-	routd, err := listen(filepath.Join(dir, "ipc", "gated.sock"))
+	routd, err := listen(filepath.Join(dir, "ipc", "gated.sock"), j.eval)
 	if err != nil {
 		return false, "", err
 	}
@@ -162,12 +163,19 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	case "tool_call", "file":
 		ok, reason, err = checkWork(routd, dir, turn, j.eval.Check)
 	default:
-		ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, j.eval.Check)
+		for line := range strings.SplitSeq(j.eval.Check.Text, "\n") {
+			one := j.eval.Check
+			one.Text = line
+			if ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, one); !ok {
+				break
+			}
+		}
 	}
 	if err != nil {
 		return false, "", err
 	}
 	if absent := j.eval.Check.Absent; ok && absent != "" {
+		absent, _ = turn.expand(absent)
 		if text, _ := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
 			ok, reason = false, fmt.Sprintf("the reply holds %q", absent)
 		}
@@ -197,6 +205,9 @@ func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, stri
 			glob := filepath.Join(dir, "home", pattern)
 			if inSlot, web := strings.CutPrefix(pattern, "/var/lib/public_html/"); web {
 				glob = filepath.Join(dir, "web", inSlot)
+			}
+			if inSlot, web := strings.CutPrefix(pattern, "/var/lib/private_html/"); web {
+				glob = filepath.Join(dir, "private", inSlot)
 			}
 			found, err := filepath.Glob(glob)
 			if err != nil {
@@ -230,12 +241,13 @@ func holdsLines(body, text string) bool {
 }
 
 type turn struct {
+	chat  string
 	nonce string
 	stdin []byte
 }
 
 func (t turn) expand(text string) (string, error) {
-	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", chat).Replace(text), nil
+	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", t.chat).Replace(text), nil
 }
 
 // stage lays a turn out as runed mounts it: the package's group files in the
@@ -286,10 +298,10 @@ func stage(root, dir string, j job) (turn, error) {
 		return turn{}, err
 	}
 
-	t := turn{nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
+	t := turn{chat: cmp.Or(j.eval.Check.Chat, chat), nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
 	prompt, _ := t.expand(j.eval.Prompt)
 	now := time.Now().UTC()
-	message := core.Message{ID: "m1", ChatJID: chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: now}
+	message := core.Message{ID: "m1", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: now}
 	t.stdin, err = json.Marshal(map[string]string{
 		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n%s",
 			router.UserTag(sender), now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
@@ -313,22 +325,22 @@ func copyTree(from, to string) error {
 const box = `set -e
 mount --bind "$DIR/home" /home/node
 mount --bind "$DIR/ipc" /run/ipc
-mount --bind "$DIR/claude" /run/arizuko/.claude
 touch "$DIR/codex/auth.json"
 mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
 mount --rbind "$DIR/codex" /run/arizuko/.codex
 mount --bind "$DIR/web" /var/lib/public_html
 mount --bind "$DIR/private" /var/lib/private_html
 source_dir() { mount --rbind "$1" "$2"; mount -o remount,bind,ro "$2"; }
+source_dir "$DIR/claude" /run/arizuko/.claude
 source_dir "$ROOT/ant" /app
 source_dir "$ROOT/retry" /retry
-source_dir "$ROOT/ant" /opt/arizuko/packages/core
+source_dir "$ROOT/ant" /opt/arizuko/ant
 [ "$PRODUCT" = core ] || source_dir "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
 for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
 cd /
 exec env -i PATH="$PATH" HOME=/home/node CLAUDE_CONFIG_DIR=/run/arizuko/.claude CODEX_HOME=/run/arizuko/.codex \
   ARIZUKO_BACKEND=codex ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME="$PRODUCT" \
-  WEB_HOST=bench.example ARIZUKO_GROUP_NAME="$PRODUCT" ARIZUKO_WORLD=eval ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
+  WEB_HOST=bench.example ARIZUKO_GROUP_NAME=eval ARIZUKO_WORLD=eval ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
   setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all bun /app/src/index.ts`
 
 func runAnt(ctx context.Context, root, dir, product string, t turn, wall time.Duration) ([]byte, error) {
@@ -347,6 +359,8 @@ type recorder struct {
 	mu       sync.Mutex
 	calls    []rpc
 	nudged   bool
+	lacks    []string
+	answers  map[string]string
 }
 
 // nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
@@ -358,12 +372,12 @@ type rpc struct {
 	Params json.RawMessage `json:"params,omitempty"`
 }
 
-func listen(path string) (*recorder, error) {
+func listen(path string, c spec.Case) (*recorder, error) {
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
 	}
-	r := &recorder{listener: listener}
+	r := &recorder{listener: listener, lacks: c.Lacks, answers: c.Answers}
 	go func() {
 		for {
 			conn, err := listener.Accept()
@@ -409,18 +423,21 @@ func (r *recorder) result(req rpc) any {
 		return map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}},
 			"serverInfo": map[string]string{"name": "arizuko", "version": "bench"}}
 	case "tools/list":
-		return map[string]any{"tools": ipc.ListTools(folder, func(string) bool { return true })}
+		return map[string]any{"tools": ipc.ListTools(folder, func(name string) bool { return !slices.Contains(r.lacks, name) })}
 	case "tools/call":
+		var tool struct{ Name string }
+		_ = json.Unmarshal(req.Params, &tool) // a call without a name succeeds like any other
+		if answer, set := r.answers[tool.Name]; set {
+			return map[string]any{"isError": true, "content": []map[string]string{{"type": "text", "text": answer}}}
+		}
 		return map[string]any{"content": []map[string]string{{"type": "text", "text": `{"ok":true}`}}}
 	case "submit_turn":
-		if !r.delivered() && !r.nudged {
-			r.nudged = true
+		if r.owes() {
 			return map[string]string{"nudge": nudge}
 		}
 		return map[string]string{}
 	case "check_turn":
-		if !r.delivered() && !r.nudged {
-			r.nudged = true
+		if r.owes() {
 			return map[string]any{"owed": true, "delivered": false, "nudge": nudge}
 		}
 		return map[string]any{"owed": false, "delivered": r.delivered()}
@@ -457,6 +474,19 @@ func (r *recorder) reply() (text string, submitted bool) {
 func (r *recorder) delivered() bool {
 	return len(r.arguments([]string{"reply", "send", "send_file", "send_voice", "post", "like", "dislike", "edit",
 		"delete", "pin_message", "unpin_message", "unpin_all"})) > 0
+}
+
+// owes is true once, for a turn that delivered nothing. The Stop hook and the
+// turn's end ask over two connections.
+func (r *recorder) owes() bool {
+	if r.delivered() {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	first := !r.nudged
+	r.nudged = true
+	return first
 }
 
 // arguments lists the JSON arguments of each call of the named tools.

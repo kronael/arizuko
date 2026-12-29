@@ -250,7 +250,9 @@ any other brace fails to load, because the runner cannot expand it. Checkers:
 
 `absent` names text that the reply of a `rest_reply` case must not hold.
 
-`[case.files]` writes files to the group home before the turn. Only
+`[case.files]` writes files to the group home before the turn, `lacks` hides
+tools the folder has no grant for, and `[case.answers]` sets what a tool
+returns. Only
 [productbench](../tests/README.md) can do that and see calls and files, so
 `anteval run` names such a case as skipped.
 

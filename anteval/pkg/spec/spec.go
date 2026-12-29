@@ -43,12 +43,16 @@ type Case struct {
 	Harness string `toml:"harness"`
 	// Files are written to the group home before the turn: path to text.
 	Files map[string]string `toml:"files"`
+	// Lacks are the tools the folder has no grant for.
+	Lacks []string `toml:"lacks"`
+	// Answers is what a tool returns, by name; every other call succeeds.
+	Answers map[string]string `toml:"answers"`
 }
 
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return len(c.Files) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
+	return len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -137,9 +141,12 @@ func Validate(c Case) error {
 		return fmt.Errorf("case %s: tool goes with tool_call and path goes with file", c.ID)
 	}
 	for _, need := range c.Requires {
-		if !strings.HasPrefix(need, "mcp:") && !strings.HasPrefix(need, "egress:") && !strings.HasPrefix(need, "web:") {
-			return fmt.Errorf("case %s: requires %q names no mcp:<tool>, egress:<host> or web: grant", c.ID, need)
+		if !strings.HasPrefix(need, "mcp:") && !strings.HasPrefix(need, "egress:") && !strings.HasPrefix(need, "web:publish") {
+			return fmt.Errorf("case %s: requires %q names no mcp:<tool>, egress:<host> or web:publish", c.ID, need)
 		}
+	}
+	if c.Check.Absent != "" && c.Check.Kind != "rest_reply" {
+		return fmt.Errorf("case %s: absent goes with rest_reply", c.ID)
 	}
 	for path := range c.Files {
 		if !filepath.IsLocal(path) {

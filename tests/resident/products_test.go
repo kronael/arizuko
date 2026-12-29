@@ -88,9 +88,7 @@ func TestProductPersonasReachTheAgent(t *testing.T) {
 			continue
 		}
 		var persona struct{ Name, Summary string }
-		rest, opened := strings.CutPrefix(string(body), "---\n")
-		front, _, closed := strings.Cut(rest, "\n---\n")
-		if err := yaml.Unmarshal([]byte(front), &persona); err != nil || !opened || !closed || persona.Name == "" || persona.Summary == "" {
+		if err := yaml.Unmarshal([]byte(frontmatter(string(body))), &persona); err != nil || persona.Name == "" || persona.Summary == "" {
 			t.Errorf("%s/PERSONA.md needs frontmatter with name and summary (%v)", home, err)
 		}
 		if strings.Contains(string(body), "{{") {
@@ -129,10 +127,7 @@ func TestSkillPointersResolve(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, m := range useSkill.FindAllStringSubmatch(string(body), -1) {
-				if filepath.Base(path) != "SKILL.md" {
-					break
-				}
+			for _, m := range useSkill.FindAllStringSubmatch(frontmatter(string(body)), -1) {
 				checked++
 				if skills[m[1]] == "" {
 					t.Errorf("%s says (use %s), and no such skill ships", path, m[1])
@@ -157,4 +152,15 @@ func TestSkillPointersResolve(t *testing.T) {
 	if checked < 60 {
 		t.Fatalf("matched only %d pointers", checked)
 	}
+}
+
+// frontmatter is the block a page opens with; its description names the skill
+// for the other case.
+func frontmatter(page string) string {
+	rest, opened := strings.CutPrefix(page, "---\n")
+	front, _, closed := strings.Cut(rest, "\n---\n")
+	if !opened || !closed {
+		return ""
+	}
+	return front
 }

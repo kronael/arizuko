@@ -2492,6 +2492,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 func ListTools(folder string, visible func(name string) bool) []mcp.Tool {
 	store := everyFunc[StoreFns]()
 	store.Visible = visible
+	store.Authorize = nil // the stub would refuse
 	srv := buildMCPServer(everyFunc[RoutdFns](), store, folder, false, "")
 	addFacadeTools(srv, visible)
 	m := srv.ListTools()

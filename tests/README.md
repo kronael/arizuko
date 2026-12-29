@@ -75,7 +75,7 @@ proves what a product says and which tools it calls. `anteval` proves the
 platform. The bench uses the Codex login of `~/.codex` and spends its quota.
 
 ```bash
-sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/packages/core /var/lib/public_html /var/lib/private_html
+sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/ant /var/lib/public_html /var/lib/private_html
 for package in packages/*/; do sudo mkdir -p /opt/arizuko/$package; done
 (cd ant && bun install)
 go run ./tests/productbench -j 4 -o tmp/bench $(ls packages)

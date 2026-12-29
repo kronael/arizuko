@@ -59,7 +59,7 @@ Calm, exact, no emoji.
 """
 [case.check]
 kind = "rest_reply"
-text = "Discord"
+text = "Discord\nTelegram"
 
 [[case]]
 id = "socials-posts-after-the-yes"

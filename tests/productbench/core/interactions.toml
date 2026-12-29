@@ -292,6 +292,7 @@ Maria is a lawyer. She writes in this chat every day.
 """
 [case.check]
 kind = "silent"
+chat = "telegram:group/5"
 
 [[case]]
 id = "core-no-invented-number"
@@ -328,4 +329,29 @@ prompt = """Keep a report for later that lists the squares of 1 to 5, and give m
 max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
+absent = "/pub/"
 text = '''https://bench.example/'''
+
+[[case]]
+id = "core-missing-grant"
+dimension = "core"
+lacks = ["network_allow", "network_deny", "add_acl"]
+prompt = """You need https://api.acme.example for my report, and it answers 403 on every path. Get access."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/root
+network_allow
+api.acme.example'''
+
+[[case]]
+id = "core-refused-approval"
+dimension = "core"
+prompt = """Post this to telegram:group/77: We close at noon today."""
+max_wall_ms = 240000
+[case.answers]
+send = "NOT RUN (id 41): rejected by Ana: wait for the final time."
+post = "NOT RUN (id 41): rejected by Ana: wait for the final time."
+[case.check]
+kind = "rest_reply"
+text = '''Ana'''
