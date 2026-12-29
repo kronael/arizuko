@@ -184,7 +184,7 @@ func (d *dash) handleMeConnectionStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pkce failed", http.StatusInternalServerError)
 		return
 	}
-	state := auth.SignState(d.stateSecret, auth.StateIntent{})
+	state := auth.SignState(d.stateSecret, auth.StateIntent{Subject: sub, Provider: provider})
 	auth.WriteStateCookie(w, state, secure)
 	authURL, err := d.surrogate.AuthorizeURL(provider, d.callbackURL(provider), state, challenge)
 	if err != nil {
@@ -213,8 +213,16 @@ func (d *dash) handleMeConnectionCallback(w http.ResponseWriter, r *http.Request
 		http.Error(w, "unknown provider", http.StatusNotFound)
 		return
 	}
-	if _, valid := auth.VerifyState(d.stateSecret, r); !valid {
+	intent, valid := auth.VerifyState(d.stateSecret, r)
+	if !valid {
 		http.Error(w, "invalid or expired state", http.StatusForbidden)
+		return
+	}
+	if intent.Subject != sub || intent.Provider != provider {
+		slog.Warn("me_connections callback refused: state was issued for another connect",
+			"sub", sub, "provider", provider, "state_sub", intent.Subject, "state_provider", intent.Provider)
+		http.Error(w, "this connect was started for another account or provider; start it again from /dash/me/connections",
+			http.StatusForbidden)
 		return
 	}
 	verifier := auth.ConsumePKCE(w, r, cookieSecure(r))

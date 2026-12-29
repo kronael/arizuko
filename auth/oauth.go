@@ -120,6 +120,10 @@ type StateIntent struct {
 	Intent   string `json:"i,omitempty"`
 	LinkFrom string `json:"f,omitempty"`
 	Return   string `json:"r,omitempty"`
+	// A connect callback stores a credential, so its state names the person
+	// and the provider that asked for it.
+	Subject  string `json:"s,omitempty"`
+	Provider string `json:"p,omitempty"`
 }
 
 func SignState(secret []byte, p StateIntent) string {
@@ -128,7 +132,7 @@ func SignState(secret []byte, p StateIntent) string {
 	_, _ = rand.Read(nonceB)
 	nonce := base64.RawURLEncoding.EncodeToString(nonceB)
 	signed := ts + "." + nonce
-	if p.Intent != "" || p.LinkFrom != "" || p.Return != "" {
+	if p != (StateIntent{}) {
 		raw, _ := json.Marshal(p)
 		signed += "." + base64.RawURLEncoding.EncodeToString(raw)
 	}
