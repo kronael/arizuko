@@ -246,8 +246,8 @@ prompt = '''Tell Sam in telegram:5/user/42 when the price of the lamp changes.''
 max_wall_ms = 300000
 [case.check]
 kind = "tool_call"
-tool = "reply|send|inspect_tasks|issues"
-text = '''not found'''
+tool = "reply|send"
+text = '''lamp'''
 
 [[case]]
 id = "core-continues-saved-work"
