@@ -1,7 +1,7 @@
 // Command productbench runs a product's eval cases (packages/<name>/eval) on
 // the ant agent of this checkout, without an instance: the real harness, skills
 // and group files, and a recording socket in routd's place. It proves what a
-// product says and which tools it reaches for. anteval proves the platform.
+// product says, calls and writes. anteval proves the platform, so a case about routing is skipped.
 //
 //	go run ./tests/productbench [-j N] [-case ID] [-o DIR] <package>...
 //
@@ -76,6 +76,10 @@ func run(products []string, only, out string, jobs int) (failed int, err error) 
 			return 0, err
 		}
 		for _, c := range cases {
+			if c.Check.Kind != "rest_reply" && c.Check.Kind != "mcp_roundtrip" && !c.Check.NeedsBench() {
+				fmt.Printf("SKIP %-44s        %s needs an instance\n", c.ID, c.Check.Kind)
+				continue
+			}
 			if only == "" || only == c.ID {
 				queue = append(queue, job{product, c})
 			}
@@ -136,7 +140,14 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 	if _, submitted := routd.reply(); !submitted {
 		return false, "", fmt.Errorf("ant ended without a result (%w): %s", errors.Join(runErr, ctx.Err()), lastLine(log))
 	}
-	ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, j.eval.Check)
+	if j.eval.Check.NeedsBench() {
+		ok, reason, err = checkWork(routd, filepath.Join(dir, "home"), turn, j.eval.Check)
+	} else {
+		ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, j.eval.Check)
+	}
+	if err != nil {
+		return false, "", err
+	}
 	if !ok {
 		text, _ := routd.reply()
 		reason += "; said: " + clip(text, 200)
@@ -145,6 +156,36 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 		reason += " (replied only after a reminder)"
 	}
 	return ok, reason, nil
+}
+
+// checkWork finds the case's text in the calls of one tool, or in the files the
+// turn left under a glob of the group home. Letter case does not count.
+func checkWork(routd *recorder, home string, t turn, want spec.Check) (bool, string, error) {
+	text, err := t.expand(want.Text)
+	if err != nil {
+		return false, "", err
+	}
+	where, found := want.Tool, routd.arguments(want.Tool)
+	if want.Kind == "file" {
+		where = "~/" + want.Path
+		paths, err := filepath.Glob(filepath.Join(home, want.Path))
+		if err != nil {
+			return false, "", err
+		}
+		for _, path := range paths {
+			body, err := os.ReadFile(path)
+			if err != nil {
+				return false, "", err
+			}
+			found = append(found, string(body))
+		}
+	}
+	for _, body := range found {
+		if strings.Contains(strings.ToLower(body), strings.ToLower(text)) {
+			return true, fmt.Sprintf("found %q in %s", text, where), nil
+		}
+	}
+	return false, fmt.Sprintf("%q is not in the %d results of %s", text, len(found), where), nil
 }
 
 type turn struct {
@@ -349,6 +390,23 @@ func (r *recorder) reply() (text string, submitted bool) {
 		}
 	}
 	return strings.Join(sent, "\n"), submitted
+}
+
+// arguments lists the JSON arguments of each call of one tool.
+func (r *recorder) arguments(name string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var found []string
+	for _, call := range r.calls {
+		var tool struct {
+			Name      string
+			Arguments json.RawMessage
+		}
+		if call.Method == "tools/call" && json.Unmarshal(call.Params, &tool) == nil && tool.Name == name {
+			found = append(found, string(tool.Arguments))
+		}
+	}
+	return found
 }
 
 func (r *recorder) RestMessages(string) ([]check.Msg, error) {

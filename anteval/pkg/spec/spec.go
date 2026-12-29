@@ -55,12 +55,18 @@ func (c Case) HarnessBackend() string {
 
 // Check is a single public-surface assertion on the observable effect.
 type Check struct {
-	Kind string `toml:"kind"` // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel
+	Kind string `toml:"kind"` // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file
 	URL  string `toml:"url"`  // http_status: templated URL to GET
 	Want int    `toml:"want"` // http_status: expected code
 	Chat string `toml:"chat"` // rest_*/mcp/parity: chat ref (templated)
 	Text string `toml:"text"` // rest_*/mcp: substring to find (templated; default {nonce})
+	Tool string `toml:"tool"` // tool_call: the tool the turn must call
+	Path string `toml:"path"` // file: glob under the group home the turn must write
 }
+
+// NeedsBench says that only tests/productbench sees what the check reads: the
+// arguments of a tool call, or a file in the group home.
+func (c Check) NeedsBench() bool { return c.Kind == "tool_call" || c.Kind == "file" }
 
 type file struct {
 	Case []Case `toml:"case"`
@@ -69,6 +75,7 @@ type file struct {
 var checkKinds = map[string]bool{
 	"callback": true, "http_status": true, "rest_reply": true,
 	"rest_observe": true, "mcp_roundtrip": true, "parity_sentinel": true,
+	"tool_call": true, "file": true,
 }
 
 // Load reads every *.toml in dir; each holds one or more [[case]] blocks.
@@ -120,6 +127,9 @@ func Validate(c Case) error {
 	}
 	if c.Check.Kind == "http_status" && (c.Check.URL == "" || c.Check.Want == 0) {
 		return fmt.Errorf("case %s: http_status needs url+want", c.ID)
+	}
+	if (c.Check.Kind == "tool_call") != (c.Check.Tool != "") || (c.Check.Kind == "file") != (c.Check.Path != "") {
+		return fmt.Errorf("case %s: tool goes with tool_call and path goes with file", c.ID)
 	}
 	for _, text := range []string{c.Prompt, c.Check.URL, c.Check.Chat, c.Check.Text} {
 		rest := placeholder.ReplaceAllStringFunc(text, func(m string) string {

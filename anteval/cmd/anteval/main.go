@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -86,7 +87,12 @@ func doRun(args []string, cli lifecycleCLI) error {
 	if err != nil {
 		return err
 	}
-	cases = spec.Filter(cases, *smoke, *dim, *only)
+	cases = slices.DeleteFunc(spec.Filter(cases, *smoke, *dim, *only), func(c spec.Case) bool {
+		if c.Check.NeedsBench() {
+			fmt.Printf("SKIP %s: %s runs on tests/productbench\n", c.ID, c.Check.Kind)
+		}
+		return c.Check.NeedsBench()
+	})
 	if len(cases) == 0 {
 		return fmt.Errorf("no cases match selectors")
 	}
