@@ -90,7 +90,11 @@ def main():
     except ValueError:
         return
     prompt = data.get('prompt') if isinstance(data, dict) else None
-    text = context(prompt, Path.home(), new_task(data, time.time())) if isinstance(prompt, str) else ''
+    if not isinstance(prompt, str):
+        return
+    # ant names a new task itself for codex and pi, whose transcripts this hook cannot read.
+    fresh = data['new_task'] if 'new_task' in data else new_task(data, time.time())
+    text = context(prompt, Path.home(), fresh)
     if text:
         print(json.dumps({'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'additionalContext': text}}))
 

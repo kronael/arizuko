@@ -11,7 +11,7 @@ import { injectMcpEnv } from './mcp-servers.js';
 import { claudeConfigDir } from './harness-paths.js';
 import { bridgeTty } from './tty.js';
 import { Harness, HarnessConfigError, HarnessProfile, Turn, addUsage, parseHarness, selectHarness } from './backend.js';
-import { bindings } from './policy.js';
+import { bindings, runHook } from './policy.js';
 import { renderTaskCommand, runTaskCommand, type TaskCommand } from './task-command.js';
 import { DEADLINE_TEXT, STEER_SPOOL, appendLines, nudgeProgress } from './spool.js';
 export { DEADLINE_TEXT } from './spool.js';
@@ -87,6 +87,22 @@ function readHomeManual(): string | null {
     return fs.readFileSync(`${claudeConfigDir(HOME, process.env)}/CLAUDE.md`, 'utf-8').trim() || null;
   } catch {
     return null;
+  }
+}
+
+// withMemory puts ~/work.md, the person's file and the newest diary summaries
+// before the prompt. Claude Code runs the same hook from its settings file; a
+// harness that does not read that file gets the text here.
+export async function withMemory(
+  profile: Pick<HarnessProfile, 'manual'>, prompt: string, continuity: string | undefined, home = HOME,
+): Promise<string> {
+  if (profile.manual !== 'rendered') return prompt;
+  try {
+    const memory = await runHook(home, 'prompt_context.py', { prompt, new_task: !continuity });
+    return memory ? `${memory.additionalContext}\n\n${prompt}` : prompt;
+  } catch (err) {
+    log(`Memory not added: ${err instanceof Error ? err.message : String(err)}`);
+    return prompt;
   }
 }
 
@@ -466,6 +482,7 @@ async function main(): Promise<void> {
     }
     const harness = selectFromEnv(env);
     log(`backend: ${harness.name}`);
+    prompt = await withMemory(harness.profile, prompt, continuity);
     log(`Starting turn (continuity: ${continuity || 'fresh'})...`);
     let r = await runTurn(harness, prompt, continuity, containerInput, env, turnID);
     if (r.retryFresh && continuity) {
