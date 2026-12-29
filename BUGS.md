@@ -13,6 +13,19 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2026-12-29 597ca95c36e113bc2a4a7cfe06e8edf8d0e10a6c L1128 — a Codex turn offered 235 tools of the signed-in ChatGPT account, outside every grant (2026-12-29)
+
+codex 0.179 loads the apps and plugins of the account behind its login. A turn of a plain folder
+listed `mcp__codex_apps__notion`, `…__automations`, `…__sites` and ten more namespaces beside
+`mcp__arizuko`. Their calls do not cross the arizuko socket, so no grant, hold or audit row covers
+them. Each turn also downloaded 62 MB of plugins into `$CODEX_HOME`, which lies in the 64 MB
+memory overlay of the sandbox. **Measured:** the session log of
+`go run ./tests/productbench pm`, before and after; `ant/src/codex.test.ts` pins the flags.
+
+- **Severity:** high, security. Reached every group that runs on Codex with a ChatGPT login.
+- **Fix:** `--disable apps --disable plugins` in `codexFlags`; Claude has `strictMcpConfig` and pi `--no-extensions`.
+- **Status:** fixed
+
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.

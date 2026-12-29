@@ -24,6 +24,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- A Codex turn no longer sees the apps and plugins of the ChatGPT account behind
+  its login. codex offered 235 of their tools to every group, and no grant
+  covered them (BUGS L1128).
 - The agent's manual opens with the one rule it broke most: the answer goes out
   through `reply`. In 81 product cases the agent needed the reminder 28 times
   with the old manual and 2 times with this one. The manual is 14 KB, not 24 KB.
