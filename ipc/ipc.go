@@ -826,6 +826,18 @@ func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, 
 	return retry.Decision{}, err
 }
 
+// ErrNoPlatform refuses a delivery to a chat id that no channel can own.
+var ErrNoPlatform = errors.New("chat id names no platform")
+
+// CheckPlatform is asked after a delegated turn's chat id became its return
+// address: a bare folder is a legal chatJid until then.
+func CheckPlatform(jid string) error {
+	if core.JidPlatform(jid) != "" {
+		return nil
+	}
+	return fmt.Errorf("%w: %q; pass the chat id as <platform>:<id>, such as telegram:user/1", ErrNoPlatform, jid)
+}
+
 // internalSend delivers one MCP send and records it. Both outcomes write a
 // durable row, and a failure returns the error that names which of them owns the
 // retry. It returns the last platform-assigned message id it recorded,
@@ -851,6 +863,10 @@ func internalSend(routd RoutdFns, db StoreFns, folder, jid, text, title string, 
 		// One id per file: each file is its own delivery and its own row.
 		msgID := core.MsgID("mcp")
 		platformID, thread, err := routd.SendDocument(jid, f.LocalPath, f.Filename, text, f.ReplyTo, f.ThreadID, msgID, title)
+		if errors.Is(err, ErrNoPlatform) {
+			// Nothing was attempted, so there is no delivery to record.
+			return "", err
+		}
 		if err != nil {
 			return "", recordOutboundFailure(routd, db, jid, text, folder, f.ReplyTo, thread, msgID, "", title, false, err)
 		}
@@ -1524,6 +1540,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("post", jid); err != nil {
+				return toolErr(err.Error())
+			}
+			if err := CheckPlatform(jid); err != nil {
 				return toolErr(err.Error())
 			}
 			if routd.Post == nil {

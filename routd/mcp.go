@@ -400,6 +400,9 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 			return "", "", err
 		}
 	}
+	if err := ipc.CheckPlatform(place.JID); err != nil {
+		return "", "", err
+	}
 	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
 		return turn.SendOn(s.channels, "", place.JID, func(ch turn.Channel) (string, error) {
 			return ch.SendFile(place.JID, path, name, caption, replyTo, place.ThreadID, msgID, place.ThreadRoot, title)
@@ -422,6 +425,9 @@ func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title 
 		if err != nil {
 			return "", "", err
 		}
+	}
+	if err := ipc.CheckPlatform(place.JID); err != nil {
+		return "", "", err
 	}
 	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
 		return s.sendVoice(place.JID, text, voice, folder, place.ThreadID, place.ThreadRoot, title)

@@ -1,11 +1,15 @@
 package routd
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -87,5 +91,48 @@ func TestCrossChatReplyUsesTargetMessageThread(t *testing.T) {
 		if got.threadID != tc.threadID || got.threadRoot != tc.threadRoot {
 			t.Errorf("reply to %q: threadID=%q threadRoot=%q; want %q, %q", tc.replyTo, got.threadID, got.threadRoot, tc.threadID, tc.threadRoot)
 		}
+	}
+}
+
+// send_file, send_voice and post refuse a chat id without a platform before
+// delivery and leave no row, while a delegated turn still names its own chat by
+// folder.
+func TestAttachmentAndPostRefuseAChatWithoutPlatform(t *testing.T) {
+	const bare = "user/137865889"
+	dl := &recChannel{}
+	db, srv := newProgressTurn(t, dl, "")
+	srv.groupsDir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(srv.groupsDir, "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srv.groupsDir, "demo", "report.pdf"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sock := serveAgentSocket(t, srv, "demo", "folder:demo", true, nil)
+	file := core.ContainerHome + "/report.pdf"
+	for tool, args := range map[string]map[string]any{
+		"send_file":  {"chatJid": bare, "filepath": file},
+		"send_voice": {"chatJid": bare, "text": "hello"},
+		"post":       {"chatJid": bare, "content": "hello"},
+	} {
+		if _, failure := callToolText(t, sock, tool, args); !strings.Contains(failure, "chat id names no platform") {
+			t.Errorf("%s: failure = %q", tool, failure)
+		}
+	}
+	if rows, err := messages.MessagesSince(db.Store, bare, time.Time{}); err != nil || len(rows) != 0 {
+		t.Errorf("a refused delivery left rows: %+v %v", rows, err)
+	}
+	if len(dl.docs)+len(dl.voices) != 0 {
+		t.Errorf("a refused delivery reached the channel")
+	}
+
+	if _, err := turns.OpenTurnContext(db.Store, "delegated", "demo", "", "demo", "u1", progressJID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srv.mcpAppendDoc("delegated", "demo", "demo", "/tmp/report.pdf", "report.pdf", "", "", "", "f1", ""); err != nil {
+		t.Fatalf("a delegated file named by folder: %v", err)
+	}
+	if len(dl.docs) != 1 || dl.docs[0].jid != progressJID {
+		t.Fatalf("delegated file went to %+v", dl.docs)
 	}
 }
