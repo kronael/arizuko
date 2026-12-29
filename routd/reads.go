@@ -40,9 +40,10 @@ func (d *DB) MessagesByThread(jid, topic, before string, limit int) ([]core.Mess
 	return messages.MessagesByThread(d.Store, jid, topic, t, limit)
 }
 
-// lastTopicRow is the newest row of (jid, topic) older than cursor, progress
-// rows aside. A row of the main topic stores no topic attribute.
-func (d *DB) lastTopicRow(ctx context.Context, jid, topic, cursor string) (core.Message, bool, error) {
+// lastTopicInput is the newest inbound row of (jid, topic) older than cursor;
+// routd's own rows, its progress lines among them, are not the conversation
+// speaking. A row of the main topic stores no topic attribute.
+func (d *DB) lastTopicInput(ctx context.Context, jid, topic, cursor string) (core.Message, bool, error) {
 	inTopic := objstore.Cmp{Attr: "topic", Op: objstore.Eq, Value: topic}
 	if topic == "" {
 		inTopic = objstore.Cmp{Attr: "topic", Op: objstore.Absent}
@@ -50,11 +51,11 @@ func (d *DB) lastTopicRow(ctx context.Context, jid, topic, cursor string) (core.
 	items, err := d.Obj().Query(ctx, objstore.Query{
 		Entity: schema.Messages, Partition: jid,
 		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: cursor},
-		Where:      []objstore.Cmp{inTopic, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
+		Where:      []objstore.Cmp{inTopic, {Attr: schema.AttrMsgBot, Op: objstore.Absent}},
 		Descending: true, Limit: 1,
 	})
 	if err != nil {
-		return core.Message{}, false, fmt.Errorf("read the newest row of %s#%s: %w", jid, topic, err)
+		return core.Message{}, false, fmt.Errorf("read the newest input of %s#%s: %w", jid, topic, err)
 	}
 	if len(items) == 0 {
 		return core.Message{}, false, nil

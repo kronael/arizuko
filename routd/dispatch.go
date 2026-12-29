@@ -465,10 +465,10 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		prior = saved.PriorCursor
 	}
 	// Sessions are per topic, so a topic with a session is idle since its own
-	// newest row, not since the chat's cursor. A topic with no row before this
-	// input keeps the cursor.
+	// newest input, not since the chat's cursor. A topic with none before this
+	// one keeps the cursor.
 	if prior != "" && l.db.SessionID(folder, topic) != "" {
-		row, found, err := l.db.lastTopicRow(ctx, chatJID, topic, messages.MessageCursor(trigger[0]))
+		row, found, err := l.db.lastTopicInput(ctx, chatJID, topic, messages.MessageCursor(trigger[0]))
 		if err != nil {
 			return err
 		}
