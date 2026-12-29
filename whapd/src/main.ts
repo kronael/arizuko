@@ -30,6 +30,7 @@ import {
   buildMessagePayload,
   buildReactionPayload,
   extractContent as extractContentPure,
+  withPhoneNumbers,
 } from './inbound.js';
 import type { RouterMessage } from './inbound.js';
 import { log } from './log.js';
@@ -249,6 +250,8 @@ async function connect(): Promise<void> {
   const { s } = await makeSocket();
   sock = s;
   bot.sock = s;
+  const phoneOf = (lid: string) =>
+    s.signalRepository.lidMapping.getPNForLID(lid);
   s.ev.on('connection.update', (update) => {
     // end() awaits its shutdown before it emits `close`, so a replaced socket
     // closes when the flow has already opened the next one.
@@ -342,8 +345,11 @@ async function connect(): Promise<void> {
       if (!jid || jid === 'status@broadcast') continue;
       if (msg.key.fromMe) continue;
       const { extracted, mediaBuffer } = await extractWithMedia(msg);
-      const payload = buildMessagePayload(msg, extracted, mediaBuffer, () =>
-        Math.floor(Date.now() / 1000),
+      const payload = buildMessagePayload(
+        { ...msg, key: await withPhoneNumbers(msg.key, phoneOf) },
+        extracted,
+        mediaBuffer,
+        () => Math.floor(Date.now() / 1000),
       );
       if (!payload) continue;
       // Retain BEFORE the read receipt. readMessages tells WhatsApp the

@@ -8,7 +8,11 @@
 // Both produce the same shape (RouterMessage), keeping the gateway's
 // inbound contract identical for text/media and reactions.
 
-import type { WAMessage } from '@whiskeysockets/baileys';
+import {
+  jidNormalizedUser,
+  type WAMessage,
+  type WAMessageKey,
+} from '@whiskeysockets/baileys';
 import { extractReplyMeta } from './reply.js';
 
 // Mirror chanlib.ClassifyEmoji: only negatives are listed; everything
@@ -127,7 +131,26 @@ export function isGroupJid(jid: string): boolean {
 // private id (`@lid`). Routes, links and stored chats hold the number, so a
 // message that carries both goes by the number.
 export function stableJid(jid: string, alt?: string | null): string {
-  return jid.endsWith('@lid') && alt?.endsWith('@s.whatsapp.net') ? alt : jid;
+  return jid.endsWith('@lid') && alt?.endsWith('@s.whatsapp.net')
+    ? jidNormalizedUser(alt)
+    : jid;
+}
+
+// A message can name a person by private id alone although the library has
+// stored their number from an earlier one; phoneOf reads that store.
+export async function withPhoneNumbers(
+  key: WAMessageKey,
+  phoneOf: (lid: string) => Promise<string | null>,
+) {
+  async function alternate(jid?: string | null, alt?: string) {
+    if (alt || !jid?.endsWith('@lid')) return alt;
+    return (await phoneOf(jid)) ?? undefined;
+  }
+  return {
+    ...key,
+    remoteJidAlt: await alternate(key.remoteJid, key.remoteJidAlt),
+    participantAlt: await alternate(key.participant, key.participantAlt),
+  };
 }
 
 // Build the RouterMessage for a regular (non-reaction) inbound message.

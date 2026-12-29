@@ -1,6 +1,7 @@
 import { mock } from 'bun:test';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import pino from 'pino';
 
 if (process.env['WHAPD_FIXTURE'] === 'pair') {
   // WhatsApp as the pair flow meets it: dead credentials close with 401, a new
@@ -41,7 +42,9 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
       },
     };
   };
+  const { jidNormalizedUser } = await import('@whiskeysockets/baileys');
   mock.module('@whiskeysockets/baileys', () => ({
+    jidNormalizedUser,
     default: make,
     Browsers: { macOS: () => [] },
     DisconnectReason: { loggedOut: 401, restartRequired: 515 },
@@ -66,51 +69,52 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
   }));
   await import('./main.js');
 } else if (process.env['WHAPD_FIXTURE']) {
+  // One connection that hands whapd the events of WHAPD_FIXTURE_EVENTS, and
+  // the library's own store of private ids and phone numbers, filled from
+  // WHAPD_FIXTURE_PAIRS.
+  const { jidNormalizedUser } = await import('@whiskeysockets/baileys');
+  const { LIDMappingStore } =
+    await import('@whiskeysockets/baileys/lib/Signal/lid-mapping.js');
+  const rows: Record<string, string | null> = {};
+  const lidMapping = new LIDMappingStore(
+    {
+      get: async (_, ids) =>
+        Object.fromEntries(ids.map((id) => [id, rows[id]])) as never,
+      set: async (data) => void Object.assign(rows, data['lid-mapping']),
+      transaction: async (work) => work(),
+      isInTransaction: () => false,
+    },
+    pino({ level: 'silent' }),
+  );
+  await lidMapping.storeLIDPNMappings(
+    JSON.parse(process.env['WHAPD_FIXTURE_PAIRS'] ?? '[]'),
+  );
+  const events: [string, unknown][] = JSON.parse(
+    process.env['WHAPD_FIXTURE_EVENTS']!,
+  );
   const ev = new EventEmitter();
   mock.module('@whiskeysockets/baileys', () => ({
-    default: () => ({ ev, readMessages: async () => {}, end: () => {} }),
+    default: () => ({
+      ev,
+      signalRepository: { lidMapping },
+      readMessages: async () => {},
+      end: () => {},
+    }),
     Browsers: { macOS: () => [] },
     DisconnectReason: { loggedOut: 401 },
-    downloadMediaMessage: async () => Buffer.alloc(0),
+    downloadMediaMessage: async () => Buffer.from('media'),
     fetchLatestWaWebVersion: async () => ({}),
+    jidNormalizedUser,
     makeCacheableSignalKeyStore: (keys: unknown) => keys,
     useMultiFileAuthState: async () => ({
       state: { creds: {}, keys: {} },
       saveCreds: async () => {},
     }),
   }));
-  ev.on('newListener', (event) => {
-    if (
-      event === 'messages.reaction' &&
-      process.env['WHAPD_FIXTURE'] === 'reaction'
-    )
-      queueMicrotask(() =>
-        ev.emit('messages.reaction', [
-          {
-            key: { remoteJid: 'human@s.whatsapp.net', id: 'target-1' },
-            reaction: { text: '👍' },
-          },
-        ]),
-      );
-    if (
-      event === 'messages.upsert' &&
-      process.env['WHAPD_FIXTURE'] !== 'reaction'
-    )
-      queueMicrotask(() =>
-        ev.emit('messages.upsert', {
-          messages: [
-            {
-              key: {
-                remoteJid: 'human@s.whatsapp.net',
-                id: 'human-1',
-                fromMe: false,
-              },
-              pushName: 'Hermes',
-              message: { conversation: 'hello' },
-            },
-          ],
-        }),
-      );
+  ev.on('newListener', (name) => {
+    for (const [event, payload] of events) {
+      if (event === name) queueMicrotask(() => ev.emit(event, payload));
+    }
   });
   await import('./main.js');
 }

@@ -3,14 +3,23 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { RouterMessage } from './inbound';
 
-/** A human whose display name matches the assistant reaches routd. */
-it('accepts a human with the assistant display name', async () => {
+// Runs whapd over these library events until the router has `count` messages,
+// and returns them with what the inbound ledger still holds.
+async function deliver(
+  events: [string, unknown][],
+  count: number,
+  { pairs = [] as { lid: string; pn: string }[], status = 200 } = {},
+) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whapd-main-'));
-  let message = '';
+  const received: RouterMessage[] = [];
   const router = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
     if (req.url === '/v1/messages') {
-      for await (const chunk of req) message += chunk;
+      received.push(JSON.parse(body));
+      res.statusCode = status;
     }
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ ok: true, token: 'registration-token' }));
@@ -22,7 +31,10 @@ it('accepts a human with the assistant display name', async () => {
   const child = Bun.spawn(['bun', 'run', 'src/main_fixture.test.ts'], {
     env: {
       ...process.env,
-      WHAPD_FIXTURE: '1',
+      WHAPD_FIXTURE: 'events',
+      WHAPD_FIXTURE_EVENTS: JSON.stringify(events),
+      WHAPD_FIXTURE_PAIRS: JSON.stringify(pairs),
+      AUTHD_URL: '',
       ASSISTANT_NAME: 'Hermes',
       WHAPD_STATE_DIR: dir,
       WHATSAPP_AUTH_DIR: dir,
@@ -33,57 +45,86 @@ it('accepts a human with the assistant display name', async () => {
     stderr: 'inherit',
   });
   try {
-    for (let i = 0; i < 50 && !message; i++) await Bun.sleep(100);
-    expect(JSON.parse(message).id).toBe('human-1');
+    for (let i = 0; i < 50 && received.length < count; i++)
+      await Bun.sleep(100);
+    const pending = path.join(dir, 'inbound-pending');
+    const held: RouterMessage[] = fs
+      .readdirSync(pending)
+      .map((f) => JSON.parse(fs.readFileSync(path.join(pending, f), 'utf8')));
+    return { received, held };
   } finally {
     child.kill();
     await child.exited;
     router.close();
   }
+}
+
+function upsert(...messages: object[]): [string, unknown] {
+  return ['messages.upsert', { messages }];
+}
+
+/** A human whose display name matches the assistant reaches routd. */
+it('accepts a human with the assistant display name', async () => {
+  const { received } = await deliver(
+    [
+      upsert({
+        key: { remoteJid: 'human@s.whatsapp.net', id: 'human-1' },
+        pushName: 'Hermes',
+        message: { conversation: 'hello' },
+      }),
+    ],
+    1,
+  );
+  expect(received.map((m) => m.id)).toEqual(['human-1']);
 }, 10000);
 
 /** A reaction remains on disk when routd rejects delivery. */
 it('retains a reaction after a router failure', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whapd-reaction-'));
-  let received = false;
-  const router = http.createServer((req, res) => {
-    if (req.url === '/v1/messages') {
-      received = true;
-      res.writeHead(503).end();
-    } else {
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ ok: true, token: 'registration-token' }));
-    }
-  });
-  await new Promise<void>((resolve) => router.listen(0, '127.0.0.1', resolve));
-  const address = router.address();
-  if (!address || typeof address === 'string')
-    throw new Error('missing address');
-  const child = Bun.spawn(['bun', 'run', 'src/main_fixture.test.ts'], {
-    env: {
-      ...process.env,
-      WHAPD_FIXTURE: 'reaction',
-      WHAPD_STATE_DIR: dir,
-      WHATSAPP_AUTH_DIR: dir,
-      ROUTER_URL: `http://127.0.0.1:${address.port}`,
-      LISTEN_ADDR: '127.0.0.1:0',
-    },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  });
-  try {
-    for (let i = 0; i < 50 && !received; i++) await Bun.sleep(100);
-    expect(received).toBe(true);
-    const pending = path.join(dir, 'inbound-pending');
-    const rows = fs
-      .readdirSync(pending)
-      .map((f) => JSON.parse(fs.readFileSync(path.join(pending, f), 'utf8')));
-    expect(rows.map((row) => row.id)).toContain('target-1:r:👍');
-  } finally {
-    child.kill();
-    await child.exited;
-    router.close();
-  }
+  const { held } = await deliver(
+    [
+      [
+        'messages.reaction',
+        [
+          {
+            key: { remoteJid: 'human@s.whatsapp.net', id: 'target-1' },
+            reaction: { text: '👍' },
+          },
+        ],
+      ],
+    ],
+    1,
+    { status: 503 },
+  );
+  expect(held.map((row) => row.id)).toContain('target-1:r:👍');
+}, 10000);
+
+/** A message named by private id alone joins the chat of the stored phone number, without the device part. */
+it('keeps one chat per person when a message lacks the phone number', async () => {
+  const { received } = await deliver(
+    [
+      upsert(
+        {
+          key: { remoteJid: '111@lid', id: 'direct' },
+          message: { conversation: 'hi' },
+        },
+        {
+          key: { remoteJid: '1-2@g.us', participant: '111@lid', id: 'group' },
+          message: { conversation: 'hi' },
+        },
+        {
+          key: { remoteJid: '999@lid', id: 'unknown' },
+          message: { conversation: 'hi' },
+        },
+      ),
+    ],
+    3,
+    { pairs: [{ lid: '111@lid', pn: '222@s.whatsapp.net' }] },
+  );
+  expect(received.map((m) => [m.chat_jid, m.sender])).toEqual([
+    ['whatsapp:222@s.whatsapp.net', 'whatsapp:222@s.whatsapp.net'],
+    ['whatsapp:1-2@g.us', 'whatsapp:222@s.whatsapp.net'],
+    ['whatsapp:999@lid', 'whatsapp:999@lid'],
+  ]);
 }, 10000);
 
 // Starts whapd over the pair fixture with these credentials in its auth dir.

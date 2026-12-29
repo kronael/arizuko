@@ -14,7 +14,8 @@ until scanned.
 - Pair via QR, maintain Baileys websocket.
 - Post inbound as `whatsapp:<jid>` to router; download media.
 - Name a person by phone number. WhatsApp also uses a private id (`@lid`); when
-  a message carries both, whapd posts the number (`stableJid`, `src/inbound.ts`).
+  a message carries the number, or the library has stored it from an earlier one,
+  whapd posts the number (`stableJid`, `withPhoneNumbers`, `src/inbound.ts`).
 - Handle social-action HTTP surface (see Verb support).
 - Back up `creds.json`; recover from `.bak` on crash.
 - Hold no outbound queue of its own: `/send` returns 502 when the socket is
