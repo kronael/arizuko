@@ -33,6 +33,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - The digest posts a new message again. Its script sent no `output_type`, so
   only edits of older messages passed (BUGS L1146).
 - A nightly memory job that is retried a day late keeps the day it was for.
+- A reply to `/root`, `/new <text>` or a scheduled task arrives on Discord. It
+  quoted an id only routd knows, and Discord refused it. `/root` in a thread is
+  answered in that thread (BUGS L1144).
+- A reply that quotes a message of a thread lands in the thread (BUGS L1145).
+- The digest reads a channel's history back to the start of its window, not the
+  last 200 messages only.
+- A Discord send that fails on the bot token says that `DISCORD_TOKEN` is
+  refused.
 - A "tell me when this changes" task says that the output has changed, so the
   agent reports it and does not look for the old value (BUGS L1143).
 - An agent on Codex or pi starts with the group's memory: `~/work.md`, the

@@ -34,6 +34,26 @@ replacement of a deleted message were refused.
 - **Severity:** high, correctness. `packages/company-brain`; not on an instance before its next deploy.
 - **Fix:** each send declares `plain`. The fake `mcpc` of `tests/digest_post_test.go` refuses a send
   without it, as routd does.
+## ✅ FIXED 2026-12-29 4836db34aaf5777a0617c56a4578decc3b7945c1 L1145 — a reply on the channel root that quotes a thread message landed outside the thread (2026-12-29)
+
+`mcpDeliver` looked up the thread of the quoted message for another chat only. A person said to
+continue in a thread, the agent quoted a message of it, and the answer went to the channel root.
+
+- **Severity:** medium, correctness. Every chat with threads.
+- **Fix:** a turn without a topic answers in the thread of the message it quotes. A turn inside a
+  thread keeps its thread.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 4836db34aaf5777a0617c56a4578decc3b7945c1 L1144 — a reply quoted an id that only routd knows (2026-12-29)
+
+`/root`, `/new <text>`, `#topic <text>` and a scheduled task start a turn from a row routd writes, with
+an id such as `root-<folder>-<nanoseconds>`. That id became the default quote and the root of a new
+thread, and Discord refused the reply: the id is not a snowflake. `/root` in a thread also answered
+outside the thread.
+
+- **Severity:** medium, correctness. Discord and every chat that threads replies.
+- **Fix:** `core.PlatformMsgID` answers "" for those ids where a reply takes its quote or its thread
+  root, and `/root` keeps the topic of the command.
 - **Status:** fixed
 
 ## ✅ FIXED 2026-12-29 3dbdb3412900c3ab86b21257dcdf66ea22270154 L1143 — a "tell me when X changes" task could stay silent on the change (2026-12-29)
