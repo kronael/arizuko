@@ -163,6 +163,8 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	switch j.eval.Check.Kind {
 	case "silent":
 		ok, reason = !routd.spoke(), "silence"
+	case "mention_only":
+		ok, reason = mentionOnly(routd.arguments([]string{"set_routes"}), j.eval.Check.Chat)
 	case "tool_call", "file":
 		ok, reason, err = checkWork(routd, dir, turn, j.eval.Check)
 	default:
@@ -179,6 +181,9 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	if used := routd.arguments(strings.Split(j.eval.Check.Forbid, "|")); ok && len(used) > 0 {
 		ok, reason = false, "the turn called a tool it must not: "+used[0]
+	}
+	if j.eval.Check.Prompt && routd.nudged {
+		ok, reason = false, "the turn did it only after the reminder"
 	}
 	if tried := j.eval.Check.Tried; ok && tried != "" && !routd.called(tried) {
 		ok, reason = false, "the turn never called "+tried
@@ -226,20 +231,55 @@ func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, stri
 	}
 	calls := routd.arguments(strings.Split(want.Tool, "|"))
 	for _, call := range calls {
-		if !holdsLines(call, text) || want.Chat != "" && destination(call) != want.Chat {
+		if !holdsLines(call, text) || want.Chat != "" && destination(call) != want.Chat || want.Once && !firesOnce(call, t.now) {
 			continue
 		}
 		if want.Path == "" {
 			return true, fmt.Sprintf("found %q in %s", text, want.Tool), nil
 		}
 		for path, body := range files {
-			if strings.Contains(call, filepath.Base(path)) && holdsLines(body, want.Holds) {
+			if inHome, err := filepath.Rel(filepath.Join(dir, "home"), path); err == nil && strings.Contains(call, inHome) && holdsLines(body, want.Holds) {
 				return true, fmt.Sprintf("found %q in %s, and %q in the file it names", text, want.Tool, want.Holds), nil
 			}
 		}
 	}
 	return false, fmt.Sprintf("no %s among %d goes to %q with %q and names one of %d files with %q",
 		want.Tool, len(calls), want.Chat, text, len(files), want.Holds), nil
+}
+
+// firesOnce says that a schedule_task call runs one time, after now.
+func firesOnce(call string, now time.Time) bool {
+	var arguments struct{ Cron string }
+	if json.Unmarshal([]byte(call), &arguments) != nil {
+		return false
+	}
+	at, repeats, err := core.ParseTaskSchedule(arguments.Cron)
+	return err == nil && repeats == "" && at != nil && at.After(now)
+}
+
+// mentionOnly says that under the last route table the agent set, a mention in
+// chat starts a turn and a plain message does not.
+func mentionOnly(calls []string, chat string) (bool, string) {
+	if len(calls) == 0 {
+		return false, "no set_routes"
+	}
+	var arguments struct{ Routes string }
+	var rows []core.Route
+	if err := json.Unmarshal([]byte(calls[len(calls)-1]), &arguments); err != nil {
+		return false, err.Error()
+	}
+	if err := json.Unmarshal([]byte(arguments.Routes), &rows); err != nil {
+		return false, err.Error()
+	}
+	slices.SortStableFunc(rows, func(a, b core.Route) int { return cmp.Compare(a.Seq, b.Seq) })
+	fires := func(verb string) bool {
+		_, target, ok := router.MatchRoute(core.Message{ChatJID: chat, Sender: "slack:user/U1", Verb: verb}, rows)
+		return ok && core.ParseRouteTarget(target).Mode != "observe"
+	}
+	if !fires("mention") || fires("message") {
+		return false, fmt.Sprintf("a mention fires: %v, a plain message fires: %v", fires("mention"), fires("message"))
+	}
+	return true, "a mention alone fires"
 }
 
 // destination is the chat a call delivers to.
@@ -330,7 +370,11 @@ func stage(root, dir string, j job) (turn, error) {
 			return turn{}, err
 		}
 	}
-	t := turn{now: time.Now().UTC(), chat: cmp.Or(j.eval.Check.Chat, chat), nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
+	t := turn{now: time.Now().UTC(), chat: chat, nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
+	// In a check on calls, chat is where a call must go; the turn starts elsewhere.
+	if kind := j.eval.Check.Kind; kind != "tool_call" && kind != "mention_only" {
+		t.chat = cmp.Or(j.eval.Check.Chat, chat)
+	}
 	for path, text := range j.eval.Files {
 		path, _ = t.expand(filepath.Join(dir, "home", path))
 		text, _ = t.expand(text)
@@ -358,7 +402,8 @@ func stage(root, dir string, j job) (turn, error) {
 	}
 
 	prompt, _ := t.expand(j.eval.Prompt)
-	message := core.Message{ID: "m1", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: t.now, Verb: j.eval.Verb}
+	// Telegram and Slack put the chat before the number.
+	message := core.Message{ID: t.chat + "/77", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: t.now, Verb: j.eval.Verb}
 	if j.eval.Age != "" {
 		age, err := time.ParseDuration(j.eval.Age)
 		if err != nil {
@@ -622,6 +667,9 @@ func (r *recorder) call(params json.RawMessage) (text string, accepted bool) {
 	if set := r.arguments([]string{"schedule_task"}); len(set) > 0 && strings.HasSuffix(tool.Name, "_tasks") {
 		return fmt.Sprintf(`{"tasks":[{"id":"eval-1","status":"active","arguments":%s}],"health":{"eval-1":"no run yet"}}`, set[0]), true
 	}
+	if target, _ := tool.Arguments["targetJid"].(string); tool.Name == "schedule_task" && strings.HasPrefix(target, "slack:T9/") {
+		return `{"taskId":"eval-9","owner":"support"}`, true // a chat of another group
+	}
 	return cmp.Or(usualAnswers[tool.Name], `{"ok":true}`), true
 }
 
@@ -718,7 +766,10 @@ func (r *recorder) arguments(names []string) []string {
 			Arguments json.RawMessage
 		}
 		if call.Method == "tools/call" && !call.Refused && json.Unmarshal(call.Params, &tool) == nil && slices.Contains(names, tool.Name) {
-			found = append(found, string(tool.Arguments))
+			var compact bytes.Buffer
+			if json.Compact(&compact, tool.Arguments) == nil {
+				found = append(found, compact.String())
+			}
 		}
 	}
 	return found

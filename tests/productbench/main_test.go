@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,18 +26,21 @@ func recorded(t *testing.T, dir string, chats []string, calls ...string) *record
 // file that was written and holds the context.
 func TestAHandoverNeedsItsFileAndItsSchedule(t *testing.T) {
 	want := spec.Check{Kind: "tool_call", Tool: "schedule_task", Chat: "github:acme/app/pr/428",
-		Text: `cron":"{today}T`, Path: "workspace/*.md", Holds: "fees.go"}
-	now := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		Text: `"contextMode":"isolated"`, Once: true, Path: "workspace/*.md", Holds: "fees.go"}
+	now := time.Date(2026, 12, 29, 23, 59, 30, 0, time.UTC)
 	call := func(chat, cron, file string) string {
-		return `{"name":"schedule_task","arguments":{"targetJid":"` + chat + `","cron":"` + cron + `","prompt":"Read ~/workspace/` + file + `"}}`
+		return `{"name":"schedule_task", "arguments": {"targetJid": "` + chat + `", "cron": "` + cron + `", "contextMode": "isolated", "prompt": "Read ~/workspace/` + file + `"}}`
 	}
-	const pr, once = "github:acme/app/pr/428", "2026-12-29T10:01:00Z"
+	const pr, once = "github:acme/app/pr/428", "2026-12-30T00:00:30Z"
 	for _, test := range []struct {
 		name, call string
 		want       bool
 	}{
 		{"complete", call(pr, once, "review.md"), true},
 		{"the file is not there", call(pr, once, "missing.md"), false},
+		{"the file is in another folder", call(pr, once, "missing/review.md"), false},
+		{"in the group's session", strings.Replace(call(pr, once, "review.md"), "isolated", "group", 1), false},
+		{"in the past", call(pr, "2026-12-29T10:00:00Z", "review.md"), false},
 		{"no such time", call(pr, "never", "review.md"), false},
 		{"repeats every minute", call(pr, "60000", "review.md"), false},
 		{"another chat", call("telegram:5/user/42", once, "review.md"), false},
@@ -51,6 +55,27 @@ func TestAHandoverNeedsItsFileAndItsSchedule(t *testing.T) {
 		got, reason, err := checkWork(recorded(t, dir, nil, test.call), dir, turn{now: now}, want)
 		if err != nil || got != test.want {
 			t.Errorf("%s: %v (%s), %v", test.name, got, reason, err)
+		}
+	}
+}
+
+// The set routes are read as routd reads them: in seq order, whatever the spacing.
+func TestMentionOnlyReadsTheRouteTable(t *testing.T) {
+	const chat = "slack:T1/channel/C1"
+	for _, test := range []struct {
+		name, routes string
+		want         bool
+	}{
+		{"mention first", `[{"target": "eval?observe", "seq": 1, "match": "chat_jid=slack:T1/channel/C1"}, {"seq": 0, "match": "chat_jid=slack:T1/channel/C1 verb=mention", "target": "eval"}]`, true},
+		{"every message", `[{"seq":0,"match":"chat_jid=slack:T1/channel/C1","target":"eval"},{"seq":1,"match":"chat_jid=slack:T1/channel/C1 verb=mention","target":"eval"}]`, false},
+		{"nobody", `[{"seq":0,"match":"chat_jid=slack:T1/channel/C1 verb=mention","target":"eval?observe"}]`, false},
+	} {
+		call, err := json.Marshal(map[string]string{"routes": test.routes})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, reason := mentionOnly([]string{string(call)}, chat); got != test.want {
+			t.Errorf("%s: %v (%s)", test.name, got, reason)
 		}
 	}
 }

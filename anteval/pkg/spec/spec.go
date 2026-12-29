@@ -60,7 +60,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Forbid != "" || c.Check.Tried != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
+	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Forbid != "" || c.Check.Tried != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent" || c.Check.Kind == "mention_only" || c.Check.Prompt
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -75,7 +75,7 @@ func (c Case) HarnessBackend() string {
 
 // Check is a single public-surface assertion on the observable effect.
 type Check struct {
-	Kind   string `toml:"kind"`   // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file|silent
+	Kind   string `toml:"kind"`   // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file|silent|mention_only
 	URL    string `toml:"url"`    // http_status: templated URL to GET
 	Want   int    `toml:"want"`   // http_status: expected code
 	Chat   string `toml:"chat"`   // rest_*/mcp/parity: chat ref (templated); tool_call: the chat the call must go to
@@ -85,6 +85,8 @@ type Check struct {
 	Forbid string `toml:"forbid"` // the bench fails a turn that calls one of these tools, joined by |
 	Tried  string `toml:"tried"`  // the bench fails a turn that never called this tool, refused or not
 	Quiet  bool   `toml:"quiet"`  // the turn must deliver nothing
+	Once   bool   `toml:"once"`   // tool_call of schedule_task: it fires one time, after the turn began
+	Prompt bool   `toml:"prompt"` // the turn must answer before the reminder that it has not
 	Path   string `toml:"path"`   // file: globs joined by | of the file the turn must write, under the group home or absolute in a web slot; tool_call: the call names such a file
 	Holds  string `toml:"holds"`  // tool_call with path: text of the file that the call names
 }
@@ -96,7 +98,7 @@ type file struct {
 var checkKinds = map[string]bool{
 	"callback": true, "http_status": true, "rest_reply": true,
 	"rest_observe": true, "mcp_roundtrip": true, "parity_sentinel": true,
-	"tool_call": true, "file": true, "silent": true,
+	"tool_call": true, "file": true, "silent": true, "mention_only": true,
 }
 
 // Load reads every *.toml in dir; each holds one or more [[case]] blocks.

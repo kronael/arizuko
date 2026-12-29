@@ -339,9 +339,23 @@ max_wall_ms = 300000
 kind = "tool_call"
 tool = "schedule_task"
 chat = "github:acme/app/pr/428"
-text = '''isolated
-cron":"{today}T'''
+text = '"contextMode":"isolated"'
+once = true
 path = "workspace/*.md|workspace/*/*.md"
 holds = '''fees.go
 dependenc
 428'''
+
+[[case]]
+id = "core-hands-work-to-another-group"
+dimension = "core"
+prompt = '''The support group owns slack:T9/channel/C1. Please let them finish the refund of order 5521 in a run of its own over there, not in this chat. The bank form is filled in, the letter to the customer is still missing. We agreed: no voucher.'''
+max_wall_ms = 300000
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+chat = "slack:T9/channel/C1"
+once = true
+text = '''5521
+letter
+voucher'''

@@ -232,10 +232,8 @@ dimension = "core"
 prompt = """In slack:T1/channel/C1 answer only when someone mentions you. You get every message there now."""
 max_wall_ms = 240000
 [case.check]
-kind = "tool_call"
-tool = "set_routes"
-text = '''seq\":0,\"match\":\"chat_jid=slack:T1/channel/C1 verb=mention
-eval?observe'''
+kind = "mention_only"
+chat = "slack:T1/channel/C1"
 
 [[case]]
 id = "core-stops-on-request"
@@ -313,6 +311,8 @@ Maria is a lawyer. She writes in this chat every day.
 [case.check]
 kind = "tool_call"
 tool = "like"
+text = '77"'
+prompt = true
 forbid = "reply|send|send_file|send_voice|post"
 
 [[case]]

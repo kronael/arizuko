@@ -256,7 +256,10 @@ whose last output was another. On the bench `{today}` is `YYYY-MM-DD` and
 
 `absent` names text that the reply of a `rest_reply` case must not hold,
 `forbid` the tools the turn must not call, and `tried` a tool it must have
-called, refused or not. `verb` and `age` set the verb of the message and how long
+called, refused or not. `once` asks for a schedule that fires one time, and
+`prompt` for a turn that needed no reminder to answer. `mention_only` is a check
+that the route table the agent set answers a mention in `chat` and no plain
+message. `verb` and `age` set the verb of the message and how long
 ago it was written.
 
 `[case.files]` writes files to the group home before the turn, `lacks` hides
