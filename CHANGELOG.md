@@ -33,6 +33,43 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - The digest posts a new message again. Its script sent no `output_type`, so
   only edits of older messages passed (BUGS L1146).
 - A nightly memory job that is retried a day late keeps the day it was for.
+- Guest, pairing and invite links no longer reach the request logs, the traces or
+  the web audit. The path shows `{token}` (BUGS L1074).
+- An open chat page closes within about 15 seconds after its access is revoked
+  (BUGS L1073).
+- Disconnecting GitHub at `/dash/me/connections` revokes the token at GitHub. It
+  only asked GitHub whether the token was valid (BUGS L1148). A provider that
+  refuses a revocation is logged with what to do (BUGS L1048).
+- Connecting a provider fails when another account is signed in at the time the
+  provider sends the person back (BUGS L1050). A connection that is under way
+  during this deploy has to be started again.
+- A late token refresh no longer overwrites a connection the person has just
+  renewed (BUGS L1049).
+- A route, link, webhook or GitHub source whose folder contains `..` is refused
+  (BUGS L436), and so is a file, voice message or post to a chat id without a
+  platform (BUGS L639).
+- A link that an agent plants in its media folder cannot make routd delete,
+  overwrite or transcribe a file outside the group (BUGS L1030).
+- A chat whose processing failed waits for its retry time. The 30-second check
+  ran it again at once (BUGS L881). A turn that stopped after ten failures stays
+  stopped until new input, a restart or `POST /v1/turn_control/retry`.
+- A saved turn that cannot be claimed is logged and retried. It counted as done
+  and never ran (BUGS L1103).
+- Each topic has its own two-day idle time, so a quiet topic starts fresh though
+  the chat is busy (BUGS L1081).
+- The `?issues` chats hear once when a model spend or usage limit starts to hold
+  turns (BUGS L672).
+- Slack: a reply over 40,000 characters arrives in parts. Slack cut its end
+  (BUGS L480).
+- `arizuko dump` carries invites that a person followed but has not used yet
+  (BUGS L1040).
+- runed removes the directory of a turn that a restart killed, with the copies of
+  the model credentials in it (BUGS L972). onbod deletes expired pairing links
+  (BUGS L517).
+- `python3.14` works in the sandbox (BUGS L675), and the kokoro image is pinned
+  (BUGS L515).
+- Installed units: put `arizuko generate` before `docker compose down`, as in
+  `INSTALL.md`. Compose refuses a file that names a removed package (BUGS L674).
 - A reply to `/root`, `/new <text>` or a scheduled task arrives on Discord. It
   quoted an id only routd knows, and Discord refused it. `/root` in a thread is
   answered in that thread (BUGS L1144).
