@@ -218,7 +218,7 @@ var steerCommands = map[string]steerCommand{
 	"/ping":   func(l *Loop, chat, folder, _ string, _ core.Message) { l.cmdPing(chat, folder) },
 	"/stop":   func(l *Loop, chat, folder, _ string, msg core.Message) { l.cmdStop(chat, folder, msg) },
 	"/status": func(l *Loop, chat, folder, _ string, msg core.Message) { l.cmdStatus(chat, folder, msg.Sender) },
-	"/root":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdRoot(chat, folder, arg, msg.Sender) },
+	"/root":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdRoot(chat, folder, arg, msg) },
 	"/invite": func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdInvite(chat, folder, arg, msg.Sender) },
 	"/link":   func(l *Loop, chat, _, _ string, msg core.Message) { l.cmdLink(chat, msg.Sender) },
 	"/login":  func(l *Loop, chat, _, arg string, msg core.Message) { l.cmdLogin(chat, arg, msg.Sender) },
@@ -398,8 +398,8 @@ func (l *Loop) cmdStatus(chatJID, folder, sender string) {
 // gated on the operator `**` grant, NOT on folder shape (a top-level world is
 // a tenant). The arg is re-injected in place and registered in
 // pendingElevation, so runTurn spawns it Elevated; the reply lands back here.
-func (l *Loop) cmdRoot(chatJID, folder, arg, sender string) {
-	if l.denyNonOperator(chatJID, sender, "/root") {
+func (l *Loop) cmdRoot(chatJID, folder, arg string, command core.Message) {
+	if l.denyNonOperator(chatJID, command.Sender, "/root") {
 		return
 	}
 	if arg == "" {
@@ -408,10 +408,11 @@ func (l *Loop) cmdRoot(chatJID, folder, arg, sender string) {
 	}
 	// Elevation is one-shot: this message only.
 	msg := core.Message{
-		ID:        core.MsgID("root-" + folder),
+		ID:        core.MsgID(core.RootMsgPrefix + "-" + folder),
 		ChatJID:   chatJID,
-		Sender:    sender,
+		Sender:    command.Sender,
 		Content:   arg,
+		Topic:     command.Topic,
 		Timestamp: time.Now().UTC(),
 	}
 	l.pendingElevation.Store(msg.ID, struct{}{})
@@ -618,7 +619,7 @@ func (l *Loop) cmdNew(chatJID, folder, arg string) {
 		return
 	}
 	_ = l.db.PutMessage(core.Message{
-		ID:        core.MsgID("cmd-new"),
+		ID:        core.MsgID(core.NewMsgPrefix),
 		ChatJID:   chatJID,
 		Sender:    "user",
 		Content:   followup,
@@ -681,7 +682,7 @@ func (l *Loop) handlePrefixLayer(chatJID string, msg core.Message) bool {
 		stripped = envelope + "\n\n" + stripped
 	}
 	_ = l.db.PutMessage(core.Message{
-		ID:        core.MsgID("topic"),
+		ID:        core.MsgID(core.TopicMsgPrefix),
 		ChatJID:   chatJID,
 		Sender:    msg.Sender,
 		Name:      msg.Name,

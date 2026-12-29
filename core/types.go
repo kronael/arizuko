@@ -210,12 +210,12 @@ type Task struct {
 
 // ScheduledTurnID is the message id, and so the turn id, of one run of a task.
 func ScheduledTurnID(taskID string, due time.Time) string {
-	return "sched-" + taskID + "@" + due.UTC().Format(time.RFC3339)
+	return schedMsgPrefix + taskID + "@" + due.UTC().Format(time.RFC3339)
 }
 
 // ScheduledTaskID answers the task a turn id names, or "" for another turn.
 func ScheduledTaskID(turnID string) string {
-	rest, ok := strings.CutPrefix(turnID, "sched-")
+	rest, ok := strings.CutPrefix(turnID, schedMsgPrefix)
 	at := strings.LastIndexByte(rest, '@')
 	if !ok || at < 0 {
 		return ""
@@ -277,6 +277,26 @@ func SanitizeInstance(name string) (string, error) {
 
 func MsgID(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, time.Now().UnixNano())
+}
+
+// Prefixes of the ids routd gives a row it writes to start a turn.
+const (
+	RootMsgPrefix  = "root"
+	NewMsgPrefix   = "cmd-new"
+	TopicMsgPrefix = "topic"
+	schedMsgPrefix = "sched-"
+)
+
+var routdMsgID = regexp.MustCompile(`^(?:` + schedMsgPrefix + `.+@|(?:` + RootMsgPrefix + `-.+|` + NewMsgPrefix + `|` + TopicMsgPrefix + `)-\d{19}$)`)
+
+// PlatformMsgID answers id when a chat platform can hold it, and "" for the id
+// of a row routd wrote itself: no platform can quote that row or root a thread
+// on it.
+func PlatformMsgID(id string) string {
+	if routdMsgID.MatchString(id) {
+		return ""
+	}
+	return id
 }
 
 // NewSessionID mints a fresh session ID for a topic. It MUST be a UUID: the id names

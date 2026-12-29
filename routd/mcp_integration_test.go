@@ -25,6 +25,11 @@ import (
 // an explicit delivery. It replaces the retired prose-output callback.
 func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 	t.Helper()
+	s.replyToForTest(t, turnID, jid, text, "")
+}
+
+func (s *Server) replyToForTest(t *testing.T, turnID, jid, text, replyTo string) {
+	t.Helper()
 	tc, ok := turns.TurnContextOf(s.db.Store, turnID)
 	if !ok {
 		t.Fatalf("missing turn %s", turnID)
@@ -36,7 +41,7 @@ func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if _, errText := callToolOverSock(t, sock, "reply", map[string]any{"chatJid": jid, "text": text}); errText != "" {
+	if _, errText := callToolOverSock(t, sock, "reply", map[string]any{"chatJid": jid, "text": text, "replyToId": replyTo}); errText != "" {
 		t.Fatal(errText)
 	}
 }

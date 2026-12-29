@@ -1382,7 +1382,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "id": platformID})
 		})
 
-	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. A quote outside the destination thread may be omitted. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
@@ -1402,7 +1402,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if err := refuseText(text, false); err != nil {
 				return toolErr(err.Error())
 			}
-			replyToID := req.GetString("replyToId", "")
+			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
 			if g, ok := chanlib.ParseGitHubJID(jid); ok && g.Kind != "" && replyToID == "" {
 				return toolErr("reply on a GitHub chat needs replyToId: the id of the message you answer (gh-rc<id> answers in that code thread, gh-c<id> in the conversation)")
 			}
@@ -1444,7 +1444,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if err := refuseText(caption, true); err != nil {
 				return toolErr(err.Error())
 			}
-			replyToID := req.GetString("replyToId", "")
+			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
 			// Fall back to the active turn's topic so a file sent inside a
 			// thread lands in that thread, not the channel root. Same key
 			// the gateway seeds via SetLastReply (mirrors the `reply` fix).

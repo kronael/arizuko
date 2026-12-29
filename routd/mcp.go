@@ -353,6 +353,13 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 			return "", "", err
 		}
 		jid, topic, threadRoot = place.JID, place.ThreadID, place.ThreadRoot
+		// A turn on the channel root that quotes a message of a platform thread
+		// answers inside that thread.
+		if tc.Topic == "" && jid == tc.ChatJID && replyTo != "" {
+			if quoted := s.db.TopicByID(jid, replyTo); quoted != "" && !strings.HasPrefix(quoted, "#") {
+				topic, threadRoot = quoted, ""
+			}
+		}
 		if jid != tc.ChatJID && jid != turn.ReturnTarget(tc, tc.ChatJID) && replyTo != "" {
 			topic = s.db.TopicByID(jid, replyTo)
 			if topic == "" {
