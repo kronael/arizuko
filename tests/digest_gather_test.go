@@ -12,8 +12,8 @@ import (
 const digestGather = "../packages/company-brain/skills/digest/scripts/gather_discord.py"
 
 // gatherMcpc answers inspect_messages with row 1001 and the bot's row x1, which
-// the platform knows as 1003, and fetch_history with rows 1001, 1002 and 1003:
-// 1002 is a row the local log never stored.
+// the platform knows as 1003, and fetch_history with rows 1001, 1002 and 1003,
+// then 1000 on its second page: 1000 and 1002 are rows the local log never stored.
 const gatherMcpc = `#!/usr/bin/env python3
 import json, sys
 args = sys.argv[1:]
@@ -27,8 +27,14 @@ if tool == "inspect_messages":
     rows = [row("1001", "2026-11-06T10:00:00Z"), row("x1", "2026-11-06T10:30:00Z", bot + ' platform_id="1003" bot="true"')]
     res = {"messages": "\n".join(rows), "oldest": "2026-11-01T00:00:00Z"}
 elif tool == "fetch_history":
-    rows = [row("1001", "2026-11-06T10:00:00Z"), row("1003", "2026-11-06T10:30:00Z", bot), row("1002", "2026-11-06T11:00:00Z")]
-    res = {"messages": "\n".join(rows)}
+    if any(arg.startswith("before:=") for arg in args):
+        rows = [row("1000", "2026-11-06T09:30:00Z")]
+        res = {"messages": "\n".join(rows), "oldest": "2026-11-06T09:30:00Z"}
+        if 'before:="2026-11-06T09:30:00Z"' in args:
+            res = {"messages": ""}
+    else:
+        rows = [row("1001", "2026-11-06T10:00:00Z"), row("1003", "2026-11-06T10:30:00Z", bot), row("1002", "2026-11-06T11:00:00Z")]
+        res = {"messages": "\n".join(rows), "oldest": "2026-11-06T10:00:00Z"}
 else:
     res = {"messages": ""}
 print(json.dumps({"content": [{"text": json.dumps(res)}]}))
@@ -68,8 +74,10 @@ func TestDigestGatherMergesFetchHistory(t *testing.T) {
 	if n := strings.Count(string(xml), `id="1001"`); n != 1 {
 		t.Fatalf("row 1001 appears %d times, want 1:\n%s", n, xml)
 	}
-	if !strings.Contains(string(xml), `id="1002"`) {
-		t.Fatalf("row only fetch_history holds is missing:\n%s", xml)
+	for _, id := range []string{"1000", "1002"} {
+		if !strings.Contains(string(xml), `id="`+id+`"`) {
+			t.Fatalf("row %s, which only fetch_history holds, is missing:\n%s", id, xml)
+		}
 	}
 	raw, err := os.ReadFile(filepath.Join(run, "channels.json"))
 	if err != nil {
@@ -79,7 +87,7 @@ func TestDigestGatherMergesFetchHistory(t *testing.T) {
 	if err := json.Unmarshal(raw, &stats); err != nil {
 		t.Fatal(err)
 	}
-	if got := stats["general"].Fetched; got != 3 {
-		t.Fatalf("fetched %d rows, want 3: 1001, x1 and 1002, the bot row matched by platform_id:\n%s", got, raw)
+	if got := stats["general"].Fetched; got != 4 {
+		t.Fatalf("fetched %d rows, want 4: 1001, x1, 1000 and 1002, the bot row matched by platform_id:\n%s", got, raw)
 	}
 }
