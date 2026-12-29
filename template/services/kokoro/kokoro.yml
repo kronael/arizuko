@@ -4,7 +4,7 @@
 services:
   kokoro:
     container_name: ${APP}_kokoro_${FLAVOR}
-    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.11.0@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
     env_file: ['../env/kokoro.env']
     depends_on: [routd]
     restart: on-failure
