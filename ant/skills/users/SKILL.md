@@ -13,7 +13,7 @@ argument-hint: "<user-id or action>"
 # User Context
 
 `~/users/` stores per-user memory files. One file per sender, named by
-channel + platform ID: `tg-123456.md`, `wa-5551234.md`, `dc-789.md`,
+channel + platform ID: `tg-123456.md`, `wa-5551234@s.whatsapp.net.md`, `dc-789.md`,
 `em-user@example.com.md`. Use the `id` from the gateway's `<user>` tag.
 
 ## File format
@@ -61,7 +61,8 @@ not every message.
 `/users sweep` runs in the weekly `/compact-memories episodes week` task. It
 is silent: no chat output, no `<status>` block.
 
-1. Collect each `<user id="…" />` id from `~/.claude/projects/*/*.jsonl`
+1. Collect each `<user id="…" />` id from the session
+   files that `/recall-memories` names,
    changed in the last 7 days. Skip `timed` and ids that start with `ti-`:
    those are the scheduler, not a person.
 2. An id with no `~/users/<id>.md` gets one, in the format above, from what

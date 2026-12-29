@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
@@ -490,5 +491,37 @@ func TestScheduleTaskTakesACommand(t *testing.T) {
 	health, _ := out["health"].(map[string]any)
 	if e != "" || len(health) != 2 {
 		t.Errorf("health = %v err=%q, want one entry per task", out["health"], e)
+	}
+}
+
+// A turn hands work over to a pull request with a one-shot task: it runs in the
+// folder that holds the pull request, although a plain message there is only
+// observed, and what it replies lands on the pull request.
+func TestAOneShotTaskAnswersInThePullRequest(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	const pull = "github:acme/app/pr/428"
+	for _, route := range []core.Route{
+		{Seq: 0, Match: "chat_jid=" + pull + " verb=mention", Target: "main"},
+		{Seq: 1, Match: "chat_jid=" + pull, Target: "main?observe"},
+	} {
+		if _, err := routes.AddRoute(db.Store, route); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	if err := tasks.CreateTask(db.Store, core.Task{ID: "handover", Owner: routes.DefaultFolderForJID(db.Store, pull), ChatJID: pull,
+		Prompt: "Read ~/workspace/handover/428.md and do what it says.", NextRun: &due,
+		Status: core.TaskActive, ContextMode: "isolated"}); err != nil {
+		t.Fatal(err)
+	}
+	srv.fireTasks()
+	appendAccepted(t, srv, "main")
+	message, exists := messages.MessageByID(db.Store, "main", core.ScheduledTurnID("handover", due))
+	if !exists || message.ForwardedFrom != pull {
+		t.Fatalf("the task wrote no turn of the folder that returns to the pull request: %+v", message)
+	}
+	place, err := turn.PlaceDelivery(db.Store, turns.TurnContext{Folder: "main", ChatJID: "main", ReturnTo: message.ForwardedFrom}, "main", "", true)
+	if err != nil || place.JID != pull {
+		t.Fatalf("a reply goes to %q, want %q (%v)", place.JID, pull, err)
 	}
 }

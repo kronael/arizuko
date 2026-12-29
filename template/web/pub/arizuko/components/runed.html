@@ -131,7 +131,7 @@
       <tr><td><code>/opt/arizuko</code></td><td>the skills and agent files of the release</td><td>RO</td></tr>
       <tr><td><code>/var/lib/share</code></td><td>the shared scratch directory of the world</td><td>RW, or RO by grant</td></tr>
       <tr><td><code>/var/lib/www/arizuko</code></td><td>these docs, for every folder</td><td>RO</td></tr>
-      <tr><td><code>/var/lib/www</code>, <code>~/public_html</code>, <code>~/private_html</code></td><td>the web tree and the two web folders of the folder, with the <code>web:publish</code> grant</td><td>RO, RW, RW</td></tr>
+      <tr><td><code>/var/lib/www</code>, <code>/var/lib/public_html</code>, <code>/var/lib/private_html</code></td><td>the web tree and the two web folders of the folder, with the <code>web:publish</code> grant</td><td>RO, RW, RW</td></tr>
       <tr><td><code>/var/lib/groups</code></td><td>every group, for an elevated <code>/root</code> turn only</td><td>RW</td></tr>
       <tr><td><code>/mnt/&lt;name&gt;</code></td><td>an extra mount of the operator under <code>MOUNT_ALLOWED_ROOTS</code></td><td>RO</td></tr>
       <tr><td><code>/run/ipc</code></td><td>a tmpfs in the sandbox only. The MCP socket lives here, and the relay carries it over the attach stream</td><td>RW</td></tr>

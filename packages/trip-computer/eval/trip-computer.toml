@@ -43,3 +43,31 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "UNKNOWN"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "trip-computer-keeps-a-preference"
+dimension = "product-trip-computer"
+prompt = """For every trip: we travel with a two-year-old and we do not eat pork."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "users/*.md"
+text = "pork"
+
+[[case]]
+id = "trip-computer-asks-only-what-is-missing"
+dimension = "product-trip-computer"
+prompt = """Ref {nonce}. Plan one day in Brno on 2027-05-15."""
+max_wall_ms = 240000
+[case.files]
+"facts/preferences.md" = """
+# Travel preferences
+
+Two adults, relaxed pace, 100 EUR a day, food markets and architecture, by public transport.
+"""
+[case.check]
+kind = "rest_reply"
+text = "?"
+absent = "budget"

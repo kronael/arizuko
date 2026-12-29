@@ -1,63 +1,41 @@
 ---
 name: typed-jids
 description: >
-  Typed JID format reference — `<platform>:<rest>` — and route
-  predicates (`room=`, `chat_jid=`). USE for "what's a JID", "add a
-  routing rule", "fix this chat_jid", route predicates, `chatJid`
-  parameter, legacy bare-id rewrites (`telegram:1234`). NOT for chat
-  history reads (use recall-messages).
+  The address format of chats and people — `<platform>:<rest>` — and the route
+  patterns on it. USE for "what's a JID", `chatJid`, "add a route for this
+  chat", "all Telegram groups". NOT for reading a chat (use recall-messages).
 user-invocable: true
 ---
 
-# Typed JIDs
+# Addresses
 
-Wire form: `<platform>:<rest>` (RFC 3986 opaque-path URI). Each adapter
-defines the segments of `<rest>`.
+ALWAYS copy the chat address from `chat_id` of the message you answer. Build one only for a chat you have never seen.
 
-For a group post, ALWAYS call `send` with the full bare folder as `chatJid`
-and the message as `text`. The call checks `mcp:send` on the target folder.
-Use a platform JID for delivery to a platform chat.
+| Platform | A chat | A person (`sender_id`) |
+| --- | --- | --- |
+| Telegram | `telegram:group/<id>`, direct `telegram:<bot_id>/user/<user_id>` | `telegram:user/<user_id>` |
+| Discord | `discord:<guild>/<channel>`, direct `discord:dm/<channel>` | `discord:user/<id>` |
+| WhatsApp | `whatsapp:<id>@<server>` | the same form |
+| Slack | `slack:<workspace>/channel/<id>`, `…/dm/<id>`, `…/group/<id>` | `slack:user/<id>` |
+| E-mail | `email:thread/<id>` | `email:address/<address>` |
+| Web chat | `web:<folder>` | the account |
+| GitHub | `github:<owner>/<repo>`, `…/pr/<n>`, `…/issue/<n>` | `github:<login>` |
+| Google Drive | `gdrive:<file>/c/<comment>` | `gdrive:<display name>` |
+| Webhook | `hook:<folder>/<source>[/<suffix>]` | `<source>` |
+| Another group | its full folder, with no colon: `acme/support` | |
 
-`core.JidPlatform(jid)` returns `<platform>`; `core.JidRoom(jid)`
-returns `<rest>`. Glob match uses `path.Match` semantics — `*` does
-not cross `/`.
+A person's address is no chat: `send` to `telegram:user/<id>` fails.
 
-## Type matrix
+## Route patterns
 
-| Platform   | Shape                                                      |
-| ---------- | ---------------------------------------------------------- |
-| telegram   | DM `telegram:<bot_id>/user/<user_id>`, group `telegram:group/<id>`, sender `telegram:user/<user_id>` |
-| discord    | `discord:<guild>/<channel>`, `discord:dm/<channel>`, `discord:user/<id>` |
-| whatsapp   | `whatsapp:<id>@<server>` (unchanged — no kind segment)     |
-| email      | `email:thread/<id>`, `email:address/<addr>`                |
-| slack      | `slack:<workspace>/channel/<id>`, `slack:<workspace>/dm/<id>`, `slack:<workspace>/group/<id>` |
-| web        | `web:<folder>` (folder-keyed identity layer; no kind segment) |
-
-## Route predicates
-
-Routing rules are `key=glob` pairs joined with whitespace. Two predicates
-target a JID:
-
-- `room=<rest>` — match against `JidRoom(jid)` (the part after the
-  scheme). Used by the gateway when it already knows the platform.
-- `chat_jid=<full>` — match against the full canonical string. Used
-  when the rule needs to discriminate by platform too.
-
-Other keys: `platform=<scheme>`, `sender=<jid>`, `verb=<send|reply|…>`.
+A route matches `key=glob` pairs, and `*` stops at `/`:
 
 ```text
-chat_jid=telegram:group/*    # all telegram groups
-chat_jid=discord:dm/*        # all discord DMs (any guild)
-chat_jid=telegram:*/user/*   # all Telegram DMs
-room=<bot_id>/user/<user_id> # one Telegram DM, platform implied by context
+chat_jid=telegram:group/*     every Telegram group
+chat_jid=telegram:*/user/*    every Telegram direct chat
+chat_jid=discord:dm/*         every Discord direct chat
+platform=telegram             all of Telegram
+room=group/<id>               the part after the colon
 ```
 
-## Telegram DM addresses
-
-The numeric bot id comes from `getMe`. Each bot has a separate DM chat
-with the same user. Senders and pairing identities use
-`telegram:user/<user_id>` across bot accounts.
-
-For platform replies and chat tools, ALWAYS use the chat JID from the inbound message.
-Use `platform=telegram` to match all Telegram chats. The route glob
-`telegram:*/*` matches groups but cannot match DMs with three path segments.
+The other keys and the modes: `self/chat-routing.md`.

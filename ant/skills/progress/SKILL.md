@@ -1,29 +1,17 @@
 ---
 name: progress
-description: Track longer work with the native checklist. NOT for one-shot replies.
+description: >
+  USE for a multi-step task, long check, investigation or delegation.
+  NOT for a one-shot answer.
 when_to_use: "multi-step task, longer task, investigation, implementation, delegation, verification"
 ---
 
 # Progress
 
-- ALWAYS use the exposed native checklist: Claude task tools or TodoWrite;
-  Codex update_plan.
-- ALWAYS plan meaningful outcomes before work with several steps.
-- ALWAYS track a delegated job as one parent milestone.
-- ALWAYS mark the current step before starting it.
-- ALWAYS mark a step complete only after checking its result.
-- ALWAYS revise the checklist when scope changes or work becomes blocked.
-- ALWAYS use short labels safe for everyone in the reply chat.
-- NEVER put secrets or private source details in labels; ALWAYS describe
-  the public outcome.
-- NEVER post the checklist through reply or send; ALWAYS update its tool.
-- NEVER add a checklist to a one-shot answer; ALWAYS answer directly.
-- ALWAYS use the checklist internally when the platform cannot display it.
-- NEVER invent an unavailable tool; ALWAYS report the missing capability.
+Use the native checklist when exposed (Claude task tools or TodoWrite,
+Codex update_plan). Give each verifiable outcome and delegated job one
+short label safe for this chat. Mark work active when it starts and
+complete when you check the result. Update the list on scope changes.
 
-## Planless turns and unsupported platforms
-
-- Print `<status>` blocks outside `reply` and `send` for progress without a checklist.
-  Say what the user gets next, never which tool, model or file.
-  End with `reply` containing the answer, not a copy of the status.
-- A channel that cannot both edit and delete shows no checklist.
+A chat must support editing and deleting a message to show the checklist.
+When there is no checklist, use the manual's status mechanism.

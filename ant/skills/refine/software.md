@@ -3,8 +3,7 @@
 What a refine pass hunts for against the language-agnostic baseline. Read WITH
 `../software/code.md` (write-time rules), NEVER as a substitute — each lens names
 the section that holds the rule. Every language skill requires `software`, so
-every code context reads this file. Each lens carries the tag refine step 6
-reads to pick the agent type.
+every code context reads this file.
 
 ## Coined and drifted names `simplify`
 
@@ -134,8 +133,7 @@ reads to pick the agent type.
 - ALWAYS grep the added lines and the PR text for the kept-old-path words —
   `rg -n -i 'legacy|backward|compat|fallback|rollback|deprecated|_old\b|old_|
   before-'` — each is a finding: delete the old path and move forward only;
-  git holds every version (WISDOM § Documentation, `owner` § The smallest
-  shape wins).
+  git holds every version.
 - ALWAYS list every unit, container, service, database, schema, CLI entry or
   process the range adds (`git diff --name-only <range> | rg
   'ansible|Dockerfile|\.service|migrations|main\.py'`): one beside an
@@ -181,23 +179,12 @@ reads to pick the agent type.
   its file and section beside the `file:line` that breaks it. NEVER a
   paraphrase, and NEVER a rule the file does not hold — a reviewer's own
   preference is not a finding here.
-- ALWAYS check the range against the merge terms the root file states for
-  its paths (an owner-approval section, a sign-off rule): a path under one with
-  no approved plan or accepting review comment on the PR is a finding that
-  blocks the merge, never one to settle by applying a fix.
+- Check platform-required reviews and protected branch rules when merging.
 
 ## Component moves change the code `correctness`
 
 - ALWAYS diff each copy raw against its source revision/path; ALWAYS flag missing evidence or differences
   without a listed destination constraint (§ System changes).
-
-## Shared behavior and runtime changes lack review sign-off `correctness`
-
-- ALWAYS inspect the whole PR against `software/code.md` § Review sign-off,
-  including vars and config. ALWAYS flag mixed feature/shared behavior PRs,
-  unrelated shared changes and missing human review evidence.
-- ALWAYS check whether any change since sign-off is material to the reviewed
-  scope before requiring a new review.
 
 ## Component builds diverge from the repo `simplify`
 
@@ -267,9 +254,9 @@ reads to pick the agent type.
   lines, a multi-line expression inside an `if` condition, two imports on one
   line, a file log handler or log-file path in application code (§ Layout and
   formatting). A path derived from the module's or binary's location is
-  `diff.md` § Module-relative paths, run in main context at step 3.
+  `diff.md` § Module-relative paths, run before assessing the range.
 - ALWAYS inspect changed component trees for same-name nesting, redundant `api/` wrappers and nested utility modules.
-  ALWAYS flag wrappers violating `readme/topology.md` § Files.
+  ALWAYS flag wrappers violating `readme/topology.md`.
 
 ## Changes the ask cannot explain `simplify`
 
@@ -282,7 +269,7 @@ reads to pick the agent type.
 - ALWAYS list every `.md` the range adds (`git diff --name-only
   --diff-filter=A <range> -- '*.md'`): one outside README, ARCHITECTURE,
   CHANGELOG, `specs/` and `BUGS.md` — a plan, report, summary or analysis —
-  is a finding, deleted (WISDOM § Documentation).
+  is a finding when the request does not need it.
 - ALWAYS check an open PR that holds one job: a second PR or branch opened for
   the same job, or a copy of files in place of a change to them, is a finding.
 

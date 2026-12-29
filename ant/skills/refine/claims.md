@@ -20,9 +20,9 @@ the access and the scope the answer needs.
   held eleven on an unmerged branch nine commits old. `git fetch origin`, then
   `git ls-tree -r origin/<branch>`, `git branch -r` and `git remote -v` in the
   directory whose name you are trusting; where the SSH origin refuses,
-  `rif -g <branch>` (WISDOM § Git) and read `FETCH_HEAD`.
+  the available remote access and inspect the fetched ref.
 - **A thing is missing where you looked, not where it is kept.** Config in
-  `cfg/`, data on the deployment host, a running service behind `sudo`.
+  `cfg/`, data on the deployment host, a running service outside the turn.
 - **`2>/dev/null` destroys the falsifier.** Every probe that carried a status
   code (`curl -w '%{http_code}'`) recovered from its miss; every probe that
   silenced stderr reported absence instead. ALWAYS let a probe print why it

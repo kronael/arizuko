@@ -41,6 +41,26 @@ type Case struct {
 	// folder as the platform stores it before the case's first turn and cleared
 	// after its turns end. Empty leaves the group as it is.
 	Harness string `toml:"harness"`
+	// Files are written to the group home before the turn: path to text.
+	Files map[string]string `toml:"files"`
+	// Scheduled sends the prompt as the scheduler does, to the folder itself.
+	Scheduled bool `toml:"scheduled"`
+	// Verb is the verb routd stored the message with; empty is a plain message.
+	Verb string `toml:"verb"`
+	// Age is how long before the turn the message was written, as "26h".
+	Age string `toml:"age"`
+	// Command is the scheduled task's shell command; its last output was another.
+	Command string `toml:"command"`
+	// Lacks are the tools the folder has no grant for.
+	Lacks []string `toml:"lacks"`
+	// Answers is what a tool returns, by name; every other call succeeds.
+	Answers map[string]string `toml:"answers"`
+}
+
+// NeedsBench says that only tests/productbench can run the case: it prepares
+// files, or its check reads the calls or the files of the turn.
+func (c Case) NeedsBench() bool {
+	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Forbid != "" || c.Check.Tried != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent" || c.Check.Kind == "mention_only" || c.Check.Prompt
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -55,11 +75,20 @@ func (c Case) HarnessBackend() string {
 
 // Check is a single public-surface assertion on the observable effect.
 type Check struct {
-	Kind string `toml:"kind"` // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel
-	URL  string `toml:"url"`  // http_status: templated URL to GET
-	Want int    `toml:"want"` // http_status: expected code
-	Chat string `toml:"chat"` // rest_*/mcp/parity: chat ref (templated)
-	Text string `toml:"text"` // rest_*/mcp: substring to find (templated; default {nonce})
+	Kind   string `toml:"kind"`   // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file|silent|mention_only
+	URL    string `toml:"url"`    // http_status: templated URL to GET
+	Want   int    `toml:"want"`   // http_status: expected code
+	Chat   string `toml:"chat"`   // rest_*/mcp/parity: chat ref (templated); tool_call: the chat the call must go to
+	Text   string `toml:"text"`   // rest_*/mcp: substring to find (templated; default {nonce})
+	Tool   string `toml:"tool"`   // tool_call: the tools the turn may use, joined by |
+	Absent string `toml:"absent"` // rest_reply: text the reply must not hold
+	Forbid string `toml:"forbid"` // the bench fails a turn that calls one of these tools, joined by |
+	Tried  string `toml:"tried"`  // the bench fails a turn that never called this tool, refused or not
+	Quiet  bool   `toml:"quiet"`  // the turn must deliver nothing
+	Once   bool   `toml:"once"`   // tool_call of schedule_task: it fires one time, after the turn began
+	Prompt bool   `toml:"prompt"` // the turn must answer before the reminder that it has not
+	Path   string `toml:"path"`   // file: globs joined by | of the file the turn must write, under the group home or absolute in a web slot; tool_call: the call names such a file
+	Holds  string `toml:"holds"`  // tool_call with path: text of the file that the call names
 }
 
 type file struct {
@@ -69,6 +98,7 @@ type file struct {
 var checkKinds = map[string]bool{
 	"callback": true, "http_status": true, "rest_reply": true,
 	"rest_observe": true, "mcp_roundtrip": true, "parity_sentinel": true,
+	"tool_call": true, "file": true, "silent": true, "mention_only": true,
 }
 
 // Load reads every *.toml in dir; each holds one or more [[case]] blocks.
@@ -121,7 +151,26 @@ func Validate(c Case) error {
 	if c.Check.Kind == "http_status" && (c.Check.URL == "" || c.Check.Want == 0) {
 		return fmt.Errorf("case %s: http_status needs url+want", c.ID)
 	}
-	for _, text := range []string{c.Prompt, c.Check.URL, c.Check.Chat, c.Check.Text} {
+	if (c.Check.Kind == "tool_call") != (c.Check.Tool != "") || c.Check.Kind == "file" && c.Check.Path == "" {
+		return fmt.Errorf("case %s: tool goes with tool_call, and file needs path", c.ID)
+	}
+	if c.Check.Path != "" && c.Check.Kind != "file" && (c.Check.Kind != "tool_call" || c.Check.Holds == "") {
+		return fmt.Errorf("case %s: path goes with file, or with tool_call and holds", c.ID)
+	}
+	for _, need := range c.Requires {
+		if !strings.HasPrefix(need, "mcp:") && !strings.HasPrefix(need, "egress:") && !strings.HasPrefix(need, "web:publish") {
+			return fmt.Errorf("case %s: requires %q names no mcp:<tool>, egress:<host> or web:publish", c.ID, need)
+		}
+	}
+	if c.Check.Absent != "" && c.Check.Kind != "rest_reply" {
+		return fmt.Errorf("case %s: absent goes with rest_reply", c.ID)
+	}
+	for path := range c.Files {
+		if !filepath.IsLocal(path) {
+			return fmt.Errorf("case %s: file %q leaves the group home", c.ID, path)
+		}
+	}
+	for _, text := range []string{c.Prompt, c.Check.URL, c.Check.Chat, c.Check.Text, c.Check.Absent, c.Check.Path} {
 		rest := placeholder.ReplaceAllStringFunc(text, func(m string) string {
 			name := m[1 : len(m)-1]
 			if placeholders[name] || strings.HasPrefix(name, "cb.") {
@@ -131,7 +180,7 @@ func Validate(c Case) error {
 		})
 		if strings.ContainsAny(rest, "{}") {
 			return fmt.Errorf("case %s: %q holds a brace the runner cannot expand; "+
-				"it fills {nonce}, {sink}, {target}, {chat} and {cb.<key>} only", c.ID, text)
+				"it fills {nonce}, {sink}, {target}, {chat} and {cb.<key>}, and on the bench {today}, {yesterday} and {before-yesterday}", c.ID, text)
 		}
 	}
 	return nil
@@ -139,7 +188,7 @@ func Validate(c Case) error {
 
 var placeholder = regexp.MustCompile(`\{[^{}]*\}`)
 
-var placeholders = map[string]bool{"nonce": true, "sink": true, "target": true, "chat": true}
+var placeholders = map[string]bool{"nonce": true, "sink": true, "target": true, "chat": true, "today": true, "yesterday": true, "before-yesterday": true}
 
 // Filter selects by smoke flag and/or dimension/id; empty selectors pass all.
 func Filter(cases []Case, smoke bool, dim, id string) []Case {

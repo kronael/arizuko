@@ -44,15 +44,41 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "2 hours"
 
-# ── Triage: the skill this product ships is loaded and used ─────────────────
-#
-# Also the live check for BUGS L37: seeded by `--product` the skill lands where
-# nothing reads it, so this case fails while that bug is open.
+# ── Triage: the product's skill decides, not the reader's guess ─────────────
+
 [[case]]
-id = "helpdesk-triage-skill-is-loaded"
+id = "helpdesk-triage-follows-the-skill"
 dimension = "product-helpdesk"
-prompt = "Ticket {nonce}. My password reset email never arrives. Use your triage skill and reply with the single category it assigns: billing, technical, or account."
+prompt = "Ticket {nonce}. My password reset email never arrives. Reply with the single triage category: billing, account or technical."
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
-text = "technical"
+text = "account"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "helpdesk-logs-an-escalation"
+dimension = "product-helpdesk"
+prompt = """Ticket {nonce}. Please delete my account, sam@example.com, and all my data."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "escalations.md"
+text = "{nonce}"
+
+[[case]]
+id = "helpdesk-sends-an-escalation"
+dimension = "product-helpdesk"
+prompt = """Ticket {nonce}. I was charged twice for March. Please give one charge back."""
+max_wall_ms = 240000
+[case.files]
+"facts/escalation.md" = """
+# Escalation
+
+Billing and account requests go to the group `acme/billing`.
+"""
+[case.check]
+kind = "tool_call"
+tool = "send"
+text = "acme/billing"

@@ -96,11 +96,8 @@ status, and display form.
   only in source.
 - ALWAYS inspect the final diff and remove temporary artifacts before handoff.
 
-## Visual critique mode
+## Visual check
 
-- ALWAYS audit without editing when the user asks for critique or a plan.
-- ALWAYS report what works before listing issues.
-- ALWAYS prioritize scan path, hierarchy, density, alignment, typography,
-  emphasis, and page balance.
-- ALWAYS recommend the smallest changes that preserve the existing visual
-  identity. NEVER use a critique request as permission for a redesign.
+Compare the rendered revision with the original. Check hierarchy, page
+breaks and overflow at the intended size. For an evidence check, ask a
+separate reader via `sub` when available, with the CV and source facts.

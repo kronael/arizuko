@@ -63,7 +63,7 @@
       <p>If systemd manages the instance, run <code>sudo systemctl restart arizuko_&lt;instance&gt;</code>.</p>
 
       <h2>group add makes the group from the product</h2>
-      <pre><code>arizuko group -i &lt;instance&gt; add discord:123456789/987654321 pm -p github.com/kronael/arizuko/packages/pm@v0.75.8</code></pre>
+      <pre><code>arizuko group -i &lt;instance&gt; add discord:123456789/987654321 pm -p github.com/kronael/arizuko/packages/pm@v0.75.44</code></pre>
       <p>The JID is <code>discord:&lt;guild_id&gt;/&lt;channel_id&gt;</code>. For a Discord server channel, the command writes a mention route and an observe route. The command also selects the product for the group. Sync to install it:</p>
       <pre><code>arizuko package sync -i &lt;instance&gt;</code></pre>
 
@@ -75,7 +75,7 @@
 
       <h2>The agent must confirm before it writes</h2>
       <pre><code>arizuko send -i &lt;instance&gt; pm "add a task: rotate route tokens, owner mira, due friday" --wait</code></pre>
-      <p>A correct answer confirms the owner and the deadline <em>before</em> it writes. If the agent writes at once, the persona is not in place. Check <code>groups/pm/PERSONA.md</code>, which <code>SOUL.md</code> becomes at the first turn.</p>
+      <p>A correct answer confirms the owner and the deadline <em>before</em> it writes. If the agent writes at once, the persona is not in place. Check <code>groups/pm/PERSONA.md</code>.</p>
 
       <h2>A scheduled task writes the weekly status</h2>
       <p>Ask for the status, or schedule it. A scheduled task is a <code>scheduled_tasks</code> row that the tool of the agent makes. Tell the agent "post the status summary every Monday at 9", and it makes the row. Products ship no task files. <a href="../../concepts/tasks.html">Scheduled tasks</a> explains why.</p>

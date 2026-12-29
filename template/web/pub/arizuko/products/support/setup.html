@@ -63,17 +63,17 @@
       <p>Restart the instance to start the adapter, then save the bot token in <strong>Services → Settings → teled</strong>.</p>
 
       <h2>group add makes the group and its route</h2>
-      <pre><code>arizuko group -i &lt;instance&gt; add telegram:group/100123 support -p github.com/kronael/arizuko/packages/support@v0.75.8</code></pre>
+      <pre><code>arizuko group -i &lt;instance&gt; add telegram:group/100123 support -p github.com/kronael/arizuko/packages/support@v0.75.44</code></pre>
       <p>The command selects the product for <code>support</code> and writes the route. A Telegram group ID is negative, and the JID drops the minus sign. Sync to install the product files into <code>groups/support/</code>:</p>
       <pre><code>arizuko package sync -i &lt;instance&gt;</code></pre>
       <p>Or select the product for a group that you already have, next to other products:</p>
       <pre><code>arizuko package add -i &lt;instance&gt; -g support packages/support</code></pre>
 
       <h2>The model key is optional</h2>
-      <p>Set <code>OPENAI_API_KEY</code> in <code>.env</code> to enable the oracle skill.</p>
+      <p>The <code>oracle</code> skill, a second model, needs a Codex login: an operator sends <code>/login codex</code> in the chat.</p>
 
       <h2>One file for each topic fills the knowledge base</h2>
-      <p><code>facts/kb.md</code> ships as a seed. Replace it, then add one file for each topic, for example <code>facts/api.md</code>, <code>facts/billing.md</code> and <code>facts/limits.md</code>. Longer reference documents go under <code>refs/</code>. The agent reads both before it answers and cites the path, so users see the file names. Name the files as you want to see them quoted.</p>
+      <p>Put the chat or group that takes open questions into <code>facts/escalation.md</code>. Then add one file for each topic, for example <code>facts/api.md</code>, <code>facts/billing.md</code> and <code>facts/limits.md</code>. Longer reference documents go under <code>refs/</code>. The agent reads both before it answers and cites the path, so users see the file names. Name the files as you want to see them quoted.</p>
       <p>The <code>facts/</code> files of the product are examples, not package files, so <code>arizuko package sync</code> never rewrites them. Copy them once from the repository checkout:</p>
       <pre><code>cp -r packages/support/facts /srv/data/arizuko_&lt;instance&gt;/groups/support/</code></pre>
       <div class="callout"><strong>A fact file is not a knowledge dump.</strong> The agent quotes what it finds, so a stale line is a wrong answer with a citation, which is worse than no answer. Treat stale facts as bugs, as the persona already does.</div>

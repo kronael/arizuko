@@ -63,7 +63,7 @@
       <pre><code>arizuko create -i acme
 $EDITOR /srv/data/arizuko_acme/.env</code></pre>
       <p>After <code>routd</code> has booted, select the product for the <code>main</code> group. The command installs its manual, skills and <code>group/</code> files. Without it, the instance starts with the generic persona. The rest of this guide assumes the product.</p>
-      <pre><code>arizuko package add -i acme -g main github.com/kronael/arizuko/packages/slack-team@v0.75.8</code></pre>
+      <pre><code>arizuko package add -i acme -g main github.com/kronael/arizuko/packages/slack-team@v0.75.44</code></pre>
 
       <h2>.env holds the host and OAuth settings</h2>
       <pre><code># Identity + secrets
@@ -175,7 +175,7 @@ arizuko route -i acme add 'chat_jid=hook:main/eng/github' main/eng --seq -5
       <h3>Two commands and two routes add the child group</h3>
       <p>After the steps above, add a support child group:</p>
       <pre><code># 1. make the child group from the support product
-arizuko group -i acme add 'slack:T123/channel/C456' main/support -p github.com/kronael/arizuko/packages/support@v0.75.8
+arizuko group -i acme add 'slack:T123/channel/C456' main/support -p github.com/kronael/arizuko/packages/support@v0.75.44
 arizuko package sync -i acme
 
 # 2. copy the example facts once, then put your knowledge base into facts/,

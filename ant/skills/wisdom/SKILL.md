@@ -1,122 +1,25 @@
 ---
 name: wisdom
 description: >
-  Write or edit SKILL.md, CLAUDE.md — skill descriptions, ALWAYS/NEVER
-  rules, frontmatter. USE for creating a new skill, refining an
-  existing one, debugging why a skill won't trigger, writing
-  ALWAYS/NEVER statements. NOT for general code (use the matching
-  language skill).
+  USE for "write a skill", "edit AGENTS.md", "add a rule to CLAUDE.md",
+  "skill is not triggering", or skill frontmatter. NOT for mining
+  session evidence (use learn).
 user-invocable: true
 ---
 
-# Wisdom
+# Edit agent instructions
 
-## SKILL.md anatomy (canonical)
-
-```yaml
----
-name: short-name        # kebab-case, ≤20 chars
-description: >          # one-sentence what-it-does + USE/NOT triggers
-  Deploy web apps to ~/public_html/. USE for "build a page",
-  "deploy a site", dashboards. NOT for /howto pages (use howto).
-user-invocable: true    # default true — user can /slash it
-disable-model-invocation: true  # optional — user-only, Claude never auto-triggers
-argument-hint: "<spec>"  # optional — shown after /name
----
-```
-
-ALWAYS put the trigger words in `description`. Claude Code's listing and
-the `solve` scan read `description` and `when_to_use`, but the codex skill
-index and pi read `description` only, and the Agent Skills
-spec names `description` as the one matching field.
-
-NEVER invent a key — Claude Code reads `name`, `description`,
-`when_to_use`, `user-invocable`, `disable-model-invocation`,
-`argument-hint`, `arguments`, `allowed-tools`, `disallowed-tools`, `model`,
-`effort`, `shell`, `context`, `agent`, `background`, `paths`, `hooks`,
-`metadata`, `license`, `compatibility`. Any other key (`arg:`) is silently
-ignored. ALWAYS put provenance (author, version) under `metadata`.
-
-## Description shape: USE / NOT
-
-- One factual sentence about what it does.
-- `USE for <triggers / phrases / file types>.`
-- `NOT for <near-miss skill> (use <other>).` — points at the
-  disambiguation neighbour, prevents wrong-skill matches.
-- Keyword density matters — include 2–4 literal phrases users type
-  ("verify this", "build a hub", "where is X defined") plus 1–2 file
-  types or contexts (`.py files`, `Cargo.toml`, "scheduled task").
-- Max 1024 chars; aim for 1–3 sentences.
-
-## user-invocable default
-
-`user-invocable: true` on almost every skill. Set `false` ONLY for
-internal-only skills invoked by other skills or a hook (e.g. a core
-`UserPromptSubmit` hook nudges `solve` on every prompt).
-If a human might ever type `/<skillname>`, it's `true`.
-
-## Body rules
-
-- ALWAYS use ALWAYS/NEVER for every directive, NEVER the soft "should"
-  form; pair them: "NEVER X — ALWAYS Y instead."
-- Concrete steps with code, not prose explaining concepts
-- One skill = one capability. If it does two things, split it.
-- ALWAYS extend the right existing skill over adding a near-duplicate —
-  grep the skill list first; two skills on one concern race in `/solve`
-  and drift apart.
-- ALWAYS keep SKILL.md under 200 lines: it loads in full on every
-  invocation. Overflow goes to sibling files the SKILL.md links.
-- NEVER "This skill helps you..." marketing prose
-- NEVER duplicate logic between skills or with the manual
-  (`~/.claude/CLAUDE.md`) — one rule lives in the file that owns it; the
-  others point
-- NEVER store transient info in skills (releases, dates, in-flight work) — use diary/memory
-- Minimality may be violated by examples that pinpoint a real past failure mode — those earn their lines because they re-anchor the rule to a concrete cost. Hypothetical examples don't earn lines.
-
-## Creating a skill
-
-```bash
-mkdir -p ~/.claude/skills/myskill
-cat > ~/.claude/skills/myskill/SKILL.md << 'EOF'
----
-name: myskill
-description: >
-  One sentence about what it does. USE for X, Y, Z.
-  NOT for <other-skill> (use <other>).
----
-
-# My Skill
-
-## Steps
-1. Do this
-2. Then this
-EOF
-```
-
-ALWAYS test reachability: write the request the way a user types it and
-`grep -il '<its key word>' ~/.claude/skills/*/SKILL.md` — the hit is this
-skill and no sibling's primary trigger. If `/solve` does not match it,
-sharpen `description`.
-
-## Common problems
-
-| Symptom               | Fix                                         |
-| --------------------- | ------------------------------------------- |
-| Never triggers        | Vague description — add keywords, USE phrases |
-| Triggers wrong        | Description too broad — add a NOT clause    |
-| Rules ignored         | Buried in prose — convert to ALWAYS/NEVER   |
-| Agent does extra work | Add explicit NEVER rules                    |
-| Too long              | Split into focused skills                   |
-
-## Debugging
-
-```bash
-ls ~/.claude/skills/
-grep -E '^description:' ~/.claude/skills/*/SKILL.md
-```
-
-## Canonical location
-
-- Installed packages: `/opt/arizuko/packages/<name>/`, read-only.
-- Effective skills: `~/.claude/skills/`, selected package mounts and writable custom skills.
-- Update packaged instructions in their maintained source, then ask the operator to run `arizuko package sync`.
+1. Search packaged and local skills. Put a directive in the one skill
+   that owns it. Keep project invariants in the closest applicable
+   instruction file. Point to existing documentation for the rest.
+2. Write reusable skills in `~/.claude/skills/<name>/SKILL.md`. For a
+   needed fix to a read-only packaged skill, record the correction in
+   `~/CLAUDE.md` and name the packaged skill it applies to.
+3. Give the skill a `name` equal to its directory and a folded YAML
+   `description`. Use `USE for` with words from a real request and
+   `NOT for` with a nearby case. Put supporting material in sibling
+   files reached from the main page.
+4. Check each line changes a decision and is true in the turn. Keep a
+   rule that prevents a measured failure. Remove duplicate manual rules.
+   Repeat the triggering request against the skill descriptions and
+   check every named file and executable in the target environment.

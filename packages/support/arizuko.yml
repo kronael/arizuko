@@ -2,6 +2,3 @@ name: support
 brand: atlas
 tagline: Embedded support agent — answers from your knowledge base, escalates when
   stuck.
-env:
-  OPENAI_API_KEY:
-    hint: Optional — enables web search fallback when the knowledge base has no answer

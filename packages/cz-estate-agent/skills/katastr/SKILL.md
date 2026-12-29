@@ -7,7 +7,7 @@ when_to_use: 'katastr, kadastr, ČÚZK, CUZK, parcela, list vlastnictví, LV, vl
 # Katastr
 
 ALWAYS run the command inside the group's sandbox:
-`python3 ~/.claude/skills/katastr/katastr.py <command>`.
+`python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py <command>`.
 The wrapper starts the tunnel automatically through `HTTP_PROXY` and `KATASTR_RELAY_PORT`.
 Headed Chromium under guest Xvfb is the default; `KATASTR_HEADED=0` enables headless debugging.
 NEVER search for or use the Katastr API; ALWAYS use the controlled browser through the configured tunnel.
@@ -42,7 +42,7 @@ ALWAYS number tiles in row-major order, left to right and top to bottom.
 ALWAYS run the solver inside the group's sandbox:
 
 ```sh
-uv run --with numpy --with pillow --with scipy python ~/.claude/skills/katastr/solve.py TILE_DIRECTORY --save TILE_DIRECTORY/solution.png --json TILE_DIRECTORY/result.json
+uv run --with numpy --with pillow --with scipy python $CLAUDE_CONFIG_DIR/skills/katastr/solve.py TILE_DIRECTORY --save TILE_DIRECTORY/solution.png --json TILE_DIRECTORY/result.json
 ```
 
 `--trim auto|N` selects automatic border trimming or an integer pixel width; the default is `auto`.

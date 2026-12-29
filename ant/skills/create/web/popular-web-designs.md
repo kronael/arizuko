@@ -22,7 +22,7 @@ triggers:
      skills/creative/popular-web-designs (MIT; design systems sourced from
      VoltAgent/awesome-design-md). The 54 templates are unchanged; the
      load / serve / verify steps are adapted to the arizuko runtime
-     (Read, ~/public_html web slots, agent-browser). -->
+     (Read, /var/lib/public_html web slots, agent-browser). -->
 
 # Popular Web Designs
 
@@ -33,10 +33,10 @@ system, shadows, responsive behavior, and practical agent prompts with exact CSS
 ## How to Use
 
 1. Pick a design from the catalog below
-2. Load it with `Read`: `~/.claude/skills/create/web/popular-web-designs/templates/<site>.md`
+2. Load it with `Read`: `$CLAUDE_CONFIG_DIR/skills/create/web/popular-web-designs/templates/<site>.md`
 3. Use the design tokens and component specs when generating HTML
-4. **Serve it on your web slot** — write to `~/public_html/<name>/index.html`
-   (public, `/pub/<folder>/<name>/`) or `~/private_html/<name>/` (JWT,
+4. **Serve it on your web slot** — write to `/var/lib/public_html/<name>/index.html`
+   (public, `/pub/<folder>/<name>/`) or `/var/lib/private_html/<name>/` (JWT,
    `/priv/<folder>/<name>/`). Verify the URL returns 200/401 before
    announcing (see the publish rules in CLAUDE.md). No tunnel needed.
 
@@ -82,7 +82,7 @@ Each template's notes block carries:
 </html>
 ```
 
-Write the file with the `Write` tool to `~/public_html/<name>/index.html`,
+Write the file with the `Write` tool to `/var/lib/public_html/<name>/index.html`,
 then confirm it serves: `curl -sI https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/<name>/ | head -1`
 (MUST be 200). For visual accuracy, screenshot the live URL with the
 `browse` skill.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""trip_lint — minimal static linter for a static site (default: ~/public_html/<trip>).
+"""trip_lint — minimal static linter for a static site (default: /var/lib/public_html/<trip>).
 
 Usage: trip_lint.py DIR [--root PUBLIC_DIR] [--rule NAME ...] [--quiet]     exit 1 on any ERROR
 
 DIR holds the pages to check. Local links resolve inside --root (default DIR),
-the public directory DIR is published under, e.g. ~/public_html.
+the public directory DIR is published under, e.g. /var/lib/public_html.
 
 A rule is one function `check(site)` that yields (level, page, message);
 register it with @rule("name"). Pages are parsed once; links are resolved

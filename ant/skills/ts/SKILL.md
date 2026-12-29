@@ -1,7 +1,8 @@
 ---
 name: ts
-description: TypeScript on Bun or Node.js. NOT for .tsx (use tsx).
-when_to_use: "editing .ts files, writing TypeScript; tooling scripts, .mjs checkers; new TypeScript project, bun init, bun test, biome.json, tsc --noEmit, tsconfig, NestJS, Pino; rename, move a file, ts-morph, codemod"
+description: >
+  USE for TypeScript, Node, Bun, type errors, codemods, V8
+  performance or worker clusters. NOT for React UI (use tsx).
 ---
 
 # TypeScript Style
@@ -58,12 +59,6 @@ Read on demand, in this directory:
   ```
 - Multi-line bodies: ALWAYS braces
 - NEVER `if (x) { return y }` on one line — either braces+newline or no braces+newline
-
-### Array Operations
-- NEVER `arr.push(...other)` — the spread blows the call stack past ~65k items;
-  ALWAYS `concat` or a loop.
-- NEVER copy a fresh array from `map()`, `filter()` or `slice()`; ALWAYS verify the
-  return type, since other receivers can require array conversion.
 
 ## Types
 - NEVER annotate a return type or a const's type that inference already produces — exported or not. ALWAYS judge every line a change adds or rewrites, including one that predates the change.

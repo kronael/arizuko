@@ -12,12 +12,11 @@ platforms: [linux, macos, windows]
 
 ## Runtime (arizuko)
 
-- `ffmpeg` ships in the image; NumPy/SciPy/Pillow are pre-installed.
-  Add anything missing per-turn with `uv pip install --system <pkg> -q`
-  (e.g. `opencv-python-headless`). Run pipeline code with
-  `uv run --python 3.14 <script>.py` from `~/tmp/` or `~/workspace/`.
+- `ffmpeg` ships in the image; `python3` has NumPy, SciPy and
+  Pillow. For another package run the script with
+  `uv run --python 3.14 --with numpy --with <package> <script>.py`.
 - Read reference files with the `Read` tool
-  (`~/.claude/skills/create/art/ascii-video/references/<file>.md`).
+  (`$CLAUDE_CONFIG_DIR/skills/create/art/ascii-video/references/<file>.md`).
 - Deliver the rendered MP4/GIF with `send_file caption="<what it shows>"`.
   Large renders: write to `~/tmp/` (never `/tmp/` — wiped at turn end).
 - The optional ElevenLabs narration path needs an API key + egress; skip

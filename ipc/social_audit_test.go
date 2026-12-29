@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"slices"
 	"testing"
 	"time"
 )
@@ -103,6 +104,30 @@ func TestSocialVerbIsAudited(t *testing.T) {
 				t.Errorf("folder = %q, want world/a", got[0].folder)
 			}
 		})
+	}
+}
+
+// A person's message carries its id alone, or behind its chat on Telegram and
+// Slack; the platform gets the id in both cases.
+func TestAReactionTakesTheIdOfAReceivedMessage(t *testing.T) {
+	const chat = "telegram:5/user/42"
+	var targets []string
+	sock := t.TempDir() + "/social.sock"
+	stop, err := ServeMCP(sock, RoutdFns{
+		Like: func(_, target, _ string) error { targets = append(targets, target); return nil },
+	}, StoreFns{
+		Authorize:           func(_, _ string, _ map[string]string) bool { return true },
+		DefaultFolderForJID: func(string) string { return "world/a" },
+	}, "world/a", false, 0, "folder:world/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	for _, id := range []string{chat + "/77", "77"} {
+		callToolText(t, sock, "like", map[string]any{"chatJid": chat, "targetId": id, "reaction": "👀"})
+	}
+	if !slices.Equal(targets, []string{"77", "77"}) {
+		t.Errorf("the platform got %q", targets)
 	}
 }
 

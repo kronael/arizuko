@@ -44,8 +44,8 @@ your diff against every `##` heading here before calling an edit done.
 - ALWAYS the shortest name the context leaves clear; drop the prefixes and
   suffixes it already supplies: `parse_tokens_from_symbol()` →
   `parse_tokens(symbol)`.
-- ALWAYS make the verb match the behaviour, and rename the moment they diverge —
-  a `finish_task()` that cancels, or a `get_*()` that mutates, is a lie.
+- Name a state-changing function after the state it changes. For example,
+  prefer `user.add_streak_day(ctx)` to a name that only says login happened.
 - ALWAYS name an API-visible function — `pub`/`pub(crate)`, called across
   modules, or reading as part of the surface — by a verb phrase: the verb is
   the action, the type it returns is the verb's object.
@@ -203,6 +203,9 @@ your diff against every `##` heading here before calling an edit done.
 
 ## System changes
 
+- Read a working entry point or build recipe before changing wiring.
+  Reuse its framework, routes, config, logging and entry point.
+
 - ALWAYS copy code verbatim into new components; list each destination-forced difference and its reason.
   NEVER include discretionary cleanup, including comment or formatting changes.
 - ALWAYS grep for the existing mechanism (guard, helper, runner, parameter,
@@ -310,3 +313,10 @@ Three reminders from grugbrain.dev the sections above do not cover.
   concerns.
 - NEVER delete or "simplify" code you do not yet understand (Chesterton's
   fence) — the ugliness often encodes a real constraint. Understand it first.
+
+## Pull request scope
+
+Keep the work needed for one goal, including fixes and follow-ups, in
+the same open PR. Use another PR for an independent change or a large
+mechanical edit that would obscure the behavior change. Make shared
+behavior and deployment changes easy to review as their own commits.

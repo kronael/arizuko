@@ -1,7 +1,3 @@
 name: strategy
 brand: prometheus
 tagline: Domain researcher — weekly briefings and deep dives.
-env:
-  CODEX_API_KEY:
-    required: true
-    hint: Oracle — required for deep document analysis and synthesis

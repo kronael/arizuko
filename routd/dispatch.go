@@ -835,7 +835,8 @@ func groupByTopic(msgs []core.Message) [][]core.Message {
 
 func retryNoteBlock(attempt int) string {
 	return fmt.Sprintf("<system-note>This is retry attempt %d. "+
-		"The previous attempt did not complete.</system-note>\n", attempt)
+		"The previous attempt did not complete. Check what it did first: files, commits, messages you sent. "+
+		"Do not send or do the same thing twice.</system-note>\n", attempt)
 }
 
 // turnCallerSub is the ONE rule for "who is this turn acting on behalf of":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Financial calculator — hypotéky, LTV, DSTI, výnosy, čas.hodnota peněz.
-Spuštění: uv run --python 3.14 --with numpy-financial python3 ~/.claude/skills/finance/fin.py <příkaz> ...
+Spuštění: uv run --python 3.14 --with numpy-financial python3 $CLAUDE_CONFIG_DIR/skills/finance/fin.py <příkaz> ...
 Sazby zadávej v % (4.19 = 4,19 %).
 """
 import sys, numpy_financial as npf

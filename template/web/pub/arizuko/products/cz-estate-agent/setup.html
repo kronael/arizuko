@@ -51,7 +51,7 @@
       <p class="lede">Install the package, set the search criteria and allow its sources. Czech cadastral lookup also needs a host relay.</p>
       <h2>Select the package</h2>
       <p>Select the package for the group. The command installs it.</p>
-      <pre><code>arizuko package add -g FOLDER github.com/kronael/arizuko/packages/cz-estate-agent@v0.75.8</code></pre>
+      <pre><code>arizuko package add -g FOLDER github.com/kronael/arizuko/packages/cz-estate-agent@v0.75.44</code></pre>
       <p>The standard agent image supplies the browser and its support tools. Installation sends no CUZK requests.</p>
       <h2>The group owns its search criteria</h2>
       <p>Set <code>criteria</code> in <code>~/estate/site.json</code> for location, buildings, pasture, access and budget. The listing skill asks for missing requirements.</p>
@@ -61,8 +61,8 @@
       <p>Permit <code>host.docker.internal</code> in the group’s egress grant. Set <code>KATASTR_RELAY_PORT</code> if the relay uses another port. The open-data skills also need <code>ags.cuzk.gov.cz</code>, <code>services.cuzk.cz</code>, <code>katastrnemovitosti.cz</code> and <code>volby.gov.cz</code>.</p>
       <h2>Check the listing site before delivery</h2>
       <p>After updating <code>~/estate/db.md</code>, build the site and check its output:</p>
-      <pre><code>python3 ~/.claude/skills/estate-site/scripts/gen_site.py build
-python3 ~/.claude/skills/estate-site/scripts/check_format.py --config ~/estate/site.json ~/public_html/index.html</code></pre>
+      <pre><code>python3 $CLAUDE_CONFIG_DIR/skills/estate-site/scripts/gen_site.py build
+python3 $CLAUDE_CONFIG_DIR/skills/estate-site/scripts/check_format.py --config ~/estate/site.json /var/lib/public_html/index.html</code></pre>
       <p>Pass each changed property page to the same checker. Check the page in a browser at 390 px width and verify the published URL.</p>
       <h2>Preserve the quota ledger</h2>
       <p>Keep the browser profile and quota history under <code>~/tmp/katastr</code> when updating the package. Verify browser access in a sandbox. An HTTP response alone does not prove ownership details are visible.</p>

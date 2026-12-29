@@ -1,86 +1,36 @@
 ---
 name: browse
-description: Browser automation via the agent-browser CLI, for login flows, screenshots, page interaction and DOM extraction. NOT for plain HTTP fetches. ALWAYS run it through Bash — NEVER as an Agent subagent type.
+description: >
+  USE for browser automation, login flows, screenshots, form fills, DOM
+  extraction, console or network debugging. NOT for a plain HTTP fetch.
 when_to_use: "login flow, screenshot, fill form, click button, DOM extraction, scrape page, browser automation, headless browser, Playwright, console errors, network capture, UI freeze, heap growth"
 allowed-tools: Bash(agent-browser:*)
 ---
 
-# Browser Automation with agent-browser
+# Browser automation
 
-## Core workflow
+Run `agent-browser` in the shell. Use a named `--session` for isolated
+runs and `--headed` on first launch when inspecting a visible browser.
 
-1. `agent-browser open <url>`
-2. `agent-browser snapshot -i` (interactive elements with refs like `@e1`)
-3. Interact using refs
-4. Re-snapshot after navigation or significant DOM changes
+Use `agent-browser skills get core` for the installed CLI command guide.
 
-## Commands
+1. `agent-browser open <url>`. Wait for the route's element, text or URL
+   with `wait <selector>`, `wait --text <text>` or `wait --url <pattern>`.
+   A polling or streaming page may never reach network idle.
+2. Use `find role button click --name '<label>'` or `snapshot -i` and
+   the current refs. Use `click @e1`, `fill @e2 '<text>'` or another
+   command from `agent-browser --help`. Wait for the result and
+   resnapshot after navigation or a DOM change.
+3. For reflow set `set viewport <width> <height>`. Check the applied size
+   with `eval '[innerWidth, innerHeight]'` and compare the document's
+   scrollWidth with clientWidth. Test focus with `press Tab` and inspect
+   `document.activeElement`. Capture with `screenshot <path>`.
+4. For coordinate targets, use `mouse move <x> <y>`, `mouse down` and
+   `mouse up` so browser events carry trusted input.
 
-```bash
-# Navigation
-agent-browser open <url> | back | forward | reload | close
-
-# Snapshot
-agent-browser snapshot [-i interactive] [-c compact] [-d depth] [-s selector]
-
-# Interact (use @refs from snapshot)
-agent-browser click|dblclick|hover @e1
-agent-browser fill @e2 "text"          # Clear and type
-agent-browser type @e2 "text"          # Type without clearing
-agent-browser press Enter
-agent-browser check|uncheck @e1
-agent-browser select @e1 "value"
-agent-browser scroll down 500
-agent-browser upload @e1 file.pdf
-
-# Get info
-agent-browser get text|html|value @e1
-agent-browser get attr @e1 href
-agent-browser get title|url
-agent-browser get count ".item"
-
-# Screenshot/PDF
-agent-browser screenshot [path.png] [--full]
-agent-browser pdf output.pdf
-
-# Wait
-agent-browser wait @e1 | 2000 | --text "Success" | --url "pattern" | --load networkidle
-
-# Semantic locators (alternative to refs)
-agent-browser find role button click --name "Submit"
-agent-browser find text "Sign In" click
-agent-browser find label "Email" fill "user@test.com"
-
-# Auth state
-agent-browser state save|load auth.json
-
-# Storage
-agent-browser cookies [set name value | clear]
-agent-browser storage local [set k v]
-agent-browser eval "document.title"
-```
-
-## Rules
-
-- ALWAYS `agent-browser wait --load networkidle` (or wait --text/--url) BEFORE snapshot on dynamic pages; NEVER snapshot directly after `open` on SPAs — refs will be stale
-- ALWAYS prefer `find role --name`, `find text`, `find label` over numbered `@eN` refs; `@eN` refs are valid only within one snapshot — NEVER reuse across navigations
-- ALWAYS `agent-browser screenshot err.png --full` before reporting an unexpected failure
-
-## Coordinate clicks (canvas, maps, custom renderers)
-
-ALWAYS use `mouse` for coordinate-based clicks. JS `MouseEvent` has
-`isTrusted=false` and is blocked by security-conscious apps; `mouse` sends
-real CDP input events with `isTrusted=true`.
-
-```bash
-agent-browser mouse move 930 120
-agent-browser mouse down
-agent-browser mouse up
-```
-
-## Debugging: console, page errors, network, perf, memory
-
-`agent-browser` snapshots and clicks but does NOT stream console logs, network,
-or performance/heap. For those drive Playwright directly from a script —
-ALWAYS read `debug.md` in this directory first: the one-time browser install,
-the capture script, the refetch / freeze / leak recipes and the stale-build trap.
+Use `console`, `errors` and `network requests` when listed by the
+installed version. For timed captures or memory see `debug.md`.
+Capture unexpected failures when the output can be shared safely.
+Use `state save` and `state load` only for an authorized login on the
+same service. Keep state files and evidence with credentials out of
+commits and reports.

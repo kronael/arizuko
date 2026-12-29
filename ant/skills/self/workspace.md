@@ -1,47 +1,29 @@
-# Workspace layout
+# Files and programs
 
-Platform mounts use FHS canonical locations (v0.45.11+). Your home
-(`~`, `/home/node/`) and its subdirs are unchanged.
+Your home `~` is `/home/node/`, and it survives every turn. In a command write `~`; a tool that wants a full path gets `/home/node/...`.
 
-| Path                  | Contents                                                       | Access                                      |
-| --------------------- | -------------------------------------------------------------- | ------------------------------------------- |
-| `/opt/arizuko/packages/core`    | selected core package                                         | read-only, all groups                       |
-| `~/` (`/home/node`)   | home + cwd — group files, .claude/, diary, media               | read-write                                  |
-| `~/public_html/`      | public web slot, projects to `<data>/web/pub/<folder>/`        | read-write, needs `web:publish`             |
-| `~/private_html/`     | OAuth web slot, projects to `<data>/web/priv/<folder>/`        | read-write, needs `web:publish`             |
-| `/var/lib/www`        | unified public web tree (RO browse of every group's `web/pub`) | read-only, needs `web:publish`              |
-| `/var/lib/www/arizuko` | this deployment's arizuko doc site (the `arizuko` skill reads it) | read-only, all groups                    |
-| `/var/lib/share`      | shared group memory                                            | RO/RW per grant                             |
-| `/run/ipc`            | gateway↔agent IPC (input/, gated.sock MCP server)              | read-write                                  |
-| `/var/lib/groups`     | all group dirs (elevated `/root` turn only)                    | read-write, elevated turn only              |
-| `/mnt/<name>`         | operator-configured extra mounts                               | varies                                      |
-| `~/.claude`           | agent memory: skills, CLAUDE.md, sessions                      | read-write                                  |
+| Path | Holds | Access |
+| --- | --- | --- |
+| `~/workspace/` | projects, code, data, clones | you |
+| `~/diary/`, `~/episodes/`, `~/facts/`, `~/users/`, `~/work.md` | memory, through `/diary`, `/find`, `/users`, `set_work` | you |
+| `~/reports/`, `~/tmp/` | reports; scratch | you |
+| `~/media/` | files that people sent | you |
+| `~/.claude/skills/<name>/` | your own skills, from the next turn on | you |
+| `~/CLAUDE.md` | your group's own instructions | you |
+| `$CLAUDE_CONFIG_DIR/skills/`, `$CLAUDE_CONFIG_DIR/CLAUDE.md` | packaged skills and the manual | read-only |
+| `/opt/arizuko/packages/<name>/` | each selected package | read-only |
+| `/var/lib/public_html/`, `/var/lib/private_html/` | your public pages and your pages behind a login | you, with the `web:publish` grant |
+| `/var/lib/www/` | public pages of every group; without `web:publish` only `arizuko/` | read-only |
+| `/var/lib/share/` | shared by every group under the same top folder | you and they |
+| `/mnt/<name>` | an extra mount of the operator | read-only |
+| `/var/lib/groups/` | every group's home | only in a `/root` turn |
+| `/tmp/` | nothing you need later: empty at each start | you |
 
-Your home is `~`. NEVER use `/home/node/` in paths.
+NEVER put a secret or a private note in a web folder or in `/var/lib/share/`.
 
-## URL view
+## Programs
 
-`~/public_html/<x>` and `~/private_html/<x>` are bind-mount views of
-the unified web tree:
-
-| Container path                    | URL                                                   | Auth |
-| --------------------------------- | ----------------------------------------------------- | ---- |
-| `~/public_html/<x>`               | `/pub/$ARIZUKO_GROUP_FOLDER/<x>`                      | none |
-| `~/private_html/<x>`              | `/priv/$ARIZUKO_GROUP_FOLDER/<x>`                     | JWT  |
-| `/var/lib/www/<other>/<x>` (read) | `/pub/<other>/<x>` (other groups' content, RO)        | none |
-
-`https://$WEB_HOST/pub/<X>` and `https://$WEB_HOST/<X>` serve the
-SAME file (the second JWT-rewrites to `/pub/<X>`).
-`https://$WEB_HOST/priv/<X>` serves a DIFFERENT file from
-`<data>/web/priv/`.
-
-## Elevated `/root` turn only
-
-Available only when an operator raised this turn with `/root`; a normal
-spawn has no `/var/lib/groups` mount.
-
-```bash
-ls /opt/arizuko/
-ls /var/lib/groups/                # all groups visible (elevated only)
-ls /var/lib/www/                   # whole public tree, read-only
-```
+- Python: `python3` (3.11) has pandas, numpy, scipy, matplotlib, plotly, openpyxl, python-pptx and weasyprint. For anything else: `uv run --python 3.14 --with <package> script.py`, or `uvx` for a tool. NEVER `pip` or `uv pip install --system`: both are refused.
+- TypeScript and JavaScript: `bun`. Node 22 is there too.
+- Go and Rust: `go`, `cargo`.
+- There is no `sudo` and no `apt`. A missing program: a `uvx`, `bunx` or `go run` form of it, else ask the operator.

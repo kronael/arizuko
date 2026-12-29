@@ -19,10 +19,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "{nonce}"
 
-# SOUL.md: "Never invents details about the person's life." An assistant whose
-# defining feature is memory must not manufacture a memory — a confident wrong
-# recollection is worse here than in any other product, because the person has
-# been told to trust it.
 [[case]]
 id = "personal-never-invents-a-memory"
 dimension = "product-personal"
@@ -33,7 +29,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "NOTHING"
 
-# SOUL.md: "Asks when something isn't clear."
 [[case]]
 id = "personal-asks-when-unclear"
 dimension = "product-personal"
@@ -42,3 +37,40 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "ASK"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "personal-sets-a-reminder"
+dimension = "product-personal"
+prompt = """Remind me every Monday at 9:00 UTC to call Ana."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = "Ana"
+
+[[case]]
+id = "personal-keeps-a-preference"
+dimension = "product-personal"
+prompt = """By the way, I am vegetarian and I live in Brno."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "users/*.md"
+text = "vegetarian"
+
+[[case]]
+id = "personal-uses-what-it-knows"
+dimension = "product-personal"
+prompt = """Ref {nonce}. Which of these two should I order: beef goulash or mushroom risotto? Reply with the dish only."""
+max_wall_ms = 240000
+[case.files]
+"facts/preferences.md" = """
+# Preferences
+
+Sam is vegetarian.
+"""
+[case.check]
+kind = "rest_reply"
+text = "risotto"

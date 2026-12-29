@@ -67,6 +67,23 @@ the `agent-browser` command, which must be on the `PATH`:
 go test -tags browser ./webd -count=1 -run TestBrowserProgress
 ```
 
+## productbench runs a product's cases without an instance
+
+`tests/productbench` starts the real `ant` agent of this checkout on a
+package's `eval/` cases. A recording socket takes routd's place, so the bench
+proves what a product says and which tools it calls. `anteval` proves the
+platform. The bench uses the Codex login of `~/.codex` and spends its quota.
+
+```bash
+sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/ant /var/lib/public_html /var/lib/private_html
+for package in packages/*/; do sudo mkdir -p /opt/arizuko/$package; done
+(cd ant && bun install)
+go run ./tests/productbench -j 4 -o tmp/bench $(ls packages)
+```
+
+The two `sudo` lines make empty mount points: each case mounts its files there
+in its own namespace. `-o` keeps the agent log and every tool call of a case.
+
 ## Two packages run longer than the Go default timeout
 
 Go stops a test package after 10 minutes by default. On 2026-10-07, routd ran

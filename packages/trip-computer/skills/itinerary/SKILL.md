@@ -12,14 +12,14 @@ A finished day page starts with decision cards for the available routes while th
 After a stop, date, route, venue or timing changes, recheck the affected sources, route and page. Before delivery, both commands must exit 0:
 
 ```sh
-python3 ~/.claude/skills/itinerary/scripts/trip_lint.py ~/public_html/<trip> --root ~/public_html
-python3 ~/.claude/skills/itinerary/scripts/link_check.py <the changed pages>
+python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/trip_lint.py /var/lib/public_html/<trip> --root /var/lib/public_html
+python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/link_check.py <the changed pages>
 ```
 
 Complete the remaining checks in `guides/checks.md` before delivery.
 
 One trip = `~/workspace/trips/<trip>/` (`db/` tables, `CLAUDE.md` with
-decisions and vetoes) + `~/public_html/<trip>/` (pages). A place is on a
+decisions and vetoes) + `/var/lib/public_html/<trip>/` (pages). A place is on a
 page only as a copy of a `db/` row that has a source. Page markup and
 style are not here: `guides/web-deployment.md`.
 
@@ -107,7 +107,7 @@ drive-up or on-the-way. The type and the minutes open the stop's text
   stay in the row.
 - Keep `db/` tables, personal contacts, and decisions and vetoes (in
   `<trip>/CLAUDE.md`) under `~/workspace/trips/<trip>/`, never under
-  `~/public_html/` (that tree is public). Once the user decides, the
+  `/var/lib/public_html/` (that tree is public). Once the user decides, the
   day page is one plan. Cost: an options page for a day the user had
   already decided.
 - Send the result in the chat; the page URL alone is not a delivery.
@@ -157,4 +157,4 @@ drive-up or on-the-way. The type and the minutes open the stop's text
 - `guides/checks.md` — pre-delivery checklist: `trip_lint.py`, `link_check.py`, venues, trails, page
 - `guides/bookings.md` — car rental, accommodation, tours
 - `guides/web-deployment.md` — page skeleton, links, the classes `trip_lint.py` reads
-- `scripts/` (`~/.claude/skills/itinerary/scripts/`) — `osm_census.py`, `osm_trails.py`, `mapyrc.py`, `trip_lint.py`, `link_check.py`; each prints its usage with `--help`
+- `scripts/` (`$CLAUDE_CONFIG_DIR/skills/itinerary/scripts/`) — `osm_census.py`, `osm_trails.py`, `mapyrc.py`, `trip_lint.py`, `link_check.py`; each prints its usage with `--help`

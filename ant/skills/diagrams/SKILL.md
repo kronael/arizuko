@@ -1,52 +1,15 @@
 ---
 name: diagrams
-description: ASCII architecture and workflow diagrams using Unicode box-drawing chars. NOT for Excalidraw or SVG (use the create skill, diagram mode).
+description: >
+  USE for a Unicode box diagram, flowchart, dependency map or plain-text
+  architecture diagram. NOT for SVG or Excalidraw (use create).
 when_to_use: "creating component diagrams, flow charts, dependency maps, architecture overviews in plain text"
 ---
 
-# Diagrams
+# Plain-text diagrams
 
-## Toolchain
-
-Draw with Unicode box-drawing chars, pipe through `udfix` to correct junctions:
-
-```
-echo '<diagram>' | udfix
-```
-
-`udfix` ships in the bundle source repo (`udfix/`, `make install`).
-
-## Characters
-
-```
-─ │          straight lines
-┌ ┐ └ ┘      corners
-├ ┤ ┬ ┴ ┼   junctions (udfix auto-corrects these)
-► ◄ ▲ ▼      arrows (directional, not rewritten by udfix)
-```
-
-## ALWAYS
-
-- ALWAYS run output through `udfix` before finalising
-- ALWAYS use `►` / `◄` / `▲` / `▼` for arrows, not `->` or `<-`
-- ALWAYS label boxes with short noun phrases, not verbs, in the project glossary's terms (`writing` § Language)
-- ALWAYS left-align content — ASCII diagrams look bad centred
-
-## NEVER
-
-- NEVER mix half-width and full-width Unicode in the same diagram
-- NEVER draw junctions by hand — let udfix fix them
-
-## Layout pattern
-
-```
-┌────────────┐     ┌────────────┐
-│  producer  │────►│  consumer  │
-└────────────┘     └────────────┘
-                         │
-                   ┌─────▼──────┐
-                   │   store    │
-                   └────────────┘
-```
-
-Vertical flow: top → bottom. Horizontal: left → right. Data flows with arrows.
+Use a monospace code block. Draw boxes with `─ │ ┌ ┐ └ ┘`, joins
+with `├ ┤ ┬ ┴ ┼` and flow with `► ◄ ▲ ▼`. Flow left to right or
+top to bottom. Use the glossary's nouns for labels. Left-align the
+contents and avoid mixing half-width and full-width glyphs. Read
+the rendered block to check every junction and arrow.

@@ -37,8 +37,11 @@ test('a long output is cut for the agent and compared whole', async () => {
 });
 
 test('the prompt block names the command, its exit code and its output', () => {
-  const block = renderTaskCommand('./check.sh', { exit: 2, changed: true, output: 'disk 91%', seen: '' });
-  expect(block).toBe('<task-command exit="2">\n<command>./check.sh</command>\n<output>\ndisk 91%\n</output>\n</task-command>');
+  const block = renderTaskCommand('./check.sh', { exit: 2, changed: true, first: false, output: 'disk 91%', seen: '' });
+  expect(block).toContain('has CHANGED since its last run');
+  expect(renderTaskCommand('./check.sh', { exit: 0, changed: true, first: true, output: 'disk 40%', seen: '' })).toContain('no earlier output');
+  expect(block.startsWith('<task-command exit="2">\n')).toBe(true);
+  expect(block.endsWith('<command>./check.sh</command>\n<output>\ndisk 91%\n</output>\n</task-command>')).toBe(true);
 });
 
 /** The command passes the rows of a Bash call: a refused one does not run, and the rows after it still do. */

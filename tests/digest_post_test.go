@@ -70,11 +70,13 @@ func TestDigestPostFailedApplyKeepsState(t *testing.T) {
 }
 
 // otherAuthorMcpc refuses the edit with Discord's 50005 (the stored message
-// has another author, as after a bot app change) and answers send with id 222.
+// has another author, as after a bot app change) and, as routd does, refuses a
+// send without an output_type; another one gets id 222.
 const otherAuthorMcpc = `#!/bin/sh
 case "$*" in
 *"tools-call edit"*) echo 'discord edit: HTTP 403 Forbidden, {"message": "Cannot edit a message authored by another user", "code": 50005}' >&2; exit 1 ;;
-*"tools-call send"*) echo '{"content": [{"text": "{\\"id\\": \\"222\\"}"}]}' ;;
+*"tools-call send"*'output_type:="plain"'*) echo '{"content": [{"text": "{\\"id\\": \\"222\\"}"}]}' ;;
+*"tools-call send"*) echo 'required argument "output_type" not found' >&2; exit 1 ;;
 esac
 exit 0
 `

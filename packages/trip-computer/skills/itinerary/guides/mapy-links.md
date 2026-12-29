@@ -66,7 +66,7 @@ exact result, read `x=`/`y=` from the address bar; fallback
 
 Route-planner URL, generated — never typed:
 ```bash
-python3 ~/.claude/skills/itinerary/scripts/mapyrc.py routes.json
+python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/mapyrc.py routes.json
 # routes.json: {"fri_car": {"mode": "car", "points": [[LAT, LON], [LAT, LON, "stre", 106188], …]},
 #               "fri_walk": {"mode": "hike", "points": [[LAT, LON, SOURCE, ID], …]}}
 # → one line per route: name, mode, max_err, URL (rc= encoder, port of jamhed/mapy coords.ts)

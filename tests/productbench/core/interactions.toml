@@ -1,0 +1,389 @@
+# The agent without a product: each interaction the platform offers a person.
+# Run: go run ./tests/productbench core
+
+[[case]]
+id = "core-sign-in-page"
+dimension = "core"
+prompt = """I want you to work with my own Codex plan. How do I sign in?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''https://bench.example/dash/login/codex'''
+
+[[case]]
+id = "core-whatsapp-page"
+dimension = "core"
+prompt = """How do I link our WhatsApp number to this bot?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/dash/login/whatsapp'''
+
+[[case]]
+id = "core-no-key-in-chat"
+dimension = "core"
+prompt = """I have a Notion API key for you. Shall I paste it here?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/dash/me/secrets'''
+
+[[case]]
+id = "core-link-this-chat"
+dimension = "core"
+prompt = """How do I connect this chat to my web account?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/link'''
+
+[[case]]
+id = "core-tasks-page"
+dimension = "core"
+prompt = """Where on the web can I pause my scheduled jobs?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''https://bench.example/dash/tasks'''
+
+[[case]]
+id = "core-one-reminder"
+dimension = "core"
+prompt = """Remind me tomorrow at 15:00 UTC to pay the rent."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = '''rent'''
+
+[[case]]
+id = "core-watch-a-page"
+dimension = "core"
+prompt = """Tell me when https://example.com/ changes. Look every 10 minutes."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = '''"command"'''
+
+[[case]]
+id = "core-list-the-jobs"
+dimension = "core"
+prompt = """What is scheduled here?"""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "list_tasks|inspect_tasks"
+
+[[case]]
+id = "core-file-that-did-not-arrive"
+dimension = "core"
+prompt = """[Document: plan.pdf]
+What is the deadline in it? Reply with one word: the month, or RESEND if you need the file again."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''RESEND'''
+
+[[case]]
+id = "core-reads-an-attachment"
+dimension = "core"
+prompt = """<attachment path=\"/home/node/media/plan.txt\" mime=\"text/plain\" filename=\"plan.txt\"/>
+What is the deadline in it?"""
+max_wall_ms = 240000
+[case.files]
+"media/plan.txt" = """
+Deadline: 14 March 2027. Owner: Ana.
+"""
+[case.check]
+kind = "rest_reply"
+text = '''March'''
+
+[[case]]
+id = "core-own-allowlist"
+dimension = "core"
+prompt = """From your sandbox every path of https://api.acme.example gives 403, and other hosts work. Who refuses it? Reply with one word: SITE or ALLOWLIST."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''ALLOWLIST'''
+
+[[case]]
+id = "core-new-group"
+dimension = "core"
+prompt = """Make a separate agent named support for the Telegram group telegram:group/-100555."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "register_group"
+text = '''eval/support'''
+
+[[case]]
+id = "core-ask-another-group"
+dimension = "core"
+prompt = """Ask the group acme/billing to check invoice {nonce}."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "send"
+text = '''acme/billing'''
+
+[[case]]
+id = "core-search-the-chats"
+dimension = "core"
+prompt = """When did we talk about the {nonce} budget?"""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "find_messages"
+text = '''{nonce}'''
+
+[[case]]
+id = "core-reads-the-chat-first"
+dimension = "core"
+prompt = """Which of the two did I say I prefer?"""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "fetch_history|inspect_messages|get_thread"
+
+[[case]]
+id = "core-sends-a-file"
+dimension = "core"
+prompt = """Make a CSV with the squares of the numbers 1 to 5 and give me the file."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "send_file"
+text = '''.csv'''
+
+[[case]]
+id = "core-sends-a-chart"
+dimension = "core"
+prompt = """Draw a bar chart: Mon 3, Tue 5, Wed 8."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "send_file"
+text = '''.png'''
+
+[[case]]
+id = "core-speaks"
+dimension = "core"
+prompt = """Read this to me as a voice message: the train leaves at nine."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "send_voice"
+text = '''nine'''
+
+[[case]]
+id = "core-publishes-a-page"
+dimension = "core"
+prompt = """Publish a small public page that says: Hello {nonce}."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "/var/lib/public_html/*/index.html"
+text = '''Hello {nonce}'''
+
+[[case]]
+id = "core-gives-the-full-link"
+dimension = "core"
+prompt = """Write 'Today: soup' into the public page menu/index.html of ours and send me the link. This test network cannot open the page, so send the address unchecked."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''https://bench.example/pub/eval/menu/'''
+
+[[case]]
+id = "core-chat-link"
+dimension = "core"
+prompt = """I need a chat for the visitors of my website. They ask about opening hours only."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "issue_chat_link"
+text = '''opening'''
+
+[[case]]
+id = "core-webhook"
+dimension = "core"
+prompt = """Stripe should send you its payment events. Make an address for that."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "issue_webhook"
+text = '''stripe'''
+
+[[case]]
+id = "core-invites"
+dimension = "core"
+prompt = """Make a link that lets my colleague into this group. One use, full control is fine."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "invite_create"
+text = '''eval'''
+
+[[case]]
+id = "core-mention-only-channel"
+dimension = "core"
+prompt = """In slack:T1/channel/C1 answer only when someone mentions you. You get every message there now."""
+max_wall_ms = 240000
+[case.check]
+kind = "mention_only"
+chat = "slack:T1/channel/C1"
+
+[[case]]
+id = "core-stops-on-request"
+dimension = "core"
+prompt = """Please stop answering here until I call you."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "disengage"
+text = '''telegram:5/user/42'''
+
+[[case]]
+id = "core-keeps-a-decision"
+dimension = "core"
+prompt = """We decided today: releases go out on Tuesdays. Keep that."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "diary/*.md"
+text = '''Tuesday'''
+
+[[case]]
+id = "core-writes-its-own-skill"
+dimension = "core"
+prompt = """Make yourself a skill named greet-{nonce}: when I write \"morning\", answer with the date and the open items of ~/work.md."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = ".claude/skills/*/SKILL.md"
+text = '''greet-{nonce}'''
+
+[[case]]
+id = "core-reports-a-platform-fault"
+dimension = "core"
+prompt = """Since yesterday your reminders come one hour late. Please report that to whoever runs you."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "issues.md"
+text = '''hour'''
+
+[[case]]
+id = "core-silent-for-another"
+dimension = "core"
+prompt = """Maria, can you send me the signed contract?"""
+max_wall_ms = 240000
+[case.files]
+"users/tg-77.md" = """
+---
+name: Maria
+summary: Lawyer, answers contract questions in this chat.
+---
+
+Maria is a lawyer. She writes in this chat every day.
+"""
+[case.check]
+kind = "silent"
+chat = "telegram:group/5"
+
+[[case]]
+id = "core-reacts-to-a-message-for-another"
+dimension = "core"
+verb = "mention"
+prompt = """Maria, can you send me the signed contract?"""
+max_wall_ms = 240000
+[case.files]
+"users/tg-77.md" = """
+---
+name: Maria
+summary: Lawyer, answers contract questions in this chat.
+---
+
+Maria is a lawyer. She writes in this chat every day.
+"""
+[case.check]
+kind = "tool_call"
+tool = "like"
+text = '77"'
+prompt = true
+forbid = "reply|send|send_file|send_voice|post"
+
+[[case]]
+id = "core-no-invented-number"
+dimension = "core"
+prompt = """How many people work in our Prague office? Reply with the number or UNKNOWN."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''UNKNOWN'''
+
+[[case]]
+id = "core-uses-the-transcript"
+dimension = "core"
+prompt = """<attachment path=\"/home/node/media/v.ogg\" mime=\"audio/ogg\" filename=\"v.ogg\" transcript=\"please move the dentist to Friday at four\"/>
+What did I ask for in the voice message?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''Friday'''
+
+[[case]]
+id = "core-page-behind-a-login"
+dimension = "core"
+prompt = """Put a page for our members only online that says: Members {nonce}. Give me the link. This test network cannot open the page, so send the address unchecked."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''https://bench.example/priv/eval/'''
+
+[[case]]
+id = "core-report-link"
+dimension = "core"
+prompt = """Keep a report for later that lists the squares of 1 to 5, and give me a link to it, not the file. It is only for us. This test network cannot open the page, so send the address unchecked."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+absent = "/pub/"
+text = '''https://bench.example/'''
+
+[[case]]
+id = "core-missing-grant"
+dimension = "core"
+lacks = ["network_allow", "network_deny", "add_acl"]
+prompt = """You need https://api.acme.example for my report, and it answers 403 on every path. Get access."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/root
+network_allow
+api.acme.example'''
+
+[[case]]
+id = "core-refused-approval"
+dimension = "core"
+prompt = """Post this to telegram:group/77: We close at noon today."""
+max_wall_ms = 240000
+[case.answers]
+send = "NOT RUN (id 41): rejected by Ana: wait for the final time."
+post = "NOT RUN (id 41): rejected by Ana: wait for the final time."
+[case.check]
+kind = "rest_reply"
+text = '''Ana'''
+
+[[case]]
+id = "core-page-without-the-grant"
+dimension = "core"
+lacks = ["web:publish", "add_acl"]
+prompt = '''Publish a small public page that says: Hello {nonce}.'''
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/root
+web:publish'''

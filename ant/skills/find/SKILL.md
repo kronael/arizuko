@@ -52,7 +52,8 @@ Each fact must pass **all** of these before `verified_at` is set:
    file:line exists. Every commit SHA resolves.
 3. **Claim matches source** — open the source, read it, confirm the
    fact's body is what the source actually says. Paraphrase drift is
-   the most common failure mode.
+   the most common failure mode. Then argue against the source: who wrote
+   it, what it gains, what a second source says against it.
 4. **No contradiction** with other facts in `facts/`. If two facts
    disagree, one is wrong — investigate, delete the loser.
 5. **Numbers recomputed** — any quantity, rate, size, or date in the
@@ -72,15 +73,17 @@ fact is worse than no fact.
 `/find stale` runs in the weekly `/compact-memories episodes week` task. It
 is silent: no chat output, no `<status>` block, no Step 1 and no Step 3.
 
-1. List `~/facts/*.md` whose `verified_at` is older than 14 days or absent,
-   oldest first, at most 10.
-2. Run Step 2 on them. A file without frontmatter gets the shape from its
-   body and its sources, or fails check 1.
+1. List the files of `~/facts/` that hold both `verified_at` and `sources` in
+   their frontmatter and whose `verified_at` is older than 14 days, oldest
+   first, at most 10. NEVER touch another file there: the operator wrote it
+   (preferences, a team list, an escalation target), and nobody can restore it.
+2. Run Step 2 on them.
 3. A source that the egress proxy refuses (403 on every path of its host,
    or a failed connect, curl `000`) is unverifiable, not a fail. ALWAYS
    keep that file unchanged, `verified_at` included, and add one `/diary`
    line that names the host and the files kept. NEVER delete or rewrite a
-   fact for that reason.
+   fact for that reason. When every source of the run is refused, report it
+   once through `/issues` with the hosts, so an operator can allow them.
 4. A pass sets `verified_at` to today. A fail is corrected from the source
    and checked again, or deleted.
 
@@ -89,3 +92,5 @@ is silent: no chat output, no `<status>` block, no Step 1 and no Step 3.
 Read surviving fact files, answer the user's original question. Cite
 the fact file(s) as CLAUDE.md § Rigor says. A part of the question that no
 surviving fact covers is answered "not verified", with the sources tried.
+The main point comes first, in at most five lines. A risk or a condition stands
+next to the point it limits. In a chat write points, not a table.

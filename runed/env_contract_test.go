@@ -126,13 +126,15 @@ func TestSpawnEnvCarriesEveryKeyAntReads(t *testing.T) {
 // who consumes each, so the list cannot grow by shrug.
 func TestSpawnEnvEmitsNothingAntIgnores(t *testing.T) {
 	consumedByOthers := map[string]string{
-		"TZ":              "libc, for the agent's own clock",
-		"HTTP_PROXY":      "the harness's HTTP client, via proxy-shim",
-		"HTTPS_PROXY":     "the harness's HTTP client, via proxy-shim",
-		"NO_PROXY":        "the harness's HTTP client, via proxy-shim",
-		"NODE_OPTIONS":    "node itself, to load proxy-shim",
-		"HOME":            "node, the harness CLIs, and the shell",
-		"ARIZUKO_IS_ROOT": "ant/skills, read from the shell not from ant/src",
+		"TZ":           "libc, for the agent's own clock",
+		"HTTP_PROXY":   "the harness's HTTP client, via proxy-shim",
+		"HTTPS_PROXY":  "the harness's HTTP client, via proxy-shim",
+		"NO_PROXY":     "the harness's HTTP client, via proxy-shim",
+		"NODE_OPTIONS": "node itself, to load proxy-shim",
+		"HOME":         "node, the harness CLIs, and the shell",
+	}
+	for key := range identityEnv(&core.Config{}, runedv1.RunRequest{}) {
+		consumedByOthers[key] = "ant/CLAUDE.md and ant/skills, read from the shell"
 	}
 	reads := map[string]bool{}
 	for _, k := range antEnvReads(t) {

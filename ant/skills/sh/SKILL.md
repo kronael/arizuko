@@ -1,40 +1,19 @@
 ---
 name: sh
-description: Bash/shell scripting. NOT for Python utilities (use py) or persistent CLI tools (use software).
+description: >
+  USE for Bash, shell scripts, .sh files, shellcheck, or a pipeline failure.
+  NOT for Python utilities (use py).
 when_to_use: editing .sh files or writing shell scripts
 ---
 
-# Bash Style
+# Bash
 
-ALWAYS Read `../software/code.md` before the first edit — naming, comments,
-design and the boring-code rules live there. Below are shell-specific additions.
+Read `software/code.md`. Use `set -Eeuo pipefail`, quote argument
+expansions, and use `"${VAR:?message}"` for required configuration.
+Use `mktemp -d` and an EXIT trap for scratch space you own. Parameterize
+any privilege requirement.
 
-## Structure
-- ALWAYS `set -Eeuo pipefail` at top, NEVER rely on `set -e` alone for pipelines
-- ALWAYS `tmp=$(mktemp -d)` + `trap 'rm -rf -- "$tmp"' EXIT` for transient files; NEVER hand-roll `/tmp/script-$$`
-- ALWAYS iterate `find` output with `while IFS= read -r -d ''` < <(find ... -print0) or `mapfile -t arr < <(cmd)`; NEVER `for f in $(find ...)` or `for f in $(ls)`
-- `do`/`then`/`else` on own line, NEVER after `;` or `&&`
-- Functions for repeated logic, plain sequence otherwise
-- Script location: `../software/code.md` § Layout and formatting (fixed
-  working directory, NEVER `basename $0`)
-
-## Variables
-- `"${VAR:-default}"` for optional, `"${VAR:?msg}"` for required
-- ALWAYS quote: `"$VAR"` not `$VAR`
-- Uppercase for env/config, lowercase for locals
-
-## Conditionals
-- `[[ ]]` not `[ ]` (bash scripts)
-- Booleans: `flag=false` then `if $flag; then` (not string comparison)
-- NEVER forget closing `]` when `then` is on next line
-
-## Loops
-- ALWAYS `shopt -s globstar` + `**/*.ext` over `find` for simple recursion
-- NEVER pipe into `while` when loop body sets variables (subshell loses state)
-
-## Process
-- `trap 'cleanup' INT TERM` for graceful shutdown
-- `wait` after backgrounding
-
-## Anti-patterns
-- NEVER invoke `sudo` in committed scripts; ALWAYS parameterize privilege.
+For arbitrary file names, use `find ... -print0` with
+`while IFS= read -r -d '' path` or `mapfile -d ''`. Feed a stateful
+loop with process substitution so assignments survive. Track and wait
+for child jobs. Verify scripts with `bash -n` and `shellcheck`.

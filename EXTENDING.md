@@ -222,7 +222,7 @@ Only the `installed_packages` rows select packages.
 A source is one of four forms:
 
 - `github.com/<owner>/<repo>[/<dir>][@<ref>]`, for example
-  `github.com/kronael/arizuko/packages/macrohype@v0.75.8`. The form is Go's
+  `github.com/kronael/arizuko/packages/macrohype@v0.75.44`. The form is Go's
   module query, a path then `@` and a version; on github.com the repository is
   the first two path segments, so the rest is the package directory. The ref
   (tag, branch or commit) is fetched shallow, `<dir>` is the package root, and
@@ -277,11 +277,11 @@ instance: kronael-tools overrides core on skills/diary
 A package can supply these assets:
 
 - `group/` supplies files for the group folder at the same relative paths. Package-root documentation stays with the source.
-- `skills/<name>/SKILL.md` mounts read-only at `~/.claude/skills/<name>/`.
+- `skills/<name>/SKILL.md` mounts read-only at `$CLAUDE_CONFIG_DIR/skills/<name>/`.
 - `bin/<name>` mounts read-only at `/usr/local/bin/<name>`, already on the guest `PATH`. A package can supply a turn handler here.
-- `hooks/` supplies scripts at the read-only package path and `~/.claude/hooks/`.
+- `hooks/` supplies scripts at the read-only package path and `$CLAUDE_CONFIG_DIR/hooks/`.
 - `.claude/settings.json` and `.codex/hooks.json` supply native hook configuration.
-- Root `CLAUDE.md` supplies a manual; the renderer combines selected manuals once at `~/.claude/CLAUDE.md`.
+- Root `CLAUDE.md` supplies a manual; the renderer combines selected manuals once at `$CLAUDE_CONFIG_DIR/CLAUDE.md`.
 
 Each turn mounts the skills, hooks and `bin/` tools read-only from the
 installed package.
@@ -343,6 +343,13 @@ stays the file of the group.
 The settings of the turn carry a deny rule `Edit(~/<path>)` for each package
 file. The rule tells the agent not to edit the file. It is advisory and is not
 a security boundary.
+
+`PERSONA.md` opens with frontmatter that holds `name` and `summary`, and
+`voice` for a spoken voice. routd puts the summary on every turn, and the whole
+file goes to the model as it is written: nothing fills in a placeholder.
+A packaged file names another packaged file by its path in the sandbox,
+`$CLAUDE_CONFIG_DIR/skills/<name>/…`, and a web folder as
+`/var/lib/public_html/…`. `tests/resident` checks both.
 
 If a file already exists before any package installed it, the install refuses
 that file unless the operator passes `-f`.
@@ -766,11 +773,11 @@ page calls `Arizuko.connect(token)` and streams frames.
 - [`webd/README.md`](webd/README.md#the-browser-sdk) covers caching, CORS and
   the `/config` discovery field.
 
-For pages that an agent writes, the slot `~/public_html/` is bind-mounted from
+For pages that an agent writes, the slot `/var/lib/public_html/` is bind-mounted from
 `<data>/web/pub/<folder>/` and serves at `/pub/<folder>/`. For a deployment with
 several apps, nest each app in its own subdirectory:
-`~/public_html/<app>/` serves at `/pub/<folder>/<app>/`. Content that needs a
-JWT lives in `~/private_html/` or `~/private_html/<app>/`, and it serves at
+`/var/lib/public_html/<app>/` serves at `/pub/<folder>/<app>/`. Content that needs a
+JWT lives in `/var/lib/private_html/` or `/var/lib/private_html/<app>/`, and it serves at
 `/priv/<folder>/` or `/priv/<folder>/<app>/`. The redirect of the world host is
 in [`proxyd/README.md`](proxyd/README.md#a-worlds-host-redirects-to-its-public-slot).
 The rules of `web_routes` are in the section "Adding web routes" above.
@@ -850,7 +857,7 @@ group:
 Before your first reply:
 
 1. Read `~/plans/<topic>.md` if it exists (the durable plan-of-record).
-2. Scan `~/.claude/skills/` for skills relevant to the current goal.
+2. Scan `$CLAUDE_CONFIG_DIR/skills/` for skills relevant to the current goal.
 3. Read `~/facts/` entries relevant to the user's question.
 ```
 

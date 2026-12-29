@@ -1,126 +1,39 @@
 ---
 name: howto
 description: >
-  Build and deploy the product-branded user-facing howto page under
-  `~/public_html/howto/`. Reads `~/BRANDING.md` for product name,
-  tagline, voice notes, accent colour, channels, and setup link. USE
-  for "create howto", "generate docs", "set up getting started page",
-  "show me my web", landing page, onboarding page. NOT for general web
-  apps (use web) or knowledge hubs (use hub).
+  Build the getting-started page of this group for the people who chat with it.
+  USE for "create howto", "getting started page", "a page that explains the
+  bot", "landing page for this agent". NOT for other pages (use web) or a
+  research page (use hub).
 user-invocable: true
 ---
 
 # Howto
 
-Generate ONE user-facing howto page for this deployment's product. The
-page wears the product's brand — name, tagline, voice, accent colour —
-not a neutral arizuko default. Generate HTML fresh; never copy a
-template.
+One page at `/var/lib/public_html/howto/index.html` that tells a new person what this agent does and how to talk to it. It wears the product's brand, not arizuko's.
 
-## 1 — Read the branding guide
+## 1. Collect
 
-```bash
-cat ~/BRANDING.md  # may be absent on legacy installs
-```
+- `~/BRANDING.md` when it exists: `name`, `tagline`, `accent`, `channels`, `setup_url`, then the sections Voice notes, What you get and Sample exchange. The operator owns it: NEVER edit it.
+- Else `~/PERSONA.md`: name and summary.
+- `CONTENT.md` in this directory: the facts about commands, topics, files and memory.
+- Your tool list. A section about something this group cannot do stays out.
 
-`BRANDING.md` is YAML frontmatter + Markdown body:
+## 2. Pick the look
 
-```
----
-name: Rhias                                  # canonical user-facing name
-slug: rhias                                  # template / route slug
-tagline: One sentence the page leads with.
-accent: "#2f5d3a"                            # CSS var override for --accent
-channels:
-  primary: Telegram
-  alternative: WhatsApp                      # optional
-setup_url: /pub/products/<slug>/setup.html
----
+Read `STYLE.md` in this directory. The person can name a site to follow (take a screenshot with `/browse`, read its colours and type), name a mood ("technical, dark"), or leave it to you. `accent` from the branding wins over the look.
 
-# Voice notes
-- 3-5 bullets on register (terse vs warm, formal vs casual, avoid-list).
+## 3. Write
 
-# What you get
-- 4-6 bullets framed for the END USER.
+1. Name as the heading, the tagline under it.
+2. What you get: 4 to 6 points for the person who chats, word for word from the branding when it has them.
+3. A sample exchange.
+4. Where to reach it: the channels.
+5. The sections of `CONTENT.md` that fit, in the voice of the branding.
+6. For the operator: a link to `setup_url`, when there is one.
 
-# Sample exchange
-```
-you    ...
-bot    ...
-```
-```
+Write fresh HTML with its own style, readable on a phone, with a light and a dark theme. Footer: `powered by <a href="https://github.com/kronael/arizuko">arizuko</a>`. Name no model and no model maker.
 
-If `~/BRANDING.md` is absent: fall back to the generic template. Read
-`~/PERSONA.md` if present for a tagline + persona snippet, otherwise
-render the template as-is.
+## 4. Check and send
 
-## 2 — Read the content + style specs
-
-ALWAYS read `CONTENT.md` and `STYLE.md` in this directory before you write
-the page.
-
-## 3 — Pick a style
-
-Three paths, ask conversationally:
-
-| Path | Input | How to resolve |
-| ---- | ----- | -------------- |
-| Copy a site | URL | `agent-browser` screenshot → extract palette + typography → map to STYLE.md axes |
-| Archetypes | Keywords ("technical + dark + minimal") | pick from STYLE.md axes; confirm if ambiguous |
-| Surprise me | none | Roll coherently (don't pair terminal density with vivid decoration) |
-
-When `BRANDING.md` provides `accent:`, override the chosen archetype's
-accent with that hex. The rest of the palette derives from the
-archetype as usual. Document chosen axes in an HTML comment at the
-top of the file.
-
-## 4 — Generate the HTML
-
-Page structure mirrors `template/web/pub/products/<slug>/index.html`:
-
-- breadcrumb (`arizuko › <product name>`)
-- hero: `<h1>` is the product `name`; lede is the `tagline`
-- 4-6 "what you get" bullets — verbatim from BRANDING.md body
-- sample exchange block — verbatim from BRANDING.md body
-- channels line — primary + alternative
-- the CONTENT.md sections (commands, topics, files, …) follow as
-  reference material
-- footer link to `setup_url` for operators
-- dark-mode toggle (fixed, top-right), mobile-responsive
-- inline `<style>` override: `:root { --accent: <accent>; }` when
-  BRANDING.md supplied one
-
-Voice steering: when filling the prose under each CONTENT.md section,
-write in the register the BRANDING.md voice notes prescribe. A warm,
-curious brand produces warm, curious prose. A terse, professional
-brand produces terse, professional prose. Voice notes go in as a
-steering instruction; never paste them visibly into the page.
-
-Substitutions in CONTENT.md still apply:
-
-- `$ASSISTANT_NAME agent` → BRANDING.md `name` (or `$ARIZUKO_ASSISTANT_NAME`)
-- `bot.example.com` → `$WEB_HOST`
-- `{{TAGLINE}}` → BRANDING.md `tagline`
-- `{{BOT_NAME}}` → `$ARIZUKO_GROUP_NAME`
-- `{{WORLD}}` → `$ARIZUKO_WORLD`
-
-## 5 — Write and verify
-
-```bash
-mkdir -p ~/public_html/howto
-# write HTML to ~/public_html/howto/index.html
-curl -sL -o /dev/null -w '%{http_code}' "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/howto/"
-```
-
-Report URL, product name, chosen style axes.
-
-## Rules
-
-- NEVER use a pre-written HTML template — always generate fresh
-- Output path is always `~/public_html/howto/index.html` — one
-  howto per group (served at `/pub/<your-folder>/howto/`), matching
-  the one primary product this group represents
-- Footer MUST read: `powered by <a href="https://arizuko.example/arizuko">arizuko</a>`
-- NEVER attribute to Anthropic or Claude
-- BRANDING.md is operator-authored canonical truth — never edit it
-  from this skill
+`/web` § Check before you send the link. Then send the URL and one line on the look you chose.

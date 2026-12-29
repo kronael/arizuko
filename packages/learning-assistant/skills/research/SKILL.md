@@ -7,15 +7,15 @@ user-invocable: true
 
 # Research
 
-The published site in `~/public_html/` is the memory. A question goes to
+The published site in `/var/lib/public_html/` is the memory. A question goes to
 the site first, then to new research, and new research ends as a page.
 Page markup, links and moves belong to the `knowledge-site` skill; `NS`
-is the page-metadata namespace in `~/public_html/CLAUDE.md`.
+is the page-metadata namespace in `/var/lib/public_html/CLAUDE.md`.
 
 ## Answer from the site
 
-1. Find the pages: read `~/public_html/archive/index.html` for the
-   titles, then `grep -rli --include='*.html' '<term>' ~/public_html`
+1. Find the pages: read `/var/lib/public_html/archive/index.html` for the
+   titles, then `grep -rli --include='*.html' '<term>' /var/lib/public_html`
    with the question's key terms and their synonyms.
 2. Read the hits: the `.tldr-box`, the matching sections, the claim tags
    and the footer sources.
@@ -38,10 +38,10 @@ When it covers none, say so and research.
    that page's section; a topic of its own gets a new page in the
    section whose type fits.
 3. Write the page from the verified facts by
-   `~/.claude/skills/knowledge-site/guides/pages.md`, typed `research`:
+   `$CLAUDE_CONFIG_DIR/skills/knowledge-site/guides/pages.md`, typed `research`:
    the `.tldr-box` answers the question, each claim carries its tag
    (§ Claim tags) and its source.
-4. Check and publish by `~/.claude/skills/knowledge-site/SKILL.md`
+4. Check and publish by `$CLAUDE_CONFIG_DIR/skills/knowledge-site/SKILL.md`
    § Check before announcing, regenerate the archive (§ Archive there),
    then answer the question in the chat with the page URL.
 5. A page whose claims decay (versions, prices, releases, people,

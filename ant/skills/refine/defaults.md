@@ -1,8 +1,4 @@
-# Confessed defaults — hunt these first
-
-Asked in isolation, models name these as their own defaults while being able to
-recite the rule against each. Knowing a rule and following it differ; this is
-where the gap shows.
+# Recurring review findings
 
 - **Errors** — a broad catch that logs and continues; a fallback `None`/`[]`/`0`
   letting callers proceed on bad data; graceful degradation where crashing is

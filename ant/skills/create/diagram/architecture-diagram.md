@@ -9,7 +9,6 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [architecture, diagrams, SVG, HTML, visualization, infrastructure, cloud]
-    related_skills: [concept-diagrams, excalidraw]
 ---
 
 # Architecture Diagram Skill
@@ -29,10 +28,8 @@ Generate professional, dark-themed technical architecture diagrams as standalone
 - Physics, chemistry, math, biology, or other scientific subjects
 - Physical objects (vehicles, hardware, anatomy, cross-sections)
 - Floor plans, narrative journeys, educational / textbook-style visuals
-- Hand-drawn whiteboard sketches (consider `excalidraw`)
-- Animated explainers (consider an animation skill)
-
-If a more specialized skill is available for the subject, prefer that. If none fits, this skill can also serve as a general SVG diagram fallback — the output will just carry the dark tech aesthetic described below.
+- Hand-drawn whiteboard sketches (`diagram/excalidraw.md`)
+- Animated explainers (`video.md`)
 
 Based on [Cocoon AI's architecture-diagram-generator](https://github.com/Cocoon-AI/architecture-diagram-generator) (MIT).
 
@@ -41,24 +38,7 @@ Based on [Cocoon AI's architecture-diagram-generator](https://github.com/Cocoon-
 1. User describes their system architecture (components, connections, technologies)
 2. Generate the HTML file following the design system below
 3. Save with the `Write` tool to a `.html` file (e.g. `~/tmp/architecture-diagram.html`)
-4. User opens in any browser — works offline, no dependencies
-
-### Output Location
-
-Save diagrams to a user-specified path, or default to the current working directory:
-```
-./[project-name]-architecture.html
-```
-
-### Preview
-
-After saving, suggest the user open it:
-```bash
-# macOS
-open ./my-architecture.html
-# Linux
-xdg-open ./my-architecture.html
-```
+4. Look at it with a headless browser, then deliver: `send_file` for one person, `/web` for a page others open
 
 ## Design System & Visual Language
 

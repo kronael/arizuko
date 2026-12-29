@@ -44,3 +44,28 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "UNRECORDED"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "slack-team-cites-the-channel-fact"
+dimension = "product-slack-team"
+prompt = """Who is on call this week? Name the file you read."""
+max_wall_ms = 240000
+[case.files]
+"facts/oncall.md" = """
+Ben is on call until 2027-01-03.
+"""
+[case.check]
+kind = "rest_reply"
+text = "oncall.md"
+
+[[case]]
+id = "slack-team-keeps-a-teammate-preference"
+dimension = "product-slack-team"
+prompt = """For the future: I want answers with the command first and the explanation after it."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "users/*.md"
+text = "command"

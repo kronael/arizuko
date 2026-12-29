@@ -13,12 +13,7 @@ ENV PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1
 
-RUN apt-get update -yy \
-  && apt-get install -yy --no-install-recommends \
-        build-essential ca-certificates curl \
-  && curl -LsSf https://astral.sh/uv/install.sh | sh \
-  && rm -rf /var/lib/apt/lists/*
-ENV PATH="/root/.local/bin:${PATH}"
+COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
 
 WORKDIR /srv/app/<NAME>
 

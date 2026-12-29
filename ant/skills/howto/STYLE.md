@@ -1,7 +1,7 @@
 # Howto page — style generation guide
 
 When building the howto page, generate a coherent visual style from scratch.
-Do NOT copy the old leather/earth-tone template. Pick from the axes below and
+Pick from the axes below and
 combine them into a self-consistent design system. The goal is variety across
 deployments — each instance should look distinctly different.
 
@@ -92,7 +92,7 @@ Serif headings, organic palette, 2-col grid, tasteful shadows.
 - Code blocks: dark background regardless of page theme (exception: terminal layout)
 - TLDR grid: visually distinct from section cards (smaller, tighter)
 - Mobile: single column always
-- Footer MUST read: `powered by <a href="https://REDACTED/arizuko">arizuko</a>`
+- Footer MUST read: `powered by <a href="https://github.com/kronael/arizuko">arizuko</a>`
 - NEVER attribute to Anthropic or Claude
 - Use CDN fonts (Google Fonts or Bunny Fonts) — no local font files
 - Tailwind CDN is fine; inline `<style>` for custom tokens

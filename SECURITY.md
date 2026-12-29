@@ -231,8 +231,8 @@ draws the whole flow from the held chat to the route.
 `<data>/web/pub/` and `<data>/web/priv/` are separate filesystem trees. The
 URLs under `/pub/` are public and never serve from `web/priv/`. The URLs under
 `/priv/` need a valid JWT through `proxyd` and never serve from `web/pub/`. The
-sandbox of each group mounts its own slot at `~/public_html/` for the public tree
-and at `~/private_html/` for the private tree. Content moves from one tree to
+sandbox of each group mounts its own slot at `/var/lib/public_html/` for the public tree
+and at `/var/lib/private_html/` for the private tree. Content moves from one tree to
 the other only when the agent copies the bytes.
 
 A request to `/priv/<path>` passes only when the caller holds an allow grant
@@ -247,7 +247,7 @@ table.
 - **A grant shares a slot.** To let the users of another group read a slot,
   grant them a scope that covers the owning folder. To revoke, delete that row.
   A mount or a copy is never the way to share.
-- **A slot is not a folder.** Slot trees nest on disk. The `~/private_html` of
+- **A slot is not a folder.** Slot trees nest on disk. The `/var/lib/private_html` of
   folder `atlas` holds the bytes of the slot of `atlas/search`. `MatchSlot`
   therefore admits every path below a prefix that a scope covers. That rule is
   filesystem containment, and it applies only to web slots. A folder decision

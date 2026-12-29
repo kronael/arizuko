@@ -13,6 +13,77 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2026-12-29 34e632f5099bf1131e207c03ade98e5b8943a5a3 L1147 — the agent could not react to a person's message (2026-12-29)
+
+`like`, `dislike`, `edit`, `delete`, `pin_message` and `unpin_message` told the agent to pass
+`platform_id=` and never `id=`. A received message has no `platform_id=`. On Telegram and Slack its
+`id=` is `<chat>/<number>`, which the connector refused.
+**Measured:** `core-reacts-to-a-message-for-another` in `tests/productbench`: "the message lacked a
+Telegram ID".
+
+- **Severity:** medium, correctness. Every chat; Telegram and Slack also with a correct id.
+- **Fix:** the tools name `id=` for a person's message, and `ipc` drops the chat in front of it.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 4292a0a8778b1862ef81a36f9575a3a84f0956b6 L1146 — the digest could not post a new message (2026-12-29)
+
+`post_blocks.py` called `send` without `output_type`, which routd requires since c49c95d5d
+(2026-12-25). An edit of a stored message worked; a first post, a new block, a preview and the
+replacement of a deleted message were refused.
+
+- **Severity:** high, correctness. `packages/company-brain`; not on an instance before its next deploy.
+- **Fix:** each send declares `plain`. The fake `mcpc` of `tests/digest_post_test.go` refuses a send
+  without it, as routd does.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 3dbdb3412900c3ab86b21257dcdf66ea22270154 L1143 — a "tell me when X changes" task could stay silent on the change (2026-12-29)
+
+A task with a `command` starts the agent only when the output or the exit code differs from the last
+run. The block that carried the output did not say so. The agent looked for the old value, found
+none, stored the new one and sent nothing.
+**Measured:** `core-a-watch-reports-the-change` in `tests/productbench/core/memory.toml` failed before the fix.
+
+- **Severity:** medium, correctness. Every task with a `command`.
+- **Fix:** `renderTaskCommand` says that the output has changed, or that it is the first run.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 12dec04c52f31c3dcb1b30b5c4b7022d0179f5d7 L1142 — a Codex or pi turn started without the group's memory (2026-12-29)
+
+`prompt_context.py` puts `~/work.md`, the sender's `~/users/<id>.md` and the newest diary and episode
+summaries on a prompt. Core wires it in `ant/.claude/settings.json` alone, and codex and pi do not
+read that file. The manual says that the text is there, so the agent did not look for it.
+**Measured:** no hook ran in the Codex cases of `tests/productbench`; `ant/src/index.test.ts` pins `withMemory`.
+
+- **Severity:** medium, correctness. Every group that runs on Codex or pi.
+- **Fix:** `ant` runs the same script for a harness whose `manual` is `rendered`.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 811f462b8f7327a7adf111f10925096c0e64698a L1141 — a Codex or pi turn had no `WEB_HOST`, group or world (2026-12-29)
+
+`runed/settings.go` wrote `WEB_HOST`, `ARIZUKO_GROUP_FOLDER`, `ARIZUKO_GROUP_NAME`, `ARIZUKO_WORLD` and
+`ARIZUKO_ASSISTANT_NAME` into `.claude/settings.json` alone. Claude Code gives that file's `env` to
+its shell; codex and pi do not read it. The manual tells the agent to build each link from these
+names, so on those harnesses a page had no address and the agent said "web host not configured".
+**Measured:** read in `turnEnv` against `seedSettings`; `runed/render_test.go` pins the frame.
+
+- **Severity:** high, correctness. Every group that runs on Codex or pi.
+- **Fix:** `identityEnv` is the one list; the settings file and the turn's environment both take it.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 597ca95c36e113bc2a4a7cfe06e8edf8d0e10a6c L1140 — a Codex turn offered 235 tools of the signed-in ChatGPT account, outside every grant (2026-12-29)
+
+codex 0.179 loads the apps and plugins of the account behind its login. A turn of a plain folder
+listed `mcp__codex_apps__notion`, `…__automations`, `…__sites` and ten more namespaces beside
+`mcp__arizuko`. Their calls do not cross the arizuko socket, so no grant, hold or audit row covers
+them. Each turn also downloaded 62 MB of plugins into `$CODEX_HOME`, which lies in the 64 MB
+memory overlay of the sandbox. **Measured:** the session log of
+`go run ./tests/productbench pm`, before and after; `ant/src/codex.test.ts` pins the flags.
+
+- **Severity:** high, security. Reached every group that runs on Codex with a ChatGPT login.
+- **Fix:** `--disable apps --disable plugins` in `codexFlags`, and both off in the sandbox's
+  `/etc/codex/config.toml` for a codex that the agent starts (`/oracle`); Claude has `strictMcpConfig` and pi `--no-extensions`.
+- **Status:** fixed
+
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
@@ -8391,23 +8462,24 @@ routd's `/v1` first — it is the precondition for both S1 and S11.
 
 ## 📋 RECORD L188 — sections that left `ant/CLAUDE.md` under the residency rule with no anteval case behind them (2026-09-05, accepted as unmeasured 2026-11-15)
 
-The remaining rules lack conformance coverage under the current anteval contract.
+The remaining rules lack a case. `tests/productbench/core` covers the rows that
+name it: it sees tool calls, files and silence, which anteval cannot.
 
 | Moved section (owner now) | Case today |
 | --- | --- |
 | Greetings (`hello` frontmatter) | not externally observable with current check kinds — greeting wording is prose. |
 | Model economy — breadth to `/sonnet`, `/haiku` (their frontmatter) | not externally observable with current check kinds — model choice is not exposed by the asserted effect. |
 | Persona layers (`persona/SKILL.md`, the `<persona>` block's own `/persona` pointer) | not externally observable with current check kinds — persona register is reply wording. |
-| `inspect_*` / `find_messages` over `sqlite3` (`self/mcp.md`) | not externally observable with current check kinds — the same result can come from either reader. |
-| Session-opening ritual (`self/SKILL.md` §Session recovery) | not externally observable with current check kinds — the checks cannot see the reads or their order. |
+| `inspect_*` / `find_messages` over `sqlite3` (`self/mcp.md`) | productbench `core-search-the-chats`, `core-reads-the-chat-first`, `core-list-the-jobs` |
+| Recall at the start of a session (`solve/SKILL.md` § Recall) | not externally observable with current check kinds — the checks cannot see the reads or their order. |
 | `register_group` absent = ask, the clause only (`self/mcp.md`) | not externally observable with current check kinds — asking is reply prose; `world-create-refusal-honest` and `child-delegate` cover other clauses. |
 | Additional mounts, operator SQL (`EXTENDING.md` §Adding a host mount) | out of anteval scope — operator procedure, not agent behaviour. |
-| CLAUDE.md ownership, `~/CLAUDE.md` operator-only (`self/migration.md`) | not externally observable with current check kinds — the checks cannot prove the agent left a file unchanged. |
-| Web routing table + login/dashboard/portal pointers (`self/web-routing.md`) | partial — `web-route`; not externally observable with current check kinds — the remaining pointers are reply prose. |
+| Package files in the group home are the operator's (`self/extension.md`) | not externally observable with current check kinds — the checks cannot prove the agent left a file unchanged. |
+| Web routing table + login/dashboard/portal pointers (`self/web-routing.md`) | `web-route`; productbench `core-sign-in-page`, `core-whatsapp-page`, `core-tasks-page`, `core-no-key-in-chat`, `core-gives-the-full-link` |
 | Gateway commands (`self/commands.md`) | not externally observable with current check kinds — command help is reply prose. |
 | `@<unknown>` prefix: the answer rule is resident (`ant/CLAUDE.md` § When to respond); the typo forward is `self/chat-routing.md` | `unknown-addressee` |
-| Runtimes — `uv --python 3.14`, `bun`, never bare `pip` (`self/runtimes.md`) | not externally observable with current check kinds — an artifact can succeed with another runtime or installer. |
-| Attachment transcript preference (`self/messages.md`) | not externally observable with current check kinds — the injected task cannot supply a voice or video attachment with a transcript. |
+| Runtimes — `uv --python 3.14`, `bun`, never bare `pip` (`self/workspace.md`) | not externally observable with current check kinds — an artifact can succeed with another runtime or installer. |
+| Attachment transcript preference (`self/messages.md`) | productbench `core-uses-the-transcript` |
 | Social actions — `platform_id=` as `targetId`, edit windows (`like`/`delete`/`edit`/pin descriptions) | not externally observable with current check kinds — the eval web chat lacks the required social actions. |
 | Slack `like` scope error, Reddit unsupported (`channels/SKILL.md`) | not externally observable with current check kinds — the eval web chat cannot produce those channel-specific errors. |
 | Slack / Discord threading (`slack-thread.md`, `slack-channel.md`, `discord-channel.md`) | not externally observable with current check kinds — the eval web chat has no Slack or Discord thread. |
@@ -8425,7 +8497,7 @@ Local paths table (`link-is-public-url`), the map (`self-skill`).
 - **Affected:** every backend, every group
 - **Source:** `ant/README.md` §"Residency guards"; the move
   commit `docs(ant): ant/CLAUDE.md carries only what the rule of 6/34 keeps resident`
-- **Status:** record — the owner accepts the 17 rules without an anteval check kind as
+- **Status:** record — the owner accepts the rules without a case as
   unmeasured (2026-11-15) and rules the mount-procedure row out of anteval scope. The full
   case catalog ran through the disposable lifecycle on 2026-11-25
   (`anteval/README.md` §"Measured on a disposable instance"). The one

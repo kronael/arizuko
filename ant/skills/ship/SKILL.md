@@ -1,50 +1,24 @@
 ---
 name: ship
 description: >
-  Ship multi-file features via the autonomous `ship` coding agent CLI;
-  falls back to in-session implementation if missing. USE for "/ship",
-  "build this feature", substantial new feature spanning >1 session,
-  multi-file implementation from scratch. NOT for small edits (just do
-  them) or refactors of existing code (use refine).
+  USE for "ship this", "build this feature" or multi-step implementation.
+  NOT for polishing an existing change (use refine).
 user-invocable: true
 ---
 
-# Ship
+# Ship a feature
 
-1. **Detect** — `command -v ship >/dev/null` or fall back (see below)
-2. **Explore** — use the Explore agent to understand the codebase and task
-3. **Plan** — write `.ship/plan-<name>.md` with concrete tasks, file paths,
-   and acceptance criteria
-4. **Run** — `ship .ship/plan-<name>.md`
-5. **Verify** — `make build && make test`
-6. **Clean** — delete completed `.ship/` artifacts
-
-## Missing-tool fallback
-
-```bash
-if ! command -v ship >/dev/null 2>&1; then
-  echo "ship CLI not in image; planning + implementing in-session"
-  # Carry on with the plan, do the work yourself.
-fi
-```
-
-Tell the user "ship CLI not available here, doing it in-session" and
-proceed. Do NOT crash the turn.
-
-## Plan format
-
-```markdown
-# Plan: <name>
-
-## Tasks
-
-### 1. <task title>
-<what to do, which files, exact changes>
-
-## Acceptance
-- <verifiable check>
-```
-
-Design specs (`specs/N/*.md`) can be passed directly to ship if they already
-contain concrete deliverables, file paths, and acceptance criteria. ship runs
-adversarial verification rounds and auto-commits.
+1. Check the requested behavior against the code, repository rules and
+   any existing spec. For each step, name the files, expected behavior
+   and command that verifies it. Use `progress` for the steps. With more
+   than two steps, let a `sub` that did not write the plan look for what
+   breaks or is missing, and correct the plan before you start.
+2. Implement one step at a time in the topic's worktree. Give any
+   delegated step its own scope through `sub`. Read the diff and run
+   its check before moving to work that depends on it.
+3. Run the project's build, lint and tests. Use `refine` on the full
+   change and `fin` to reconcile the user's acceptance criteria. A `sub`
+   that did not write the change reviews the pull request before you hand
+   it over.
+4. Commit through `commit`. Use `pr-draft` for a requested PR and
+   `release` for a requested release.

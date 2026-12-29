@@ -3,6 +3,7 @@ package runed
 import (
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -113,7 +114,7 @@ func turnEnv(cfg *core.Config, req runedv1.RunRequest, queryTimeout int64) map[s
 	}
 	// Always emitted, "1" or "", so each gate reads present-and-false rather
 	// than absent-and-ambiguous.
-	env["ARIZUKO_IS_ROOT"] = flag(req.Elevated)
+	maps.Copy(env, identityEnv(cfg, req))
 	env["ARIZUKO_GH_WRITE"] = flag(req.GHWrite)
 	env["ARIZUKO_PROGRESS"] = flag(req.Progress)
 	return env

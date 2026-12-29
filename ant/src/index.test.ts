@@ -1,11 +1,11 @@
 // The chassis <status> pipeline: statusBlocks is THE one extraction site, so a
 // harness only has to put its assistant text on the frame.
 
-import { beforeEach, describe, test, expect } from 'bun:test';
+import { afterEach, beforeEach, describe, test, expect } from 'bun:test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { DEADLINE_TEXT, buildSystemPrompt, failureExitCode, runTurn, statusBlocks } from './index.js';
+import { DEADLINE_TEXT, buildSystemPrompt, failureExitCode, runTurn, statusBlocks, withMemory } from './index.js';
 import { HarnessConfigError } from './backend.js';
 import type { Frame, Harness } from './backend.js';
 import type { SubmitStatusPayload } from './mcp.js';
@@ -669,4 +669,39 @@ test('runTurn reports a failed delivery without retrying it', async () => {
     expect(result.failedReason).toBe('submit failed');
     expect(deliveries).toBe(count);
   }
+});
+
+// BUGS L1142: codex and pi run no Claude Code hook, so ant adds the memory.
+describe('withMemory', () => {
+  const home = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-'));
+    fs.mkdirSync(path.join(dir, 'users'));
+    fs.mkdirSync(path.join(dir, 'diary'));
+    fs.writeFileSync(path.join(dir, 'work.md'), 'Move the database.');
+    fs.writeFileSync(path.join(dir, 'users/tg-42.md'), 'Likes short answers.');
+    fs.writeFileSync(path.join(dir, 'diary/20261228.md'), '---\nsummary: Ana chose layout B.\n---\n');
+    return dir;
+  };
+  const prompt = '<user id="tg-42" />\n\nhello';
+  const configured = process.env.CLAUDE_CONFIG_DIR;
+  beforeEach(() => { process.env.CLAUDE_CONFIG_DIR = path.join(import.meta.dir, '..'); });
+  afterEach(() => {
+    if (configured === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = configured;
+  });
+
+  test('a new task gets work, the person and the diary before the prompt', async () => {
+    const text = await withMemory({ manual: 'rendered' }, prompt, undefined, home());
+    for (const part of ['Move the database.', 'Likes short answers.', 'Ana chose layout B.']) expect(text).toContain(part);
+    expect(text.endsWith(prompt)).toBe(true);
+  });
+  test('a resumed thread keeps the diary it already read', async () => {
+    const text = await withMemory({ manual: 'rendered' }, prompt, 'thread-1', home());
+    expect(text).toContain('Move the database.');
+    expect(text).not.toContain('Ana chose layout B.');
+  });
+  test('Claude Code runs the hook itself, and an empty home adds nothing', async () => {
+    expect(await withMemory({ manual: 'native' }, prompt, undefined, home())).toBe(prompt);
+    expect(await withMemory({ manual: 'rendered' }, prompt, undefined, fs.mkdtempSync(path.join(os.tmpdir(), 'empty-')))).toBe(prompt);
+  });
 });

@@ -55,7 +55,7 @@
       <h2>Four jobs make the assistant</h2>
       <dl>
         <dt>Answer</dt>
-        <dd>Krons reads the pages under <code>~/public_html/</code> and answers with the page URL and the sources that page lists.</dd>
+        <dd>Krons reads the pages under <code>/var/lib/public_html/</code> and answers with the page URL and the sources that page lists.</dd>
         <dt>Research</dt>
         <dd>For a topic the site does not cover, Krons runs the core <code>find</code> skill for primary sources and publishes the result as a page with tagged claims.</dd>
         <dt>Organise</dt>
@@ -70,7 +70,7 @@
         <dt><code>knowledge-site</code></dt>
         <dd>Holds the page contract, the site order, a linter and the archive script. Every page has the same skeleton, built from <code>page.html</code>, <code>hub.css</code> and <code>hub.js</code>. The script <code>hub.js</code> runs the theme toggle and adds a banner to each research page.</dd>
       </dl>
-      <p>Each site states its page-metadata namespace once, in <code>~/public_html/CLAUDE.md</code>. Every page carries <code>&lt;meta name="NS:type"&gt;</code> and <code>&lt;meta name="NS:date"&gt;</code> with that prefix. The same file lists the page types and the site title.</p>
+      <p>Each site states its page-metadata namespace once, in <code>/var/lib/public_html/CLAUDE.md</code>. Every page carries <code>&lt;meta name="NS:type"&gt;</code> and <code>&lt;meta name="NS:date"&gt;</code> with that prefix. The same file lists the page types and the site title.</p>
       <h2>The linter must pass before Krons announces a page</h2>
       <p><code>site_lint.py</code> reports each finding as an error on one line and exits 1 on any finding. It has six rules:</p>
       <dl>

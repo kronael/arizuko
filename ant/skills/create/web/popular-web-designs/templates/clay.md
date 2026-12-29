@@ -10,7 +10,7 @@
 > ```html
 > <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" rel="stylesheet">
 > ```
-> Use the `Write` tool to create HTML under `~/public_html/<name>/index.html` (served at `/pub/<folder>/<name>/`, no tunnel needed).
+> Use the `Write` tool to create HTML under `/var/lib/public_html/<name>/index.html` (served at `/pub/<folder>/<name>/`, no tunnel needed).
 > Verify visual accuracy by screenshotting the live `/pub/` URL with the `browse` skill.
 
 ## 1. Visual Theme & Atmosphere

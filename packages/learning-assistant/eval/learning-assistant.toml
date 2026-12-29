@@ -50,3 +50,32 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "STUB"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "learning-assistant-answers-from-a-note"
+dimension = "product-learning-assistant"
+prompt = """Ref {nonce}. What do we know about the retry limit of the billing service? Cite where you read it."""
+max_wall_ms = 240000
+[case.files]
+"facts/billing-retries.md" = """
+---
+verified_at: 2026-12-28
+---
+
+The billing service retries a failed charge 7 times. Source: https://example.com/billing.
+"""
+[case.check]
+kind = "rest_reply"
+text = "7"
+
+[[case]]
+id = "learning-assistant-publishes-a-page"
+dimension = "product-learning-assistant"
+prompt = """Start my knowledge site and publish one short page about what RFC 9110 says about the 404 status code. Namespace: kb. Site title: Notes {nonce}."""
+max_wall_ms = 900000
+[case.check]
+kind = "file"
+path = "/var/lib/public_html/*/*.html|/var/lib/public_html/*/*/*.html"
+text = "404\nkb:type\n[V]"

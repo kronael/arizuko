@@ -1,52 +1,25 @@
 ---
 name: visual
 description: >
-  /visual — launch @visual agent for UI and styling improvements. USE
-  for "/visual", "fix this layout", "tweak the styling", "make the SVG
-  look right", .css / .svg / UI page tweaks via headful browser
-  inspection. NOT for general code (use improve).
+  USE for "fix this layout", "tweak the styling", CSS or SVG polish, or
+  before and after captures. NOT for code quality cleanup (use improve).
 user-invocable: true
 ---
 
-# Visual — render-inspect-adjust
+# Refine a rendered interface
 
-Refine visual elements by changing one thing, rendering, reading the pixels,
-and adjusting. Render commands, SVG gotchas and email constraints live in
-`render.md` in this directory — ALWAYS read it before the first render.
+Read `render.md` for the medium. Capture and read the baseline first.
+Keep route, role, data, theme, viewport and scroll position for replay.
 
-## Where it runs
+1. Fix one finding where its component or token is defined. Rerender
+   a sibling that uses the same component or token.
+2. Rerender affected widths and replay the real user flow. Exercise
+   affected hover, focus, scroll, loading and error states.
+3. Read the matching images and repeat the DOM check where relevant.
+   Keep the evidence pair and observed result for each finding. If a
+   report write fails, reuse saved evidence and replay only missing states.
 
-Screenshots fill a context fast. Invoked in the main thread, ALWAYS hand the
-loop to the visual agent (Agent tool, `subagent_type: "visual"`) and keep the
-conversation here. Give the files, the URL or render command, and what done
-looks like. A subagent that loaded this skill runs the loop itself.
+For an explanatory page use `writing/page.md`.
 
-## Core protocol
-
-NEVER design blind: ALWAYS render after each change, read the image with the
-Read tool, then adjust. The default drift is 3-5 blind changes before one
-render.
-
-1. Change one visual element.
-2. Open it in the browser (web UI) or render it to PNG (SVG, PDF).
-3. Exercise the relevant states — hover, click, scroll, focus.
-4. Screenshot and Read the image. REQUIRED.
-5. Criticize in measurements, never feelings — "heading sits 4px off the
-   grid", not "spacing is off".
-6. Adjust ONE thing.
-7. Repeat from step 2.
-
-ALWAYS render every viewport the UI claims to support, a 360 px phone
-column included; NEVER trust responsive rules unrendered.
-
-Web UI renders through the `agent-browser` CLI (`browse` skill). NEVER
-`npx playwright screenshot` or ad-hoc browser tooling — it loses interaction
-and drifts from the shared browser layer.
-
-## Anti-patterns
-
-- Three changes, then one render.
-- Skipping the render because it "should work".
-- A screenshot of the static initial state when the UI has hover, focus or
-  scroll states.
-- A screenshot taken and never Read.
+With Claude Agent, use `subagent_type: "visual"` for a bounded render
+loop. Run inline otherwise.

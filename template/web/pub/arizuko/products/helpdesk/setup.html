@@ -61,7 +61,7 @@
 
       <h2>group add makes a new group with the product and its route</h2>
       <p>The Slack JID names the workspace, the kind and the channel. Send <code>/chatid</code> in the channel to get it.</p>
-      <pre><code>arizuko group -i &lt;instance&gt; add slack:T012ABCD/channel/C0SUPPORT acme/support --product github.com/kronael/arizuko/packages/helpdesk@v0.75.8
+      <pre><code>arizuko group -i &lt;instance&gt; add slack:T012ABCD/channel/C0SUPPORT acme/support --product github.com/kronael/arizuko/packages/helpdesk@v0.75.44
 arizuko route -i &lt;instance&gt; list</code></pre>
       <pre><code>ID  SEQ  MATCH                            TARGET
 1   0    room=T012ABCD/channel/C0SUPPORT  acme/support</code></pre>
@@ -81,9 +81,8 @@ arizuko package sync -i &lt;instance&gt;</code></pre>
       <pre><code>arizuko group -i &lt;instance&gt; grant folder:acme/support acme/billing mcp:send</code></pre>
       <p>A route selects one destination for each message. Use <code>send</code> to ask the billing agent about the issue. <a href="../../concepts/routing.html">Routing</a> explains how routes are matched.</p>
 
-      <h2>One optional variable names the escalation target</h2>
-      <p>The product declares one optional variable for the escalation target.</p>
-      <pre><code>HELPDESK_ESCALATION_CHANNEL=acme/billing</code></pre>
+      <h2>One fact file names the escalation target</h2>
+      <p><code>facts/escalation.md</code> names the chat or the group that takes a request a person must handle, for example <code>acme/billing</code>. The agent also writes each such request to <code>~/escalations.md</code>.</p>
 
       <h2>The facts folder holds what your team promises</h2>
       <p><code>facts/sla.md</code> ships with one line, so the shape is clear. Replace it with what your team promises, and add one file for each topic, for example the refund window, the supported versions and the escalation rota. The agent answers from these files. It escalates every question that the files do not answer.</p>

@@ -50,6 +50,9 @@ function codexFlags(turn: ArgsTurn) {
     // Without this the hooks in $CODEX_HOME/hooks.json do not run and codex prints
     // NOTHING — no warning, no error (measured 2026-08-21).
     '--dangerously-bypass-hook-trust',
+    // A ChatGPT login brings the apps and plugins of its account, and their tools
+    // reach the model without arizuko's socket, so no grant covers them.
+    '--disable', 'apps', '--disable', 'plugins',
     '-c', 'tools.update_plan.enabled=true',
     '-c', `project_doc_fallback_filenames=${tomlValue(['CLAUDE.md'])}`,
     // Nested model CLIs use the same credentials as this turn.

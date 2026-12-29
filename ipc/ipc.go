@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -1589,6 +1590,11 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				for _, a := range s.args {
 					vals[a] = req.GetString(a, "")
 				}
+				// teled and slakd store a received message as "<chat>/<id>", and
+				// the platform takes the id alone.
+				if target, set := vals["targetId"]; set {
+					vals["targetId"] = strings.TrimPrefix(target, vals["chatJid"]+"/")
+				}
 				jid := vals[jidArg]
 				if err := gateJID(s.name, jid); err != nil {
 					return toolErr(err.Error())
@@ -1615,7 +1621,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "like",
-		desc: "Add a reaction to an existing message (unicode emoji on discord/slack/telegram). `targetId` MUST be the platform-native id: the `platform_id=` attribute of the message XML, never `id=` (an internal DB id no platform accepts). Prefer a reaction over a limp text 'ok'/'done' when its meaning is unambiguous (👍 ack, ✅ done, 👀 seen, ❤️ warmth); when nuance or a question is present, react AND `reply` — a reaction alone reads as dismissal. Mirror the user's own emoji register and never inject enthusiasm they haven't shown; in DMs react sparingly, never to your own messages, never 👍 on something that deserves a word. Not for new posts (`post`). Platform decides what reaction strings are valid; unsupported platforms return an error — do not retry.",
+		desc: "Add a reaction to an existing message: a unicode emoji, or on Slack the emoji's name such as `eyes`. `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Prefer a reaction over a limp text 'ok'/'done' when its meaning is unambiguous (👍 ack, ✅ done, 👀 seen, ❤️ warmth); when nuance or a question to you is present, react AND `reply` — a reaction alone reads as dismissal. Mirror the user's own emoji register and never inject enthusiasm they haven't shown; in DMs react sparingly, never to your own messages, never 👍 on something that deserves a word. Not for new posts (`post`). Platform decides what reaction strings are valid; unsupported platforms return an error — do not retry.",
 		args: []string{"chatJid", "targetId", "reaction"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Like == nil {
@@ -1627,7 +1633,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "delete",
-		desc: "Delete a post/message previously created by this agent (platform enforces authorship; a user's message errors — do not retry). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to retract an incorrect or superseded post. Not for changing text (`edit`) or for hiding inbound messages.",
+		desc: "Delete a post/message previously created by this agent (platform enforces authorship; a user's message errors — do not retry). `targetId` is the `platform_id=` of your message. Use to retract an incorrect or superseded post. Not for changing text (`edit`) or for hiding inbound messages.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Delete == nil {
@@ -1639,7 +1645,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:     "forward",
-		desc:     "Redeliver an existing message to a different chat with provenance preserved (Telegram forward, WhatsApp forward, email Fwd:). Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
+		desc:     "Redeliver an existing message to a different chat with its origin shown. Only Telegram can; for any other target, WhatsApp too, quote the text and name its author in `send`. `sourceMsgId` is `<chat_id>|<number>`, the number being the last part of the message's `id=`. Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
 		args:     []string{"sourceMsgId", "targetJid", "comment"},
 		jidArg:   "targetJid",
 		optional: map[string]bool{"comment": true},
@@ -1668,7 +1674,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "dislike",
-		desc: "Endorse-negative on a message (Discord 👎 reaction). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Native only — most platforms have no native downvote and return unsupported with a hint.",
+		desc: "Put a thumbs-down reaction on a message (Slack). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Every other platform returns unsupported with a hint.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Dislike == nil {
@@ -1680,7 +1686,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "edit",
-		desc: "Modify a message previously sent by this agent in-place (Discord, Slack, Telegram own bot messages) — corrections, a live status. `targetId` is the `platform_id=` attribute of the message XML or the `id` that `reply`/`send` returned, never the XML `id=`. Preserves the platform message id. Platform windows apply (Telegram ≤48h, WhatsApp ~15m); past the window the adapter returns unsupported — do not retry. Not for retract-and-resend (use `delete` then `post`/`send`). Email is unsupported.",
+		desc: "Modify a message previously sent by this agent in-place (Discord, Slack, Telegram own bot messages) — corrections, a live status. `targetId` is the `platform_id=` of your message, or the `id` that `reply`/`send` returned. Preserves the platform message id. Platform windows apply (Telegram ≤48h, WhatsApp ~15m); past the window the adapter returns unsupported — do not retry. Not for retract-and-resend (use `delete` then `post`/`send`). Email is unsupported.",
 		args: []string{"chatJid", "targetId", "content"},
 		call: func(a map[string]string) (string, error) {
 			if err := refuseText(a["content"], false); err != nil {
@@ -1695,7 +1701,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "pin_message",
-		desc: "Pin a message to a chat/channel (Slack pins.add, Discord channel pin, Telegram pinned message). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to mark a live status surface (deploy progress, standup link) or anchor a reference. Not for editing content (`edit`) or quoting on a feed (`quote`). Email/WhatsApp return unsupported.",
+		desc: "Pin a message to a chat/channel (Slack pins.add, Discord channel pin, Telegram pinned message). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Use to mark a live status surface (deploy progress, standup link) or anchor a reference. Not for editing content (`edit`) or quoting on a feed (`quote`). Email/WhatsApp return unsupported.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Pin == nil {
@@ -1707,7 +1713,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "unpin_message",
-		desc: "Remove the pin on a specific message (Slack pins.remove, Discord channel unpin, Telegram unpinChatMessage). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to retire a status surface or rotate the pinned reference. Not for clearing every pin (use `unpin_all` on Slack/Telegram) or deleting the message itself (`delete`).",
+		desc: "Remove the pin on a specific message (Slack pins.remove, Discord channel unpin, Telegram unpinChatMessage). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Use to retire a status surface or rotate the pinned reference. Not for clearing every pin (use `unpin_all` on Slack/Telegram) or deleting the message itself (`delete`).",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Unpin == nil {
@@ -1780,7 +1786,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			})
 	}
 
-	granted("fork_topic", "Branch a topic from another's current state. Child gets a fresh session_id; the parent's Claude Code session jsonl is copied so the child resumes natively from parent's tail. Use when starting a focused side-conversation that needs the parent's recent state but should not pollute the parent's session. Pass force=true to overwrite an existing child topic.",
+	granted("fork_topic", "Branch a topic from another's current state. On Claude Code and pi the child starts with a copy of the parent's session; on Codex it starts empty, so give it the context in a file. Use when starting a focused side-conversation that needs the parent's recent state but should not pollute the parent's session. Pass force=true to overwrite an existing child topic.",
 		[]mcp.ToolOption{
 			mcp.WithString("parent", mcp.Required()),
 			mcp.WithString("child", mcp.Required()),
@@ -1883,7 +1889,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true})
 		})
 
-	granted("reset_session", "Drop the Claude session for a group so the next message starts fresh context. Use when the user asks for /new, when context is confused/polluted, or before a topic switch. Not for injecting content (inject_message) — this discards, it doesn't add.",
+	granted("reset_session", "Drop the session of a group's current topic, so the next message starts with a fresh context. `groupFolder` is your own folder unless you mean another. Use when the user asks for /new, when context is confused/polluted, or before a topic switch. Not for injecting content (inject_message) — this discards, it doesn't add.",
 		[]mcp.ToolOption{mcp.WithString("groupFolder", mcp.Required())},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			gf := req.GetString("groupFolder", "")
@@ -1954,7 +1960,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		})
 
 	granted("set_group_open",
-		"Toggle a group's visibility to its siblings. Defaults to this folder; pass `folder` to flip a descendant (e.g. a parent opening a child for cross-sibling observation). When open=true, sibling folders' ambient observed messages surface in that group's <observed> block (and vice versa) — see ROUTING.md. Target must be caller's folder or a descendant.",
+		"Toggle a group's visibility to its siblings. Defaults to this folder; pass `folder` to flip a descendant (e.g. a parent opening a child for cross-sibling observation). When open=true, sibling folders' ambient observed messages surface in that group's <observed> block (and vice versa). Target must be caller's folder or a descendant.",
 		[]mcp.ToolOption{
 			mcp.WithBoolean("open", mcp.Required(),
 				mcp.Description("true to expose to siblings, false to seal off")),
@@ -2045,7 +2051,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "observer": folder, "source": src})
 		})
 
-	granted("inject_message", "Write a synthetic inbound message into the store as if received from chat, triggering the normal agent loop. The message carries the sender of the turn that injects it; `senderName` is a display name only. Use for programmatic prompts, tests, or scheduling one-off runs from tool code. Not for clearing context (reset_session) or sending output to users (`send`).",
+	granted("inject_message", "Store a message in a chat as if it had arrived there; nothing is posted. The chat's route decides what happens, and the message carries no mention: where the group only listens (`?observe`, or mentions only, as in most repositories and busy channels) and is in no conversation, it is context and starts NO turn. To hand work to another turn, write the context into a file and call `schedule_task` with `targetJid`. The message carries the sender of the turn that injects it; `senderName` is a display name only. Not for clearing context (reset_session) or sending output to users (`send`).",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("content", mcp.Required()),
@@ -2481,15 +2487,18 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 // ListTools builds the MCP tool registry for folder and returns the tool schemas.
 // visible is the tool-visibility view (a tool shows iff the folder holds it;
-// reads are unconditional). Safe to call without a running container — RoutdFns
-// and StoreFns are zero-valued.
+// reads are unconditional). Safe to call without a running container: every
+// function of RoutdFns and StoreFns is a stub that never runs.
 //
 // The result is hot-tier tools PLUS the visible cold-tier facade tools, which the
 // live agent socket mounts via routd's resreg postBuild seam, not here.
 // addFacadeTools derives them from the SAME resreg specs routd uses, so the
 // browser shows exactly the agent's surface.
 func ListTools(folder string, visible func(name string) bool) []mcp.Tool {
-	srv := buildMCPServer(RoutdFns{}, StoreFns{Visible: visible}, folder, false, "")
+	store := everyFunc[StoreFns]()
+	store.Visible = visible
+	store.Authorize = nil // the stub would refuse
+	srv := buildMCPServer(everyFunc[RoutdFns](), store, folder, false, "")
 	addFacadeTools(srv, visible)
 	m := srv.ListTools()
 	out := make([]mcp.Tool, 0, len(m))
@@ -2498,6 +2507,28 @@ func ListTools(folder string, visible func(name string) bool) []mcp.Tool {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// everyFunc fills each function field of T with a stub, because some tools
+// register only beside their function. ListTools serves names and schemas, so
+// no stub runs.
+func everyFunc[T any]() T {
+	var fns T
+	fields := reflect.ValueOf(&fns).Elem()
+	for i := range fields.NumField() {
+		field := fields.Field(i)
+		if field.Kind() != reflect.Func || !field.CanSet() {
+			continue
+		}
+		field.Set(reflect.MakeFunc(field.Type(), func([]reflect.Value) []reflect.Value {
+			zeros := make([]reflect.Value, field.Type().NumOut())
+			for j := range zeros {
+				zeros[j] = reflect.Zero(field.Type().Out(j))
+			}
+			return zeros
+		}))
+	}
+	return fns
 }
 
 // addFacadeTools registers the cold-tier facade tools onto srv for DISPLAY only.

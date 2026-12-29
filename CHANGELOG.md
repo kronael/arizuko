@@ -24,6 +24,42 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- The agent can react to a person's message, edit and pin by the ids it sees. The
+  tools asked for an id that a received message does not carry (BUGS L1147).
+- The first turn of a topic on Codex or pi reads the diary. routd names the
+  session in advance, so ant took it for a continued one (BUGS L1142).
+- A retried turn is told to check what the first attempt did before it repeats
+  a step.
+- The digest posts a new message again. Its script sent no `output_type`, so
+  only edits of older messages passed (BUGS L1146).
+- A nightly memory job that is retried a day late keeps the day it was for.
+- A "tell me when this changes" task says that the output has changed, so the
+  agent reports it and does not look for the old value (BUGS L1143).
+- An agent on Codex or pi starts with the group's memory: `~/work.md`, the
+  person's file and the newest diary summaries (BUGS L1142).
+- An agent on Codex or pi knows its web address, group and world, so its links
+  open. Only Claude turns had them (BUGS L1141).
+- A Codex turn no longer sees the apps and plugins of the ChatGPT account behind
+  its login. codex offered 235 of their tools to every group, and no grant
+  covered them (BUGS L1140).
+- The agent's manual opens with the one rule it broke most: the answer goes out
+  through `reply`. In 81 product cases the agent needed the reminder 28 times
+  with the old manual and 2 times with this one. The manual is 14 KB, not 24 KB.
+- The scripts of a packaged skill run from the path the agent is told. The
+  skills named `~/.claude/skills/<name>` and `~/public_html`; the sandbox mounts
+  them at `$CLAUDE_CONFIG_DIR/skills/<name>` and `/var/lib/public_html`, so the
+  trip, estate, knowledge-site and macrohype scripts failed as written.
+- Every product has a persona that loads. `creator`, `personal`, `pm`,
+  `reality`, `socials` and `strategy` shipped it as `SOUL.md`, which nothing
+  reads. `helpdesk` and `support` log each request they hand over in
+  `~/escalations.md` and send it to the chat or group in `facts/escalation.md`.
+- `self`, `web`, `howto`, `channels`, `voice` and the other platform skills are
+  rewritten from the code. `reload`, `infra`, `info` and `auth` are gone: `self`
+  answers what they answered.
+- `tests/productbench` runs the cases of a product, and of the agent alone, on
+  the real agent without an instance. A case can check a tool call, a file or
+  silence.
+
 - The agent sends the dashboard page when a step needs the person: a sign-in, a
   key, an approval. It no longer has a reason to ask for a token in chat.
 

@@ -102,7 +102,8 @@ Retry 1 is running.</code></pre>
     <h2>The agent knows that a run is a retry</h2>
     <p>Before the agent sees the prompt of a retry, <code>routd</code> adds a note at the start:</p>
     <pre><code>&lt;system-note&gt;This is retry attempt 2. The previous attempt
-did not complete.&lt;/system-note&gt;</code></pre>
+did not complete. Check what it did first: files, commits, messages
+you sent. Do not send or do the same thing twice.&lt;/system-note&gt;</code></pre>
     <p>The note does not guess the cause. The rest stays the same: the same messages and attachments and the same conversation history, in a new sandbox.</p>
 
     <h2>Four kinds of turn never retry</h2>

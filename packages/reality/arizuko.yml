@@ -1,6 +1,3 @@
 name: reality
 brand: rhias
 tagline: Reality thread holder — ongoing life context across weeks and months.
-env:
-  OPENAI_API_KEY:
-    hint: Optional — for grounding context in external info and longer synthesis

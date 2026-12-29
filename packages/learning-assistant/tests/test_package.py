@@ -9,8 +9,8 @@ SKILL_DOCS = [
     'skills/knowledge-site/guides/organize.md',
     'skills/research/SKILL.md',
 ]
-# `~/.claude/skills/<skill>/<path>`: a file of any installed package skill.
-INSTALLED_PATH = re.compile(r'~/\.claude/skills/([a-z][a-z-]*)/([\w./-]*\w)')
+# `$CLAUDE_CONFIG_DIR/skills/<skill>/<path>`: a file of any installed package skill.
+INSTALLED_PATH = re.compile(r'\$CLAUDE_CONFIG_DIR/skills/([a-z][a-z-]*)/([\w./-]*\w)')
 # `scripts/x.py`, `guides/x.md`, `components/x.css`: a file of the doc's own skill.
 SKILL_PATH = re.compile(r'(?<![\w./~-])((?:scripts|guides|components)/[\w.-]*\w)')
 

@@ -155,7 +155,7 @@ func lifecycleFixture(t *testing.T) lifecycleOptions {
 		sinkURL: "http://sink.test:9099", cases: []spec.Case{{ID: "test-case", MaxWallMs: 1000}}}
 }
 func TestLifecycleCleanup(t *testing.T) {
-	for _, failure := range []string{"", "create", "partial-create", "slots", "store", "run", "ready", "package", "add web:eval", "apply", "hold:*", "network", "bearer", "chat", "drive", "case", "rm"} {
+	for _, failure := range []string{"", "create", "partial-create", "slots", "store", "run", "ready", "package", "add web:eval", "apply", "hold:mcp:*", "network", "bearer", "chat", "drive", "case", "rm"} {
 		t.Run(failure, func(t *testing.T) {
 			opts := lifecycleFixture(t)
 			f := &fakeLifecycle{fail: failure}

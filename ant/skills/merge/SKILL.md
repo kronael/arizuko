@@ -1,156 +1,42 @@
 ---
 name: merge
-description: Resolve conflicts in a git merge, rebase, or cherry-pick and drive it to completion. NOT for ambiguous semantic conflicts (resolve manually).
+description: >
+  USE for "merge the base", merge conflicts, "finish the rebase",
+  cherry-pick conflicts, or rebasing after a squash merge.
+  NOT for submitting a PR review (use gh-comment).
 when_to_use: "git merge conflicts, resolve conflicts, fix merge conflicts, continue/finish the rebase, rebase conflict, cherry-pick conflict, continue cherry-pick, rebase onto squash-merged main, rebase --onto, update a pushed PR branch, merge the base forward"
 user-invocable: true
 ---
 
-# Merge
+# Merge and resolve conflicts
 
-Resolve all merge conflicts in the working tree. Run directly in main context (no subagent).
+For a published PR, fetch origin and merge its remote base into the current
+PR head. Use the PR's `baseRefName`, or discover the default with
+`git ls-remote --symref origin HEAD`. A merge preserves a fast-forward
+push to the PR head.
 
-## 0. Safety gate — don't fuck it up
+1. Use `git status` to identify the operation. In a linked worktree use
+   `git rev-parse --git-path MERGE_HEAD` to locate merge state. During a
+   rebase or cherry-pick, HEAD is the target and the incoming side is
+   the commit being replayed.
+2. List conflicts with `git diff --name-only --diff-filter=U`. Read the
+   base and both sides before picking one. Inspect rename and delete
+   conflicts for changes that would disappear. Preserve complementary work.
+   Ask only when incompatible behavior remains unresolved by the request,
+   tests or contract.
+3. "Keep my work" is the incoming side of a rebase or cherry-pick, not HEAD.
+   Stage each resolved path by name. Finish a merge with `git commit`
+   using the staged resolutions. For a replay, run
+   `GIT_EDITOR=true git rebase --continue`, `git cherry-pick --continue`
+   or `git revert --continue` as appropriate. Repeat for later conflicts.
+   Skip a commit only after establishing its change is already present
+   or intentionally obsolete.
+4. NEVER leave a half-finished operation: finish it, or `--abort` it and say so.
+   Check for an empty conflict list and run the project's checks on the
+   resulting tree. Deliver to the requested ref.
 
-Before resolving ANYTHING, size the merge and decide whether to ask first.
-
-- Count conflicted files and conflict markers; count commits each side has since
-  the merge base (`git rev-list --count BASE..HEAD` vs `BASE..MERGE_HEAD`).
-- If the merge is large or high-stakes (many files/markers, one side massively
-  supersedes the other, or any semantic/API conflict): **write a one-paragraph
-  resolution plan — strategy + rationale + anything genuinely ambiguous — and ASK
-  for a go-ahead BEFORE touching files.** Cheap insurance; a bad merge silently
-  drops work.
-- Verify NOTHING is lost before proposing "take one side wholesale": confirm every
-  conflicted path exists on the side you keep, and trace any file the other side
-  added/deleted (`git cat-file -e BASE:f / OURS:f / THEIRS:f`) so an agreed
-  deletion isn't mistaken for lost work.
-- Only skip the ask for small, obviously-trivial merges (a handful of
-  complementary/formatting conflicts). When in doubt, ask.
-
-## 0b. Rebasing onto a squash-merged main
-
-When your line was squash-merged to the default branch and local has diverged,
-`git rebase origin/<default>` replays EVERY commit and conflicts on work the
-default branch already holds.
-
-- ALWAYS rebase only the post-merge commits: find the boundary (the local
-  commit whose tree matches `origin/<default>`), then
-  `git rebase --onto origin/<default> <boundary> HEAD`. Usually zero
-  conflicts.
-- Find the boundary by tree, not by eyeballing:
-  `t=$(git rev-parse 'origin/<default>^{tree}'); for c in $(git rev-list --first-parent
-  HEAD); do [ "$(git rev-parse $c^{tree})" = "$t" ] && echo "$c" && break; done`
-- ALWAYS prove nothing was lost: `git diff --quiet <old-tip> HEAD` (exit 0 =
-  identical tree). The old tip stays in reflog — NEVER trust the replay blind.
-
-## 0c. Updating a pushed branch — merge, never rebase
-
-A branch on the remote — an open PR — comes up to its base by merging the base
-in. A rebase of it needs a force push, which needs the user's explicit ask; a
-merge commit fast-forwards its head. § 0b is for a line that exists only
-locally.
-
-1. `git fetch origin`, then start from the remote tip `origin/<b>`, not a
-   local copy that may have drifted from it.
-2. `git -c merge.conflictstyle=zdiff3 merge --no-ff origin/<base>` — zdiff3
-   shows the base inside every hunk — then resolve per §§ 2-6. Completion
-   criterion: `git diff --name-only --diff-filter=U` is empty.
-3. ALWAYS run the gates on HEAD, or prove HEAD is a tree they already passed:
-   `git diff <tested-commit> HEAD` empty. A green suite on a rebase or on
-   another resolution says nothing about this merge.
-
-## 1. Orient — which operation is in flight
-
-Detect the operation FIRST; it decides the finish command AND which side is "ours":
-
-| `.git/` state | Operation | Finish command | `<<<<<<< HEAD` side is |
-|---|---|---|---|
-| `MERGE_HEAD` | merge | `git commit` | your current branch (ours) |
-| `rebase-merge/` or `rebase-apply/` | rebase | `git rebase --continue` | rebased-ONTO base + already-replayed commits |
-| `CHERRY_PICK_HEAD` | cherry-pick | `git cherry-pick --continue` | the branch you're picking ONTO |
-| `REVERT_HEAD` | revert | `git revert --continue` | current branch |
-
-`git status` also names it ("You are currently rebasing"). **In a rebase/cherry-pick the sides are REVERSED vs a merge**: `HEAD` is the target you're replaying onto, and the `>>>>>>>` label is the commit being applied — so "keep HEAD" means keep the base, NOT your feature work. Read the `>>>>>>>` commit subject to know what's being applied.
-
-`git log --oneline -5`; note the merge base / rebased-onto commit. For a merge, identify HEAD (usually the feature branch) vs Incoming (often origin/main simplifications). If unclear, state what you see and ask which side takes priority.
-
-## 2. Find all conflicts
-
-`git diff --name-only --diff-filter=U`, then `grep -n '^<<<<<<<\|^=======\|^>>>>>>>' <file>` per file.
-
-## 3. Classify each conflict
-
-**TRIVIAL** (resolve immediately):
-- One side adds, other removes → keep the addition
-- Both sides add complementary things → keep both
-- One side is a subset of the other → keep the superset
-- Pure formatting / import ordering → take either, let fmt fix
-- One side adds a parameter the function body already uses → keep it
-
-**ASK** (present to user first):
-- Semantic API changes (e.g. `bool` → `enum`, different type for same param)
-- Deleted feature that may or may not be intentional
-- Two incompatible implementations of the same logic
-- Missing files (need to restore from git or confirm deletion)
-
-## 4. Resolve trivials
-
-For "keep both", order:
-- Params: match function signature order (check body for usage order)
-- Imports: alphabetical after `cargo fmt` / equivalent
-
-After each file: `cargo check 2>&1 | grep "^error"` (or equivalent) to catch type mismatches early.
-
-## 5. Present ambiguous conflicts
-
-Per conflict, show:
-- File + approximate line
-- HEAD version
-- Incoming version
-- Why it's ambiguous (semantic change, API difference, etc.)
-- Your best guess at the right resolution
-
-Ask user to confirm or correct.
-
-## 6. Fix compilation
-
-After resolving all conflicts:
-1. `cargo check` (or equivalent)
-2. Fix type mismatches introduced by conflict resolution
-3. Check for missing module declarations
-4. Check for files deleted by one branch that the other needs
-
-## 7. Finish — by operation type
-
-Stage resolutions (`git add <resolved files>`), then finish per step 1's operation:
-
-- **merge**: `git commit -m "[merge] Resolve conflicts: <summary>"`.
-- **rebase**: `GIT_EDITOR=true git rebase --continue` (GIT_EDITOR avoids the
-  message editor; a `pick` reuses its original message). This is a **LOOP** — a
-  rebase replays many commits, so the next may conflict immediately: re-run
-  steps 2-6 and `--continue` again until `git status` shows no rebase in flight.
-- **cherry-pick**: `git add`, then `GIT_EDITOR=true git cherry-pick --continue`;
-  loops the same way for a multi-commit pick.
-
-Escape hatches (per replayed patch):
-- `git rebase --skip` (or `cherry-pick --skip`) when a replayed commit is
-  **obsolete** — its change is already on the base, or its target no longer
-  exists (an old refactor rebased onto a newer base). Confirm it adds nothing
-  novel FIRST; skipping drops that commit.
-- `git rebase --abort` / `cherry-pick --abort` / `git merge --abort` to bail
-  entirely to the pre-op state. NEVER leave a half-finished rebase.
-
-If pre-commit reformats (merge only), retry once. NEVER `--amend` / `--no-verify`.
-
-## Priority rule (when user says "prioritize HEAD / feature branch")
-
-In a **rebase/cherry-pick** your feature work is the `>>>>>>>` (replayed) side,
-NOT HEAD — so "keep my work" means keep the incoming side, the reverse of a
-merge. Map "feature branch" to the side that actually carries the user's commits.
-
-- ALWAYS keep HEAD's features and additions
-- ONLY take incoming changes that are pure simplifications:
-  - Removing dead code
-  - Simplifying logic without changing behavior
-  - Bug fixes that don't conflict with HEAD features
-- ALWAYS keep HEAD when in doubt about an incoming change
+If a local line was squash-merged and has new commits, identify the
+last incorporated commit from the merged PR. Check that the selected
+range holds only new commits, then
+`git rebase --onto origin/<base> <last-incorporated-sha> HEAD`.
+Compare the old and new patch series with `git range-diff`.

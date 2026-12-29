@@ -1,6 +1,6 @@
 # Full Prompt Library
 
-Extended constraint library beyond the core set in SKILL.md. Load these when the user wants more variety or a specific category.
+Choose a constraint that fits the user's domain and available time.
 
 ## Communication & Connection
 

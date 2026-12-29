@@ -1,7 +1,7 @@
 ---
 name: acquire
 description: >
-  Download video/audio (yt-dlp), transcribe (whisper), scrape pages.
+  Download video, audio and subtitles (yt-dlp), read static pages.
   USE for "download this video", "transcribe this", "scrape that page",
   gathering source material — also URLs to youtube/twitter/reddit/podcast
   pages, audio files, static HTML. NOT for JS-rendered/auth pages (use
@@ -34,19 +34,15 @@ ffmpeg -i ~/tmp/video.mp4 -vf "fps=1/30" ~/tmp/frame_%03d.jpg
 YouTube, Twitter/X, Reddit, TikTok, Vimeo, 1000+ more sites.
 `yt-dlp --list-extractors` to check.
 
+"Sign in to confirm you're not a bot" means that the site refuses this server's
+address. NEVER retry and NEVER ask for the person's cookies: ask for the file or
+the transcript, and say which site refused.
+
 ## Audio transcription
 
-```bash
-curl -s -F "file=@$HOME/tmp/audio.mp3" -F "model=turbo" \
-  "$WHISPER_BASE_URL/inference" | jq -r '.text'
-```
-
-Split long audio first:
-
-```bash
-ffmpeg -i ~/tmp/long.mp3 -f segment -segment_time 600 \
-  -c copy ~/tmp/chunk_%03d.mp3
-```
+A voice or video message in the chat already carries its text in
+`transcript=`. For a file from the web, take the subtitles. You have no
+transcriber for the rest: ask the person to send the audio in the chat.
 
 ## Images
 
@@ -60,6 +56,8 @@ curl -o ~/tmp/img.jpg '<url>'
 
 - Static: `curl -s '<url>'`
 - JS-rendered / auth-required: `browse` skill
+
+A 403 on every path of a site is your own network: `self/egress.md`.
 
 ## Rules
 

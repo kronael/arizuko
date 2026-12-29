@@ -5,7 +5,7 @@ Copy `components/hub-lavender.css` and `components/hub.js` from the installed it
 ## File Structure
 
 ```
-~/public_html/<destination>/
+/var/lib/public_html/<destination>/
 ├── index.html          # Overview with day cards
 ├── day1.html           # Day itinerary
 ├── day2.html

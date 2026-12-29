@@ -2,18 +2,3 @@ name: slack-team
 brand: slack-team
 tagline: One agent in your team's Slack — channel persona, per-teammate memory, email
   ingest.
-env:
-  EMAIL_IMAP_HOST:
-    hint: e.g. imap.gmail.com
-  EMAIL_SMTP_HOST:
-    hint: e.g. smtp.gmail.com
-  ANTHROPIC_API_KEY:
-    required: true
-    hint: for the in-container Claude Code agent
-  OPENAI_API_KEY:
-    hint: 'Optional: enables /oracle skill for second-opinion analysis'
-  GITHUB_CLIENT_ID:
-    hint: 'Optional: OAuth so teammates can link their GitHub identity (per-user memory
-      across surfaces)'
-  GITHUB_CLIENT_SECRET:
-    hint: paired with GITHUB_CLIENT_ID

@@ -12,11 +12,11 @@ The site is a generated index plus hand-written pages. The package owns the gene
 
 | Path | Owner | Edit |
 |---|---|---|
-| `~/.claude/skills/estate-site/` (`scripts/gen_site.py`, `components/`) | package | NEVER |
-| `~/public_html/estate.css` | package copy, rewritten on every build | NEVER |
-| `~/public_html/local.css` | group, linked after `estate.css`, created empty once | YES: all look changes |
-| `~/public_html/index.html` | generated | NEVER |
-| `~/public_html/**/*.html` | group pages | YES |
+| `$CLAUDE_CONFIG_DIR/skills/estate-site/` (`scripts/gen_site.py`, `components/`) | package | NEVER |
+| `/var/lib/public_html/estate.css` | package copy, rewritten on every build | NEVER |
+| `/var/lib/public_html/local.css` | group, linked after `estate.css`, created empty once | YES: all look changes |
+| `/var/lib/public_html/index.html` | generated | NEVER |
+| `/var/lib/public_html/**/*.html` | group pages | YES |
 | `~/estate/db.md` | group, listing table | YES |
 | `~/estate/site.json` | group, optional settings | YES |
 
@@ -31,7 +31,7 @@ A status with `staženo`, `prodáno`, `neaktivní` or `vyřazeno` removes the ro
 ## Build
 
 ```sh
-python3 ~/.claude/skills/estate-site/scripts/gen_site.py build
+python3 $CLAUDE_CONFIG_DIR/skills/estate-site/scripts/gen_site.py build
 curl -sI "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/" | head -1
 ```
 
@@ -41,7 +41,7 @@ NEVER edit `index.html`: the next build overwrites it. Change content in `db.md`
 Before delivery, check the index and every changed HTML page:
 
 ```sh
-python3 ~/.claude/skills/estate-site/scripts/check_format.py --config ~/estate/site.json ~/public_html/index.html ~/public_html/oceneni/place.html
+python3 $CLAUDE_CONFIG_DIR/skills/estate-site/scripts/check_format.py --config ~/estate/site.json /var/lib/public_html/index.html /var/lib/public_html/oceneni/place.html
 ```
 
 Delivery requires the check to exit 0. It covers page size, valuation section count, Czech number formatting in numeric table cells, numeric tables, their wrapper, headings, valuation placement and colour/dot consistency. Defaults are 10,000 bytes and eight valuation sections. It does not check rendered or mobile behaviour or verify sources; use a browser for those checks.
@@ -49,7 +49,7 @@ Delivery requires the check to exit 0. It covers page size, valuation section co
 ## Pages
 
 ```sh
-python3 ~/.claude/skills/estate-site/scripts/gen_site.py new oceneni/place "Place (ID 9)" --listing 9
+python3 $CLAUDE_CONFIG_DIR/skills/estate-site/scripts/gen_site.py new oceneni/place "Place (ID 9)" --listing 9
 ```
 
 `new` writes a skeleton that links `estate.css` and `local.css` with the right relative path, and refuses to overwrite a file. Fill the body from `components/parts.html`: the `.big` verdict, numeric tables and `.warn`.

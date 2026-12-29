@@ -109,3 +109,12 @@ func TestValidateRefusesABraceTheRunnerCannotExpand(t *testing.T) {
 		t.Error("accepted an unknown placeholder in a check")
 	}
 }
+
+// A check that anteval cannot make would pass there unseen.
+func TestACheckOnTheCallsOfATurnNeedsTheBench(t *testing.T) {
+	for _, check := range []Check{{Kind: "rest_reply", Forbid: "post"}, {Kind: "rest_reply", Tried: "post"}} {
+		if !(Case{Check: check}).NeedsBench() {
+			t.Errorf("%+v runs on anteval", check)
+		}
+	}
+}

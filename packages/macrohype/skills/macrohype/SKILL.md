@@ -6,7 +6,7 @@ description: >
   "/macrohype check", "/macrohype status", "what is the hype on X", "is X
   hot". NOT for intraday prices, news or a trade recommendation.
 user-invocable: true
-arg: "check | status"
+argument-hint: "check | status"
 ---
 
 # macrohype
@@ -14,8 +14,8 @@ arg: "check | status"
 The script judges each closed UTC day of each asset in `~/macrohype.toml`:
 
 ```sh
-python3 ~/.claude/skills/macrohype/scripts/macrohype.py check
-python3 ~/.claude/skills/macrohype/scripts/macrohype.py status
+python3 $CLAUDE_CONFIG_DIR/skills/macrohype/scripts/macrohype.py check
+python3 $CLAUDE_CONFIG_DIR/skills/macrohype/scripts/macrohype.py status
 ```
 
 Two daily series feed it: the Bybit daily close and the English Wikipedia page

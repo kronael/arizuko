@@ -54,12 +54,12 @@
       <h2>The pipeline needs an instance, a Codex key and a channel</h2>
       <ul>
         <li>A running instance, from <a href="../../howto/">getting started</a>.</li>
-        <li><code>CODEX_API_KEY</code>, which the product declares as required. The oracle skill combines several sources. Without it, the agent drafts from one source at a time.</li>
+        <li>Optional: a Codex login for the <code>oracle</code> skill, a second model that checks a draft. An operator signs in with <code>/login codex</code> in the chat.</li>
         <li>An approval channel, for example Telegram with <code>TELEGRAM_BOT_TOKEN</code> and the Telegram adapter. For publishing, also add a publish adapter.</li>
       </ul>
 
       <h2>group add makes the group from the product</h2>
-      <pre><code>arizuko group -i &lt;instance&gt; add telegram:&lt;bot-id&gt;/user/12345678 content -p github.com/kronael/arizuko/packages/creator@v0.75.8</code></pre>
+      <pre><code>arizuko group -i &lt;instance&gt; add telegram:&lt;bot-id&gt;/user/12345678 content -p github.com/kronael/arizuko/packages/creator@v0.75.44</code></pre>
       <p>The command records the product selection for the group in the <code>installed_packages</code> resource. Run <code>arizuko package sync</code> after selecting the adapters below.</p>
 
       <h2>The style file comes first</h2>

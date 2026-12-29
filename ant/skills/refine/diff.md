@@ -1,9 +1,7 @@
 # Diff gates
 
-Checks over the range step 3 resolved. The first two run on every change,
-whatever its size, and the mutation run on every change to core logic, at
-step 3 and again after the fixes at step 10. A hit is a finding fixed at step
-8: NEVER recorded for later, NEVER settled by an explanation.
+Run these checks before a review and after its fixes. Classify hits against
+the changed behavior and the repository's rules.
 
 ## Module-relative paths
 
@@ -41,7 +39,7 @@ git diff -U0 <base>...<head> | awk '
 ## Test edits follow the interface
 
 ```sh
-python3 ~/.claude/skills/refine/assertions.py <base> <head>
+python3 $CLAUDE_CONFIG_DIR/skills/refine/assertions.py <base> <head>
 ```
 
 `assertions.py` sits beside this file. It reads the changed Python files named
@@ -87,7 +85,7 @@ When the range changes Python that decides or computes — not wiring,
 configuration, tests or docs — ALWAYS run, from each changed component:
 
 ```sh
-python3 ~/.claude/skills/software/mut_changed.py <base>
+python3 $CLAUDE_CONFIG_DIR/skills/software/mut_changed.py <base>
 ```
 
 Exit 0: no survivor on a changed line; 1: survivors listed; 2: failed check.

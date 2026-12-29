@@ -56,10 +56,10 @@ Keep existing quota history and browser state when updating the package.
 Import sanitized quota state only when no ledger exists; exclude credentials, cookies and cached property facts.
 
 ```sh
-python3 ~/.claude/skills/katastr/katastr.py import-state QUOTA_FILE
-python3 ~/.claude/skills/katastr/katastr.py status
-python3 ~/.claude/skills/katastr/katastr.py open https://nahlizenidokn.cuzk.gov.cz/
-python3 ~/.claude/skills/katastr/katastr.py snapshot
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py import-state QUOTA_FILE
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py status
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py open https://nahlizenidokn.cuzk.gov.cz/
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py snapshot
 ```
 
 Use `katastr.py click REF`, `mouse move X Y`, `mouse down left` and `mouse up left` for browser input.

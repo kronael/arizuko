@@ -9,7 +9,6 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [Excalidraw, Diagrams, Flowcharts, Architecture, Visualization, JSON]
-    related_skills: []
 
 ---
 
@@ -56,8 +55,7 @@ and prints a shareable URL. Requires the `cryptography` package and
 `excalidraw.com` on your egress allowlist:
 
 ```bash
-uv pip install --system cryptography -q
-uv run --python 3.14 ~/.claude/skills/create/diagram/excalidraw/scripts/upload.py ~/tmp/my_diagram.excalidraw
+uv run --python 3.14 --with cryptography $CLAUDE_CONFIG_DIR/skills/create/diagram/excalidraw/scripts/upload.py ~/tmp/my_diagram.excalidraw
 ```
 
 If the host is denied (403 on every path) the upload fails — fall back

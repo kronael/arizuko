@@ -31,33 +31,21 @@ gh pr diff <PR> --name-only
 `gh` reads `GH_TOKEN` or `GITHUB_TOKEN`; with neither, report that the folder
 holds no GitHub token. More than one matching PR: ask which.
 
-## Clear the pending review
 
-GitHub allows one pending review per user per PR. Clear it before you post:
+## Handle a pending review
 
-```bash
-PENDING=$(gh api repos/$REPO/pulls/<PR>/reviews --jq '.[] | select(.state=="PENDING") | .id')
-[ -n "$PENDING" ] && gh api repos/$REPO/pulls/<PR>/reviews/$PENDING --method DELETE
-```
-
-A pending review takes no new comment (`POST .../reviews/<id>/comments` is
-404): delete it, post the whole `comments[]` again and report the new review id
-and comment count.
-
-## Sign-off
-
-ALWAYS show the exact text of each comment, reply or re-review request with
-`reply` and wait for the person's yes, unless the person already asked for that
-post. Post only what they confirmed.
+List existing reviews with `gh api --paginate repos/$REPO/pulls/<PR>/reviews`.
+GitHub allows one pending review per account. Keep any unrelated draft.
+To replace your own pending batch, retain its intended findings and delete
+that batch with `gh api -X DELETE repos/$REPO/pulls/<PR>/reviews/<id>`.
+The pending comments endpoint cannot append to the batch.
 
 ## Comment body
 
-Max 240 chars with the `🤖 ` prefix. A finding that does not fit is two
-findings.
+Max 240 characters including the `🤖 ` prefix. Give each defect its own comment.
 
 1. Draft the finding with its evidence.
-2. Cut it to one line that names the defect, plus one optional line with the
-   fix; apply the `humanize` skill.
+2. Cut it to one line that names the defect, plus one optional fix line.
 3. Check it against the draft (a file:line, the failing input, the re-raise
    clause survived) and the source, write it to a file and run until it prints
    `ok:`:
@@ -103,11 +91,11 @@ report the review `html_url` and the comment count.
 
 ## Submit
 
-ALWAYS submit only when the person or your instruction file asks, with
-`POST repos/$REPO/pulls/<PR>/reviews/<id>/events`, `--input -` and the heredoc
-`{"event":"COMMENT","body":""}`, NEVER `gh pr review`. A `refine` verdict names
-its own event (`refine/close.md` § Verdict). Approving needs `gh:write` on the
-folder: without it NEVER approve by `gh pr review` or `gh api`, report it.
+When asked to submit the pending batch, use
+`gh api repos/$REPO/pulls/<PR>/reviews/<id>/events -f event=COMMENT`.
+For a verdict that approves or requests changes, use `refine/close.md`.
+Without `gh:write` on the folder (`$ARIZUKO_GH_WRITE` is not "1") NEVER approve,
+neither with `gh pr review` nor with `gh api`: report the missing grant.
 
 ## Line outside the diff
 

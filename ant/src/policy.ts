@@ -116,19 +116,24 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
   ];
 }
 
-async function runPython(home: string, script: string, ev: ToolEvent): Promise<Verdict> {
+// runHook feeds one packaged hook its JSON and returns what it answered.
+export async function runHook(home: string, script: string, input: object): Promise<Record<string, string> | undefined> {
   const child = spawn('python3', [path.join(claudeConfigDir(home, process.env), 'hooks', script)], { env: { ...process.env, HOME: home } });
   const chunks: Buffer[] = [];
   child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
-  child.stdin.end(JSON.stringify(ev));
+  child.stdin.end(JSON.stringify(input));
   const code = await new Promise<number | null>((resolve, reject) => {
     child.on('error', reject);
     child.on('close', resolve);
   });
   if (code !== 0) throw new Error(`${script} exited ${code}`);
   const output = Buffer.concat(chunks).toString();
-  if (!output) return ALLOW;
-  const result = JSON.parse(output).hookSpecificOutput;
+  return output ? JSON.parse(output).hookSpecificOutput : undefined;
+}
+
+async function runPython(home: string, script: string, ev: ToolEvent): Promise<Verdict> {
+  const result: any = await runHook(home, script, ev);
+  if (!result) return ALLOW;
   if (result.updatedInput) return { kind: 'rewrite', input: result.updatedInput };
   return { kind: 'deny', reason: result.permissionDecisionReason };
 }

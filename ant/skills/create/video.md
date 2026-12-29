@@ -67,10 +67,3 @@ The render stage parses this format directly — bracketed lines become `visual`
 | Reels | 30-60s | 90s |
 
 If forced longer, split into a 2-video series with a hook bridge ("part one was the build; part two is the deploy").
-
-## Anti-patterns to refuse
-
-- "Three things you need to know about X" — listicle bait, conversion is poor.
-- "Did you know that…" — opens with a question; viewer thumbs past.
-- "Like and subscribe" before the payoff — kills retention; CTA goes LAST.
-- Walking through a feature menu — show outcomes, not menus.
