@@ -1,46 +1,18 @@
 ---
 name: diary
 description: >
-  Append decisions, bugs fixed, milestones to today's `~/diary/YYYYMMDD.md`.
-  USE for "write to diary", "log this", end-of-significant-work, the
-  PreCompact nudge. NOT for routine ops, NOT for stable user facts (use
-  users) or researched knowledge (use find).
+  USE for "write to diary", "log this", significant work or the PreCompact nudge.
+  NOT for a memory lookup (use recall-memories) or a person record (use users).
 user-invocable: true
 argument-hint: "<entry text>"
 ---
 
 # Diary
 
-Path: `~/diary/YYYYMMDD.md`. Append to today's entry; create if missing.
-`~/diary/YYYY-WNN.md` and `YYYY-MM.md` beside it are the week and month
-levels; `/compact-memories diary week|month` writes them, never a hand.
+Use `YYYYMMDD.md` in this skill for the daily file format. Write to
+`~/diary/YYYYMMDD.md` at the end of significant work or on the PreCompact
+nudge. Use the UTC date from the turn. Create the directory if needed.
 
-## Format
-
-```markdown
----
-summary: |
-  Working on arizuko gateway. Main user: onvos.
-  - telegram: bot token rotated, env not updated
-  - discord: DISCORD_TOKEN missing in staging
----
-
-## 10:32
-
-Fixed WhatsApp reconnect backoff — was always resetting to attempt=1.
-503 errors now get 20s minimum delay.
-```
-
-`summary:` — project, who you work with, up to 5 critical open items.
-Update on every diary write.
-
-## Rules
-
-- `## HH:MM` entries, 250 chars max per entry
-- Only decisions, bugs, discoveries, open items. Skip routine ops.
-- May compress earlier entries from the same day
-- Preferences and recurring patterns → MEMORY.md, report verbatim to user
-- Write at the end of significant work (commit, bug fix, key decision). The
-  PreCompact hook nudges once, before a compaction; nothing else does
-- A day file left without `summary:` gets one the next night from
-  `/compact-memories episodes day`
+Append decisions, bugs, discoveries and open items. Leave routine work
+out. Append the resolution of an open item with its date. Leave existing
+entries intact. Link any standalone report from the entry for that work.

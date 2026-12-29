@@ -1,4 +1,4 @@
-# Shape skeletons — step 5 of `scavenge`
+# Artifact formats
 
 Pick one. Keep the produced artifact < 200 lines. House style: terse,
 opinionated, ALWAYS/NEVER, no marketing prose, no emoji.
@@ -8,8 +8,8 @@ opinionated, ALWAYS/NEVER, no marketing prose, no emoji.
 ```markdown
 ---
 name: <short-name>
-description: <one line>. NOT for <case> (use <other-skill>).
-when_to_use: <natural trigger phrases>
+description: >
+  USE for <natural trigger phrases>. NOT for <nearby case>.
 user-invocable: true
 ---
 
@@ -31,9 +31,6 @@ user-invocable: true
 
 ## Reference
 ```
-
-Main thread owns the final write — subagents may be sandbox-blocked
-from writing under `~/.claude/`.
 
 ## AGENT — `~/.claude/agents/<name>.md`
 

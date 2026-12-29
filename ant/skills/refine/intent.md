@@ -1,7 +1,7 @@
 # Settling the ask
 
 The misreadings that cost whole investigations, and the one cheap exchange that
-would have caught each. Read before step 1 of the workflow.
+would have caught each. Read while resolving the scope.
 
 The user writes fast and misspells. Density is not ambiguity: the words are
 precise, the typing is not. NEVER read a typo as a vague instruction, and

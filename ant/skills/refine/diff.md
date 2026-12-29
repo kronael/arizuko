@@ -1,9 +1,7 @@
 # Diff gates
 
-Checks over the range step 3 resolved. The first two run on every change,
-whatever its size, and the mutation run on every change to core logic, at
-step 3 and again after the fixes at step 10. A hit is a finding fixed at step
-8: NEVER recorded for later, NEVER settled by an explanation.
+Run these checks before a review and after its fixes. Classify hits against
+the changed behavior and the repository's rules.
 
 ## Module-relative paths
 

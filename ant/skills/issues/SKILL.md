@@ -1,7 +1,9 @@
 ---
 name: issues
-description: The queue of open issues — record a defect or a platform problem, show what is open, publish the list as a page, sweep for the siblings of a bug. NOT for a feature backlog (use TODO.md or a spec) or resolved history (git and /diary).
-when_to_use: "log this bug, bug found, open issues, what's broken, what's the queue, is this known, prune BUGS.md, debugging but not fixing now, audit-record-only, deliberate limit, decision the owner owes, ruled not a defect, long-term technical debt, issue board, publish the open issues, issues page, platform bug, platform complaint, platform feature request, is this elsewhere, similar bugs, other instances of this bug class, audit the repo for a pattern, found a bug, fixed a bug, panic, crash loop, failing test, silent failure, missing grant or credential"
+description: >
+  USE for "log this bug", "what is open", "is this known", "similar
+  bugs", "publish an issues board" or a platform fault. NOT for a
+  feature plan (use specs) or completed work (use diary).
 user-invocable: true
 ---
 
@@ -22,10 +24,11 @@ One defect, one place:
   `~/issues.md`: a platform fault, a missing capability, a feature request.
   NEVER a finding about the person's own project.
 - **Another repository** → a GitHub issue there, NEVER a note in your queue. Use
-  `gh-issue` where it is installed. Else: take `owner/repo` from the person,
-  NEVER guess it; write the symptom, the smallest repro, expected and actual to a
-  file that opens with `🤖 `; show repository, title and body and wait for the
-  yes; post with `--body-file`. A hook checks the body and says what to fix.
+  the target `owner/repo`. Write the symptom, smallest repro, expected and
+  actual to a file beginning with `🤖 `. Check with
+  `python3 "$CLAUDE_CONFIG_DIR/hooks/gh_text_lint.py" issue <file>`.
+  Use `gh issue create --repo <owner/repo> --title <title> --body-file <file>`
+  when asked to file it.
 - **A feature of your own project** → `TODO.md` or a spec, not a queue.
 
 ALWAYS search before you record or answer "is it known": `git ls-files
@@ -37,7 +40,7 @@ NEVER convert it.
 
 A bug found during a check is recorded; it is fixed when the person asks. When
 the person is driving a fix, fix it and record nothing. Record a redesign
-nobody asked for as an entry that needs sign-off, before any code.
+nobody asked for as an open decision.
 
 ## Entry
 
@@ -61,8 +64,7 @@ nobody asked for as an entry that needs sign-off, before any code.
   behaviour, seen to fail, then skipped with the entry's ID in the skip reason.
   NEVER let writing it become writing the fix. Without one, write
   `no test — <why>`: docs, ops, design, or a fault the suite cannot build.
-- **A decision the owner owes**: write `needs sign-off`, `**Options:** (a) …;
-  (b) …` and `**Default if nothing is decided:** …`.
+- **A decision the owner owes**: record the alternatives and the current behavior.
 
 Group entries by subject, never by date or by the review that found them. A
 queue holds no account of what you checked; that goes to the diary.
@@ -91,7 +93,7 @@ stands, do not retry.
 One page of the open entries, readable on a phone:
 
 ```bash
-python3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/skills/issues/board.py \
+python3 "$CLAUDE_CONFIG_DIR/skills/issues/board.py" \
   --title '<project> — open issues' BUGS.md > index.html
 ```
 
