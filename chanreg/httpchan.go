@@ -165,7 +165,7 @@ func foldOptions(text string, options []chanlib.Option) string {
 // platformThread is threadID as the platform knows it. A `#name` topic is
 // routd's own; only the web chat shows one.
 func platformThread(jid, threadID string) string {
-	if strings.HasPrefix(threadID, "#") && !strings.HasPrefix(jid, "web:") {
+	if strings.HasPrefix(threadID, "#") && core.JidPlatform(jid) != "web" {
 		return ""
 	}
 	return threadID
