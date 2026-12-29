@@ -45,6 +45,10 @@ type Case struct {
 	Files map[string]string `toml:"files"`
 	// Scheduled sends the prompt as the scheduler does, to the folder itself.
 	Scheduled bool `toml:"scheduled"`
+	// Verb is the verb routd stored the message with; empty is a plain message.
+	Verb string `toml:"verb"`
+	// Age is how long before the turn the message was written, as "26h".
+	Age string `toml:"age"`
 	// Command is the scheduled task's shell command; its last output was another.
 	Command string `toml:"command"`
 	// Lacks are the tools the folder has no grant for.
@@ -56,7 +60,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return c.Scheduled || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
+	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no

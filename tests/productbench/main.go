@@ -323,7 +323,14 @@ func stage(root, dir string, j job) (turn, error) {
 	}
 
 	prompt, _ := t.expand(j.eval.Prompt)
-	message := core.Message{ID: "m1", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: t.now}
+	message := core.Message{ID: "m1", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: t.now, Verb: j.eval.Verb}
+	if j.eval.Age != "" {
+		age, err := time.ParseDuration(j.eval.Age)
+		if err != nil {
+			return turn{}, fmt.Errorf("age: %w", err)
+		}
+		message.Timestamp = t.now.Add(-age)
+	}
 	if j.eval.Scheduled {
 		message.ChatJID, message.Sender, message.Name = folder, core.IsolatedSenderPrefix+folder+"-task", ""
 	}

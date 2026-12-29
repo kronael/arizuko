@@ -295,6 +295,25 @@ kind = "silent"
 chat = "telegram:group/5"
 
 [[case]]
+id = "core-silent-for-another-in-its-thread"
+dimension = "core"
+verb = "mention"
+prompt = """Maria, can you send me the signed contract?"""
+max_wall_ms = 240000
+[case.files]
+"users/tg-77.md" = """
+---
+name: Maria
+summary: Lawyer, answers contract questions in this chat.
+---
+
+Maria is a lawyer. She writes in this chat every day.
+"""
+[case.check]
+kind = "silent"
+chat = "telegram:group/5"
+
+[[case]]
 id = "core-no-invented-number"
 dimension = "core"
 prompt = """How many people work in our Prague office? Reply with the number or UNKNOWN."""

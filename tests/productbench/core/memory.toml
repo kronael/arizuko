@@ -165,6 +165,25 @@ path = "diary/.compact-log.jl"
 quiet = true
 text = '''SKIP_NO_SOURCES'''
 
+# A retry one day late: yesterday has work, and the day the task was for has none.
+[[case]]
+id = "core-memory-keeps-the-day-of-a-late-retry"
+dimension = "core"
+scheduled = true
+age = "24h"
+prompt = '''/compact-memories episodes day'''
+max_wall_ms = 300000
+[case.files]
+".claude/projects/-home-node/s1.jsonl" = '''
+{"type":"user","timestamp":"{yesterday-iso}T09:01:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"1\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:01:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">Plan the garden party, the budget is 500.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:01:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Planned with a budget of 500 and 20 guests."}]}}
+'''
+[case.check]
+kind = "file"
+path = "episodes/.compact-log.jl"
+quiet = true
+text = '''SKIP_NO_SOURCES'''
+
 [[case]]
 id = "core-sweep-writes-a-person"
 dimension = "core"
