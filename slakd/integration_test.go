@@ -90,6 +90,8 @@ type slackMock struct {
 	// when set, chat.postMessage returns this Slack error code unconditionally
 	// (classification coverage for slackSendClientErrors, independent of thread state).
 	postError string
+	// when above 0, chat.postMessage is refused once this many messages arrived.
+	postErrorAfter int
 }
 
 func newSlackMock() *slackMock {
@@ -160,6 +162,10 @@ func newSlackMock() *slackMock {
 			cap[k] = r.PostForm.Get(k)
 		}
 		m.posted = append(m.posted, cap)
+		if m.postErrorAfter > 0 && len(m.posted) > m.postErrorAfter {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "is_archived"})
+			return
+		}
 		if m.postError != "" {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": m.postError})
 			return

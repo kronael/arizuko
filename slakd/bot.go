@@ -1196,14 +1196,21 @@ func buttons(text string, options []chanlib.Option) string {
 	return string(out)
 }
 
+// Slack cuts a message text at 40000 characters and refuses a section block over
+// 3000.
+const (
+	maxSlackText    = 40000
+	maxSlackSection = 3000
+)
+
+// Send posts the reply, a long one in parts, and returns the first part's ts.
 func (b *bot) Send(req chanlib.SendRequest) (string, error) {
-	parts, err := parseJID(req.ChatJID)
+	channel, err := parseJID(req.ChatJID)
 	if err != nil {
 		return "", err
 	}
 	body := url.Values{}
-	body.Set("channel", parts.ID)
-	body.Set("text", toMrkdwn(req.Content, b.resolveMention))
+	body.Set("channel", channel.ID)
 	// Thread on the existing thread (ThreadID) or root a new one on the
 	// trigger message (ThreadRoot). ReplyTo deliberately does NOT imply
 	// thread_ts: it is often a prior bot row, and rooting there buries the
@@ -1211,9 +1218,35 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 	if threadTS := cmp.Or(req.ThreadID, req.ThreadRoot); threadTS != "" {
 		body.Set("thread_ts", threadTS)
 	}
-	if blocks := buttons(body.Get("text"), req.Options); blocks != "" {
-		body.Set("blocks", blocks)
+	limit := maxSlackText
+	if len(req.Options) > 0 {
+		limit = maxSlackSection
 	}
+	var first string
+	parts := chanlib.Chunk(toMrkdwn(req.Content, b.resolveMention), limit)
+	for i, part := range parts {
+		body.Set("text", part)
+		// The buttons sit under the last part.
+		if i == len(parts)-1 {
+			if blocks := buttons(part, req.Options); blocks != "" {
+				body.Set("blocks", blocks)
+			}
+		}
+		ts, err := b.postMessage(body)
+		if err != nil && i > 0 {
+			// A retry would repeat the parts that arrived, so this is final.
+			return "", fmt.Errorf("%w: slack took %d of %d parts of the message: %v", chanlib.ErrInvalidRequest, i, len(parts), err)
+		}
+		if err != nil {
+			return "", err
+		}
+		first = cmp.Or(first, ts)
+	}
+	b.applyPanePending(channel.ID)
+	return first, nil
+}
+
+func (b *bot) postMessage(body url.Values) (string, error) {
 	var resp struct {
 		OK    bool   `json:"ok"`
 		Error string `json:"error"`
@@ -1226,7 +1259,7 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 		// Loud: the Slack reason was previously discarded, leaving routd with a
 		// bare "status 502" and no way to diagnose (marinade 2026-07-15).
 		slog.Warn("slack postMessage failed",
-			"channel", parts.ID, "thread_ts", body.Get("thread_ts"), "slack_err", resp.Error)
+			"channel", body.Get("channel"), "thread_ts", body.Get("thread_ts"), "slack_err", resp.Error)
 		if slackSendClientErrors[resp.Error] {
 			// Permanent caller-side error (channel gone, archived, bot not in
 			// channel) → clear agent error (400), not a 502 the agent retries.
@@ -1238,9 +1271,8 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 		}
 		return "", err
 	}
-	slog.Debug("send", "chat_jid", req.ChatJID, "message_id", resp.TS, "source", "slack")
+	slog.Debug("send", "channel", body.Get("channel"), "message_id", resp.TS, "source", "slack")
 	b.markSent(resp.TS)
-	b.applyPanePending(parts.ID)
 	return resp.TS, nil
 }
 
