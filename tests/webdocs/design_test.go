@@ -2,31 +2,68 @@ package webdocs
 
 // The design-system guard. template/web/CLAUDE.md §"Visual design system"
 // says every value lives in assets/hub.css and a page carries classes only.
-// These tests fail on the two ways a page carries a value of its own (a
-// <style> tag, a colour in a style attribute) and on a page without the shell.
-// nav_test.go owns the sidebar.
+// These tests fail on a page that carries a value of its own (a <style> tag, a
+// second stylesheet, a colour in an attribute), on a hub.css rule that does
+// what §Forbidden names, and on a page without the shell. nav_test.go owns the
+// sidebar.
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 )
 
+// namedColours are the CSS named colours. transparent and currentcolor are not
+// among them: they follow whatever theme is under them.
+const namedColours = `aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|` +
+	`blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|` +
+	`cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|` +
+	`darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|` +
+	`darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|` +
+	`deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|` +
+	`ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|` +
+	`ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|` +
+	`lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|` +
+	`lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|` +
+	`magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|` +
+	`mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|` +
+	`mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|` +
+	`palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|` +
+	`powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|` +
+	`seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|` +
+	`steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen`
+
+// colourLiteral matches a colour spelled out: hex, a colour function, a name.
+const colourLiteral = `#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark)\(|` +
+	`(?:^|[\s:,(])(?:` + namedColours + `)(?:$|[\s;,)!/])`
+
 var (
-	styleTagRe = regexp.MustCompile(`(?i)<style[\s>]`)
+	colourLiteralRe = regexp.MustCompile(`(?i)` + colourLiteral)
 
-	// styleAttrRe captures the value of an inline style attribute, in either
-	// quote style.
-	styleAttrRe = regexp.MustCompile(`(?is)\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	// colourRe is what makes a page's attribute a defect: a colour written on a
+	// page does not follow the theme toggle, and an image behind it does not
+	// either. A style that carries only geometry is not matched. The var()
+	// alternative lists the colour tokens of hub.css :root.
+	colourRe = regexp.MustCompile(`(?i)` + colourLiteral +
+		`|\bcolor-mix\(|\burl\(|var\(\s*--(?:bg|card|code-bg|border|bright|fg|dim|accent[23]?)\b`)
 
-	// colourRe is what makes an inline style a defect: a colour written on a
-	// page does not follow the theme toggle. A style that carries only
-	// geometry is not matched. The var() alternative lists the colour tokens
-	// of hub.css :root.
-	colourRe = regexp.MustCompile(`(?i)#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|\bcolor-mix\(|var\(\s*--(?:bg|card|code-bg|border|bright|fg|dim|accent[23]?)\b`)
+	// colourAttrs are the attributes a browser reads a colour from.
+	colourAttrs = map[string]bool{
+		"style": true, "color": true, "bgcolor": true, "fill": true,
+		"stroke": true, "stop-color": true, "flood-color": true,
+	}
+
+	cssCommentRe = regexp.MustCompile(`(?s)/\*.*?\*/`)
+	tokenBlockRe = regexp.MustCompile(`:root[^{}]*\{[^{}]*\}`)
+	// declarationRe captures a property and its value; a selector's colon is
+	// not followed by `;` or `}` before the next `{`.
+	declarationRe = regexp.MustCompile(`([-a-z]+)\s*:([^;{}]*)[;}]`)
 )
 
 // styleExceptions maps a page, by its path under the site root, to the reason
@@ -52,25 +89,111 @@ func rel(t *testing.T, f string) string {
 	return filepath.ToSlash(r)
 }
 
-// styleViolations reports every <style> tag and every colour-carrying inline
-// style attribute in body, as "line N: ..." strings.
+// styleViolations reports every <style> tag, every stylesheet other than the
+// one hub.css and every colour-carrying attribute in body, as "line N: ..."
+// strings.
 func styleViolations(body string) []string {
 	var out []string
-	for _, loc := range styleTagRe.FindAllStringIndex(body, -1) {
-		out = append(out, fmt.Sprintf("line %d: <style> block", lineOf(body, loc[0])))
-	}
-	for _, loc := range styleAttrRe.FindAllStringSubmatchIndex(body, -1) {
-		val := ""
-		for _, g := range []int{2, 4} {
-			if loc[g] >= 0 {
-				val = body[loc[g]:loc[g+1]]
+	line, sheets := 1, 0
+	z := html.NewTokenizer(strings.NewReader(body))
+	for {
+		kind := z.Next()
+		if kind == html.ErrorToken {
+			return out
+		}
+		at := line
+		// counted before TagAttr, which rewrites the raw bytes in place
+		line += bytes.Count(z.Raw(), []byte("\n"))
+		if kind != html.StartTagToken && kind != html.SelfClosingTagToken {
+			continue
+		}
+		tag := z.Token()
+		if tag.Data == "style" {
+			out = append(out, fmt.Sprintf("line %d: <style> block", at))
+		}
+		attrs := map[string]string{}
+		for _, a := range tag.Attr {
+			attrs[a.Key] = a.Val
+			if !colourAttrs[a.Key] {
+				continue
+			}
+			if c := colourRe.FindString(a.Val); c != "" {
+				out = append(out, fmt.Sprintf("line %d: %s attribute carries a colour (%s)",
+					at, a.Key, strings.Trim(c, " \t\n:,(;)!/")))
 			}
 		}
-		if c := colourRe.FindString(val); c != "" {
-			out = append(out, fmt.Sprintf("line %d: inline style carries a colour (%s)", lineOf(body, loc[0]), c))
+		if tag.Data == "link" && strings.EqualFold(attrs["rel"], "stylesheet") {
+			sheets++
+			if sheets > 1 || !strings.HasSuffix(attrs["href"], "assets/hub.css") {
+				out = append(out, fmt.Sprintf("line %d: stylesheet besides hub.css (%s)", at, attrs["href"]))
+			}
+		}
+	}
+}
+
+// sheetViolations reports what hub.css does that §Forbidden names: a colour
+// spelled out outside the :root token blocks, a gradient, a left accent bar.
+func sheetViolations(css string) []string {
+	rules := tokenBlockRe.ReplaceAllString(cssCommentRe.ReplaceAllString(css, ""), "")
+	var out []string
+	for _, m := range declarationRe.FindAllStringSubmatch(rules, -1) {
+		property, value := m[1], strings.TrimSpace(m[2])
+		declaration := property + ": " + value
+		switch {
+		case colourLiteralRe.MatchString(value):
+			out = append(out, "colour outside the token blocks: "+declaration)
+		case strings.Contains(value, "gradient("):
+			out = append(out, "gradient: "+declaration)
+		case (strings.HasPrefix(property, "border-left") || strings.HasPrefix(property, "border-inline-start")) &&
+			strings.Contains(value, "var(--accent"):
+			out = append(out, "left accent bar: "+declaration)
 		}
 	}
 	return out
+}
+
+// TestStyleSheetKeepsItsColoursInTokens holds hub.css to §Forbidden.
+func TestStyleSheetKeepsItsColoursInTokens(t *testing.T) {
+	css, err := os.ReadFile(filepath.Join(pubDir, siteRoot, "assets", "hub.css"))
+	if err != nil {
+		t.Fatalf("read hub.css: %v", err)
+	}
+	for _, v := range sheetViolations(string(css)) {
+		t.Errorf("hub.css %s (template/web/CLAUDE.md §Forbidden)", v)
+	}
+}
+
+// TestSheetGuardSeesWhatItGuards runs the hub.css detector over samples that
+// must trip it and samples that must not.
+func TestSheetGuardSeesWhatItGuards(t *testing.T) {
+	bad := []string{
+		".x { color: #ff0000; }",
+		".x { color: white }",
+		".x { border: 1px solid rgb(1,2,3); }",
+		".x { color: oklch(60% .1 20); }",
+		".x { background: color-mix(in srgb, red 10%, var(--bg)); }",
+		".x { background: linear-gradient(var(--bg), var(--card)); }",
+		".x { border-left: 3px solid var(--accent); }",
+		"@media (max-width: 1px) { .x { color: #fff; } }",
+	}
+	for _, s := range bad {
+		if len(sheetViolations(s)) == 0 {
+			t.Errorf("detector missed %q", s)
+		}
+	}
+	ok := []string{
+		":root { --bg: #fafaf8; }",
+		`:root[data-theme="dark"] { --bg: #0a0e1a; }`,
+		"/* #fff, white */ .x { white-space: nowrap; }",
+		".tan:hover { color: var(--accent); background: transparent; }",
+		".x { background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }",
+		".x { border-left: 1px solid var(--border); }",
+	}
+	for _, s := range ok {
+		if v := sheetViolations(s); len(v) != 0 {
+			t.Errorf("detector flagged %q: %v", s, v)
+		}
+	}
 }
 
 // TestWebDocsPagesCarryNoStyleOfTheirOwn fails on a <style> tag, or on an
@@ -105,6 +228,19 @@ func TestStyleGuardSeesWhatItGuards(t *testing.T) {
 	bad := []string{
 		"<style>.x{}</style>",
 		"<STYLE type=\"text/css\">",
+		"<style/media=all>.x{}</style>",
+		`<p style="color: white">`,
+		`<p style="background: url(tile.png)">`,
+		`<p style=color:red>`,
+		`<p style="color: &#35;ff0000">`,
+		`<p style="color: oklch(60% .1 20)">`,
+		`<p style="color: lab(60% 10 20)">`,
+		`<p style="color: light-dark(black, white)">`,
+		`<svg><path fill="#ff0000"/></svg>`,
+		`<svg><path stroke="#000"/></svg>`,
+		`<font color="red">`,
+		`<link rel="stylesheet" href="assets/hub.css"><link rel="stylesheet" href="own.css">`,
+		`<link rel=stylesheet href=own.css>`,
 		`<p style="color: #fff">`,
 		`<p style="color:#8b6914">`,
 		`<p style='background: rgb(1,2,3)'>`,
@@ -127,6 +263,9 @@ func TestStyleGuardSeesWhatItGuards(t *testing.T) {
 		`<a href="#a" id="style">`,
 		`<link rel="stylesheet" href="../assets/hub.css">`,
 		`<p style="width: var(--w-nav)">`,
+		`<p style="white-space: nowrap">`,
+		`<svg><path fill="none" stroke="currentColor"/></svg>`,
+		`<code>color="red" &lt;style&gt;</code>`,
 	}
 	for _, s := range ok {
 		if v := styleViolations(s); len(v) != 0 {
