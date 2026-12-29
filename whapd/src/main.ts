@@ -5,6 +5,7 @@ import makeWASocket, {
   downloadMediaMessage,
   fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
+  normalizeMessageContent,
   useMultiFileAuthState,
   type WAMessage,
   type WASocket,
@@ -223,7 +224,6 @@ async function extractWithMedia(msg: WAMessage): Promise<{
     m?.videoMessage ||
     m?.audioMessage ||
     m?.documentMessage ||
-    m?.documentWithCaptionMessage?.message?.documentMessage ||
     m?.stickerMessage
   );
   if (!hasMedia) return { extracted, mediaBuffer: null };
@@ -342,11 +342,16 @@ async function connect(): Promise<void> {
     }
   });
   s.ev.on('messages.upsert', async ({ messages }) => {
-    for (const msg of messages) {
-      if (!msg.message) continue;
-      const jid = msg.key.remoteJid;
+    for (const received of messages) {
+      if (!received.message) continue;
+      const jid = received.key.remoteJid;
       if (!jid || jid === 'status@broadcast') continue;
-      if (msg.key.fromMe) continue;
+      if (received.key.fromMe) continue;
+      // Disappearing, view-once and captioned-file messages wrap their content.
+      const msg = {
+        ...received,
+        message: normalizeMessageContent(received.message),
+      };
       const { extracted, mediaBuffer } = await extractWithMedia(msg);
       const payload = buildMessagePayload(
         { ...msg, key: await withPhoneNumbers(msg.key, phoneOf) },

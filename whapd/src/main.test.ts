@@ -130,6 +130,46 @@ it('keeps one chat per person when a message lacks the phone number', async () =
   ]);
 }, 10000);
 
+/** Text and media inside a disappearing, view-once or captioned-file wrapper reach routd. */
+it('reads a wrapped message like a bare one', async () => {
+  const image = { mimetype: 'image/jpeg' };
+  const wrapped = {
+    text: { ephemeralMessage: { message: { conversation: 'soon gone' } } },
+    image: { ephemeralMessage: { message: { imageMessage: image } } },
+    once: { viewOnceMessageV2: { message: { imageMessage: image } } },
+    file: {
+      documentWithCaptionMessage: {
+        message: {
+          documentMessage: {
+            fileName: 'bill.pdf',
+            mimetype: 'application/pdf',
+            caption: 'the bill',
+          },
+        },
+      },
+    },
+  };
+  const { received } = await deliver(
+    [
+      upsert(
+        ...Object.entries(wrapped).map(([id, message]) => ({
+          key: { remoteJid: 'human@s.whatsapp.net', id },
+          message,
+        })),
+      ),
+    ],
+    4,
+  );
+  expect(
+    received.map((m) => [m.id, m.content, m.attachment_mime, !!m.attachment]),
+  ).toEqual([
+    ['text', 'soon gone', undefined, false],
+    ['image', '[Image]', 'image/jpeg', true],
+    ['once', '[Image]', 'image/jpeg', true],
+    ['file', 'the bill', 'application/pdf', true],
+  ]);
+}, 10000);
+
 // Starts whapd over the pair fixture with these credentials in its auth dir.
 async function startPairing(creds: string, env: Record<string, string> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whapd-pair-'));

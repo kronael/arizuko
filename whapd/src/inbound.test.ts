@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   cleanMessage,
+  normalizeMessageContent,
   type BaileysEventMap,
   type WAMessage,
   type WAMessageKey,
@@ -199,7 +200,7 @@ describe('extractContent', () => {
   it('captioned document keeps caption, filename and MIME', () => {
     const r = extractContent(
       wa({
-        message: {
+        message: normalizeMessageContent({
           documentWithCaptionMessage: {
             message: {
               documentMessage: {
@@ -209,7 +210,7 @@ describe('extractContent', () => {
               },
             },
           },
-        },
+        }),
       }),
     );
     expect(r.content).toBe('Here is the invoice');

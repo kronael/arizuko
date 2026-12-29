@@ -42,9 +42,12 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
       },
     };
   };
-  const { jidNormalizedUser } = await import('@whiskeysockets/baileys');
+  const { jidNormalizedUser, normalizeMessageContent } = await import(
+    '@whiskeysockets/baileys'
+  );
   mock.module('@whiskeysockets/baileys', () => ({
     jidNormalizedUser,
+    normalizeMessageContent,
     default: make,
     Browsers: { macOS: () => [] },
     DisconnectReason: { loggedOut: 401, restartRequired: 515 },
@@ -72,9 +75,12 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
   // One connection that hands whapd the events of WHAPD_FIXTURE_EVENTS, and
   // the library's own store of private ids and phone numbers, filled from
   // WHAPD_FIXTURE_PAIRS.
-  const { jidNormalizedUser } = await import('@whiskeysockets/baileys');
-  const { LIDMappingStore } =
-    await import('@whiskeysockets/baileys/lib/Signal/lid-mapping.js');
+  const { jidNormalizedUser, normalizeMessageContent } = await import(
+    '@whiskeysockets/baileys'
+  );
+  const { LIDMappingStore } = await import(
+    '@whiskeysockets/baileys/lib/Signal/lid-mapping.js'
+  );
   const rows: Record<string, string | null> = {};
   const lidMapping = new LIDMappingStore(
     {
@@ -106,6 +112,7 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
     fetchLatestWaWebVersion: async () => ({}),
     jidNormalizedUser,
     makeCacheableSignalKeyStore: (keys: unknown) => keys,
+    normalizeMessageContent,
     useMultiFileAuthState: async () => ({
       state: { creds: {}, keys: {} },
       saveCreds: async () => {},
