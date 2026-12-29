@@ -222,7 +222,7 @@ Only the `installed_packages` rows select packages.
 A source is one of four forms:
 
 - `github.com/<owner>/<repo>[/<dir>][@<ref>]`, for example
-  `github.com/kronael/arizuko/packages/macrohype@v0.75.8`. The form is Go's
+  `github.com/kronael/arizuko/packages/macrohype@v0.75.44`. The form is Go's
   module query, a path then `@` and a version; on github.com the repository is
   the first two path segments, so the rest is the package directory. The ref
   (tag, branch or commit) is fetched shallow, `<dir>` is the package root, and

@@ -60,9 +60,9 @@
       <h2>package add selects the product for the instance</h2>
       <pre><code>arizuko create -i fiu</code></pre>
       <p>After <code>routd</code> has booted, select the product for the <code>main</code> group. The command installs the product files:</p>
-      <pre><code>arizuko package add -i fiu -g main github.com/kronael/arizuko/packages/personal@v0.75.8</code></pre>
+      <pre><code>arizuko package add -i fiu -g main github.com/kronael/arizuko/packages/personal@v0.75.44</code></pre>
       <p>To add the product to an existing instance as one more group:</p>
-      <pre><code>arizuko group -i &lt;instance&gt; add telegram:&lt;bot-id&gt;/user/12345678 me -p github.com/kronael/arizuko/packages/personal@v0.75.8
+      <pre><code>arizuko group -i &lt;instance&gt; add telegram:&lt;bot-id&gt;/user/12345678 me -p github.com/kronael/arizuko/packages/personal@v0.75.44
 arizuko package sync -i &lt;instance&gt;</code></pre>
 
       <h2>package add installs the Telegram adapter</h2>
@@ -84,7 +84,7 @@ sudo systemctl restart arizuko_fiu</code></pre>
       <h2>Three changes tune the assistant</h2>
       <dl>
         <dt>Voice</dt>
-        <dd>Edit the persona file, <code>PERSONA.md</code> after the first turn.</dd>
+        <dd>Edit <code>group/PERSONA.md</code> in the package source and run <code>arizuko package sync</code>.</dd>
         <dt>What it remembers</dt>
         <dd>The agent records preferences in user memory, <code>users/&lt;id&gt;.md</code>, and decisions in the diary. Remove old entries when they are wrong. Stale preferences are the main failure of a memory product.</dd>
         <dt>Reminders</dt>

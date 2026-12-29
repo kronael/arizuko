@@ -141,7 +141,7 @@ $EDITOR /srv/data/arizuko_demo/.env   # set credentials and image paths
 ./arizuko package add -i demo slakd   # select a service package of this release
 ./arizuko run -i demo                 # generates compose, starts the instance
 # In a second terminal, after routd has booted, install a product from GitHub:
-./arizuko package add -i demo -g main github.com/kronael/arizuko/packages/slack-team@v0.75.8
+./arizuko package add -i demo -g main github.com/kronael/arizuko/packages/slack-team@v0.75.44
 ```
 
 [INSTALL.md](INSTALL.md#bootstrap-a-fresh-store) describes manual store

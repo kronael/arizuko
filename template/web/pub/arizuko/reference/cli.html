@@ -73,8 +73,8 @@
     </table>
     <p><strong>State touched:</strong> creates <code>${PREFIX:-/srv}/data/arizuko_&lt;name&gt;/</code>, writes <code>.env</code> (mode 0600), makes the <code>services/</code>, <code>surrogate/</code> and <code>store/</code> dirs, calls <code>container.SetupGroup</code> for the <code>main</code> folder skeleton. No row: routd seeds the ACL floor and the <code>main</code> group row at its first boot. Idempotent on <code>.env</code> (only written when missing).</p>
     <pre><code>arizuko create -i solo
-arizuko create -i launch --product github.com/kronael/arizuko/packages/strategy@v0.75.8
-arizuko package add -i launch -g main github.com/kronael/arizuko/packages/strategy@v0.75.8</code></pre>
+arizuko create -i launch --product github.com/kronael/arizuko/packages/strategy@v0.75.44
+arizuko package add -i launch -g main github.com/kronael/arizuko/packages/strategy@v0.75.44</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
 
     <h3 id="generate"><span class="sig">arizuko generate [-i NAME]</span></h3>
@@ -154,7 +154,7 @@ arizuko apply -i demo demo-backup.tar --force</code></pre>
     </table>
     <p><strong>State touched:</strong> one <code>installed_packages</code> row, the package directory under <code>&lt;data-dir&gt;/packages/</code>, service files, package-owned rows, the <code>group/</code> files of the group and <code>docker-compose.yml</code>.</p>
     <pre><code>arizuko package add -i demo teled
-arizuko package add -i demo -g support github.com/kronael/arizuko/packages/support@v0.75.8</code></pre>
+arizuko package add -i demo -g support github.com/kronael/arizuko/packages/support@v0.75.44</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/sync.go"><code>cmd/arizuko/sync.go</code></a></p>
 
     <h3 id="package-rm"><span class="sig">arizuko package [-i NAME] rm [-g|--group &lt;folder&gt;] &lt;name&gt;</span></h3>
@@ -224,7 +224,7 @@ arizuko token -i demo revoke web:support</code></pre>
     </table>
     <p><strong>State touched:</strong> filesystem (group skeleton), <code>groups</code>, <code>routes</code>, default-task seed, and with <code>-p</code> one <code>installed_packages</code> row.</p>
     <pre><code>arizuko group -i demo add whatsapp:120363042@g.us standup
-arizuko group -i demo add discord:123456789/987654321 eng -p github.com/kronael/arizuko/packages/pm@v0.75.8</code></pre>
+arizuko group -i demo add discord:123456789/987654321 eng -p github.com/kronael/arizuko/packages/pm@v0.75.44</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
 
     <h3 id="group-rename"><span class="sig">arizuko group [-i NAME] rename &lt;source&gt; &lt;destination&gt;</span></h3>

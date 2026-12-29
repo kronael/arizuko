@@ -330,7 +330,8 @@ The existing outbound queue delivers them without an agent turn.
 2. `git tag vX.Y.Z`, tag the Docker image `arizuko:vX.Y.Z`
 3. Run the post-deploy gates 1-4; gate 5 runs only on a throwaway instance.
 4. **Release the docs too**: bump `ARIZUKO_VERSION` in
-   `template/web/pub/arizuko/assets/hub.js` (the only copy), update any page
+   `template/web/pub/arizuko/assets/hub.js` and each `packages/<name>@vX.Y.Z`
+   (`tests/webdocs` holds them equal), update any page
    whose surface changed (`template/web/CLAUDE.md` maintenance map), deploy
    via its `cp` workflow and verify `/pub/*` returns 200.
 5. Add `.diary/<YYYYMMDD>.md` entry

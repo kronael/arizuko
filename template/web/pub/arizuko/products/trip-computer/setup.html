@@ -64,7 +64,7 @@
       <pre><code>arizuko create -i travel
 $EDITOR /srv/data/arizuko_travel/.env</code></pre>
       <p>After <code>routd</code> has booted, select the product for the <code>main</code> group. The command fetches <code>packages/trip-computer/</code> at the tag and installs its <code>group/</code> files, including the <code>PERSONA.md</code> of May:</p>
-      <pre><code>arizuko package add -i travel -g main github.com/kronael/arizuko/packages/trip-computer@v0.75.8</code></pre>
+      <pre><code>arizuko package add -i travel -g main github.com/kronael/arizuko/packages/trip-computer@v0.75.44</code></pre>
       <p> <code>arizuko create</code> also writes <code>.env</code> with a new <code>AUTH_SECRET</code> and <code>SECRETS_KEY</code>. Add the other values:</p>
       <pre><code>ASSISTANT_NAME=may
 WEB_HOST=travel.example.com
@@ -123,7 +123,7 @@ python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/link_check.py /var/lib/publi
       <p>Ask for a used-car comparison. May must clarify missing requirements and cite listing dates, specification sources, ownership costs and unknowns.</p>
       <h2>The preferences file is the main control</h2>
       <p>Edit the preferences file directly, or over WebDAV at <code>https://travel.example.com/dav/main/facts/preferences.md</code>. The next planning session uses the change, with no restart.</p>
-      <p>To change the voice of May, edit <code>PERSONA.md</code>. To change the structure of the itinerary, the allowed tools or the citation rules, write the rules into a <code>CLAUDE.md</code> in the group.</p>
+      <p>To change the voice of May, edit <code>group/PERSONA.md</code> in the package source and run <code>arizuko package sync</code>. To change the structure of the itinerary, the allowed tools or the citation rules, write the rules into a <code>CLAUDE.md</code> in the group.</p>
       <div class="callout"><strong>The trip archive grows with each trip.</strong> After each itinerary, May stores it at <code>workspace/trips/&lt;trip&gt;/</code>. Browse the archive over WebDAV at <code>/dav/main/workspace/trips/</code>, or ask May: "What did we plan for Lisbon?"</div>
 
       <h2>Five pages give the details</h2>

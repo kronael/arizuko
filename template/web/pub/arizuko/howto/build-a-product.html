@@ -53,7 +53,7 @@ brand: Helpdesk
 tagline: Triage inbound support, answer what it can, escalate what it cannot.</code></pre>
       <p>Directory contents supply skills. The manifest declares name, optional brand and tagline, and environment requirements. The manifest defines this one package. It never selects a package.</p>
       <h2>The operator selects a package for a group</h2>
-      <pre><code>arizuko package add -g FOLDER github.com/kronael/arizuko/packages/helpdesk@v0.75.8
+      <pre><code>arizuko package add -g FOLDER github.com/kronael/arizuko/packages/helpdesk@v0.75.44
 arizuko package sync</code></pre>
       <p><code>add</code> installs the package and records the selection in the <code>installed_packages</code> resource. <code>sync</code> installs every selected package again. Use <code>-i/--instance NAME</code> for another configured instance. A source is <code>github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;dir&gt;@&lt;ref&gt;</code>, an absolute path while you develop the package, or a <code>.tgz</code>. The group must exist, and the files of a group in <code>groups/FOLDER/</code> are not a selection.</p>
       <p><code>group add -p &lt;source&gt;</code> writes the same selection row for the new folder, and the files arrive on the next <code>package sync</code>.</p>
