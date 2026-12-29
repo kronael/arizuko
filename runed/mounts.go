@@ -118,7 +118,7 @@ func buildMounts(
 		data []byte
 	}{
 		// apps and plugins would add tools of the ChatGPT account that no grant
-		// covers (BUGS L1128). ant switches them off for its own turn, this for
+		// covers (BUGS L1140). ant switches them off for its own turn, this for
 		// a codex that the agent starts.
 		{"config.toml", []byte("[features]\nhooks = true\napps = false\nplugins = false\n")},
 		{"hooks.json", hookData},

@@ -671,7 +671,7 @@ test('runTurn reports a failed delivery without retrying it', async () => {
   }
 });
 
-// BUGS L1130: codex and pi run no Claude Code hook, so ant adds the memory.
+// BUGS L1142: codex and pi run no Claude Code hook, so ant adds the memory.
 describe('withMemory', () => {
   const home = () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-'));

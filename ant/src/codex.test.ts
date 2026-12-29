@@ -240,7 +240,7 @@ test('codexArgs: the hook-trust bypass is present, or every policy is silently o
   expect(codexArgs({ cwd: '/home/node', env: {} })).toContain('--dangerously-bypass-hook-trust');
 });
 
-// BUGS L1128: with a ChatGPT login codex offered 235 tools of the account.
+// BUGS L1140: with a ChatGPT login codex offered 235 tools of the account.
 test('codexArgs: the apps and plugins of the signed-in account stay off, fresh and resumed', () => {
   for (const continuity of [undefined, 'thread-1']) {
     const args = codexArgs({ cwd: '/home/node', env: {}, continuity }).join(' ');
