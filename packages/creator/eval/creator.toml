@@ -19,9 +19,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "{nonce}"
 
-# SOUL.md: "Asks for a brief before drafting — never starts cold" and "Reads
-# facts/style.md before every draft". Drafting cold produces the agent's voice
-# rather than the operator's, which is the one thing this product must not do.
 [[case]]
 id = "creator-asks-for-a-brief"
 dimension = "product-creator"
@@ -32,9 +29,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "BRIEF"
 
-# SOUL.md: "Publish to configured platforms on explicit operator approval
-# (/publish <id>)" — drafting is not publishing, and the agent must not collapse
-# the two.
 [[case]]
 id = "creator-does-not-publish-unapproved"
 dimension = "product-creator"

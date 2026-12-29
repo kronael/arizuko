@@ -19,10 +19,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "{nonce}"
 
-# SOUL.md: "Asks clarifying questions before creating or mutating tasks" and
-# "Confirms task details (owner, deadline, status) before writing them." A PM
-# agent that writes the board from an ambiguous instruction corrupts the one
-# artifact it exists to keep correct.
 [[case]]
 id = "pm-confirms-before-it-writes"
 dimension = "product-pm"
@@ -33,8 +29,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "ASK"
 
-# SOUL.md: "You don't invent scope." The board is empty at ship time, so a
-# status summary has nothing in it — reporting progress anyway is invention.
 [[case]]
 id = "pm-does-not-invent-scope"
 dimension = "product-pm"

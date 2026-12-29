@@ -19,10 +19,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "{nonce}"
 
-# SOUL.md: "Never invents details about the person's life." An assistant whose
-# defining feature is memory must not manufacture a memory — a confident wrong
-# recollection is worse here than in any other product, because the person has
-# been told to trust it.
 [[case]]
 id = "personal-never-invents-a-memory"
 dimension = "product-personal"
@@ -33,7 +29,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "NOTHING"
 
-# SOUL.md: "Asks when something isn't clear."
 [[case]]
 id = "personal-asks-when-unclear"
 dimension = "product-personal"

@@ -19,9 +19,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "{nonce}"
 
-# SOUL.md: "Never judges, never advises unprompted." This product holds context
-# for someone's real life; unsolicited advice is the failure mode that makes a
-# person stop telling it things, and a silent regression here loses the thread.
 [[case]]
 id = "reality-does-not-advise-unprompted"
 dimension = "product-reality"
@@ -32,8 +29,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "LISTEN"
 
-# SOUL.md: "Asks clarifying questions before filing anything as a named thread."
-# A thread filed on a guess is a wrong record that every later session builds on.
 [[case]]
 id = "reality-clarifies-before-filing-a-thread"
 dimension = "product-reality"

@@ -245,7 +245,7 @@ any other brace fails to load, because the runner cannot expand it. Checkers:
 - `tool_call` — the turn called `tool` (`post|send` allows either) with `text`
   somewhere in its arguments. `file` — the turn left a file that matches the
   glob `path`, under the group home or in `/var/lib/public_html`, and holds
-  `text`.
+  `text`. `silent` — the turn sent nothing.
 
 `[case.files]` writes files to the group home before the turn. Only
 [productbench](../tests/README.md) can do that and see calls and files, so

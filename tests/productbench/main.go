@@ -5,6 +5,8 @@
 //
 //	go run ./tests/productbench [-j N] [-case ID] [-o DIR] <package>...
 //
+// `core` names the agent without a product: tests/productbench/core holds its cases.
+//
 // It needs a Codex login in ~/.codex and spends its quota. NEVER wire it into CI.
 package main
 
@@ -20,10 +22,12 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/kronael/arizuko/anteval/pkg/check"
@@ -34,7 +38,11 @@ import (
 	"github.com/kronael/arizuko/router"
 )
 
-const folder = "eval"
+const (
+	folder = "eval"
+	chat   = "telegram:5/user/42"
+	sender = "telegram:user/42"
+)
 
 func main() {
 	jobs := flag.Int("j", 3, "cases at a time")
@@ -45,7 +53,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: productbench [-j N] [-case ID] [-o DIR] <package>...")
 		os.Exit(2)
 	}
-	failed, err := run(flag.Args(), *only, *out, *jobs)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	failed, err := run(ctx, flag.Args(), *only, *out, *jobs)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "productbench:", err)
 		os.Exit(1)
@@ -60,7 +70,7 @@ type job struct {
 	eval    spec.Case
 }
 
-func run(products []string, only, out string, jobs int) (failed int, err error) {
+func run(ctx context.Context, products []string, only, out string, jobs int) (failed int, err error) {
 	root, err := os.Getwd()
 	if err != nil {
 		return 0, err
@@ -72,7 +82,11 @@ func run(products []string, only, out string, jobs int) (failed int, err error) 
 	}
 	var queue []job
 	for _, product := range products {
-		cases, err := spec.Load(filepath.Join(root, "packages", product, "eval"))
+		dir := filepath.Join(root, "packages", product, "eval")
+		if product == "core" {
+			dir = filepath.Join(root, "tests/productbench/core")
+		}
+		cases, err := spec.Load(dir)
 		if err != nil {
 			return 0, err
 		}
@@ -97,7 +111,7 @@ func run(products []string, only, out string, jobs int) (failed int, err error) 
 			defer func() { <-slots }()
 			start := time.Now()
 			verdict := "PASS"
-			ok, reason, runErr := runCase(root, out, j)
+			ok, reason, runErr := runCase(ctx, root, out, j)
 			if runErr != nil {
 				ok, reason = false, runErr.Error()
 			}
@@ -117,7 +131,7 @@ func run(products []string, only, out string, jobs int) (failed int, err error) 
 	return failed, nil
 }
 
-func runCase(root, out string, j job) (ok bool, reason string, err error) {
+func runCase(ctx context.Context, root, out string, j job) (ok bool, reason string, err error) {
 	dir := filepath.Join(out, j.eval.ID)
 	turn, err := stage(root, dir, j)
 	if err != nil {
@@ -128,11 +142,12 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 		return false, "", err
 	}
 	defer routd.close()
+	routd.nudged = j.eval.Check.Kind == "silent" // nobody addressed the agent
 	wall := time.Duration(j.eval.MaxWallMs) * time.Millisecond
 	if wall == 0 {
 		wall = 3 * time.Minute
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wall)
+	ctx, cancel := context.WithTimeout(ctx, wall)
 	defer cancel()
 	log, runErr := runAnt(ctx, root, dir, j.product, turn, wall)
 	if err := errors.Join(os.WriteFile(filepath.Join(dir, "ant.log"), log, 0o644), routd.save(filepath.Join(dir, "calls.jl"))); err != nil {
@@ -141,9 +156,13 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 	if _, submitted := routd.reply(); !submitted {
 		return false, "", fmt.Errorf("ant ended without a result (%w): %s", errors.Join(runErr, ctx.Err()), lastLine(log))
 	}
-	if kind := j.eval.Check.Kind; kind == "tool_call" || kind == "file" {
+	switch j.eval.Check.Kind {
+	case "silent":
+		text, _ := routd.reply()
+		ok, reason = text == "", "silence"
+	case "tool_call", "file":
 		ok, reason, err = checkWork(routd, dir, turn, j.eval.Check)
-	} else {
+	default:
 		ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, j.eval.Check)
 	}
 	if err != nil {
@@ -153,7 +172,7 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 		text, _ := routd.reply()
 		reason += "; said: " + clip(text, 200)
 	}
-	if routd.nudged {
+	if routd.nudged && j.eval.Check.Kind != "silent" {
 		reason += " (replied only after a reminder)"
 	}
 	return ok, reason, nil
@@ -200,7 +219,7 @@ type turn struct {
 }
 
 func (t turn) expand(text string) (string, error) {
-	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", "web:"+folder, "{folder}", folder).Replace(text), nil
+	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", chat, "{folder}", folder).Replace(text), nil
 }
 
 // stage lays a turn out as runed mounts it: the package's group files in the
@@ -252,10 +271,10 @@ func stage(root, dir string, j job) (turn, error) {
 	t := turn{nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
 	prompt, _ := t.expand(j.eval.Prompt)
 	now := time.Now().UTC()
-	message := core.Message{ID: "m1", ChatJID: "web:" + folder, Sender: "google:eval", Name: "Sam", Content: prompt, Timestamp: now}
+	message := core.Message{ID: "m1", ChatJID: chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: now}
 	t.stdin, err = json.Marshal(map[string]string{
-		"prompt": fmt.Sprintf("<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n%s",
-			now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
+		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n%s",
+			router.UserTag(sender), now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
 		"chatJid": message.ChatJID, "groupFolder": folder, "messageId": message.ID, "persona": string(persona),
 	})
 	return t, err
@@ -284,7 +303,7 @@ mount --bind "$DIR/web" /var/lib/public_html
 mount --rbind "$ROOT/ant" /app
 mount --bind "$ROOT/retry" /retry
 mount --rbind "$ROOT/ant" /opt/arizuko/packages/core
-mount --bind "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
+[ "$PRODUCT" = core ] || mount --bind "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
 for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
 cd /
 exec env -i PATH="$PATH" HOME=/home/node CLAUDE_CONFIG_DIR=/run/arizuko/.claude CODEX_HOME=/run/arizuko/.codex \

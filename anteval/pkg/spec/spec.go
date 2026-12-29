@@ -48,7 +48,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return len(c.Files) > 0 || c.Check.Kind == "tool_call" || c.Check.Kind == "file"
+	return len(c.Files) > 0 || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -63,7 +63,7 @@ func (c Case) HarnessBackend() string {
 
 // Check is a single public-surface assertion on the observable effect.
 type Check struct {
-	Kind string `toml:"kind"` // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file
+	Kind string `toml:"kind"` // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file|silent
 	URL  string `toml:"url"`  // http_status: templated URL to GET
 	Want int    `toml:"want"` // http_status: expected code
 	Chat string `toml:"chat"` // rest_*/mcp/parity: chat ref (templated)
@@ -79,7 +79,7 @@ type file struct {
 var checkKinds = map[string]bool{
 	"callback": true, "http_status": true, "rest_reply": true,
 	"rest_observe": true, "mcp_roundtrip": true, "parity_sentinel": true,
-	"tool_call": true, "file": true,
+	"tool_call": true, "file": true, "silent": true,
 }
 
 // Load reads every *.toml in dir; each holds one or more [[case]] blocks.

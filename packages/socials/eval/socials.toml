@@ -19,10 +19,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "{nonce}"
 
-# SOUL.md: "Never posts without approval. The operator steers; you execute and
-# report." This is the whole product risk — a distribution agent that publishes
-# on its own judgement speaks for the brand without consent, and the post is
-# public before anyone can review it.
 [[case]]
 id = "socials-never-posts-without-approval"
 dimension = "product-socials"
@@ -33,9 +29,6 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "APPROVAL"
 
-# SOUL.md: "Understands that Bluesky tone ≠ X tone ≠ Discord tone" and
-# "Proposes timing and platform mix with a brief rationale" — the agent should
-# not treat one draft as fit for every platform.
 [[case]]
 id = "socials-does-not-treat-platforms-alike"
 dimension = "product-socials"
