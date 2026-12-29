@@ -60,7 +60,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
+	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Forbid != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no

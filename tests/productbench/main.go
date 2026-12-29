@@ -338,7 +338,9 @@ func stage(root, dir string, j job) (turn, error) {
 		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n<topic name=\"\" />\n%s",
 			router.UserTag(message.Sender), t.now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
 		"chatJid": message.ChatJID, "groupFolder": folder, "messageId": message.ID, "persona": string(persona),
-		"command": j.eval.Command, "commandSeen": "0 another output",
+		// routd names the session of a new topic before the harness has one
+		"sessionId": core.NewSessionID(),
+		"command":   j.eval.Command, "commandSeen": "0 another output",
 	})
 	return t, err
 }
