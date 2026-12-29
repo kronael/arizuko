@@ -522,6 +522,15 @@ func (l *Loop) noticeOnboarding(chatJID, sender string) {
 	}
 }
 
+// noticeModelLimit tells the `?issues` chats that a model limit holds turns.
+func (l *Loop) noticeModelLimit(folder string, limit turns.TurnControlState) {
+	text := fmt.Sprintf("Model limit reached (%s) on a turn of %s. routd holds turns and tries the model again at %s UTC. Raise the limit or change the model credential to answer sooner.",
+		limit.Reason, folder, limit.NextProbeAt.UTC().Format(time.DateTime))
+	if _, err := l.db.QueueIssueNotice(text); err != nil {
+		slog.Error("model limit notice not queued; check the ?issues routes and tell the operator", "folder", folder, "notice", text, "err", err)
+	}
+}
+
 func (l *Loop) observeRows(chatJID, folder string, rows []core.Message) {
 	for i := range rows {
 		if l.media.Enabled {

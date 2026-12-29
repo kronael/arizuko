@@ -406,7 +406,16 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 	}
 }
 
-func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) error {
+// limitHold reports a breaker that waits on a model's spend or usage limit: a
+// spend cap, or a rate limit that names its reset. A bare 429 is throttling.
+func limitHold(state turns.TurnControlState) bool {
+	return state.Reason == "spend_limit" || state.Reason == "rate_limit" && state.Folder != ""
+}
+
+// Refuse records a provider's refusal of the turn's attempt. started is the
+// breaker as written when this refusal begins a limit episode, else nil; the
+// episode lasts until a turn succeeds and closes the breaker.
+func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) (started *turns.TurnControlState, err error) {
 	ctx := context.Background()
 	now := e.now()
 	if !retry.IsProviderReason(reason) {
@@ -416,15 +425,15 @@ func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) er
 	for {
 		current, ok, err := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !ok || !groupExists(e.st, tc.Folder) || current.AttemptID != tc.AttemptID || current.RunReturned ||
 			current.State != schema.TurnRunning || current.ProviderFailureAttempt == tc.AttemptID {
-			return fmt.Errorf("turn attempt is closed")
+			return nil, fmt.Errorf("turn attempt is closed")
 		}
 		before, exists, err := turns.ReadTurnControl(ctx, e.st)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var prior *turns.TurnControlState
 		if exists {
@@ -453,8 +462,14 @@ func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) er
 			after.Episode, after.Reason = randHex(16), reason
 		}
 		ok, err = turns.RecordControlledProviderFailure(ctx, e.st, current, prior, &after)
-		if err != nil || ok {
-			return err
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			if limitHold(after) && !limitHold(before) {
+				return &after, nil
+			}
+			return nil, nil
 		}
 	}
 }

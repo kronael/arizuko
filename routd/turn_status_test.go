@@ -438,7 +438,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !sample.legacy {
-				if err := loop.q.Refuse(tc, "outage", time.Time{}); err == nil || !strings.Contains(err.Error(), "invalid provider failure kind") {
+				if _, err := loop.q.Refuse(tc, "outage", time.Time{}); err == nil || !strings.Contains(err.Error(), "invalid provider failure kind") {
 					t.Fatalf("refusal error = %v", err)
 				}
 			}

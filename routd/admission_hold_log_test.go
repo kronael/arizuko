@@ -41,7 +41,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	later, _ := turns.TurnContextOf(db.Store, "later")
-	if err := l.q.Refuse(later, "outage", time.Time{}); err != nil {
+	if _, err := l.q.Refuse(later, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.replay("held"); err != nil {

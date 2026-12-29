@@ -12,6 +12,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
@@ -121,7 +122,7 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 		t.Fatal(err)
 	}
 	later, _ := turns.TurnContextOf(db.Store, "later-refusal")
-	if err := l.q.Refuse(later, "authentication", time.Time{}); err != nil {
+	if _, err := l.q.Refuse(later, "authentication", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	if control, _, err := turns.ReadTurnControl(t.Context(), db.Store); err != nil || control.Reason != "authentication" {
@@ -450,7 +451,7 @@ func TestTurnControlProviderEpisodeFence(t *testing.T) {
 		t.Fatalf("probe admission: %v %v", ok, err)
 	}
 	other, _ := turns.TurnContextOf(db.Store, "older")
-	if err := l.q.Refuse(other, "outage", time.Time{}); err != nil {
+	if _, err := l.q.Refuse(other, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	before, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
@@ -492,5 +493,71 @@ func TestTurnControlProviderEarlySubmission(t *testing.T) {
 	control, _, _ = turns.ReadTurnControl(t.Context(), db.Store)
 	if control.Phase != "closed" {
 		t.Fatal("runtime confirmation did not clear the breaker")
+	}
+}
+
+// The operator hears of a model limit once, when it starts holding turns, and
+// again only after a turn has succeeded. A bare 429 and an outage say nothing.
+func TestAModelLimitTellsTheOperatorOncePerEpisode(t *testing.T) {
+	for _, c := range []struct {
+		reason string
+		reset  time.Duration
+		want   int
+	}{
+		{"spend_limit", 0, 1},
+		{"spend_limit", time.Hour, 1},
+		{"rate_limit", time.Hour, 1},
+		{"rate_limit", 0, 0},
+		{"outage", 0, 0},
+	} {
+		t.Run(fmt.Sprint(c.reason, c.reset), func(t *testing.T) {
+			db, l, p, _ := pauseFixture(t)
+			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=telegram:me", Target: "a?issues"}})
+			now := time.Now().UTC()
+			refuse := func(turnID string) {
+				t.Helper()
+				if _, err := turns.OpenTurnContext(db.Store, turnID, "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: turnID}); err != nil {
+					t.Fatal(err)
+				}
+				failure := &apiv1.ProviderFailure{Reason: c.reason}
+				if c.reset > 0 {
+					failure.ResetAt = core.TS(now.Add(c.reset))
+				}
+				if _, err := p.srv.recordTurnResultAttempt(turnID, turnID, apiv1.TurnResult{Status: "error", ProviderFailure: failure}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			notices := func() int {
+				t.Helper()
+				rows, err := feeds.PendingOutbound(t.Context(), db.Store, time.Now().Add(time.Hour), 100)
+				if err != nil {
+					t.Fatal(err)
+				}
+				n := 0
+				for _, row := range rows {
+					if row.ChatJID == "telegram:me" && strings.Contains(row.Content, c.reason) {
+						n++
+					}
+				}
+				return n
+			}
+			refuse("first")
+			refuse("second")
+			if got := notices(); got != c.want {
+				t.Fatalf("notices while the limit stands = %d, want %d", got, c.want)
+			}
+			control, _, err := turns.ReadTurnControl(t.Context(), l.db.Store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			closed := turns.TurnControlState{Phase: "closed", Episode: control.Episode}
+			if ok, err := turns.WriteTurnControl(t.Context(), l.db.Store, &control, closed); err != nil || !ok {
+				t.Fatalf("close the breaker: ok=%v err=%v", ok, err)
+			}
+			refuse("third")
+			if got := notices(); got != 2*c.want {
+				t.Errorf("notices after a success and a new limit = %d, want %d", got, 2*c.want)
+			}
+		})
 	}
 }
