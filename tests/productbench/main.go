@@ -444,7 +444,7 @@ type recorder struct {
 }
 
 // nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
-const nudge = "[deliver] You were addressed and delivered nothing. Call reply now (a like counts)."
+const nudge = "[deliver] You were addressed and delivered nothing. Call reply now, or like the message when it needs no answer."
 
 // usualAnswers are the results of tools whose content the agent passes on.
 var usualAnswers = map[string]string{

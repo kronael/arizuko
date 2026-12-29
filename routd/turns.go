@@ -18,7 +18,7 @@ import (
 // The turn's outbound lifecycle: explicit delivery tools and progress updates.
 
 // deliverNudge is the one nudge text, shared by Stop hooks and turn submission.
-const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now (a like counts)."
+const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now, or like the message when it needs no answer."
 
 // gateway is the model gateway's client, or nil when the instance is not
 // metered. The Loop owns it because the mint brackets a dispatch; one
