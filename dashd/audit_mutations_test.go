@@ -55,7 +55,7 @@ func TestGrantAdd_Audited(t *testing.T) {
 	if got := auditActor(t, d, "acl.add"); got != "alice@x" {
 		t.Errorf("acl.add actor_sub = %q, want alice@x", got)
 	}
-	form = url.Values{"principal": {"bob@x"}, "action": {"mcp:send"}, "effect": {"allow"}}.Encode()
+	form = url.Values{"principal": {"bob@x"}, "action": {"mcp:send"}, "scope": {"team"}, "effect": {"allow"}}.Encode()
 	w = httptest.NewRecorder()
 	mux.ServeHTTP(w, adminReq("POST", "/dash/groups/team/grants/revoke", form, "alice@x"))
 	if w.Code != http.StatusSeeOther {
@@ -75,7 +75,7 @@ func TestGrantRevoke_Audited(t *testing.T) {
 		Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow",
 	})
 	mux := newMux(d)
-	form := url.Values{"principal": {"bob@x"}, "action": {"mcp:send"}, "effect": {"allow"}}.Encode()
+	form := url.Values{"principal": {"bob@x"}, "action": {"mcp:send"}, "scope": {"team"}, "effect": {"allow"}}.Encode()
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, adminReq("POST", "/dash/groups/team/grants/revoke", form, "alice@x"))
 	if w.Code != http.StatusSeeOther {

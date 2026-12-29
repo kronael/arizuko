@@ -20,6 +20,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/compose"
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
@@ -656,7 +657,7 @@ func checkGrantRow(row core.ACLRow) error {
 func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 	operator := acl.OperatorShape(row)
 	row = acl.GrantDefaults(row)
-	if err := checkGrantRow(row); err != nil {
+	if err := errors.Join(checkGrantRow(row), auth.ValidateParams(row.Params)); err != nil {
 		return err
 	}
 	// The third write surface reads the same alias warning add_acl and dashd's
@@ -665,7 +666,7 @@ func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 	warn := func(m string) { _, _ = fmt.Fprintln(w, "warning: "+m) }
 	if operator {
 		// Operator grant: add to role:operator instead of a per-folder row.
-		if err := acl.AddMembership(s, row.Principal, "role:operator", "arizuko grant"); err != nil {
+		if err := acl.AddMembership(s, row.Principal, acl.RoleOperator, "arizuko grant"); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(w, "granted %s -> role:operator\n", row.Principal)
@@ -700,7 +701,7 @@ func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 		}
 	}
 	if operator {
-		if err := acl.RemoveMembership(s, row.Principal, "role:operator"); err != nil {
+		if err := acl.RemoveMembership(s, row.Principal, acl.RoleOperator); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(w, "ungranted %s -> role:operator\n", row.Principal)

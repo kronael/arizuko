@@ -960,12 +960,12 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 	}
 	maps.Copy(modelKeys, shellEnv)
 
-	egress := elevated || policy.Capability("egress", folder)
+	egress := elevated || policy.Allows("egress", folder, nil)
 	if egress {
 		allowlist = append(allowlist, "*")
 	}
-	webPublish := elevated || policy.Capability("web:publish", folder)
-	ghWrite := elevated || policy.Capability("gh:write", folder)
+	webPublish := elevated || policy.Allows("web:publish", folder, nil)
+	ghWrite := elevated || policy.Allows("gh:write", folder, nil)
 
 	slog.Info("dispatch capabilities resolved",
 		"folder", folder, "turn_id", turnID, "elevated", elevated,

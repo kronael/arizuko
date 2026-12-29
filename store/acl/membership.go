@@ -202,8 +202,15 @@ const RoleMember = "role:member"
 
 const RoleWorld = "role:world"
 
+// RoleOperator is the delegation root (specs/5/33-paths-roles.md): it holds
+// (*, **) WITH GRANT OPTION. Every other grant starts without the option.
+const RoleOperator = "role:operator"
+
+// FolderPrincipal is the principal a folder holds its grants as.
+func FolderPrincipal(folder string) string { return "folder:" + folder }
+
 func WorldEdgeWrite(folder string) (objstore.Write, error) {
-	return MembershipPut("folder:"+folder, RoleWorld, "onbod")
+	return MembershipPut(FolderPrincipal(folder), RoleWorld, "onbod")
 }
 
 // SeedMemberRole binds a new folder to RoleMember, with the creation's own
@@ -214,7 +221,7 @@ func WorldEdgeWrite(folder string) (objstore.Write, error) {
 // already someone's (AddEdgeWith).
 func SeedMemberRole(ctx context.Context, s *store.Store, folder string, at objstore.Version,
 	also ...objstore.Write) (bool, error) {
-	return AddEdgeWith(ctx, s, "folder:"+folder, RoleMember, "system:4r-member", at, also...)
+	return AddEdgeWith(ctx, s, FolderPrincipal(folder), RoleMember, "system:4r-member", at, also...)
 }
 
 // PutMembership is the audit-free twin of AddMembership, for an edge no
@@ -327,19 +334,6 @@ func ParentEdges(s *store.Store, child string) ([]MembershipEdge, error) {
 		return nil, fmt.Errorf("read the parents of %q: %w", child, err)
 	}
 	return edgesFrom(items)
-}
-
-// Members returns direct children of `parent`.
-func Members(s *store.Store, parent string) []string {
-	edges, err := MemberEdges(s, parent)
-	if err != nil {
-		return nil
-	}
-	out := make([]string, 0, len(edges))
-	for _, e := range edges {
-		out = append(out, e.Child)
-	}
-	return out
 }
 
 // Ancestors returns the transitive closure of parents reachable from `child`,

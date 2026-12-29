@@ -43,7 +43,7 @@ func TestRESTWebPresence(t *testing.T) {
 	read := []string{"routes:read:own_group"}
 
 	// Scoped caller, own folder (derived host).
-	h := presenceSrv(t, fakeVerifier{sub: "user:u", scope: read, folder: "world"})
+	h := presenceSrv(t, fakeVerifier{sub: "u", scope: read, folder: "world"})
 	code, p := getPresence(t, h, "/v1/web_presence")
 	if code != 200 {
 		t.Fatalf("own presence = %d want 200", code)
@@ -61,7 +61,7 @@ func TestRESTWebPresence(t *testing.T) {
 	}
 
 	// Root (empty token folder) may query any folder; alias overrides canonical.
-	hr := presenceSrv(t, fakeVerifier{sub: "user:r", scope: read, folder: ""})
+	hr := presenceSrv(t, fakeVerifier{sub: "r", scope: read, folder: ""})
 	code, p = getPresence(t, hr, "/v1/web_presence?folder=atlas")
 	if code != 200 {
 		t.Fatalf("root presence = %d want 200", code)

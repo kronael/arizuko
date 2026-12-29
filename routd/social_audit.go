@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/routd/turn"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -31,11 +32,6 @@ func (s *Server) threadOf(jid, target string) string {
 	return m.Topic
 }
 
-// turnPrincipal renders the agent principal for a turn's folder — the same
-// `folder:<path>` subject ServeTurnMCP hands ipc, so an audit row joins to the
-// acl rows that authorized it.
-func turnPrincipal(folder string) string { return "folder:" + folder }
-
 // auditSocial records one message action in audit_log. These verbs mutate an
 // ALREADY-DELIVERED platform message and append no messages row, so this row
 // is the only durable trace. Category `agent`, not `mutation`: `mutation` is
@@ -54,7 +50,7 @@ func (s *Server) auditSocial(action, folder, turnID, jid, targetID, surface stri
 	ev := audit.Event{
 		Category:      audit.CategoryAgent,
 		Action:        action,
-		Actor:         turnPrincipal(folder),
+		Actor:         acl.FolderPrincipal(folder),
 		Surface:       surface,
 		Resource:      resource,
 		Folder:        folder,

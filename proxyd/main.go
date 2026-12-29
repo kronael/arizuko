@@ -791,7 +791,7 @@ func (s *server) groupsForSub(sub string) []string {
 	if s.stRoutd == nil {
 		return nil
 	}
-	scopes, err := auth.UserScopes(s.stRoutd, strings.TrimPrefix(sub, "user:"))
+	scopes, err := auth.UserScopes(s.stRoutd, auth.BareSub(sub))
 	if err != nil {
 
 		// Stamp no groups — the backend then denies, which is the right direction.

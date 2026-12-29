@@ -36,6 +36,10 @@ var EntityScopePurge = []FolderScope{
 		}
 		return parts[2], true // scope
 	}},
+	{Entity: ACL, FolderOf: func(it objstore.Item) (string, bool) {
+		principal, _, _ := strings.Cut(it.Key.Sort, KeySep)
+		return strings.CutPrefix(principal, "folder:")
+	}},
 	{Entity: ACLMembership, FolderOf: func(it objstore.Item) (string, bool) {
 		child, _, ok := strings.Cut(it.Key.Sort, KeySep)
 		if !ok {

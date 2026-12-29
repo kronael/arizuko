@@ -16,7 +16,7 @@ import (
 
 func getCode(t *testing.T, tokenFolder, path string, scope ...string) int {
 	t.Helper()
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: scope, folder: tokenFolder})
+	_, h := authSrv(t, fakeVerifier{sub: "u", scope: scope, folder: tokenFolder})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 	return rec.Code
@@ -85,7 +85,7 @@ type webRouteReq struct {
 // out of anything the caller supplied, so a token scoped to alice cannot read
 // what bob's turn cost.
 func TestRESTCostRead(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"cost:read:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"cost:read:own_group"}, folder: "alice"})
 	for _, folder := range []string{"alice", "bob"} {
 		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
@@ -110,7 +110,7 @@ func TestRESTCostRead(t *testing.T) {
 		t.Fatalf("unmetered turn cost read = %d want 404", rec.Code)
 	}
 	// messages:read must NOT satisfy the dedicated cost:read scope.
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"messages:read"}, folder: "alice"})
+	_, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"messages:read"}, folder: "alice"})
 	if rec := doJSON(t, h2, "GET", "/v1/cost?turn_id=t1", "", nil); rec.Code != 403 {
 		t.Fatalf("cost read with messages:read = %d want 403 (dedicated scope)", rec.Code)
 	}
@@ -122,7 +122,7 @@ func TestRESTCostRead(t *testing.T) {
 // Both faces run the ONE shared handler, so the redirect-self-slot
 // violation now surfaces the handler's 400 (was the old REST's 403).
 func TestRESTWebRoutePutContainment(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"}) // web_routes.folder FKs groups
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	// own-slot public route: allowed.

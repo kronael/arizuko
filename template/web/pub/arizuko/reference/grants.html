@@ -56,7 +56,7 @@
       <tr><th>column</th><th>meaning</th></tr>
       <tr><td><code>principal</code></td><td>Who is asking. Globbed segment-wise on <code>/</code> and <code>:</code>.</td></tr>
       <tr><td><code>action</code></td><td><code>*</code>, <code>admin</code>, <code>interact</code>, <code>egress</code>, <code>web:publish</code>, <code>gh:write</code>, <code>mcp:*</code>, <code>mcp:&lt;tool&gt;</code>, <code>shell:env:&lt;KEY&gt;</code>, <code>ext:&lt;provider&gt;:&lt;area&gt;:&lt;verb&gt;</code>, <code>hold:mcp:&lt;tool&gt;</code> or <code>&lt;resource&gt;.&lt;verb&gt;</code>.</td></tr>
-      <tr><td><code>scope</code></td><td>Folder path or glob. <code>**</code> crosses <code>/</code>, <code>*</code> does not.</td></tr>
+      <tr><td><code>scope</code></td><td>Folder path or glob. <code>**</code> crosses <code>/</code>, <code>*</code> does not. A call on the whole instance needs a row scoped <code>**</code>.</td></tr>
       <tr><td><code>params</code></td><td>Optional predicates over the call's arguments (<code>jid=telegram:*</code>).</td></tr>
       <tr><td><code>predicate</code></td><td>Optional condition on the caller's JWT claims (<code>discord:guild=G123</code>). Empty = none.</td></tr>
       <tr><td><code>effect</code></td><td><code>allow</code> or <code>deny</code>. Deny wins within the selected layer.</td></tr>

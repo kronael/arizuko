@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
@@ -47,12 +46,7 @@ var testWebdTok string
 func testResourceMux(t *testing.T, callerBuild resreg.CallerFromHTTPFunc) (*http.ServeMux, *routesResource, *store.Store) {
 	t.Helper()
 	st := testutils.NewRoutdStore(t)
-	// Seed ACL so the operator (predicate operator=1) admits everywhere.
-	// auth/README.md — operator is emergent from the `**` row, not a role.
-	if err := acl.AddACLRow(st, core.ACLRow{
-		Principal: "**", Action: "*", Scope: "**",
-		Effect: "allow", Predicate: "operator=1",
-	}, ""); err != nil {
+	if err := acl.AddMembership(st, "op@example", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	rr := newRoutesResource(st, nil)

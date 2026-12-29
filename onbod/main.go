@@ -607,7 +607,7 @@ func issuerGranter(issuedBy string) (auth.Caller, bool) {
 		return auth.Caller{}, false
 	}
 	if strings.HasPrefix(issuedBy, "agent:") {
-		return auth.Caller{Principal: "folder:" + strings.TrimPrefix(issuedBy, "agent:")}, true
+		return auth.Caller{Principal: acl.FolderPrincipal(strings.TrimPrefix(issuedBy, "agent:"))}, true
 	}
 	return auth.Caller{Principal: issuedBy}, true
 }
@@ -794,7 +794,15 @@ func membershipJIDs(db, obdb *store.Store, userSub string) []string {
 		slog.Error("read paired sender chats", "err", err)
 		return nil
 	}
-	senders := acl.Members(db, userSub)
+	edges, err := acl.MemberEdges(db, userSub)
+	if err != nil {
+		slog.Error("read paired senders", "sub", userSub, "err", err)
+		return nil
+	}
+	var senders []string
+	for _, edge := range edges {
+		senders = append(senders, edge.Child)
+	}
 	var chats []string
 	for _, row := range rows {
 		if row.Sender != "" && slices.Contains(senders, row.Sender) {

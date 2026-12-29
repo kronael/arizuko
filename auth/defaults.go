@@ -5,7 +5,6 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/acl"
-	"github.com/kronael/arizuko/store/folders"
 )
 
 // defaults.go is the release's access policy, the ONLY place it is written.
@@ -35,7 +34,7 @@ var skipApproval = []string{
 var defaultRows = func() []core.ACLRow {
 	rows := []core.ACLRow{
 		// The delegation root: an operator holds everything, with the option.
-		{Principal: folders.RoleOperator, Action: "*", Scope: "**",
+		{Principal: acl.RoleOperator, Action: "*", Scope: "**",
 			Effect: acl.EffectAllow, GrantOption: true},
 		// dashd reads and writes chat settings on every folder.
 		{Principal: "service:dashd", Action: "chats:get", Scope: "**", Effect: acl.EffectAllow},

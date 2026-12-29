@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
+	"github.com/kronael/arizuko/store/acl"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
 
 func TestACLPrincipalMCPDescription(t *testing.T) {
 	srv := mcpserver.NewMCPServer("test", "1")
 	resreg.MCPTools(srv, *resreg.Lookup(ACLName), nil, nil)
-	want := auth.FolderPrincipal("<path>")
+	want := acl.FolderPrincipal("<path>")
 	found := 0
 	for _, tool := range srv.ListTools() {
 		if tool.Tool.Name != ACLMCPNames[resreg.Action("add")] && tool.Tool.Name != ACLMCPNames[resreg.Action("remove")] {

@@ -44,11 +44,6 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 		}
 		for _, m := range mutations {
 			if m.Parent == "" {
-				if m.Row.Principal != "" {
-					if _, err := readPolicy(s, Caller{Principal: m.Row.Principal}); err != nil {
-						return err
-					}
-				}
 				if err := p.checkRow(m.Row, m.Remove, true); err != nil {
 					return err
 				}
@@ -80,7 +75,7 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 }
 
 func (p Policy) checkRow(row core.ACLRow, remove, direct bool) error {
-	if direct && !remove && row.Effect != acl.EffectDeny && strings.ContainsAny(row.Principal, `*?[\`) {
+	if direct && !remove && row.Effect != acl.EffectDeny && hasGlob(row.Principal) {
 		return ErrGrantRefused
 	}
 	if strings.HasPrefix(row.Action, HoldPrefix) {
@@ -114,10 +109,11 @@ func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
 			allows = append(allows, held)
 		}
 	}
-	if strings.HasPrefix(row.Action, ShellEnvPrefix) {
+	// `*` confers no isolated action, and its holder may still hand one out.
+	if isIsolated(row.Action) {
 		for i := range allows {
 			if allows[i].Action == "*" {
-				allows[i].Action = ShellEnvPrefix + "*"
+				allows[i].Action = row.Action
 			}
 		}
 	}
@@ -128,8 +124,7 @@ func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
 }
 
 func grantActionsMeet(a, b string) bool {
-	if (a == "*" && (strings.HasPrefix(b, ShellEnvPrefix) || strings.HasPrefix(b, HoldPrefix))) ||
-		(b == "*" && (strings.HasPrefix(a, ShellEnvPrefix) || strings.HasPrefix(a, HoldPrefix))) {
+	if (a == "*" && isIsolated(b)) || (b == "*" && isIsolated(a)) {
 		return true
 	}
 	return actionCovers(a, b) || actionCovers(b, a)
@@ -174,7 +169,7 @@ func scopeCovers(held, want string) bool {
 	// held carries no recursive tail: it can only cover a concrete want. A want
 	// with its own glob character might span beyond held (`?` and `[` widen as
 	// `*` does), so refuse it outright.
-	if strings.ContainsAny(want, `*?[\`) {
+	if hasGlob(want) {
 		return false
 	}
 	return matchPattern(held, want)
@@ -190,7 +185,7 @@ func mayMeet(a, b string) bool {
 		if as[i] == "**" || bs[i] == "**" {
 			return true
 		}
-		if !strings.ContainsAny(as[i], `*?[\`) && !strings.ContainsAny(bs[i], `*?[\`) && as[i] != bs[i] {
+		if !hasGlob(as[i]) && !hasGlob(bs[i]) && as[i] != bs[i] {
 			return false
 		}
 	}
@@ -209,5 +204,5 @@ func paramsCover(held, want string) bool {
 // takes the operator test; a folder's own globs start with its literal name.
 func reachesEveryFolder(scope string) bool {
 	first, _, _ := strings.Cut(scope, "/")
-	return strings.ContainsAny(first, `*?[\`)
+	return hasGlob(first)
 }

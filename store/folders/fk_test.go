@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
@@ -288,5 +289,32 @@ func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
 		if len(items) != 0 {
 			t.Errorf("%s kept %d feed items after its tree was deleted", f, len(items))
 		}
+	}
+}
+
+// A folder's grants go with it, wherever they reach: a later folder of the same
+// name starts with none of them.
+func TestFolderGrants_PurgedOnGroupDelete(t *testing.T) {
+	s := storetest.OpenMem(t)
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []core.ACLRow{
+		{Principal: "folder:acme", Action: "mcp:list_packages", Scope: "**", Effect: "allow"},
+		{Principal: "folder:acme", Action: "mcp:send", Scope: "other", Effect: "allow"},
+		{Principal: "folder:other", Action: "mcp:send", Scope: "other", Effect: "allow"},
+	} {
+		if err := acl.PutACLRow(s, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := DeleteGroup(s, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := acl.ListACL(s, "folder:acme"); err != nil || len(rows) != 0 {
+		t.Errorf("the deleted folder keeps %+v, %v", rows, err)
+	}
+	if rows, err := acl.ListACL(s, "folder:other"); err != nil || len(rows) != 1 {
+		t.Errorf("another folder's grants = %+v, %v; want its one row", rows, err)
 	}
 }

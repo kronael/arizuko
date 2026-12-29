@@ -18,7 +18,7 @@ func seedFolder(t *testing.T, s *store.Store, folder string) {
 	t.Helper()
 	addRow(t, s, "role:member", "mcp:send", "**", "allow")
 	addRow(t, s, "role:member", "mcp:reply", "**", "allow")
-	if err := acl.PutMembership(s, auth.FolderPrincipal(folder), "role:member", "test"); err != nil {
+	if err := acl.PutMembership(s, acl.FolderPrincipal(folder), "role:member", "test"); err != nil {
 		t.Fatalf("PutMembership: %v", err)
 	}
 }
@@ -33,9 +33,9 @@ func seedFolder(t *testing.T, s *store.Store, folder string) {
 func TestAxes_UnpairedSenderIsUnchanged(t *testing.T) {
 	s := openMem(t)
 	seedFolder(t, s, "atlas/eng")
-	addRow(t, s, auth.FolderPrincipal("atlas/eng"), "mcp:register_group", "atlas/eng/**", "allow")
+	addRow(t, s, acl.FolderPrincipal("atlas/eng"), "mcp:register_group", "atlas/eng/**", "allow")
 
-	before := auth.Caller{Principal: auth.FolderPrincipal("atlas/eng")}
+	before := auth.Caller{Principal: acl.FolderPrincipal("atlas/eng")}
 	after := auth.Caller{Principal: "telegram:user/1112184352", Route: "atlas/eng"}
 
 	cases := []struct{ action, scope string }{
@@ -98,7 +98,7 @@ func TestAxes_NoReachOutsideTheSubtreeWhoeverSpeaks(t *testing.T) {
 	}
 	addRow(t, s, "google:bob", "mcp:register_group", "**", "allow")
 
-	folderOnly := auth.Caller{Principal: auth.FolderPrincipal("atlas/eng")}
+	folderOnly := auth.Caller{Principal: acl.FolderPrincipal("atlas/eng")}
 	speakers := []string{"", "google:root", "google:bob", "telegram:user/999", "service:routd"}
 	outside := []string{"other/tenant", "atlas", "atlas/engineering", "**", "atlas/eng2"}
 	actions := []string{"mcp:send", "mcp:register_group", "admin", "interact"}
@@ -165,7 +165,7 @@ func TestAxes_DenyWinsAcrossBothAxes(t *testing.T) {
 	}
 
 	// Deny on the ROUTE axis beats an identity allow inside the subtree.
-	addRow(t, s, auth.FolderPrincipal("atlas/eng"), "mcp:register_group", "**", "deny")
+	addRow(t, s, acl.FolderPrincipal("atlas/eng"), "mcp:register_group", "**", "deny")
 	addRow(t, s, "google:carol", "mcp:register_group", "atlas/**", "allow")
 	if auth.Authorize(s, auth.Caller{Principal: "google:carol", Route: "atlas/eng"}, "mcp:register_group", "atlas/eng", nil) {
 		t.Fatal("a deny on the route must refuse an allow the sender brought")
@@ -241,12 +241,6 @@ func TestAxes_SingleAxisCallersUnchanged(t *testing.T) {
 		if !auth.Authorize(s, c, tc.action, tc.scope, nil) {
 			t.Fatalf("single-axis operator lost %s on %s", tc.action, tc.scope)
 		}
-	}
-	// Extra keeps its meaning: more of the same identity, unconfined.
-	addRow(t, s, "discord:837/1504", "interact", "atlas/eng", "allow")
-	if !auth.Authorize(s, auth.Caller{Principal: "discord:user/811", Extra: []string{"discord:837/1504"}},
-		"interact", "atlas/eng", nil) {
-		t.Fatal("Extra must still fold in unconfined when no Route is set")
 	}
 }
 

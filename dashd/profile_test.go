@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
 )
@@ -88,7 +90,7 @@ func TestProfile_LinkedAccounts(t *testing.T) {
 	do := func(method, path, form string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(form))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.Header.Set("X-User-Sub", "google:alice")
+		req.Header.Set("X-User-Sub", "user:google:alice")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		return w
@@ -110,13 +112,37 @@ func TestProfile_LinkedAccounts(t *testing.T) {
 			t.Errorf("unlink %s = %d, want 404", id, w.Code)
 		}
 	}
+	limit := core.ACLRow{Principal: "google:alice", Action: "mcp:send", Scope: "hq", Effect: "deny"}
+	if err := acl.PutACLRow(s, limit); err != nil {
+		t.Fatal(err)
+	}
+	if w := do("POST", "/dash/profile/unlink", "identity=telegram%3Auser%2F42"); w.Code != http.StatusForbidden {
+		t.Errorf("an unlink that sheds a deny = %d, want 403", w.Code)
+	}
+	if err := acl.RemoveACLRow(s, limit, ""); err != nil {
+		t.Fatal(err)
+	}
 	if w := do("POST", "/dash/profile/unlink", "identity=telegram%3Auser%2F42"); w.Code != http.StatusSeeOther {
 		t.Fatalf("unlink = %d: %s", w.Code, w.Body.String())
 	}
-	if got := acl.Members(s, "google:alice"); len(got) != 1 || got[0] != "folder:demo" {
+	if got := memberNames(t, s, "google:alice"); len(got) != 1 || got[0] != "folder:demo" {
 		t.Errorf("members after the unlink = %v, want the manifest edge only", got)
 	}
-	if got := acl.Members(s, "google:bob"); len(got) != 1 {
+	if got := memberNames(t, s, "google:bob"); len(got) != 1 {
 		t.Errorf("another account lost its chat: %v", got)
 	}
+}
+
+// memberNames are the direct children of parent.
+func memberNames(t *testing.T, s *store.Store, parent string) []string {
+	t.Helper()
+	edges, err := acl.MemberEdges(s, parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, edge := range edges {
+		names = append(names, edge.Child)
+	}
+	return names
 }

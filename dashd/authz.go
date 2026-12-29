@@ -129,11 +129,7 @@ func reviewerSub(r *http.Request) string {
 }
 
 func (d *dash) adminOn(r *http.Request, scope string) bool {
-	caller := auth.Caller{Principal: reviewerSub(r)}
-	if scope == "**" {
-		return auth.IsOperatorSub(d.routdStore(), caller.Principal)
-	}
-	return auth.Authorize(d.routdStore(), caller, "admin", scope, nil)
+	return auth.Authorize(d.routdStore(), auth.Caller{Principal: reviewerSub(r)}, "admin", scope, nil)
 }
 
 func (d *dash) requireWriter(w http.ResponseWriter, r *http.Request) (string, bool) {

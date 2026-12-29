@@ -262,7 +262,7 @@ func TestFindMessagesRefusesABoundThatIsNotAnInstant(t *testing.T) {
 // can read, an empty scope is the token's folder, and a foreign scope is 403.
 func TestRESTFindMessagesConfinesTheScopeBeforeTheSearch(t *testing.T) {
 	read := []string{"chats:read:own_group"}
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: read, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: read, folder: "alice"})
 	putGroups(t, db, []string{"alice", "bob"})
 	now := time.Now().Add(-time.Hour)
 	for i := range 6 {

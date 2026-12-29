@@ -227,15 +227,6 @@ func (s *server) matchServiceSecret(daemon, secret string) (string, bool) {
 
 var errGrantsUnavailable = errors.New("grants backend unavailable")
 
-// bareSub strips the "user:"/"service:" prefix for the grants lookup (authd/README.md
-// "sub prefix rule" — bare sub everywhere except the JWT sub claim).
-func bareSub(sub string) string {
-	if _, after, ok := strings.Cut(sub, ":"); ok {
-		return after
-	}
-	return sub
-}
-
 // bearer extracts the token from an Authorization: Bearer header ("" if absent).
 func bearer(r *http.Request) string {
 	hdr := r.Header.Get("Authorization")

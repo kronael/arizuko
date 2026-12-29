@@ -50,7 +50,7 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, _ = fmt.Fprintf(w, `<p class="dim">ACL rows scoped to <code>%s</code>.</p>`, esc(folder))
+	_, _ = fmt.Fprintf(w, `<p class="dim">Every grant that reaches <code>%s</code>.</p>`, esc(folder))
 	_, _ = fmt.Fprint(w, `<p>Each row is a permission: who may do what, and when.</p>`)
 
 	tableRows := make([][]string, len(rows))
@@ -59,6 +59,7 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 			`<form method="post" action="/dash/groups/%s/grants/revoke">`+
 				`<input type="hidden" name="principal" value="%s">`+
 				`<input type="hidden" name="action" value="%s">`+
+				`<input type="hidden" name="scope" value="%s">`+
 				`<input type="hidden" name="effect" value="%s">`+
 				`<input type="hidden" name="params" value="%s">`+
 				`<input type="hidden" name="predicate" value="%s">`+
@@ -66,13 +67,14 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 				`class="btn-danger">revoke</button>`+
 				`</form>`,
 			folderPath(folder),
-			esc(row.Principal), esc(row.Action), esc(row.Effect),
+			esc(row.Principal), esc(row.Action), esc(row.Scope), esc(row.Effect),
 			esc(row.Params), esc(row.Predicate),
 		)
 		grantedAt := theme.AbbrTS(row.GrantedAt)
 		tableRows[i] = []string{
 			`<code>` + esc(row.Principal) + `</code>`,
 			esc(row.Action),
+			`<code>` + esc(row.Scope) + `</code>`,
 			esc(row.Effect),
 			`<code>` + esc(row.Params) + `</code>`,
 			`<code>` + esc(row.Predicate) + `</code>`,
@@ -82,7 +84,7 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, _ = fmt.Fprint(w, htmlTable(
-		[]string{"who", "can do what", "allow or deny", "only these", "only when", "granted by", "granted", ""},
+		[]string{"who", "can do what", "where", "allow or deny", "only these", "only when", "granted by", "granted", ""},
 		tableRows,
 		"No grants for this group.",
 	))
@@ -181,6 +183,10 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if err := auth.ValidateParams(params); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	// Empty = omitted field → default allow. Any other value the action does not
 	// take is a malformed submission, not a default.
 	if effect == "" {
@@ -267,8 +273,9 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 	effect := strings.TrimSpace(r.FormValue("effect"))
 	params := strings.TrimSpace(r.FormValue("params"))
 	predicate := strings.TrimSpace(r.FormValue("predicate"))
-	if principal == "" || action == "" {
-		http.Error(w, "principal and action required", http.StatusBadRequest)
+	scope := strings.TrimSpace(r.FormValue("scope"))
+	if principal == "" || action == "" || scope == "" {
+		http.Error(w, "principal, action and scope required", http.StatusBadRequest)
 		return
 	}
 	if effect == "" {
@@ -278,7 +285,7 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 	row := core.ACLRow{
 		Principal: principal,
 		Action:    action,
-		Scope:     folder,
+		Scope:     scope,
 		Effect:    effect,
 		Params:    params,
 		Predicate: predicate,

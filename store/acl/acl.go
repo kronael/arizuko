@@ -103,23 +103,27 @@ func EffectAllowed(effect string) bool {
 	return effect == EffectAllow || effect == EffectDeny
 }
 
+// Capabilities are the actions that shape a folder's sandbox, not a call in it.
+var Capabilities = []string{"egress", "web:publish", "gh:write"}
+
 func ACLActionChoices() []string {
-	return []string{
-		"admin", "*", "interact", "egress", "web:publish", "gh:write",
-		"mcp:*", ShellEnvPrefix + "*", HoldPrefix + "*",
-	}
+	return slices.Concat([]string{"admin", "*", "interact"}, Capabilities,
+		[]string{"mcp:*", ShellEnvPrefix + "*", HoldPrefix + "*"})
 }
 
 func ValidateACLAction(action string) error {
-	if slices.Contains(ACLActionChoices(), action) ||
-		strings.HasPrefix(action, "mcp:") ||
-		strings.HasPrefix(action, ShellEnvPrefix) ||
-		strings.HasPrefix(action, "ext:") ||
-		strings.HasPrefix(action, HoldPrefix) || strings.Contains(action, ".") {
+	if slices.Contains(ACLActionChoices(), action) || strings.Contains(action, ".") {
 		return nil
 	}
+	// A rule namespace takes a whole rule: `hold:send` or `mcp:` is stored and
+	// then matches no call.
+	for _, ns := range []string{HoldPrefix, ShellEnvPrefix, "mcp:", "ext:"} {
+		if rule, ok := strings.CutPrefix(action, ns); ok && rule != "" {
+			return nil
+		}
+	}
 	resource, verb, ok := strings.Cut(action, ":")
-	if ok && resource != "" && verb != "" {
+	if ok && verb != "" && !slices.Contains([]string{"", "hold", "shell", "mcp", "ext"}, resource) {
 		return nil
 	}
 	return fmt.Errorf("unknown action %q — one of %s, mcp:<tool>, "+
@@ -178,7 +182,7 @@ func InviteGrantRow(targetGlob string) core.ACLRow {
 func WorldGrantRows(owner, folder string) []core.ACLRow {
 	return []core.ACLRow{
 		{Principal: owner, Action: "admin", Scope: folder + "/**", Effect: EffectAllow, GrantedBy: "onbod"},
-		{Principal: "folder:" + folder, Action: "mcp:*", Scope: folder + "/**", Effect: EffectAllow, GrantedBy: "onbod"},
+		{Principal: FolderPrincipal(folder), Action: "mcp:*", Scope: folder + "/**", Effect: EffectAllow, GrantedBy: "onbod"},
 	}
 }
 

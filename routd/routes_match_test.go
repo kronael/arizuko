@@ -103,7 +103,7 @@ func TestRoutesMCPOperatorForeignMatchAllowed(t *testing.T) {
 
 func TestRoutesRESTForeignMatch(t *testing.T) {
 	post := func(t *testing.T, folder, match string) int {
-		db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write"}, folder: folder})
+		db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write"}, folder: folder})
 		for _, f := range []string{"a", "b"} {
 			_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 		}

@@ -28,7 +28,7 @@ func TestGitHubSourcesAuthorizationREST(t *testing.T) {
 		{"org", "", "routes:write", 201},
 	} {
 		t.Run(tc.kind+tc.scope, func(t *testing.T) {
-			db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{tc.scope}, folder: tc.folder})
+			db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{tc.scope}, folder: tc.folder})
 			db.SetSecretKeys([]byte("k1"))
 			_ = groups.PutGroupRow(db.Store, core.Group{Folder: "eng"})
 			name := "bot"

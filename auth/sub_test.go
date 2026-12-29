@@ -2,15 +2,12 @@ package auth
 
 import "testing"
 
-// The sub prefix rule (auth/README.md): "user:"/"service:" exists ONLY in the JWT
-// sub claim. Every stored principal — acl.principal, acl_membership.parent —
-// is bare, so a prefixed subject compared against stored rows matches nothing
-// and silently grants nothing. That is exactly how identity pairing shipped
-// inert (BUGS V1).
+// A person's subject compared against stored rows with its JWT prefix matches
+// nothing and silently grants nothing; a service's rows carry the prefix.
 func TestBareSubStripsOnlyTheJWTPrefix(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"user:alice", "alice"},
-		{"service:proxyd", "proxyd"},
+		{"service:proxyd", "service:proxyd"},
 		{"user:7", "7"},
 
 		// The reason the implementation is TrimPrefix and not Cut: a provider

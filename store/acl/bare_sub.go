@@ -3,7 +3,6 @@ package acl
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/kronael/arizuko/core"
@@ -14,16 +13,10 @@ import (
 
 const jwtUserPrefix = "user:"
 
-// onbodGrantors are the GrantedBy values of the rows an older onbod wrote under
-// the JWT subject: a world owner's (WorldGrantRows) and an invitee's
-// (InviteGrantRow). Any other `user:` row belongs to someone else, and routd's
-// REST authorizes with the prefixed subject, so it is left alone.
-var onbodGrantors = []string{"onbod", "invite"}
-
-// MigrateBareSubs renames what an older onbod wrote under the JWT subject
-// (`user:<sub>`) to the bare sub every other reader uses: the acl rows a world
-// or invite granted to the person and the person's profile. A bare twin that already exists keeps its fields, and a grant option on
-// either row survives.
+// MigrateBareSubs renames every principal stored under the JWT subject
+// (`user:<sub>`) to the bare sub every reader uses: acl rows, memberships and
+// the person's profile. A bare twin that already exists keeps its fields, and a
+// grant option on either row survives.
 func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd})
 	if err != nil {
@@ -39,7 +32,7 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 	}
 	for _, row := range rows {
 		bare, ok := strings.CutPrefix(row.Principal, jwtUserPrefix)
-		if !ok || bare == "" || !slices.Contains(onbodGrantors, row.GrantedBy) {
+		if !ok || bare == "" {
 			continue
 		}
 		old := row
@@ -57,6 +50,10 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 		if err := RemoveACLRow(s, old, ""); err != nil {
 			return fmt.Errorf("bare subs: drop acl row for %s: %w", old.Principal, err)
 		}
+	}
+
+	if err := migrateBareMemberships(ctx, s); err != nil {
+		return err
 	}
 
 	profiles, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.UserProfiles, Partition: schema.OwnerRoutd})
@@ -87,4 +84,36 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 
 func aclRowIdentity(r core.ACLRow) string {
 	return strings.Join([]string{r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect}, "\x00")
+}
+
+func migrateBareMemberships(ctx context.Context, s *store.Store) error {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.ACLMembership, Partition: schema.OwnerRoutd})
+	if err != nil {
+		return fmt.Errorf("bare subs: read memberships: %w", err)
+	}
+	for _, it := range items {
+		child, parent, err := MembershipEdgeOf(it)
+		if err != nil {
+			return err
+		}
+		bareChild, bareParent := strings.TrimPrefix(child, jwtUserPrefix), strings.TrimPrefix(parent, jwtUserPrefix)
+		if (bareChild == child && bareParent == parent) || bareChild == "" || bareParent == "" {
+			continue
+		}
+		key, err := MembershipKey(bareChild, bareParent)
+		if err != nil {
+			return err
+		}
+		// refused: the bare edge already exists, so the old one is deleted below
+		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
+			Op: objstore.Put, Entity: schema.ACLMembership, Key: key, Attrs: it.Attrs,
+			Cond: objstore.Cond{Item: objstore.ItemAbsent},
+		}); err != nil {
+			return fmt.Errorf("bare subs: write membership %s -> %s: %w", bareChild, bareParent, err)
+		}
+		if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Delete, Entity: schema.ACLMembership, Key: it.Key}); err != nil {
+			return fmt.Errorf("bare subs: drop membership %s -> %s: %w", child, parent, err)
+		}
+	}
+	return nil
 }

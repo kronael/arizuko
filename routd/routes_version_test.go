@@ -80,7 +80,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 					if surface != "mcp" {
 						var verifier Verifier
 						if surface == "rest" {
-							verifier = fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"}
+							verifier = fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"}
 						}
 						srv := NewServer(db, nil, &recChannel{}, verifier, 0, "")
 						var status int

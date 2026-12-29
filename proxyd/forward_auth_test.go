@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -204,6 +205,38 @@ func TestForwardAuth_OptionalRouteAdmitsAnonymously(t *testing.T) {
 			t.Fatalf("unmatched path status=%d, want 303", w.Code)
 		}
 	})
+}
+
+// A route marked `operator` answers an operator alone, as the in-proxyd gate does.
+func TestForwardAuth_OperatorRouteNeedsAnOperator(t *testing.T) {
+	s, sign := forwardAuthSrv(t)
+	s.rr = newRoutesResource(nil, []ingress.ProxydRoute{
+		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
+		{Path: "/dash/proxyd/", Backend: "http://proxyd:8080", Auth: "operator"},
+	})
+	if err := acl.AddMembership(s.stRoutd, "google:op", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		sub, uri string
+		want     int
+	}{
+		{"user:google:op", "/dash/proxyd/?x=1", http.StatusOK},
+		{"user:google:guest", "/dash/proxyd/?x=1", http.StatusForbidden},
+		{"user:google:guest", "/dash/", http.StatusOK},
+	} {
+		req := httptest.NewRequest("GET", "/auth/forward", nil)
+		req.Header.Set("X-Forwarded-Uri", tc.uri)
+		req.Header.Set("Authorization", "Bearer "+sign(tc.sub))
+		w := httptest.NewRecorder()
+		s.handleForwardAuth(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s on %s = %d, want %d", tc.sub, tc.uri, w.Code, tc.want)
+		}
+		if tc.want != http.StatusOK && (w.Header().Get("Authorization") != "" || w.Header().Get("X-User-Sub") != "") {
+			t.Errorf("%s on %s: the refusal carries an identity", tc.sub, tc.uri)
+		}
+	}
 }
 
 // TestForwardAuth_ForgedIdentityHeadersNeverReturn pins BUGS `L1006`: on an

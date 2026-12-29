@@ -184,20 +184,6 @@ func TestAuthorize_PredicateMatch(t *testing.T) {
 	}
 }
 
-func TestAuthorize_ChannelBotRoomJID(t *testing.T) {
-	s := openMem(t)
-	// Room JID carries interact grant for folder F.
-	addRow(t, s, "discord:837/1504", "interact", "atlas/eng", "allow")
-	// Caller arrives as user, with room JID in Extra.
-	caller := auth.Caller{
-		Principal: "discord:user/811",
-		Extra:     []string{"discord:837/1504"},
-	}
-	if !auth.Authorize(s, caller, "interact", "atlas/eng", nil) {
-		t.Fatal("room JID grant should reach caller via Extra")
-	}
-}
-
 func TestAuthorize_ParamGlob(t *testing.T) {
 	s := openMem(t)
 	addRowFull(t, s, core.ACLRow{

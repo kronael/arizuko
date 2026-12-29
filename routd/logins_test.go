@@ -69,11 +69,6 @@ func TestLinkedSenderUsesAndRefreshesTheAccountLogin(t *testing.T) {
 	}
 
 	put("first")
-	run("user:google:alice")
-	if got := runner.req.Secrets["CODEX_AUTH_JSON"]; got != "first" {
-		t.Errorf("a turn of the JWT subject carried %q", got)
-	}
-	put("first")
 	run("telegram:user/42")
 	if got := runner.req.Secrets["CODEX_AUTH_JSON"]; got != "first" {
 		t.Errorf("turn carried %q, want the account's login", got)

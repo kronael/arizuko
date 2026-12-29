@@ -76,3 +76,23 @@ func mustReq(t *testing.T, authz string) *http.Request {
 	}
 	return r
 }
+
+// The JWT names a person `user:<sub>`; every row and route compares `<sub>`.
+func TestKeysetVerifierNamesAPersonAsTheStoreDoes(t *testing.T) {
+	k, err := auth.NewSigningKey("k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := keysetVerifier{ks: auth.NewKeySet(map[string]*ecdsa.PublicKey{k.Kid: &k.Priv.PublicKey})}
+	for claim, want := range map[string]string{"user:google:alice": "google:alice", "service:dashd": "service:dashd"} {
+		tok, err := k.Sign(auth.TokenClaims{Sub: claim, Typ: "user"}, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, _ := http.NewRequest("GET", "http://routd/v1/acl", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		if sub, _, _, err := v.Verify(req); err != nil || sub != want {
+			t.Errorf("%s verified as %q, %v; want %q", claim, sub, err, want)
+		}
+	}
+}

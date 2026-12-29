@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/runed/runstore"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -92,9 +93,9 @@ func (mapping renameMap) identity(value string) string {
 }
 
 func (mapping renameMap) principal(value string) string {
-	prefix := auth.FolderPrincipal("")
+	prefix := acl.FolderPrincipal("")
 	if strings.HasPrefix(value, prefix) {
-		return auth.FolderPrincipal(mapping.folder(strings.TrimPrefix(value, prefix)))
+		return acl.FolderPrincipal(mapping.folder(strings.TrimPrefix(value, prefix)))
 	}
 	return value
 }
@@ -314,7 +315,7 @@ func renameExactACLCoordinates(raw string) error {
 		case "jid", "chat_jid", "context_jid", "return_to":
 			coordinate = !strings.Contains(value, ":") || groupfolder.JidFolder(value) != "" || strings.HasPrefix(value, "agent:") || strings.HasPrefix(value, "folder:")
 		case "principal", "child", "parent", "sub", "sender", "trigger_sender":
-			coordinate = strings.HasPrefix(value, "agent:") || strings.HasPrefix(value, auth.FolderPrincipal(""))
+			coordinate = strings.HasPrefix(value, "agent:") || strings.HasPrefix(value, acl.FolderPrincipal(""))
 		}
 		if coordinate {
 			if _, err := auth.ParamsSpec(map[string]string{field: value}); err != nil {
@@ -360,7 +361,7 @@ func (mapping renameMap) matcher(raw, root string, params bool) (string, error) 
 		case "principal", "child", "parent":
 			next = mapping.principal(original)
 		case "sub", "sender", "trigger_sender":
-			if strings.HasPrefix(original, "agent:") || strings.HasPrefix(original, auth.FolderPrincipal("")) {
+			if strings.HasPrefix(original, "agent:") || strings.HasPrefix(original, acl.FolderPrincipal("")) {
 				next = mapping.identity(original)
 			}
 		case "jid", "chat_jid", "context_jid", "return_to":

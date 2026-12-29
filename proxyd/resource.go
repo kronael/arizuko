@@ -259,6 +259,9 @@ func routesResourceDecl(rr *routesResource) resreg.Resource {
 	r := resreg.Mount(resources.ProxydRoutesName)
 	r.Handler = rr.handle
 	r.Store = rr.st
+	r.Authz = func(resreg.Caller, resreg.Action, resreg.Args) (string, map[string]string, error) {
+		return auth.OperatorGroup, nil, nil
+	}
 	return r
 }
 
@@ -291,11 +294,7 @@ func callerFromHTTP(ks *auth.KeySet) resreg.CallerFromHTTPFunc {
 		// to itself alone, matches no row and silently denies everything
 		// (BUGS L100).
 		sub := auth.BareSub(r.Header.Get("X-User-Sub"))
-		c := resreg.Caller{Sub: sub, Claims: map[string]string{}}
-		if auth.IsOperator(r) {
-			c.Claims["operator"] = "1"
-		}
-		return c, nil
+		return resreg.Caller{Sub: sub}, nil
 	}
 }
 

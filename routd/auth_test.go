@@ -37,14 +37,14 @@ func authSrv(t *testing.T, v Verifier) (*DB, http.Handler) {
 // containment that confines even a top-level tier-0 tenant; fails if it is dropped).
 func TestRouteWriteRequiresScope(t *testing.T) {
 	// read-only token → 403 on add (the gate's scope check).
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}, folder: "demo"})
+	_, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}, folder: "demo"})
 	rec := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Match: "platform=slack", Target: "demo"}})
 	if rec.Code != 403 {
 		t.Fatalf("add with read-only scope = %d want 403", rec.Code)
 	}
 
 	// write token bound to "demo" targeting "other" → 403 (the gate's ownsFolder).
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "demo"})
+	_, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "demo"})
 	rec2 := doJSON(t, h2, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Match: "platform=slack", Target: "other"}})
 	if rec2.Code != 403 {
 		t.Fatalf("add targeting outside subtree = %d want 403", rec2.Code)
@@ -58,7 +58,7 @@ func TestRouteWriteRequiresScope(t *testing.T) {
 }
 
 func TestIngressRequiresWriteScope(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"chats:read"}})
+	_, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"chats:read"}})
 	rec := doJSON(t, h, "POST", "/v1/messages", "",
 		apiv1.Message{ChatJID: "slack:T/C/U", Content: "hi"})
 	if rec.Code != 403 {
@@ -67,7 +67,7 @@ func TestIngressRequiresWriteScope(t *testing.T) {
 }
 
 func TestRESTRouteTokensRejectCrossFolder(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}, folder: "alice"})
+	_, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}, folder: "alice"})
 	r := doGet(t, h, "/v1/route_tokens?owner_folder=bob")
 	if r.Code != http.StatusForbidden {
 		t.Fatalf("cross-folder route tokens = %d, want 403: %s", r.Code, r.Body.String())
@@ -83,7 +83,7 @@ func TestOutboundFolderBoundary(t *testing.T) {
 		want   int
 	}{{"alice", "web:alice", 200}, {"alice", "web:alice/team", 200},
 		{"alice", "web:bob", 403}, {"", "web:bob", 200}} {
-		v := fakeVerifier{sub: "user:a", folder: tc.folder, scope: []string{"messages:write"}}
+		v := fakeVerifier{sub: "a", folder: tc.folder, scope: []string{"messages:write"}}
 		h := NewServer(db, nil, deliver, v, 0, "").Handler()
 		before := len(deliver.sends)
 		r := doJSON(t, h, "POST", "/v1/outbound", "", apiv1.OutboundRequest{JID: tc.jid, Text: "hello"})

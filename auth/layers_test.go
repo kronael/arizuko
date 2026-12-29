@@ -9,7 +9,6 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
-	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -49,7 +48,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 	if !auth.Authorize(s, auth.Caller{Principal: "service:dashd"}, "chats:update", "any/folder", nil) {
 		t.Fatal("dashd default missing")
 	}
-	if err := acl.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := acl.AddMembership(s, "user:operator", acl.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	c := auth.Caller{Principal: "user:operator"}
@@ -72,7 +71,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 func TestOperatorDelegatesInsideOwnLocalScope(t *testing.T) {
 	t.Skip("L937: checkAuthority reads only the local layer once a local row meets the grant")
 	s := openMem(t)
-	if err := acl.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := acl.AddMembership(s, "user:operator", acl.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	addRow(t, s, "user:operator", "admin", "rhias/**", acl.EffectAllow)

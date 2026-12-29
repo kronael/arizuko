@@ -29,7 +29,7 @@ import (
 // Resource.Store is nil so the adapter skips the tx/audit dance and proxyd writes the
 // audit row on the downstream call.
 func registerRoutesMCP(srv *mcpserver.MCPServer, c *proxydClient, sub, name string, groups []string) {
-	if !isOperator(groups) {
+	if !slices.Contains(groups, auth.OperatorGroup) {
 		return // tools become invisible to non-operators
 	}
 	// The per-invocation caller is fixed for the lifetime of this MCP server
@@ -37,13 +37,9 @@ func registerRoutesMCP(srv *mcpserver.MCPServer, c *proxydClient, sub, name stri
 	// authenticated session's identity, so privilege confusion is precluded by the
 	// spawn pattern, not by trusting resreg's per-call resolver.
 	callerFor := func(_ context.Context, _ mcp.CallToolRequest) (resreg.Caller, error) {
-		claims := map[string]string{}
-		if slices.Contains(groups, "**") {
-			claims["operator"] = "1"
-		}
 		// The session's sub is minted prefixed; acl rows store bare subs, so a
 		// prefixed principal matches nothing and denies silently (BUGS L100).
-		return resreg.Caller{Sub: auth.BareSub(sub), Claims: claims}, nil
+		return resreg.Caller{Sub: auth.BareSub(sub)}, nil
 	}
 	resreg.MCPTools(srv, routesForwarder(c, sub, name, groups), callerFor, nil)
 }
@@ -123,12 +119,6 @@ func argsToBody(args resreg.Args) map[string]any {
 		body["strip_prefix"] = v
 	}
 	return body
-}
-
-// isOperator: the `**` marker in the caller's groups claim is the operator
-// gate (auth.MatchGroups). Mirrors proxyd/resource.go callerFromHTTP.
-func isOperator(groups []string) bool {
-	return slices.Contains(groups, "**")
 }
 
 // proxydClient is webd's tiny outbound HTTP client to proxyd's /v1/proxyd_routes

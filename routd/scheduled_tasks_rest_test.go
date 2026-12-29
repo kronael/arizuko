@@ -27,7 +27,7 @@ import (
 // cap pause/resume/cancel enforce over the agent socket. Fails (the sibling task
 // would be deleted/paused) if that structural cap is dropped.
 func TestRESTTaskScopedSelfService(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:write:own_group"}, folder: "world/a/b"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/c"})
@@ -63,7 +63,7 @@ func TestRESTTaskScopedSelfService(t *testing.T) {
 // TestRESTTaskScopedPatchOwn: a scoped operator patches its OWN folder's task
 // (pause) end-to-end — proves the containment isn't a blanket deny.
 func TestRESTTaskScopedPatchOwn(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:write:own_group"}, folder: "world/a/b"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
 	seedTask(t, db, "own", "world/a/b", "web:own", "mine")
@@ -84,7 +84,7 @@ func TestRESTTaskScopedPatchOwn(t *testing.T) {
 // tenant. Content-level, because a status-only check can't tell "own-only, 200"
 // from "all, 200".
 func TestRESTTaskScopedListNoLeak(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:read:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
@@ -111,7 +111,7 @@ func TestRESTTaskScopedListNoLeak(t *testing.T) {
 // The REST face must contain on ownsFolder, not the tier: a sibling tenant's task
 // is 403 and untouched, while the caller's own task still cancels.
 func TestRESTTaskTier0NoCrossTenant(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:write:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
@@ -140,7 +140,7 @@ func TestRESTTaskTier0NoCrossTenant(t *testing.T) {
 // contain() gates the read on the task's OWNER — a tenant reads only its subtree;
 // a root/operator token (empty folder) still reads any.
 func TestRESTTaskGetNoCrossTenant(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:read:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
@@ -164,7 +164,7 @@ func TestRESTTaskGetNoCrossTenant(t *testing.T) {
 // (own-or-descendant): a same-world sibling is 403 and untouched, while the
 // caller's own and a descendant's task still work.
 func TestRESTTaskTier1NoWorldLeak(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:write:own_group"}, folder: "alice/team"})
 	for _, f := range []string{"alice", "alice/team", "alice/team/sub", "alice/other"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
@@ -205,7 +205,7 @@ func TestRESTTaskTier1NoWorldLeak(t *testing.T) {
 // 403. Post-decouple the REST face uses ownsFolder: own + descendant are 200 while
 // a sibling is 403.
 func TestRESTTaskTier2Descendant(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"tasks:write:own_group"}, folder: "world/a/b"})
 	for _, f := range []string{"world/a/b", "world/a/b/child", "world/a/c"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})

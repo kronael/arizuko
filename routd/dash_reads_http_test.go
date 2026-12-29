@@ -54,7 +54,7 @@ func TestDashReadsFolderClaims(t *testing.T) {
 // the scope check the only gate, and an untested gate is no gate.
 func TestDashReads_RefuseWithoutScope(t *testing.T) {
 	db := memDB(t)
-	srv := &Server{db: db, verify: fakeVerifier{sub: "user:nobody", scope: []string{"audit:read"}}}
+	srv := &Server{db: db, verify: fakeVerifier{sub: "nobody", scope: []string{"audit:read"}}}
 	for _, path := range []string{"/v1/sessions/counts", "/v1/messages/volume"} {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /v1/sessions/counts", srv.handleSessionCounts)
