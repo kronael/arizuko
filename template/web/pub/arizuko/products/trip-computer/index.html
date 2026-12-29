@@ -66,13 +66,13 @@
         <dt>Brief and questions</dt>
         <dd>The agent reads your brief and your travel profile in <code>facts/preferences.md</code>. It asks for the missing facts, for example dates, budget range, pace and food limits, and then starts the research.</dd>
         <dt>Preferences file</dt>
-        <dd><code>facts/preferences.md</code> is the traveller profile: the usual budget range, the type of accommodation, the pace, food limits and interests. The operator fills it before the first use. The agent updates it when you mention a preference.</dd>
-        <dt>Research with oracle</dt>
+        <dd><code>facts/preferences.md</code> is the traveller profile: the usual budget range, the type of accommodation, the pace, food limits and interests. The operator fills it before the first use. A preference that you mention later goes into your own file under <code>users/</code>.</dd>
+        <dt>Research</dt>
         <dd>For each destination, May searches the web for current conditions, visa rules, transport and accommodation. Then she builds one plan from the checked sources.</dd>
         <dt>Structured output</dt>
-        <dd>The itinerary is one document: the daily schedule, the logistics for flights and ground transport, the visa block, the budget estimate and the packing list. May saves it to <code>facts/trips/YYYY-&lt;dest&gt;.md</code>.</dd>
+        <dd>The itinerary is one document: the daily schedule, the logistics for flights and ground transport, the visa block, the budget estimate and the packing list. May keeps the places, their sources and the decisions in <code>workspace/trips/&lt;trip&gt;/</code>.</dd>
         <dt>Trip archive</dt>
-        <dd>Every finished trip stays in <code>facts/trips/</code>. A question such as "how did the Kyoto trip go?" reads from the archive.</dd>
+        <dd>Every finished trip stays in <code>workspace/trips/</code>. A question such as "how did the Kyoto trip go?" reads from the archive.</dd>
         <dt>Published itinerary, optional</dt>
         <dd>The agent can write an HTML version to <code>/var/lib/public_html/</code>. You can then share a link with travel companions, and they need no chat access.</dd>
       </dl>
@@ -93,12 +93,12 @@
          Osaka (2d), day-trip to Nara. Pulling current visa rules,
          Oct rail passes, and food spots. Back in a few minutes.
 
-  [May runs web search + oracle synthesis]
+  [May runs web search + a second check]
 
   may    Here's the plan &mdash; 10 days, food-first, mid-budget. Sending
          as a file.
 
-  [sends facts/trips/2026-japan.md]
+  [sends the plan as a file]
 
          Summary: Tokyo 3 nights (Shinjuku base, Tsukiji + Yanaka markets,
          ramen crawl), Hakone overnight ryokan (Fuji view, kaiseki dinner),

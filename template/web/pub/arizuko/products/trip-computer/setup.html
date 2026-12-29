@@ -124,7 +124,7 @@ python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/link_check.py /var/lib/publi
       <h2>The preferences file is the main control</h2>
       <p>Edit the preferences file directly, or over WebDAV at <code>https://travel.example.com/dav/main/facts/preferences.md</code>. The next planning session uses the change, with no restart.</p>
       <p>To change the voice of May, edit <code>PERSONA.md</code>. To change the structure of the itinerary, the allowed tools or the citation rules, write the rules into a <code>CLAUDE.md</code> in the group.</p>
-      <div class="callout"><strong>The trip archive grows with each trip.</strong> After each itinerary, May stores it at <code>facts/trips/YYYY-&lt;dest&gt;.md</code>. Browse the archive over WebDAV at <code>/dav/main/facts/trips/</code>, or ask May: "What did we plan for Lisbon?"</div>
+      <div class="callout"><strong>The trip archive grows with each trip.</strong> After each itinerary, May stores it at <code>workspace/trips/&lt;trip&gt;/</code>. Browse the archive over WebDAV at <code>/dav/main/facts/trips/</code>, or ask May: "What did we plan for Lisbon?"</div>
 
       <h2>Five pages give the details</h2>
       <dl>
