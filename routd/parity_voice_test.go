@@ -48,13 +48,13 @@ func TestExtFromMime(t *testing.T) {
 // TestReadWhisperLanguages: one language per non-blank line; missing file → nil.
 func TestReadWhisperLanguages(t *testing.T) {
 	dir := t.TempDir()
-	if got := readWhisperLanguages(dir); got != nil {
+	if got := readWhisperLanguages(dir, dir); got != nil {
 		t.Errorf("missing .whisper-language → %v, want nil", got)
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".whisper-language"), []byte("en\n\ncs\n  de  \n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := readWhisperLanguages(dir)
+	got := readWhisperLanguages(dir, dir)
 	want := []string{"en", "cs", "de"}
 	if len(got) != len(want) {
 		t.Fatalf("readWhisperLanguages = %v, want %v", got, want)

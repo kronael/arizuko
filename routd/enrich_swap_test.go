@@ -123,3 +123,15 @@ func TestASwappedAttachmentIsNotOpened(t *testing.T) {
 		t.Fatal("a link pointing outside the group was opened")
 	}
 }
+
+// The language list is the agent's own file: a link there reads nothing outside.
+func TestWhisperLanguagesFollowNoLink(t *testing.T) {
+	_, outside := outsideFile(t, "secret.txt")
+	group := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(group, ".whisper-language")); err != nil {
+		t.Fatal(err)
+	}
+	if got := readWhisperLanguages(group, group); got != nil {
+		t.Errorf("read %q through a link", got)
+	}
+}

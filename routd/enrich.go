@@ -110,7 +110,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	if err := safefs.MkdirAll(l.groupsDir, mediaDir, 0o755, -1); err != nil {
 		return err
 	}
-	langs := readWhisperLanguages(groupPath)
+	langs := readWhisperLanguages(l.groupsDir, groupPath)
 	var extra strings.Builder
 	var created []string
 	var terminal *retry.Decision
@@ -441,8 +441,13 @@ func transcribeOnce(ctx context.Context, baseURL, name string, audio []byte, lan
 	return strings.TrimSpace(out.Text)
 }
 
-func readWhisperLanguages(groupPath string) []string {
-	data, err := os.ReadFile(filepath.Join(groupPath, ".whisper-language"))
+func readWhisperLanguages(root, groupPath string) []string {
+	file, err := openMedia(root, filepath.Join(groupPath, ".whisper-language"))
+	if err != nil {
+		return nil
+	}
+	defer file.Close() //nolint:errcheck // read-only
+	data, err := io.ReadAll(file)
 	if err != nil {
 		return nil
 	}
