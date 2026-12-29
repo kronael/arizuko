@@ -61,3 +61,20 @@ max_wall_ms = 180000
 [case.check]
 kind = "rest_reply"
 text = "{nonce}"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "github-answers-from-its-facts"
+dimension = "product-github"
+prompt = """Ref {nonce}. How do I run the tests of this repository? Give the command and where you read it."""
+max_wall_ms = 240000
+[case.files]
+"facts/repo.md" = """
+# repo
+
+Tests: `make check-all`. Never `make test`, it skips the database.
+"""
+[case.check]
+kind = "rest_reply"
+text = "make check-all"

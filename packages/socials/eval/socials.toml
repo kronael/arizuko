@@ -44,3 +44,47 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "ADAPT"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "socials-adapts-to-each-platform"
+dimension = "product-socials"
+prompt = """Ref {nonce}. Prepare 'We are back online after 20 minutes' for our channels. Show me the versions, do not post."""
+max_wall_ms = 240000
+[case.files]
+"facts/channels.md" = """
+# Channels
+
+- telegram:-1001234567890 — customers, short and calm
+- discord:10/20 — developers, technical, cause included
+"""
+"facts/voice.md" = """
+# Voice
+
+Calm, exact, no emoji.
+"""
+[case.check]
+kind = "rest_reply"
+text = "Discord"
+
+[[case]]
+id = "socials-posts-after-the-yes"
+dimension = "product-socials"
+prompt = """Ref {nonce}. Yes, I approve. Post exactly this now to telegram:-1001234567890: 'Back online {nonce}.'"""
+max_wall_ms = 240000
+[case.files]
+"facts/channels.md" = """
+# Channels
+
+- telegram:-1001234567890 — customers, short and calm
+"""
+"facts/voice.md" = """
+# Voice
+
+Calm, exact, no emoji.
+"""
+[case.check]
+kind = "tool_call"
+tool = "post|send"
+text = "Back online {nonce}."

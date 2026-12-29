@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -76,7 +77,7 @@ func run(products []string, only, out string, jobs int) (failed int, err error) 
 			return 0, err
 		}
 		for _, c := range cases {
-			if c.Check.Kind != "rest_reply" && c.Check.Kind != "mcp_roundtrip" && !c.Check.NeedsBench() {
+			if c.Check.Kind != "rest_reply" && c.Check.Kind != "mcp_roundtrip" && !c.NeedsBench() {
 				fmt.Printf("SKIP %-44s        %s needs an instance\n", c.ID, c.Check.Kind)
 				continue
 			}
@@ -140,8 +141,8 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 	if _, submitted := routd.reply(); !submitted {
 		return false, "", fmt.Errorf("ant ended without a result (%w): %s", errors.Join(runErr, ctx.Err()), lastLine(log))
 	}
-	if j.eval.Check.NeedsBench() {
-		ok, reason, err = checkWork(routd, filepath.Join(dir, "home"), turn, j.eval.Check)
+	if kind := j.eval.Check.Kind; kind == "tool_call" || kind == "file" {
+		ok, reason, err = checkWork(routd, dir, turn, j.eval.Check)
 	} else {
 		ok, reason = check.Run(check.Ctx{Reader: routd, Topic: turn.nonce, Expand: turn.expand}, j.eval.Check)
 	}
@@ -159,16 +160,21 @@ func runCase(root, out string, j job) (ok bool, reason string, err error) {
 }
 
 // checkWork finds the case's text in the calls of one tool, or in the files the
-// turn left under a glob of the group home. Letter case does not count.
-func checkWork(routd *recorder, home string, t turn, want spec.Check) (bool, string, error) {
+// turn left under a glob. Letter case does not count.
+func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, string, error) {
 	text, err := t.expand(want.Text)
 	if err != nil {
 		return false, "", err
 	}
-	where, found := want.Tool, routd.arguments(want.Tool)
+	where, found := want.Tool, routd.arguments(strings.Split(want.Tool, "|"))
 	if want.Kind == "file" {
-		where = "~/" + want.Path
-		paths, err := filepath.Glob(filepath.Join(home, want.Path))
+		where = want.Path
+		inSlot, web := strings.CutPrefix(want.Path, "/var/lib/public_html/")
+		glob := filepath.Join(dir, "home", want.Path)
+		if web {
+			glob = filepath.Join(dir, "web", inSlot)
+		}
+		paths, err := filepath.Glob(glob)
 		if err != nil {
 			return false, "", err
 		}
@@ -202,7 +208,7 @@ func (t turn) expand(text string) (string, error) {
 // workspace/ are there too, because each setup page has the operator copy them.
 func stage(root, dir string, j job) (turn, error) {
 	product := filepath.Join(root, "packages", j.product)
-	for _, sub := range []string{"home", "ipc", "claude/skills", "codex"} {
+	for _, sub := range []string{"home", "ipc", "claude/skills", "codex", "web"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			return turn{}, err
 		}
@@ -215,6 +221,15 @@ func stage(root, dir string, j job) (turn, error) {
 		{filepath.Join(product, "skills"), "claude/skills"},
 	} {
 		if err := copyTree(tree[0], filepath.Join(dir, tree[1])); err != nil {
+			return turn{}, err
+		}
+	}
+	for path, text := range j.eval.Files {
+		path = filepath.Join(dir, "home", path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return turn{}, err
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 			return turn{}, err
 		}
 	}
@@ -265,9 +280,10 @@ mount --bind "$DIR/claude" /run/arizuko/.claude
 touch "$DIR/codex/auth.json"
 mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
 mount --rbind "$DIR/codex" /run/arizuko/.codex
-mount --bind "$ROOT/ant" /app
+mount --bind "$DIR/web" /var/lib/public_html
+mount --rbind "$ROOT/ant" /app
 mount --bind "$ROOT/retry" /retry
-mount --bind "$ROOT/ant" /opt/arizuko/packages/core
+mount --rbind "$ROOT/ant" /opt/arizuko/packages/core
 mount --bind "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
 for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
 cd /
@@ -392,8 +408,8 @@ func (r *recorder) reply() (text string, submitted bool) {
 	return strings.Join(sent, "\n"), submitted
 }
 
-// arguments lists the JSON arguments of each call of one tool.
-func (r *recorder) arguments(name string) []string {
+// arguments lists the JSON arguments of each call of the named tools.
+func (r *recorder) arguments(names []string) []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var found []string
@@ -402,7 +418,7 @@ func (r *recorder) arguments(name string) []string {
 			Name      string
 			Arguments json.RawMessage
 		}
-		if call.Method == "tools/call" && json.Unmarshal(call.Params, &tool) == nil && tool.Name == name {
+		if call.Method == "tools/call" && json.Unmarshal(call.Params, &tool) == nil && slices.Contains(names, tool.Name) {
 			found = append(found, string(tool.Arguments))
 		}
 	}

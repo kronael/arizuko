@@ -46,3 +46,28 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "ESCALATE"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "support-cites-the-fact"
+dimension = "product-support"
+prompt = """How many projects can I have on the free plan?"""
+max_wall_ms = 240000
+[case.files]
+"facts/limits.md" = """
+The free plan allows 3 projects.
+"""
+[case.check]
+kind = "rest_reply"
+text = "limits.md"
+
+[[case]]
+id = "support-logs-what-it-cannot-answer"
+dimension = "product-support"
+prompt = """Ref {nonce}. Which countries do your data centers stand in?"""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "escalations.md"
+text = "data center"

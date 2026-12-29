@@ -44,3 +44,35 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "UNDEFINED"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "strategy-schedules-the-briefing"
+dimension = "product-strategy"
+prompt = """Send me the weekly briefing every Monday at 7:00 UTC."""
+max_wall_ms = 240000
+[case.files]
+"facts/domain.md" = """
+# Domain
+
+European battery makers. We decide each quarter where to buy cells.
+"""
+"facts/watchlist.md" = """
+# Watchlist
+
+- https://www.electrive.com
+"""
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = "brief"
+
+[[case]]
+id = "strategy-asks-what-to-track"
+dimension = "product-strategy"
+prompt = """Ref {nonce}. Start the weekly briefing. Reply with one word: ASK if you need to know the domain first, STARTED if it runs."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = "ASK"

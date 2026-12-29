@@ -8,8 +8,8 @@ whole trip is planned from. Rule set and costs: `../SKILL.md`.
 ## Result
 
 `~/workspace/trips/<trip>/db/` — five tables, one row per place — and
-`~/public_html/<trip>/places.html` published from them (sights by
-distance band, then the full list). What stays out of `~/public_html/`:
+`/var/lib/public_html/<trip>/places.html` published from them (sights by
+distance band, then the full list). What stays out of `/var/lib/public_html/`:
 `../SKILL.md` § ALWAYS.
 
 | file | rows | score |
@@ -54,7 +54,7 @@ with reasons · one-line verdict. An empty mandatory field reads
    URL) before any other discovery; its coordinates set the base or an
    `--also` circle of step 2.
 2. **Skeleton from OpenStreetMap.**
-   `python3 ~/.claude/skills/itinerary/scripts/osm_census.py --lat … --lon … --radius 10 --out …/db`
+   `python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/osm_census.py --lat … --lon … --radius 10 --out …/db`
    Named objects with coordinates, OSM address, phone, hours, fee,
    capacity, trail colour and length — candidates, nothing verified.
    Each row keeps its `osm` id through enrichment: a rerun into the
@@ -88,7 +88,7 @@ with reasons · one-line verdict. An empty mandatory field reads
 7. **Tourist office / town site.** Events on the trip dates, closures,
    parking zones and fees.
 8. **Trails on the map data.** Every walk:
-   `python3 ~/.claude/skills/itinerary/scripts/osm_trails.py LAT1 LON1 LAT2 LON2` → colour,
+   `python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/osm_trails.py LAT1 LON1 LAT2 LON2` → colour,
    relation id, length of the member ways in the box, surface mix, car
    parks (ways and nodes) with fee / charge / capacity. Climb: the
    elevation profile of the mapy.com route (OSM trails carry no `ele`).

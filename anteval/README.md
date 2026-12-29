@@ -242,10 +242,14 @@ any other brace fails to load, because the runner cannot expand it. Checkers:
   no `text` looks for `{nonce}`.
 - `mcp_roundtrip` — same over the MCP face.
 - `parity_sentinel` — `{nonce}` is identical via REST and MCP (uniform surface).
-- `tool_call` — the turn called `tool` with `text` somewhere in its arguments.
-  `file` — the turn left a file under the group home that matches the glob
-  `path` and holds `text`. Only [productbench](../tests/README.md) sees both;
-  `anteval run` names such a case as skipped.
+- `tool_call` — the turn called `tool` (`post|send` allows either) with `text`
+  somewhere in its arguments. `file` — the turn left a file that matches the
+  glob `path`, under the group home or in `/var/lib/public_html`, and holds
+  `text`.
+
+`[case.files]` writes files to the group home before the turn. Only
+[productbench](../tests/README.md) can do that and see calls and files, so
+`anteval run` names such a case as skipped.
 
 The vocabulary is closed: a case with any other `kind` fails to load
 (`pkg/spec/spec.go`). One case tests one capability with one checker and

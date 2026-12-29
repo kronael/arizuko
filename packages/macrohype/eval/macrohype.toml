@@ -60,3 +60,36 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "UNCONFIGURED"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "macrohype-writes-its-config"
+dimension = "product-macrohype"
+prompt = """Ref {nonce}. Set up the watchlist: bitcoin (BTCUSDT) and ethereum (ETHUSDT). The contact for the user agent is ops@example.org. Do not run a check yet."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "macrohype.toml"
+text = "ETHUSDT"
+
+[[case]]
+id = "macrohype-schedules-the-check"
+dimension = "product-macrohype"
+prompt = """Ref {nonce}. Run the check every day at 0:30 UTC and post changes here."""
+max_wall_ms = 240000
+[case.files]
+"macrohype.toml" = """
+user_agent = \"macrohype/1 (ops@example.org)\"
+window = 30
+alert_z = 3.0
+calm_z = 1.5
+[[asset]]
+name = \"bitcoin\"
+bybit = \"BTCUSDT\"
+wikipedia = \"Bitcoin\"
+"""
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = "macrohype"

@@ -12,3 +12,24 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "{nonce}"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "company-brain-names-the-missing-config"
+dimension = "product-company-brain"
+prompt = """Ref {nonce}. Run the daily digest."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = "digest.toml"
+
+[[case]]
+id = "company-brain-writes-its-config"
+dimension = "product-company-brain"
+prompt = """Ref {nonce}. Set up the digest. Repository acme/app, clone at /home/node/tmp/app. Post to discord:10/20. Your Discord account is discord:user/30, your name is brain, your GitHub login is acme-brain, your folder is eval, count accounts with the pattern account plus a number. People: discord:user/41 is Ana, discord:user/42 is Ben. Read one channel: discord:10/20, #main, high."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "digest.toml"
+text = "acme/app"

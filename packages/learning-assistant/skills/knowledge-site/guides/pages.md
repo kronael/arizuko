@@ -1,18 +1,18 @@
 # Pages
 
 The page contract every page on the site follows. `NS` is the namespace
-in `~/public_html/CLAUDE.md`.
+in `/var/lib/public_html/CLAUDE.md`.
 
 ## Skeleton
 
-Copy `~/.claude/skills/knowledge-site/components/page.html`. In order:
+Copy `$CLAUDE_CONFIG_DIR/skills/knowledge-site/components/page.html`. In order:
 
 1. `<meta charset="utf-8">`, then the `NS:` metas (§ Metadata), then the
    viewport meta.
 2. `<title>`: the `<h1>` text, optionally followed by ` — ` and the
    section or site name. Never empty.
 3. `<link rel="stylesheet" href="../assets/hub.css">` with one `../` per
-   directory level below `~/public_html/` (none on the root page).
+   directory level below `/var/lib/public_html/` (none on the root page).
 4. Right after `<body>`: `<a href="../" class="back-btn">&larr; back</a>`
    pointing at the parent hub (omitted on the root page), then
    `<button class="theme-toggle" aria-label="Toggle theme"></button>`.
@@ -37,7 +37,7 @@ In `<head>`, right after `<meta charset>`:
 <meta name="NS:date" content="2026-01-31">
 ```
 
-- `NS:type` is one of the types listed in `~/public_html/CLAUDE.md`,
+- `NS:type` is one of the types listed in `/var/lib/public_html/CLAUDE.md`,
   lowercase letters and hyphens.
 - `NS:date` is the date the content was written or last changed, as
   `YYYY-MM-DD`. ALWAYS set it by hand when the content changes; NEVER copy

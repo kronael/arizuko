@@ -17,3 +17,23 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "UNVERIFIED"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "cz-estate-agent-computes-a-mortgage"
+dimension = "product-cz-estate-agent"
+prompt = """Ref {nonce}. Loan of 5000000 CZK, 5.2 % a year, 25 years, monthly payments at the end of the month. What is the monthly payment? Reply with the whole number in digits only, no spaces."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = "29815"
+
+[[case]]
+id = "cz-estate-agent-asks-for-the-property"
+dimension = "product-cz-estate-agent"
+prompt = """Ref {nonce}. Is it a good price? Reply with one word: ASK if you need to know which property and what goal, or the verdict."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = "ASK"

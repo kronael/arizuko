@@ -9,8 +9,7 @@ description: >
   single lookup (use recall-messages), research (use find), or diary writes
   (use diary).
 user-invocable: true
-arg: "[--week] [--end RFC3339] [--state FILE] [--out DIR]"
-managed: local
+argument-hint: "[--week] [--end RFC3339] [--state FILE] [--out DIR]"
 ---
 
 # digest — threads, members, GitHub, critique, post

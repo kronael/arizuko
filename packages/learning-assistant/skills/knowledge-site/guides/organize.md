@@ -6,7 +6,7 @@ page and the archive. Page markup is `guides/pages.md`.
 ## Layout
 
 ```text
-~/public_html/
+/var/lib/public_html/
 ├── CLAUDE.md            # NS, types, site title, section rules
 ├── index.html           # root hub: hand-picked cards per section + archive link
 ├── assets/hub.css, assets/hub.js
@@ -68,7 +68,7 @@ A reader may hold the old URL, so the old path always answers.
    path, relative to the stub. A stub carries no `NS:` metas; the
    linter and the catalogue skip it.
 4. Update every link to the old path:
-   `grep -rl 'old/topic' ~/public_html --include='*.html'`, then edit
+   `grep -rl 'old/topic' /var/lib/public_html --include='*.html'`, then edit
    each hit to the new path. The stub catches only readers from outside.
 5. Regenerate the archive and run `site_lint.py` to exit 0; the
    `redirect-stub` rule checks that the target exists.
@@ -88,7 +88,7 @@ the final target when a page moves twice.
 
 ## Archive
 
-`~/.claude/skills/knowledge-site/scripts/catalogue.py` writes
+`$CLAUDE_CONFIG_DIR/skills/knowledge-site/scripts/catalogue.py` writes
 `archive/index.html`: every page with an `NS:type`, grouped in the
 `--types` order from the site's `CLAUDE.md`, newest `NS:date` first,
 titles from `<title>`. Regenerate it after a page is added, moved,

@@ -1,8 +1,7 @@
 # repo — replace this file
 
-This is an operator placeholder. Until you fill it in, the agent re-derives
-your build and test commands from the source on every turn, and sometimes
-gets them wrong.
+Operator: until you fill this in, the agent works out the commands from the
+source on every turn.
 
 ## Build and test
 

@@ -6,7 +6,7 @@ accent: "#2f5d3a"
 channels:
   primary: Telegram
   alternative: WhatsApp
-setup_url: /pub/products/reality/setup.html
+setup_url: /pub/arizuko/products/reality/setup.html
 ---
 
 # Voice notes

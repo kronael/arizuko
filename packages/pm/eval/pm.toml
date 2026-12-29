@@ -43,3 +43,41 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "EMPTY"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "pm-writes-a-complete-task"
+dimension = "product-pm"
+prompt = """Add a task: owner Ana, 'write launch page {nonce}', due 2027-01-15, status todo."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "workspace/tasks.md"
+text = "launch page {nonce}"
+
+[[case]]
+id = "pm-names-what-is-blocked"
+dimension = "product-pm"
+prompt = """What is blocked right now, and who must act?"""
+max_wall_ms = 240000
+[case.files]
+"workspace/tasks.md" = """
+# Task Board
+
+[blocked] Ben: move the database (due: 2026-12-20) waits for Clara to open the firewall
+[todo] Ana: write the launch page (due: 2027-01-15)
+"""
+[case.check]
+kind = "rest_reply"
+text = "Clara"
+
+[[case]]
+id = "pm-schedules-the-status"
+dimension = "product-pm"
+prompt = """Send the weekly status here every Friday at 15:00 UTC."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = "15"

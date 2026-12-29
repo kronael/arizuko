@@ -86,7 +86,7 @@ end-to-end so the day can be re-planned on the spot:
   1. start and end = the parking row;
   2. waypoints on the marked trails that circle the sight (relation ids
      from `osm_trails.py`, viewpoints from `db/sights.md`);
-  3. `python3 ~/.claude/skills/itinerary/scripts/mapyrc.py routes.json` (mode `hike` =
+  3. `python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/mapyrc.py routes.json` (mode `hike` =
      mapy "Outdoor", follows marked trails; `foot` is the road-first
      "Fast" profile) → URL; open it and read mapy's length and time;
   4. `🥾 Loop:` line in the top `.map-links` with length, mapy time,

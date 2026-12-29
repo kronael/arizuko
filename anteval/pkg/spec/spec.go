@@ -41,6 +41,14 @@ type Case struct {
 	// folder as the platform stores it before the case's first turn and cleared
 	// after its turns end. Empty leaves the group as it is.
 	Harness string `toml:"harness"`
+	// Files are written to the group home before the turn: path to text.
+	Files map[string]string `toml:"files"`
+}
+
+// NeedsBench says that only tests/productbench can run the case: it prepares
+// files, or its check reads the calls or the files of the turn.
+func (c Case) NeedsBench() bool {
+	return len(c.Files) > 0 || c.Check.Kind == "tool_call" || c.Check.Kind == "file"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -60,13 +68,9 @@ type Check struct {
 	Want int    `toml:"want"` // http_status: expected code
 	Chat string `toml:"chat"` // rest_*/mcp/parity: chat ref (templated)
 	Text string `toml:"text"` // rest_*/mcp: substring to find (templated; default {nonce})
-	Tool string `toml:"tool"` // tool_call: the tool the turn must call
-	Path string `toml:"path"` // file: glob under the group home the turn must write
+	Tool string `toml:"tool"` // tool_call: the tools the turn may use, joined by |
+	Path string `toml:"path"` // file: glob of the file the turn must write, under the group home or absolute in a web slot
 }
-
-// NeedsBench says that only tests/productbench sees what the check reads: the
-// arguments of a tool call, or a file in the group home.
-func (c Check) NeedsBench() bool { return c.Kind == "tool_call" || c.Kind == "file" }
 
 type file struct {
 	Case []Case `toml:"case"`

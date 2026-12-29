@@ -23,17 +23,17 @@ Set `TELEGRAM_BOT_TOKEN` in the instance `.env` for a Telegram channel.
 - Organises the site: hub pages, moved pages with redirect stubs, an archive page.
 - Refreshes a researched page on a schedule: it rechecks the `[V]` claims, retags them and updates the page date.
 
-The agent writes pages to `~/public_html/`, the same site the core `web` skill publishes.
+The agent writes pages to `/var/lib/public_html/`, the same site the core `web` skill publishes.
 
 ```text
- question ──► research ──► answer from ~/public_html pages, cite page URL and sources
+ question ──► research ──► answer from /var/lib/public_html pages, cite page URL and sources
                  │            └─ no page covers it ─► core find ─► ~/facts/ ─► new page
                  └─ scheduled refresh: schedule_task names one page ─► recheck [V] claims,
                     retag [V] [I] [U], update NS:date
  page work ─► knowledge-site ─► page from components/page.html, hub.css, hub.js
-                 ├─ site_lint.py ~/public_html --ns NS        must exit 0
+                 ├─ site_lint.py /var/lib/public_html --ns NS        must exit 0
                  ├─ organize: hub pages, a move leaves a redirect stub
-                 └─ catalogue.py ~/public_html --ns NS ...  ─► archive/index.html
+                 └─ catalogue.py /var/lib/public_html --ns NS ...  ─► archive/index.html
 ```
 
 ## Two skills split the work
@@ -42,13 +42,13 @@ The agent writes pages to `~/public_html/`, the same site the core `web` skill p
 - [`knowledge-site`](skills/knowledge-site/SKILL.md) owns the page contract in [`guides/pages.md`](skills/knowledge-site/guides/pages.md), the order of the site in [`guides/organize.md`](skills/knowledge-site/guides/organize.md), the linter and the archive script.
 
 `NS` is the page-metadata namespace: the prefix of `<meta name="NS:type">` and `<meta name="NS:date">` on every page.
-Each site states `NS` once in its rules file, `~/public_html/CLAUDE.md`, with the page types in archive order, ending with `index`, and the site title.
+Each site states `NS` once in its rules file, `/var/lib/public_html/CLAUDE.md`, with the page types in archive order, ending with `index`, and the site title.
 The agent writes that file when it starts a site (`knowledge-site` § Start a site).
 
 ## site_lint.py checks six rules
 
 ```sh
-python3 ~/.claude/skills/knowledge-site/scripts/site_lint.py ~/public_html --ns NS [--www DIR [--vhost FOLDER]] [--rule NAME ...]
+python3 $CLAUDE_CONFIG_DIR/skills/knowledge-site/scripts/site_lint.py /var/lib/public_html --ns NS [--www DIR [--vhost FOLDER]] [--rule NAME ...]
 ```
 
 Every finding is an error, one line each, and any finding exits 1.
@@ -68,16 +68,16 @@ On a mapped vhost, `--vhost FOLDER` (a folder directly under `--www`) resolves r
 ## catalogue.py writes the archive page
 
 ```sh
-uv run --with jinja2 ~/.claude/skills/knowledge-site/scripts/catalogue.py ~/public_html --ns NS --types T1,T2,... --title TEXT [--out FILE]
+uv run --with jinja2 $CLAUDE_CONFIG_DIR/skills/knowledge-site/scripts/catalogue.py /var/lib/public_html --ns NS --types T1,T2,... --title TEXT [--out FILE]
 ```
 
 It lists every page that carries `NS:type`, grouped in `--types` order and newest first, and skips redirect stubs.
-It writes `~/public_html/archive/index.html` unless `--out` names another file.
+It writes `/var/lib/public_html/archive/index.html` unless `--out` names another file.
 A page whose type is not in `--types` exits 1, and the message names the page.
 
 ## Components give every page one skeleton
 
-The agent copies `hub.css` and `hub.js` into `~/public_html/assets/` once and edits that copy, never the skill's.
+The agent copies `hub.css` and `hub.js` into `/var/lib/public_html/assets/` once and edits that copy, never the skill's.
 
 - `components/page.html`: the page skeleton with the metadata, back button, theme toggle, TL;DR box, section nav and footer.
 - `components/hub.css`: the site stylesheet and its components.
@@ -87,7 +87,7 @@ The agent copies `hub.css` and `hub.js` into `~/public_html/assets/` once and ed
 ## Site rules stay in the group
 
 The package ships no page content.
-The site's sections, palette, front-page choices and the owner's own workflows stay in the group's `CLAUDE.md` and in `~/public_html/CLAUDE.md`.
+The site's sections, palette, front-page choices and the owner's own workflows stay in the group's `CLAUDE.md` and in `/var/lib/public_html/CLAUDE.md`.
 The package differs from `strategy`, which delivers briefings on a watchlist, and from the core `hub` skill, which builds one page.
 
 ## Tests and eval cases

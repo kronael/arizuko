@@ -1,20 +1,20 @@
 ---
 name: knowledge-site
-description: Publish, check and organize the group's knowledge site in `~/public_html/` — pages, hub pages, moves, the archive. NOT for answering or researching a question (use research), a standalone app or dashboard (use web) or a one-page research hub outside the site (use hub).
+description: Publish, check and organize the group's knowledge site in `/var/lib/public_html/` — pages, hub pages, moves, the archive. NOT for answering or researching a question (use research), a standalone app or dashboard (use web) or a one-page research hub outside the site (use hub).
 when_to_use: 'write a page, publish a page, add a page to the site, update a page, start a knowledge site, site_lint, lint the site, broken link, missing fragment, missing h1, undefined class, unbalanced tag, page metadata, page type, page date, move a page, rename a page, redirect stub, reorganize the site, section hub, hub page, front page, archive, catalogue, catalogue.py, hub.css, hub.js, theme toggle, back button, LLM-authored banner, link style'
 user-invocable: true
 ---
 
 # Knowledge site
 
-The site is `~/public_html/`, served at
+The site is `/var/lib/public_html/`, served at
 `https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/`. The core `web` skill owns
 the slot, the `web:publish` grant and the 200 check; this skill owns the
 page contract, the linter and the order of the site.
 
 ## The site's rules file
 
-`~/public_html/CLAUDE.md` states, once for the site:
+`/var/lib/public_html/CLAUDE.md` states, once for the site:
 
 - `NS` — the page-metadata namespace, lowercase (`<meta name="NS:type">`);
 - the page types in catalogue order, ending with `index`, the type of
@@ -28,13 +28,13 @@ fly — ALWAYS add a new type to that file first, with the user's consent.
 
 ## Start a site (once)
 
-1. Copy `~/.claude/skills/knowledge-site/components/hub.css` and
-   `~/.claude/skills/knowledge-site/components/hub.js` into
-   `~/public_html/assets/`.
-2. Write `~/public_html/CLAUDE.md` with the four items above and a line
+1. Copy `$CLAUDE_CONFIG_DIR/skills/knowledge-site/components/hub.css` and
+   `$CLAUDE_CONFIG_DIR/skills/knowledge-site/components/hub.js` into
+   `/var/lib/public_html/assets/`.
+2. Write `/var/lib/public_html/CLAUDE.md` with the four items above and a line
    that names this skill.
-3. Write the root hub `~/public_html/index.html` from
-   `~/.claude/skills/knowledge-site/components/page.html`: no back button
+3. Write the root hub `/var/lib/public_html/index.html` from
+   `$CLAUDE_CONFIG_DIR/skills/knowledge-site/components/page.html`: no back button
    on the root page, `assets/` paths without `../`.
 4. Write the archive (§ Archive) and link it from the root hub.
 
@@ -50,7 +50,7 @@ link style. A new page is linked from its section hub in the same change
 ## Check before announcing
 
 ```sh
-python3 ~/.claude/skills/knowledge-site/scripts/site_lint.py ~/public_html --ns NS
+python3 $CLAUDE_CONFIG_DIR/skills/knowledge-site/scripts/site_lint.py /var/lib/public_html --ns NS
 ```
 
 Every finding is an error, one line each; exit 0 means clean. `--rule
@@ -81,18 +81,18 @@ regenerate the archive.
 ## Archive
 
 ```sh
-uv run --with jinja2 ~/.claude/skills/knowledge-site/scripts/catalogue.py \
-  ~/public_html --ns NS --types T1,T2,T3 --title "SITE TITLE"
+uv run --with jinja2 $CLAUDE_CONFIG_DIR/skills/knowledge-site/scripts/catalogue.py \
+  /var/lib/public_html --ns NS --types T1,T2,T3 --title "SITE TITLE"
 ```
 
-It writes `~/public_html/archive/index.html`: every stamped page, grouped
+It writes `/var/lib/public_html/archive/index.html`: every stamped page, grouped
 in `--types` order, newest first, redirect stubs skipped. Exit 1 names
 each page whose type is not in `--types`; fix that page's type, or add
 the type to the site's rules file first.
 
 ## ALWAYS
 
-- Read `~/public_html/CLAUDE.md` and the `CLAUDE.md` of the subtree
+- Read `/var/lib/public_html/CLAUDE.md` and the `CLAUDE.md` of the subtree
   before writing a page.
 - Build every page from `components/page.html` and the classes in the
   site's `assets/hub.css`.
@@ -116,8 +116,8 @@ the type to the site's rules file first.
   fix it first. Findings on pages you did not touch go to the user in
   one message with their count; NEVER add a new one.
 - Edit the skill's own `components/` — ALWAYS change the site's copy in
-  `~/public_html/assets/`.
-- Put notes, source clones or research drafts under `~/public_html/` —
+  `/var/lib/public_html/assets/`.
+- Put notes, source clones or research drafts under `/var/lib/public_html/` —
   ALWAYS keep them in `~/workspace/` or `~/facts/` (`web` skill § Pages
   only).
 

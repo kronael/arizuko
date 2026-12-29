@@ -75,13 +75,13 @@ proves what a product says and which tools it calls. `anteval` proves the
 platform. The bench uses the Codex login of `~/.codex` and spends its quota.
 
 ```bash
-sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/packages/core
+sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/packages/core /var/lib/public_html
 for package in packages/*/; do sudo mkdir -p /opt/arizuko/$package; done
 (cd ant && bun install)
 go run ./tests/productbench -j 4 -o tmp/bench $(ls packages)
 ```
 
-The first two lines make empty mount points: each case mounts its files there
+The two `sudo` lines make empty mount points: each case mounts its files there
 in its own namespace. `-o` keeps the agent log and every tool call of a case.
 
 ## Two packages run longer than the Go default timeout

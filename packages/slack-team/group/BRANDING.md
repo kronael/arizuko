@@ -5,7 +5,7 @@ tagline: One agent in your team's Slack — shared channel persona, per-teammate
 accent: "#3f4d7a"
 channels:
   primary: Slack
-setup_url: /pub/products/slack-team/setup.html
+setup_url: /pub/arizuko/products/slack-team/setup.html
 ---
 
 # Voice notes

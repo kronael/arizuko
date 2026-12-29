@@ -10,8 +10,7 @@ description: >
   the digest orchestrator starts it, or "what was discussed", "results of the
   conversations". NOT for GitHub work (use digest-work), NOT for posting (use digest).
 user-invocable: true
-arg: <run-dir>
-managed: local
+argument-hint: <run-dir>
 ---
 
 # digest-discourse — what was discussed and decided

@@ -88,10 +88,10 @@ func doRun(args []string, cli lifecycleCLI) error {
 		return err
 	}
 	cases = slices.DeleteFunc(spec.Filter(cases, *smoke, *dim, *only), func(c spec.Case) bool {
-		if c.Check.NeedsBench() {
-			fmt.Printf("SKIP %s: %s runs on tests/productbench\n", c.ID, c.Check.Kind)
+		if c.NeedsBench() {
+			fmt.Printf("SKIP %s: runs on tests/productbench\n", c.ID)
 		}
-		return c.Check.NeedsBench()
+		return c.NeedsBench()
 	})
 	if len(cases) == 0 {
 		return fmt.Errorf("no cases match selectors")

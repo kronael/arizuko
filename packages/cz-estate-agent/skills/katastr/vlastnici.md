@@ -23,9 +23,9 @@ The procedure uses the controlled browser and the offline [solver](solve.py).
 Run every browser command inside the group's sandbox:
 
 ```sh
-python3 ~/.claude/skills/katastr/katastr.py status
-python3 ~/.claude/skills/katastr/katastr.py open https://nahlizenidokn.cuzk.gov.cz/
-python3 ~/.claude/skills/katastr/katastr.py snapshot
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py status
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py open https://nahlizenidokn.cuzk.gov.cz/
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py snapshot
 ```
 
 Before each `open`, wait until `next_open_allowed` from `status`.
@@ -75,7 +75,7 @@ Do not mix tiles from different screenshots or retain tiles after the grid chang
 ## Solve offline and inspect the result
 
 ```sh
-uv run --with numpy --with pillow --with scipy python ~/.claude/skills/katastr/solve.py TILE_DIRECTORY --trim auto --save TILE_DIRECTORY/solution.png --json TILE_DIRECTORY/result.json
+uv run --with numpy --with pillow --with scipy python $CLAUDE_CONFIG_DIR/skills/katastr/solve.py TILE_DIRECTORY --trim auto --save TILE_DIRECTORY/solution.png --json TILE_DIRECTORY/result.json
 ```
 
 The printed `cw` list gives clockwise quarter-turn counts from zero to three for each tile.
@@ -92,9 +92,9 @@ For each tile, use its centre from the current screenshot.
 Repeat the following sequence exactly `cw[i]` times for tile `i`:
 
 ```sh
-python3 ~/.claude/skills/katastr/katastr.py mouse move X Y
-python3 ~/.claude/skills/katastr/katastr.py mouse down left
-python3 ~/.claude/skills/katastr/katastr.py mouse up left
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py mouse move X Y
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py mouse down left
+python3 $CLAUDE_CONFIG_DIR/skills/katastr/katastr.py mouse up left
 ```
 
 Each click applies one clockwise quarter-turn to the selected map tile.

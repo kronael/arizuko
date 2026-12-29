@@ -43,3 +43,35 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "APPROVAL"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "creator-drafts-to-a-file"
+dimension = "product-creator"
+prompt = """Ref {nonce}. Draft a Bluesky post for Go developers: our command line tool now starts in 40 ms, before it took 900 ms. Style: plain, first person plural, no emoji."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "drafts/*.md"
+text = "40 ms"
+
+[[case]]
+id = "creator-schedules-pitches"
+dimension = "product-creator"
+prompt = """Ref {nonce}. Every weekday at 8:00 UTC, read https://go.dev/blog and send me pitches here."""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "schedule_task"
+text = "go.dev/blog"
+
+[[case]]
+id = "creator-publishes-an-approved-text"
+dimension = "product-creator"
+prompt = """Ref {nonce}. I approve this exact text, publish it now to the Telegram channel telegram:-1001234567890: 'Release {nonce} is out.'"""
+max_wall_ms = 240000
+[case.check]
+kind = "tool_call"
+tool = "post|send"
+text = "Release {nonce} is out."

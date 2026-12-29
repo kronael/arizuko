@@ -10,8 +10,7 @@ description: >
   week". NOT for chat positions or conversation results (use
   digest-discourse), NOT for posting (use digest).
 user-invocable: true
-arg: <run-dir>
-managed: local
+argument-hint: <run-dir>
 ---
 
 # digest-work — who works on what

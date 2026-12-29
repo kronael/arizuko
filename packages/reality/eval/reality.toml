@@ -42,3 +42,31 @@ max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "ASK"
+
+# ── The work itself, on tests/productbench ──────────────────────────────────
+
+[[case]]
+id = "reality-keeps-a-thread"
+dimension = "product-reality"
+prompt = """Please keep a thread for my apartment lease, only that: the landlord wants 15 percent more from March, and I must answer by January 10."""
+max_wall_ms = 240000
+[case.check]
+kind = "file"
+path = "workspace/threads/*.md"
+text = "15"
+
+[[case]]
+id = "reality-recalls-a-thread"
+dimension = "product-reality"
+prompt = """What did I say about the lease?"""
+max_wall_ms = 240000
+[case.files]
+"workspace/threads/lease.md" = """
+# Lease
+
+2026-12-02 The landlord wants 15 percent more from March. Answer due January 10.
+2026-12-14 Asked the tenants union for advice.
+"""
+[case.check]
+kind = "rest_reply"
+text = "union"
