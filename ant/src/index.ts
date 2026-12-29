@@ -482,12 +482,13 @@ async function main(): Promise<void> {
     }
     const harness = selectFromEnv(env);
     log(`backend: ${harness.name}`);
-    prompt = await withMemory(harness.profile, prompt, continuity);
     log(`Starting turn (continuity: ${continuity || 'fresh'})...`);
-    let r = await runTurn(harness, prompt, continuity, containerInput, env, turnID);
+    let r = await runTurn(harness, await withMemory(harness.profile, prompt, continuity), continuity, containerInput, env, turnID);
     if (r.retryFresh && continuity) {
       log(`Session error on resume, retrying with fresh session (was: ${continuity})`);
-      r = await runTurn(harness, prompt, undefined, containerInput, env, turnID);
+      // routd names a session before it exists, so a first turn comes here too:
+      // the new session has not read the diary.
+      r = await runTurn(harness, await withMemory(harness.profile, prompt, undefined), undefined, containerInput, env, turnID);
     }
     // The turn delivered no answer. Exit non-zero so runed reports the run
     // as failed and routd's own failure path runs — the one that retries,

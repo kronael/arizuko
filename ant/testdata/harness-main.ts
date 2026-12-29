@@ -24,10 +24,11 @@ fixtureFS.renameSync = (from, to) => originalFS.renameSync(mapped(from) as strin
 mock.module('fs', () => ({ ...fixtureFS, default: fixtureFS }));
 
 const profile = { continuity: 'native', tools: 'mcp', guard: 'none', steering: 'between-turn', manual: 'rendered', status: 'streaming' };
-function adapter(name: string) { return { name, profile, run: async function* (turn: {model?: string; effort?: string; prompt: string}) {
+function adapter(name: string) { return { name, profile, run: async function* (turn: {model?: string; effort?: string; prompt: string; continuity?: string}) {
   if (turn.prompt !== 'test') console.log('PROMPT ' + JSON.stringify(turn.prompt));
   console.log('ADAPTER ' + JSON.stringify({name, model: turn.model, effort: turn.effort}));
   const mode = process.env.VERDICT_FIXTURE;
+  if (mode === 'missing' && turn.continuity) { yield { kind: 'result', ok: false, retryFresh: true }; return; }
   if (mode === 'transport') throw Object.assign(new Error('connection reset'), { code: 'ECONNRESET' });
   // Outlives half the run ceiling, so the failure lands after the checkpoint ask.
   if (mode === 'late') await new Promise(resolve => setTimeout(resolve, 300));
@@ -46,6 +47,13 @@ mock.module(path.join(source, 'mcp.ts'), () => ({
  MCP_SOCK: '/run/ipc/gated.sock',
  submitTurn: async (payload: unknown) => { console.log('SUBMIT ' + JSON.stringify(payload)); if (process.env.VERDICT_CALLBACK_FAIL) throw new Error('callback failed'); return {nudge: ''}; },
  submitStatus: async () => ({ remind: false }),
+}));
+
+const policy = await import(path.join(source, 'policy.ts'));
+const runHook = policy.runHook;
+mock.module(path.join(source, 'policy.ts'), () => ({
+ ...policy,
+ runHook: (home: string, script: string, input: object) => runHook(mapped(home), script, input),
 }));
 
 const taskCommand = await import(path.join(source, 'task-command.ts'));

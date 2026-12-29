@@ -1,11 +1,13 @@
 import { test, expect } from 'bun:test';
-import { mkdtempSync } from 'fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 
-async function run(doc?: string, mode?: string, callbackFail = false, ceiling = '2400000', input: object = {}) {
+async function run(doc?: string, mode?: string, callbackFail = false, ceiling = '2400000', input: object = {}, files: Record<string, string> = {}) {
  const root = mkdtempSync(path.join(tmpdir(), 'harness-'));
- const env: Record<string, string> = { ...process.env as Record<string,string>, VOLUNTARY_FIXTURE_ROOT: root, VOLUNTARY_FIXTURE_SOURCE: import.meta.dir, ARIZUKO_BACKEND:'claude', ARIZUKO_MODEL:'default-model', ARIZUKO_EFFORT:'high' };
+ mkdirSync(path.join(root, 'home/node/diary'), { recursive: true });
+ for (const [name, text] of Object.entries(files)) writeFileSync(path.join(root, 'home/node', name), text);
+ const env: Record<string, string> = { ...process.env as Record<string,string>, VOLUNTARY_FIXTURE_ROOT: root, VOLUNTARY_FIXTURE_SOURCE: import.meta.dir, ARIZUKO_BACKEND:'claude', ARIZUKO_MODEL:'default-model', ARIZUKO_EFFORT:'high', CLAUDE_CONFIG_DIR: path.join(import.meta.dir, '..') };
  env.ARIZUKO_QUERY_TIMEOUT_MS = ceiling;
  if (mode) env.VERDICT_FIXTURE = mode;
  if (callbackFail) env.VERDICT_CALLBACK_FAIL = '1';
@@ -82,4 +84,14 @@ test('a task command wakes the model on a change only', async () => {
  expect(same.output).not.toContain('ADAPTER ');
  expect(same.output).toContain(`"status":"success","command":{"exit":0,"changed":false,"seen":"${seen}"}`);
  expect((await task('echo up; exit 4', seen)).output).toContain('"command":{"exit":4,"changed":true');
+});
+
+/** routd names a session before the harness has one, so the first turn of a topic resumes nothing and still has to read the diary. */
+test('a first turn under a named session gets the diary', async () => {
+ const files = { 'diary/20261228.md': '---\nsummary: Ana chose layout B.\n---\n' };
+ const first = await run(undefined, 'missing', false, '2400000', { sessionId: 'named-by-routd' }, files);
+ expect(first.code).toBe(0);
+ expect(first.output.match(/PROMPT .*Ana chose layout B/g) ?? []).toHaveLength(1);
+ const resumed = await run(undefined, undefined, false, '2400000', { sessionId: 'known' }, files);
+ expect(resumed.output).not.toContain('Ana chose layout B.');
 });
