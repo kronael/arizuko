@@ -19,9 +19,9 @@ ALWAYS copy the chat address from `chat_id` of the message you answer. Build one
 | Slack | `slack:<workspace>/channel/<id>`, `…/dm/<id>`, `…/group/<id>` | `slack:user/<id>` |
 | E-mail | `email:thread/<id>` | `email:address/<address>` |
 | Web chat | `web:<folder>` | the account |
-| GitHub | `github:<owner>/<repo>/pr/<n>`, `…/issue/<n>` | the GitHub login |
-| Google Drive | `gdrive:<file>/c/<comment>` | the display name |
-| Webhook | `hook:<folder>/<source>` | the source |
+| GitHub | `github:<owner>/<repo>`, `…/pr/<n>`, `…/issue/<n>` | `github:<login>` |
+| Google Drive | `gdrive:<file>/c/<comment>` | `gdrive:<display name>` |
+| Webhook | `hook:<folder>/<source>[/<suffix>]` | `<source>` |
 | Another group | its full folder, with no colon: `acme/support` | |
 
 A person's address is no chat: `send` to `telegram:user/<id>` fails.

@@ -35,10 +35,12 @@ A folder's own first route has `seq` 0 and takes every message, so a later row n
 
 `list_routes` and `inspect_routing` explain each row: `fires_turn`, `triggers_on`, `explain`, and `shadowed_by`, the earlier row that hides it. NEVER call a channel "observe only" before you read `explain`. Change one row with `add_route` or `delete_route`; `set_routes` replaces the whole set of your folder and those below. You can only target your own folder and those below.
 
-## What goes before the table
+## What changes the table's answer
 
 1. **`@name …`** at the start goes to that group: the nearest one of the name, looking below this folder, then beside it and above, inside the same top folder. A route with `at=` decides first.
 2. **Engagement.** After you answer, or after `engage`, further messages of people in that chat reach you without a mention, for a while. `disengage` ends it.
+A chat that the table gives to a group can still move on:
+
 3. **Reply.** An answer to a message that another group wrote goes to that group.
 4. **Pinned chat.** `@<full folder>` or `#topic` alone pins the chat; `@` or `#` alone ends it.
 5. **`#topic …`** at the start goes to that topic.

@@ -24,7 +24,8 @@ failure, follow the dashboard route in
 that a server accepts the login.
 
 `agy -p "<question>"` asks a Gemini model the same way, in the turns of an
-operator who signed in with `/login agy`.
+operator who signed in with `/login agy`. No spend limit of the instance counts
+either call, so ask once and ask well.
 
 Check cited evidence yourself. Share the result without raw logs, token
 counts or cost diagnostics.
