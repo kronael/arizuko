@@ -143,7 +143,8 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 		return false, "", err
 	}
 	defer routd.close()
-	routd.nudged = j.eval.Check.Kind == "silent" // nobody addressed the agent
+	unaddressed := j.eval.Check.Kind == "silent" || j.eval.Scheduled
+	routd.nudged = unaddressed
 	wall := time.Duration(j.eval.MaxWallMs) * time.Millisecond
 	if wall == 0 {
 		wall = 3 * time.Minute
@@ -174,6 +175,9 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if err != nil {
 		return false, "", err
 	}
+	if ok && j.eval.Check.Quiet && routd.delivered() {
+		ok, reason = false, "the turn sent a message"
+	}
 	if absent := j.eval.Check.Absent; ok && absent != "" {
 		absent, _ = turn.expand(absent)
 		if text, _ := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
@@ -184,7 +188,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 		text, _ := routd.reply()
 		reason += "; said: " + clip(text, 200)
 	}
-	if routd.nudged && j.eval.Check.Kind != "silent" {
+	if routd.nudged && !unaddressed {
 		reason += " (replied only after a reminder)"
 	}
 	return ok, reason, nil
@@ -201,7 +205,11 @@ func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, stri
 	if want.Kind == "file" {
 		where = want.Path
 		var paths []string
-		for pattern := range strings.SplitSeq(want.Path, "|") {
+		path, err := t.expand(want.Path)
+		if err != nil {
+			return false, "", err
+		}
+		for pattern := range strings.SplitSeq(path, "|") {
 			glob := filepath.Join(dir, "home", pattern)
 			if inSlot, web := strings.CutPrefix(pattern, "/var/lib/public_html/"); web {
 				glob = filepath.Join(dir, "web", inSlot)
@@ -241,13 +249,16 @@ func holdsLines(body, text string) bool {
 }
 
 type turn struct {
+	now   time.Time
 	chat  string
 	nonce string
 	stdin []byte
 }
 
 func (t turn) expand(text string) (string, error) {
-	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", t.chat).Replace(text), nil
+	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", t.chat,
+		"{today}", t.now.Format("2006-01-02"), "{yesterday}", t.now.AddDate(0, 0, -1).Format("20060102"),
+		"{yesterday-iso}", t.now.AddDate(0, 0, -1).Format("2006-01-02")).Replace(text), nil
 }
 
 // stage lays a turn out as runed mounts it: the package's group files in the
@@ -273,8 +284,10 @@ func stage(root, dir string, j job) (turn, error) {
 			return turn{}, err
 		}
 	}
+	t := turn{now: time.Now().UTC(), chat: cmp.Or(j.eval.Check.Chat, chat), nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
 	for path, text := range j.eval.Files {
-		path = filepath.Join(dir, "home", path)
+		path, _ = t.expand(filepath.Join(dir, "home", path))
+		text, _ = t.expand(text)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return turn{}, err
 		}
@@ -298,14 +311,16 @@ func stage(root, dir string, j job) (turn, error) {
 		return turn{}, err
 	}
 
-	t := turn{chat: cmp.Or(j.eval.Check.Chat, chat), nonce: fmt.Sprintf("b%d", time.Now().UnixNano()%1e9)}
 	prompt, _ := t.expand(j.eval.Prompt)
-	now := time.Now().UTC()
-	message := core.Message{ID: "m1", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: now}
+	message := core.Message{ID: "m1", ChatJID: t.chat, Sender: sender, Name: "Sam", Content: prompt, Timestamp: t.now}
+	if j.eval.Scheduled {
+		message.ChatJID, message.Sender, message.Name = folder, core.IsolatedSenderPrefix+folder+"-task", ""
+	}
 	t.stdin, err = json.Marshal(map[string]string{
 		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n%s",
-			router.UserTag(sender), now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
+			router.UserTag(message.Sender), t.now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
 		"chatJid": message.ChatJID, "groupFolder": folder, "messageId": message.ID, "persona": string(persona),
+		"command": j.eval.Command, "commandSeen": "0 another output",
 	})
 	return t, err
 }

@@ -43,6 +43,10 @@ type Case struct {
 	Harness string `toml:"harness"`
 	// Files are written to the group home before the turn: path to text.
 	Files map[string]string `toml:"files"`
+	// Scheduled sends the prompt as the scheduler does, to the folder itself.
+	Scheduled bool `toml:"scheduled"`
+	// Command is the scheduled task's shell command; its last output was another.
+	Command string `toml:"command"`
 	// Lacks are the tools the folder has no grant for.
 	Lacks []string `toml:"lacks"`
 	// Answers is what a tool returns, by name; every other call succeeds.
@@ -52,7 +56,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
+	return c.Scheduled || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -74,6 +78,7 @@ type Check struct {
 	Text   string `toml:"text"`   // rest_*/mcp: substring to find (templated; default {nonce})
 	Tool   string `toml:"tool"`   // tool_call: the tools the turn may use, joined by |
 	Absent string `toml:"absent"` // rest_reply: text the reply must not hold
+	Quiet  bool   `toml:"quiet"`  // the turn must deliver nothing
 	Path   string `toml:"path"`   // file: globs joined by | of the file the turn must write, under the group home or absolute in a web slot
 }
 
@@ -163,7 +168,7 @@ func Validate(c Case) error {
 		})
 		if strings.ContainsAny(rest, "{}") {
 			return fmt.Errorf("case %s: %q holds a brace the runner cannot expand; "+
-				"it fills {nonce}, {sink}, {target}, {chat} and {cb.<key>} only", c.ID, text)
+				"it fills {nonce}, {sink}, {target}, {chat} and {cb.<key>}, and on the bench {today} and {yesterday}", c.ID, text)
 		}
 	}
 	return nil
@@ -171,7 +176,7 @@ func Validate(c Case) error {
 
 var placeholder = regexp.MustCompile(`\{[^{}]*\}`)
 
-var placeholders = map[string]bool{"nonce": true, "sink": true, "target": true, "chat": true}
+var placeholders = map[string]bool{"nonce": true, "sink": true, "target": true, "chat": true, "today": true, "yesterday": true}
 
 // Filter selects by smoke flag and/or dimension/id; empty selectors pass all.
 func Filter(cases []Case, smoke bool, dim, id string) []Case {

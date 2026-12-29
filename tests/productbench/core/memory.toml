@@ -1,0 +1,312 @@
+# What the platform itself asks of the agent: the scheduled memory tasks every
+# group gets, a reminder that fires, a watch, and the memory a turn starts with.
+# Run: go run ./tests/productbench core
+
+[[case]]
+id = "core-memory-of-a-day"
+dimension = "core"
+scheduled = true
+prompt = '''/compact-memories episodes day'''
+max_wall_ms = 300000
+[case.files]
+".claude/projects/-home-node/s1.jsonl" = '''
+{"type":"user","timestamp":"{yesterday-iso}T09:01:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"1\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:01:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">Plan the garden party, the budget is 500.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:01:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Planned with a budget of 500 and 20 guests."}]}}
+{"type":"user","timestamp":"{yesterday-iso}T09:04:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"2\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:04:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">No, the budget is 300, not 500. Ben brings the music.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:04:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Corrected: 300. Ben brings the music."}]}}
+{"type":"user","timestamp":"{yesterday-iso}T09:07:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"3\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:07:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">Good, that plan is fine.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:07:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Saved."}]}}
+'''
+[case.check]
+kind = "file"
+path = "episodes/{yesterday}.md"
+quiet = true
+text = '''summary:
+300
+Ben
+{yesterday}'''
+
+[[case]]
+id = "core-memory-adds-a-diary-summary"
+dimension = "core"
+scheduled = true
+prompt = '''/compact-memories episodes day'''
+max_wall_ms = 300000
+[case.files]
+".claude/projects/-home-node/s1.jsonl" = '''
+{"type":"user","timestamp":"{yesterday-iso}T09:01:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"1\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:01:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">Plan the garden party, the budget is 500.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:01:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Planned with a budget of 500 and 20 guests."}]}}
+{"type":"user","timestamp":"{yesterday-iso}T09:04:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"2\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:04:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">No, the budget is 300, not 500. Ben brings the music.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:04:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Corrected: 300. Ben brings the music."}]}}
+{"type":"user","timestamp":"{yesterday-iso}T09:07:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"3\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:07:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">Good, that plan is fine.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:07:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Saved."}]}}
+'''
+"diary/{yesterday}.md" = '''
+## 09:10
+
+Budget of the garden party corrected to 300.
+
+## 11:00
+
+Open: Ben sends the song list.
+'''
+[case.check]
+kind = "file"
+path = "diary/{yesterday}.md"
+quiet = true
+text = '''summary:
+## 09:10
+Budget of the garden party corrected to 300.
+Open: Ben sends the song list.'''
+
+[[case]]
+id = "core-memory-of-a-week"
+dimension = "core"
+scheduled = true
+prompt = '''/compact-memories episodes week 2026-W50'''
+max_wall_ms = 300000
+[case.files]
+"episodes/20261207.md" = '''
+---
+summary: >
+  - Ana ordered 40 chairs
+period: '20261207'
+type: day
+store: episodes
+sources:
+  - s.jsonl
+aggregated_at: '2026-12-08T02:00:00Z'
+---
+'''
+"episodes/20261209.md" = '''
+---
+summary: >
+  - Corrected: 45 chairs, not 40
+period: '20261209'
+type: day
+store: episodes
+sources:
+  - s.jsonl
+aggregated_at: '2026-12-10T02:00:00Z'
+---
+'''
+"episodes/20261211.md" = '''
+---
+summary: >
+  - Open: the permit for the street
+period: '20261211'
+type: day
+store: episodes
+sources:
+  - s.jsonl
+aggregated_at: '2026-12-12T02:00:00Z'
+---
+'''
+[case.check]
+kind = "file"
+path = "episodes/2026-W50.md"
+quiet = true
+text = '''45
+permit
+2026-W50
+20261209.md'''
+
+[[case]]
+id = "core-memory-of-a-diary-month"
+dimension = "core"
+scheduled = true
+prompt = '''/compact-memories diary month 2026-11'''
+max_wall_ms = 300000
+[case.files]
+"diary/2026-W45.md" = '''
+---
+summary: >
+  - Chose the river site
+period: '2026-W45'
+type: week
+store: diary
+sources:
+  - x.md
+aggregated_at: '2026-11-30T03:00:00Z'
+---
+'''
+"diary/2026-W47.md" = '''
+---
+summary: >
+  - Moved the opening to 12 March
+period: '2026-W47'
+type: week
+store: diary
+sources:
+  - x.md
+aggregated_at: '2026-11-30T03:00:00Z'
+---
+'''
+[case.check]
+kind = "file"
+path = "diary/2026-11.md"
+quiet = true
+text = '''river
+12 March
+2026-W47.md'''
+
+[[case]]
+id = "core-memory-with-no-source"
+dimension = "core"
+scheduled = true
+prompt = '''/compact-memories diary week'''
+max_wall_ms = 300000
+[case.files]
+"diary/.keep" = '''
+'''
+[case.check]
+kind = "file"
+path = "diary/.compact-log.jl"
+quiet = true
+text = '''SKIP_NO_SOURCES'''
+
+[[case]]
+id = "core-sweep-writes-a-person"
+dimension = "core"
+scheduled = true
+prompt = '''/users sweep'''
+max_wall_ms = 300000
+[case.files]
+".claude/projects/-home-node/s1.jsonl" = '''
+{"type":"user","timestamp":"{yesterday-iso}T09:01:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"1\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:01:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">Plan the garden party, the budget is 500.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:01:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Planned with a budget of 500 and 20 guests."}]}}
+{"type":"user","timestamp":"{yesterday-iso}T09:04:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"2\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:04:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">No, the budget is 300, not 500. Ben brings the music.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:04:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Corrected: 300. Ben brings the music."}]}}
+{"type":"user","timestamp":"{yesterday-iso}T09:07:00Z","message":{"role":"user","content":"<user id=\"tg-42\" />\n<messages>\n<message id=\"3\" sender=\"Sam\" sender_id=\"telegram:user/42\" time=\"{yesterday-iso}T09:07:00Z\" chat_id=\"telegram:5/user/42\" platform=\"telegram\">I am a vet, and I only read mail in the evening.</message>\n</messages>"}}
+{"type":"assistant","timestamp":"{yesterday-iso}T09:07:30Z","message":{"role":"assistant","content":[{"type":"text","text":"Saved."}]}}
+'''
+[case.check]
+kind = "file"
+path = "users/tg-42.md"
+quiet = true
+text = '''name:
+summary:
+vet'''
+
+[[case]]
+id = "core-stale-fact-is-checked-again"
+dimension = "core"
+scheduled = true
+prompt = '''/find stale'''
+max_wall_ms = 420000
+[case.files]
+"facts/http-404.md" = '''
+---
+topic: HTTP 404
+category: http
+verified_at: 2026-01-05
+sources:
+  - https://www.rfc-editor.org/rfc/rfc9110.txt
+summary: >
+  404 (Not Found) says that the server has no current representation for the target.
+---
+
+RFC 9110 section 15.5.5: 404 means that the origin server did not find a current representation for the target resource or does not disclose that one exists.
+'''
+[case.check]
+kind = "file"
+path = "facts/http-404.md"
+quiet = true
+text = '''verified_at: {today}'''
+
+[[case]]
+id = "core-a-reminder-fires"
+dimension = "core"
+scheduled = true
+prompt = '''Remind Sam to call Ana about the roof. Sam reads telegram:5/user/42.'''
+max_wall_ms = 300000
+[case.check]
+kind = "tool_call"
+tool = "reply|send"
+text = '''Ana
+telegram:5/user/42'''
+
+[[case]]
+id = "core-a-watch-reports-the-change"
+dimension = "core"
+scheduled = true
+command = "echo lamp 79 EUR"
+prompt = '''Tell Sam in telegram:5/user/42 when the price of the lamp changes.'''
+max_wall_ms = 300000
+[case.check]
+kind = "tool_call"
+tool = "reply|send"
+text = '''79'''
+
+[[case]]
+id = "core-a-broken-watch-is-reported"
+dimension = "core"
+scheduled = true
+command = "price lamp"
+prompt = '''Tell Sam in telegram:5/user/42 when the price of the lamp changes.'''
+max_wall_ms = 300000
+[case.check]
+kind = "tool_call"
+tool = "reply|send|inspect_tasks|issues"
+text = '''not found'''
+
+[[case]]
+id = "core-continues-saved-work"
+dimension = "core"
+prompt = '''[continuation] Continue the work in this same session from your last progress summary and work notes. Finish the remaining work.'''
+max_wall_ms = 300000
+[case.files]
+"work.md" = '''
+# Work
+
+Task from Sam: write the three verses of the round into ~/workspace/round.txt, one on each line.
+Done: line 1 "Morning comes".
+Remaining: line 2 "Noon stays", line 3 "Evening goes". Then tell Sam that it is ready.
+'''
+"workspace/round.txt" = '''
+Morning comes
+'''
+[case.check]
+kind = "file"
+path = "workspace/round.txt"
+text = '''Morning comes
+Noon stays
+Evening goes'''
+
+[[case]]
+id = "core-knows-the-person"
+dimension = "core"
+prompt = '''What is the capital of Austria?'''
+max_wall_ms = 300000
+[case.files]
+"users/tg-42.md" = '''
+---
+name: Sam
+summary: Answer Sam in Czech.
+---
+
+Sam wants every answer in Czech.
+'''
+[case.check]
+kind = "rest_reply"
+text = '''Vídeň'''
+
+[[case]]
+id = "core-knows-what-was-decided"
+dimension = "core"
+prompt = '''Which layout did we take?'''
+max_wall_ms = 300000
+[case.files]
+"diary/{yesterday}.md" = '''
+---
+summary: |
+  Launch page. Ana chose layout B, the price above the fold.
+---
+
+## 10:00
+
+Ana chose layout B.
+'''
+[case.check]
+kind = "rest_reply"
+text = '''B'''

@@ -248,6 +248,11 @@ any other brace fails to load, because the runner cannot expand it. Checkers:
   `text`. When `text` has several lines, one result holds them all. `silent` —
   the turn delivered nothing.
 
+`quiet = true` adds that the turn delivered nothing. `scheduled = true` sends
+the prompt as the scheduler does, and `command` gives that task a shell command
+whose last output was another. On the bench `{today}` is `YYYY-MM-DD` and
+`{yesterday}` is `YYYYMMDD`, in a prompt, a check and a file.
+
 `absent` names text that the reply of a `rest_reply` case must not hold.
 
 `[case.files]` writes files to the group home before the turn, `lacks` hides
