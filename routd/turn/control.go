@@ -53,11 +53,38 @@ func (e *Engine) SavePending(tc turns.TurnContext, input, ambient []core.Message
 	if exists && prior.State == schema.TurnDone {
 		return nil
 	}
-	ok, err := turns.SavePendingTurn(ctx, e.st, tc, agentCursor(e.st, tc.ChatJID))
-	if err != nil || !ok {
-		return fmt.Errorf("save pending turn %s refused: %v", tc.TurnID, err)
+	cursor := agentCursor(e.st, tc.ChatJID)
+	ok, err := turns.SavePendingTurn(ctx, e.st, tc, cursor)
+	if err != nil {
+		return fmt.Errorf("save pending turn %s: %w", tc.TurnID, err)
+	}
+	if !ok {
+		return e.refusedSave(ctx, tc, cursor)
 	}
 	return nil
+}
+
+// refusedSave names the guard of a refused pending-turn save, as a read made
+// after it sees them.
+func (e *Engine) refusedSave(ctx context.Context, tc turns.TurnContext, cursor string) error {
+	var seen []string
+	if !groupExists(e.st, tc.Folder) {
+		seen = append(seen, fmt.Sprintf("group %q is not registered", tc.Folder))
+	}
+	stored, exists, err := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
+	if err != nil {
+		return fmt.Errorf("save pending turn %s refused, and its guards do not read: %w", tc.TurnID, err)
+	}
+	if exists {
+		seen = append(seen, fmt.Sprintf("a turn with this id is stored in state %q", stored.State))
+	}
+	if now := agentCursor(e.st, tc.ChatJID); now != cursor {
+		seen = append(seen, fmt.Sprintf("the agent cursor of chat %s moved from %q to %q", tc.ChatJID, cursor, now))
+	}
+	if len(seen) == 0 {
+		seen = []string{"every guard holds on a later read"}
+	}
+	return fmt.Errorf("save pending turn %s refused: %s", tc.TurnID, strings.Join(seen, ", "))
 }
 
 // Cancel stops the turns of folder that owns accepts: a folder runs several

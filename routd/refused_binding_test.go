@@ -153,3 +153,31 @@ func TestARefusedClaimOfASavedTurnFails(t *testing.T) {
 		t.Errorf("a refused claim is %q, so nothing retries it", failure.Kind)
 	}
 }
+
+// A refused save of a pending turn names the guard that refused it.
+func TestARefusedSaveOfAPendingTurnNamesItsGuard(t *testing.T) {
+	db := memDB(t)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	l := NewLoop(db, newGateRunner(), LoopConfig{})
+	l.StopQueue()
+	at := time.Now().Add(-time.Minute)
+	putRowAt(t, db, &at, "telegram:1", "m1", "telegram:u1", "a question")
+	msgs, _, err := l.pendingBatch("telegram:1", "", pollBatch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.savePendingBatches("telegram:1", "demo", "", [][]core.Message{msgs}, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ folder, want string }{
+		{"demo", `a turn with this id is stored in state "pending_retry"`},
+		{"gone", `group "gone" is not registered`},
+	} {
+		_, err := l.savePendingBatches("telegram:1", tc.folder, "", [][]core.Message{msgs}, nil, nil, nil)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("folder %s: error = %v, want it to say %s", tc.folder, err, tc.want)
+		}
+	}
+}
