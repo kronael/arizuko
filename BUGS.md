@@ -13,6 +13,18 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2026-12-29 811f462b8f7327a7adf111f10925096c0e64698a L1129 — a Codex or pi turn had no `WEB_HOST`, group or world (2026-12-29)
+
+`runed/settings.go` wrote `WEB_HOST`, `ARIZUKO_GROUP_FOLDER`, `ARIZUKO_GROUP_NAME`, `ARIZUKO_WORLD` and
+`ARIZUKO_ASSISTANT_NAME` into `.claude/settings.json` alone. Claude Code gives that file's `env` to
+its shell; codex and pi do not read it. The manual tells the agent to build each link from these
+names, so on those harnesses a page had no address and the agent said "web host not configured".
+**Measured:** read in `turnEnv` against `seedSettings`; `runed/render_test.go` pins the frame.
+
+- **Severity:** high, correctness. Every group that runs on Codex or pi.
+- **Fix:** `identityEnv` is the one list; the settings file and the turn's environment both take it.
+- **Status:** fixed
+
 ## ✅ FIXED 2026-12-29 597ca95c36e113bc2a4a7cfe06e8edf8d0e10a6c L1128 — a Codex turn offered 235 tools of the signed-in ChatGPT account, outside every grant (2026-12-29)
 
 codex 0.179 loads the apps and plugins of the account behind its login. A turn of a plain folder

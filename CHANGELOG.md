@@ -24,6 +24,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- An agent on Codex or pi knows its web address, group and world, so its links
+  open. Only Claude turns had them (BUGS L1129).
 - A Codex turn no longer sees the apps and plugins of the ChatGPT account behind
   its login. codex offered 235 of their tools to every group, and no grant
   covered them (BUGS L1128).
