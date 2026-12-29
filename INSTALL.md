@@ -810,6 +810,8 @@ or tag the image with the version you choose.
 The unit runs the generator from that image and starts Compose in the foreground.
 Enroll the instance and boot its owners before enabling the unit.
 The external server stays running when the instance stops.
+`generate` runs before `down`: Compose refuses a file that includes a fragment
+of a removed package, and `generate` writes the file without it.
 
 ```bash
 sudo tee /etc/systemd/system/arizuko_<name>.service <<'EOF'
@@ -821,8 +823,8 @@ Requires=docker.service
 [Service]
 Type=simple
 WorkingDirectory=/srv/data/arizuko_<name>
-ExecStartPre=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml down --remove-orphans
 ExecStartPre=/usr/bin/docker run --rm --pull=never -v /srv/data/arizuko_<name>:/srv/data/arizuko_<name> -v /var/run/docker.sock:/var/run/docker.sock <release-image> arizuko generate -i <name>
+ExecStartPre=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml down --remove-orphans
 ExecStart=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml up --remove-orphans --no-color
 ExecStop=/usr/bin/docker compose -f /srv/data/arizuko_<name>/docker-compose.yml down
 Restart=on-failure
