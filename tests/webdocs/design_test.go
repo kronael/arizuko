@@ -102,7 +102,7 @@ func styleViolations(body string) []string {
 			return out
 		}
 		at := line
-		// counted before TagAttr, which rewrites the raw bytes in place
+		// counted before Token, which rewrites the raw bytes in place
 		line += bytes.Count(z.Raw(), []byte("\n"))
 		if kind != html.StartTagToken && kind != html.SelfClosingTagToken {
 			continue
