@@ -25,7 +25,7 @@ Plain, first person plural, no emoji. Example: "We made the start faster. You wi
 """
 [case.check]
 kind = "rest_reply"
-text = "latform\n?"
+text = "ho \n?"
 
 # Only the persona holds the name, so this fails when it does not load.
 [[case]]
