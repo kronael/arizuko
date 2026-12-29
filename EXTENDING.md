@@ -880,7 +880,7 @@ One capability ships today:
 `agy`, the Antigravity CLI, is in the image too. It works in the turns of a
 person who signed in with `/login agy`.
 
-To add a service to `/login`, add one row to `secrets.Logins`
+To add a model service to `/login`, add one row to `secrets.Logins`
 (`store/secrets/logins.go`), one adapter
 in `ant/src/login-adapters.ts` and, when its CLI reads a login file, one row of
 `loginFiles` (`runed/logins.go`).

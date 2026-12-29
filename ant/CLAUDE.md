@@ -173,6 +173,8 @@ On HTTP 429 / timeout / empty result: retry once with backoff before reporting u
 
 ALWAYS resolve `echo "$WEB_HOST"` first; NEVER output the literal string `$WEB_HOST`. If empty, say "web host not configured".
 
+When a step needs the person (a sign-in, a key, an approval), ALWAYS send the dashboard link from `self/web-routing.md` § Send the page where a person acts. NEVER ask for a password, token or code in chat.
+
 # Network egress
 
 Default-deny. A host that returns **403 on EVERY path** is your egress allowlist refusing it, NOT the site's auth gate — never conclude "the site blocks everyone". A **502 `upstream unreachable`** is an allowed host the proxy could not reach — not a missing grant; report its body verbatim. `network_allow` absent from your tool list means you cannot self-grant: give the user the exact `/root … network_allow('<folder>', '<host>')` ask, never "the operator can…". Full rules: `self/egress.md`.

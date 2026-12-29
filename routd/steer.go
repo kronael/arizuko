@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/kronael/arizuko/store/turns"
 	"log/slog"
+	"net/url"
 	"path"
 	"regexp"
 	"strconv"
@@ -23,7 +24,6 @@ import (
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
-	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -490,19 +490,11 @@ func (l *Loop) cmdLink(chatJID, sender string) {
 		int(onboarding.PairingTTL.Minutes()), base, token))
 }
 
-// cmdLogin answers with the page that signs the sender's account in to a model
-// service, operator-only.
+// cmdLogin answers with the page to sign in on, operator-only. dashd owns what
+// the word names, and lists every service for one it does not know. The link
+// carries no secret: the page asks who opens it.
 func (l *Loop) cmdLogin(chatJID, service, sender string) {
 	if l.denyNonOperator(chatJID, sender, "/login") {
-		return
-	}
-	login, ok := secrets.LoginOf(strings.ToLower(strings.TrimSpace(service)))
-	if !ok {
-		names := make([]string, 0, len(secrets.Logins))
-		for _, known := range secrets.Logins {
-			names = append(names, known.Service)
-		}
-		l.ack(chatJID, "Usage: /login "+strings.Join(names, "|"))
 		return
 	}
 	base := core.PublicBaseURL(l.webHost)
@@ -510,15 +502,15 @@ func (l *Loop) cmdLogin(chatJID, service, sender string) {
 		l.ack(chatJID, "This instance has no web host, so there is no page to sign in on.")
 		return
 	}
-	text := fmt.Sprintf("Sign in to %s here: %s/dash/me/logins/%s", login.Service, base, login.Service)
 	account, err := l.db.AccountOf(sender)
 	if err != nil {
 		slog.Warn("cmdLogin: account lookup failed", "sender", sender, "err", err)
 		l.ack(chatJID, "Failed to read your account.")
 		return
 	}
+	text := "Sign in here: " + base + "/dash/login/" + url.PathEscape(strings.ToLower(strings.TrimSpace(service)))
 	if account == sender && core.JidPlatform(chatJID) != "web" {
-		text += "\nThis chat is not linked to your account yet. Send /link to me in a direct message, so that your messages here use the login."
+		text += "\nThis chat is not linked to your account yet. Send /link to me in a direct message, so that your messages here use your logins."
 	}
 	l.ack(chatJID, text)
 }

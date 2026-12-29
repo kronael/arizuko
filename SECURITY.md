@@ -458,7 +458,7 @@ has its own spender.
   scope or user scope. They enter the environment of the sandbox only through a
   `shell:env:<KEY>` grant.
 - **A model login** is an operator's own account at Claude, Codex or Antigravity
-  (`secrets.Logins`), made at `/dash/me/logins/{service}`. runed runs the
+  (`secrets.Logins`), made at `/dash/login/{service}`. runed runs the
   vendor's CLI in a sandbox that holds no group files, and dashd seals the
   result as a user row of that account. The turns that this person starts carry
   it, from the web and from a chat linked to the account. The Claude token enters

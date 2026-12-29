@@ -13,17 +13,19 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
-- An operator signs in to Claude, Codex or Antigravity from any chat:
-  `/login claude`, `/login codex` or `/login agy` answers with a page that runs
-  the vendor's own CLI sign-in. The turns that this person starts use the login,
-  and a token that a CLI refreshes is saved. `/dash/me/connections` lists the
-  three services.
+- An operator signs in from any chat: `/login` answers with a link to one page
+  that lists Claude, Codex, Antigravity and WhatsApp, and `/login codex` with a
+  link straight to that one. The link holds no secret. A model sign-in runs the
+  vendor's own CLI; the turns that this person starts use the login, and a token
+  that a CLI refreshes is saved.
 - A key or an OAuth connection that a person saves at `/dash/me/` reaches their
   turns, from the web and from a linked chat. dashd stored it under
   `user:<account>` and a turn looked under `<account>` or the chat id, so none
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- The agent sends the dashboard page when a step needs the person: a sign-in, a
+  key, an approval. It no longer has a reason to ask for a token in chat.
 
 - Google sign-in verifies Google's signed ID token, bound to the sign-in by a
   nonce, on the same code as Dex. It no longer calls the userinfo endpoint,

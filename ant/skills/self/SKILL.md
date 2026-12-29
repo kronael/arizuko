@@ -45,7 +45,7 @@ directly) — don't load the whole `self/` directory into context. The
 | Topics: active, drift, observed, reset         | `topics.md`         |
 | Packaged skills and custom skills             | `extension.md`      |
 | Chat routing: why I reply, observe vs trigger, seq, mention-only | `chat-routing.md` |
-| Web URL structure, route tokens, `/pub` vs `/priv` | `web-routing.md` |
+| Web URL structure, route tokens, `/pub` vs `/priv`; the page to send for a sign-in, a key or an approval | `web-routing.md` |
 | Chat links + webhooks (issue/use/revoke)       | `chat-link.md`      |
 | Egress allowlist, a host that 403s on every path, `network_allow` | `egress.md` |
 | Gateway-intercepted `/new`, `/stop`, ...       | `commands.md`       |

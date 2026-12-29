@@ -142,18 +142,16 @@ func TestCmdLogin(t *testing.T) {
 	if err := onboarding.Pair(db.Store, "telegram:user/42", "google:alice"); err != nil {
 		t.Fatal(err)
 	}
-	const page = "https://demo.example/dash/me/logins/"
-
+	const page = "https://demo.example/dash/login/"
 	if got := ask("telegram:user/7", "/login codex"); strings.Contains(got, page) || !strings.Contains(got, "operator") {
 		t.Errorf("a normal user got %q", got)
 	}
-	for _, login := range secrets.Logins {
-		if got := ask("telegram:user/42", "/login "+login.Service); !strings.HasSuffix(got, page+login.Service) {
-			t.Errorf("/login %s = %q", login.Service, got)
+	for text, word := range map[string]string{
+		"/login": "", "/login codex": "codex", "/login  WhatsApp ": "whatsapp", "/login a/../b?c": "a%2F..%2Fb%3Fc",
+	} {
+		if got := ask("telegram:user/42", text); got != "Sign in here: "+page+word {
+			t.Errorf("%s = %q, want the page %q", text, got, word)
 		}
-	}
-	if got := ask("telegram:user/42", "/login"); got != "Usage: /login claude|codex|agy" {
-		t.Errorf("/login = %q", got)
 	}
 	if got := ask("telegram:user/9", "/login agy"); !strings.Contains(got, page+"agy") || !strings.Contains(got, "/link") {
 		t.Errorf("an operator without a linked account got %q", got)

@@ -22,6 +22,23 @@ dashboard" to `https://$WEB_HOST/auth/login` + `https://$WEB_HOST/dash/`;
 point the chat (agents, conversations, history) to
 `https://$WEB_HOST/me/`.
 
+## Send the page where a person acts
+
+Some steps only a person can take. ALWAYS send the full link with one line on
+what to do there; the page checks who opens it, so the link is safe in any chat.
+NEVER ask for a password, token or sign-in code in chat — ALWAYS send the page.
+
+| The person wants to                              | Page under `https://$WEB_HOST`                  | Who          |
+| ------------------------------------------------ | ----------------------------------------------- | ------------ |
+| sign in to Claude, Codex or agy; link WhatsApp   | `/dash/login/<claude\|codex\|agy\|whatsapp>`    | operator     |
+| connect GitHub or another OAuth service          | `/dash/me/connections`                          | anyone       |
+| save an API key or token                         | `/dash/me/secrets`, a model key `/dash/me/env`  | anyone       |
+| see or unlink their chat accounts and logins     | `/dash/profile/`                                | anyone       |
+| answer a held tool call                          | `/dash/approvals/`                              | folder admin |
+| pause, resume or read a scheduled task           | `/dash/tasks/`                                  | folder admin |
+
+To link the chat they write in, they send `/link` to you in a direct message.
+
 ## Local path → public URL
 
 The user cannot open container paths. Resolve `$WEB_HOST` and

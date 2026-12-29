@@ -11,7 +11,7 @@ Tool accounts and tool authority belong to [identity-held tools](56-identity-hel
 
 This phase-9 draft proposes one payer per turn; that contract is not implemented.
 Two of its parts stand. An operator signs in to Claude, Codex or Antigravity at
-`/dash/me/logins/{service}`, and `routd` `DB.AccountOf` maps a linked sender to
+`/dash/login/{service}`, and `routd` `DB.AccountOf` maps a linked sender to
 the account that owns the login. SECURITY.md § "A credential reaches work through one of two doors" states both.
 What stays open: `runed/secrets.go` `mergeSecrets` still falls back to the
 operator's keys, a gateway drops a personal credential, and anonymous and hook

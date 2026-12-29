@@ -140,7 +140,7 @@ export DASH_PORT=:8080
       <dt><code>/dash/tasks/</code></dt><dd>Create, pause, resume and cancel tasks. The create form takes a cron expression. It refuses a one-time RFC3339 time, which the <code>schedule_task</code> tool of the agent accepts.</dd>
       <dt><code>/dash/tokens/{folder}/</code></dt><dd>List and revoke route tokens. No dashboard page creates one.</dd>
       <dt><code>/dash/me/secrets</code>, <code>/dash/me/env</code>, <code>/dash/me/connections</code></dt><dd>Your own capability tokens, your model keys and the &ldquo;Connect GitHub&rdquo; OAuth connection.</dd>
-      <dt><code>/dash/me/logins/{service}</code></dt><dd>Sign in to <code>claude</code>, <code>codex</code> or <code>agy</code> with your own account, or sign out. <code>/login</code> in a chat answers with this page. Only operators can open it.</dd>
+      <dt><code>/dash/login/{service}</code></dt><dd>Sign in to <code>claude</code>, <code>codex</code> or <code>agy</code> with your own account, or sign out. <code>/login</code> in a chat answers with a link to it. Only operators can open it.</dd>
       <dt><code>/dash/approvals/</code></dt><dd>Held tool calls that wait for a person, limited to the folders where you hold <code>admin</code>.</dd>
       <dt><code>/dash/engagement/</code></dt><dd>Every conversation that the agent is <a href="../concepts/engagement.html">staying in</a> without being addressed, with a <strong>disengage</strong> button. Only operators can open it.</dd>
       <dt><code>/dash/invites/</code></dt><dd>Create and revoke invites. Only operators can open it.</dd>
