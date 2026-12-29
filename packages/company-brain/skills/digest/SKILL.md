@@ -133,11 +133,10 @@ Gate: `scripts/check_format.py <run>` must print `OK`.
 
 ### 5. Deliver + checkpoint
 
-Before editing a stored message, ALWAYS verify that the current posting
-account authored it, using the platform author ID. If authorship is
-different or unknown, ALWAYS report it and stop; NEVER post a replacement.
-If a post or edit fails, ALWAYS report the failure and stop. NEVER schedule
-retry tasks; the platform owns turn retries.
+`--apply` edits the stored messages. When Discord says that a message is gone
+or has another author, the script posts that block as a new message and stores
+its id. Any other failure leaves the state as it was: report it and stop. NEVER
+schedule retry tasks; the platform owns turn retries.
 
 Preview (caller says "do not post to #main yet"): `scripts/post_blocks.py
 <run> --preview <chat-jid>` sends once to that chat, writes no state, refuses

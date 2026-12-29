@@ -80,6 +80,10 @@ def call(session, tool, **kw):
         return {"text": text}  # edit/delete return plain "ok"
 
 
+def send(session, chat, text):
+    return call(session, "send", chatJid=chat, text=text, output_type="plain")
+
+
 def new_message_id(result):
     return str(result.get("id") or result.get("platform_id") or result)
 
@@ -105,12 +109,12 @@ def apply_plan(session, plan, new_slots):
                     failures.append(f"Failed: edit {slot} {msg_id}: {exc}")
                     continue
                 # message gone on Discord -> send fresh
-                result = call(session, "send", chatJid=MINUTES, text=text)
+                result = send(session, MINUTES, text)
                 new_slots[slot] = new_message_id(result)
                 new_id = new_slots[slot]
                 print(f"edit {slot} failed ({exc}); sent new id {new_id}")
         elif op == "send":
-            result = call(session, "send", chatJid=MINUTES, text=text)
+            result = send(session, MINUTES, text)
             new_slots[slot] = new_message_id(result)
         elif op == "delete":
             try:
@@ -172,7 +176,7 @@ def main():
         connect(session)
         try:
             for block in blocks:
-                result = call(session, "send", chatJid=target, text=block["text"])
+                result = send(session, target, block["text"])
                 print(f"preview {block['slot']} -> {target} id={new_message_id(result)}")
         finally:
             subprocess.run(["mcpc", session, "close"], capture_output=True, check=False)
