@@ -57,10 +57,9 @@ test('a pasted code reaches the CLI and its login file comes back', async () => 
   ]);
 });
 
-test('a CLI that fails reports the end of its output', async () => {
+test('a CLI that fails reports its last line', async () => {
   const [, last] = await login('echo https://x.test/a; echo token exchange failed; exit 1', {});
-  expect(last.kind).toBe('failed');
-  expect(last.kind === 'failed' && last.error).toContain('token exchange failed');
+  expect(last).toEqual({ kind: 'failed', error: 'token exchange failed' });
 });
 
 test('a CLI that stays open ends when it has printed its token', async () => {

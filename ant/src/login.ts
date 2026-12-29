@@ -14,7 +14,6 @@ export type LoginFrame =
 
 // A sign-in link wraps at the terminal's width, and no link is this long.
 const COLUMNS = 4000;
-const ERROR_CHARS = 300;
 // A terminal UI reads a code and its Enter in one chunk as pasted text.
 const ENTER_DELAY_MS = 300;
 
@@ -46,7 +45,7 @@ function readOutcome(adapter: LoginAdapter, home: string, text: string, exit: nu
   const { credential } = adapter;
   const file = 'file' in credential && path.join(home, credential.file);
   if (exit === 0 && file && fs.existsSync(file)) return { kind: 'done', credential: fs.readFileSync(file, 'utf8') };
-  return { kind: 'failed', error: text.trim().slice(-ERROR_CHARS) || `exit ${exit}` };
+  return { kind: 'failed', error: text.trim().split(/[\r\n]+/).at(-1) || `exit ${exit}` };
 }
 
 export async function runLogin(

@@ -159,7 +159,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		_ = http.NewResponseController(w).Flush()
 	}
 	send(runedv1.LoginEvent{Kind: runedv1.LoginStarted, ID: id})
-	last := s.relayLogin(socket, id, send)
+	last := s.relayLogin(ctx, socket, id, send)
 	cancel()
 	result := <-ended
 	if last == runedv1.LoginDone || last == runedv1.LoginFailed {
@@ -172,14 +172,16 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	send(runedv1.LoginEvent{Kind: runedv1.LoginFailed, Error: text})
 }
 
-// relayLogin forwards the guest's events until one is final or the guest ends,
-// and returns the kind of the last one.
-func (s *Server) relayLogin(socket net.Listener, id string, send func(runedv1.LoginEvent)) (last string) {
+// relayLogin forwards the guest's events until one is final, the guest ends or
+// ctx does, and returns the kind of the last one.
+func (s *Server) relayLogin(ctx context.Context, socket net.Listener, id string, send func(runedv1.LoginEvent)) (last string) {
 	conn, err := socket.Accept()
 	if err != nil {
 		return ""
 	}
 	defer conn.Close() //nolint:errcheck // the guest is done with it
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	s.logins.set(id, conn)
 	defer s.logins.remove(id)
 	lines := bufio.NewScanner(conn)

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
@@ -115,6 +116,23 @@ func TestLoginReportsAGuestThatNeverConnected(t *testing.T) {
 	nextEvent(t, lines)
 	if got := nextEvent(t, lines); got.Kind != runedv1.LoginFailed || got.Error != "no such image" {
 		t.Fatalf("last event = %+v", got)
+	}
+}
+
+// Closing the page's request ends the sign-in even while the guest is stuck.
+func TestLoginEndsWhenTheCallerLeaves(t *testing.T) {
+	closed := make(chan struct{})
+	srv, _ := loginServer(t, loginGuest(t, func(conn net.Conn, _ string) {
+		_, _ = conn.Read(make([]byte, 1))
+		close(closed)
+	}))
+	resp := post(t, srv.URL+"/v1/logins", `{"service":"codex"}`)
+	nextEvent(t, bufio.NewScanner(resp.Body))
+	_ = resp.Body.Close()
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sign-in outlived its caller")
 	}
 }
 
