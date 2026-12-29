@@ -424,8 +424,6 @@ func TestDownloadFile_AtLimitSucceeds(t *testing.T) {
 // names the URL, the status and the start of the body. Without the line every
 // voice note lost its transcript and nothing said so (BUGS L979).
 func TestTranscribeOnce_LogsNon200(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "a.ogg")
-	os.WriteFile(f, []byte("audio"), 0o644)
 	for _, status := range []int{404, 500} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -433,7 +431,7 @@ func TestTranscribeOnce_LogsNon200(t *testing.T) {
 			}))
 			defer srv.Close()
 			logs := captureLogs(t)
-			if got := transcribeOnce(context.Background(), srv.URL, f, "", "audio/ogg"); got != "" {
+			if got := transcribeOnce(context.Background(), srv.URL, "a.ogg", []byte("audio"), "", "audio/ogg"); got != "" {
 				t.Errorf("transcribeOnce on %d = %q, want empty", status, got)
 			}
 			var lines []string

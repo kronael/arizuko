@@ -75,9 +75,7 @@ func TestWhisperTranscribe_MultiLanguage(t *testing.T) {
 		return "[" + lang + "]"
 	})
 
-	f := filepath.Join(t.TempDir(), "a.ogg")
-	os.WriteFile(f, []byte("audio"), 0o644)
-	got := whisperTranscribe(context.Background(), srv.URL, f, "audio/ogg", []string{"en", "cs"})
+	got := whisperTranscribe(context.Background(), srv.URL, "a.ogg", []byte("audio"), "audio/ogg", []string{"en", "cs"})
 
 	if got != "[en]\n[cs]" {
 		t.Errorf("transcribe = %q, want %q (one line per language)", got, "[en]\n[cs]")
@@ -98,9 +96,7 @@ func TestWhisperTranscribe_DefaultSingleLang(t *testing.T) {
 		return "hi"
 	})
 
-	f := filepath.Join(t.TempDir(), "a.ogg")
-	os.WriteFile(f, []byte("audio"), 0o644)
-	if got := whisperTranscribe(context.Background(), srv.URL, f, "audio/ogg", nil); got != "hi" {
+	if got := whisperTranscribe(context.Background(), srv.URL, "a.ogg", []byte("audio"), "audio/ogg", nil); got != "hi" {
 		t.Errorf("transcribe = %q, want hi", got)
 	}
 	if atomic.LoadInt32(&hits) != 1 {
