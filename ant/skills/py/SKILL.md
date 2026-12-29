@@ -1,7 +1,8 @@
 ---
 name: py
-description: Python development. NOT for shell scripting (use sh) or non-Python code.
-when_to_use: "editing .py files, writing Python; test directory name, No module named test, dataclasses, numpy array fields, NDArray, TypedDict, pydantic, TypeAdapter, dacite, heterogeneous records, hashable keys, type hints, enums, asyncio/asyncpg, pytest, ruff, pyright, uv, pyproject.toml, FastAPI; psycopg, pg_config not found, binary wheel; rename, codemod, LibCST, move a module"
+description: >
+  USE for Python, uv, pyproject.toml, ruff, pyright, pytest, asyncio,
+  dataclasses, Pydantic, or a Python codemod. NOT for Bash (use sh).
 ---
 
 # Python
@@ -20,11 +21,8 @@ Read on demand, in this directory — ALWAYS before the first edit its row names
 - `refactor.md` — rename a symbol, move a module or an object, a ruff
   autofix across sites, a LibCST codemod.
 
-## Verify before claiming
-- ANY syntax or type question: run `python3 -c "import ast; ast.parse(...)"`, `uv run pyright`, or `ruff check` — NEVER speculate or hedge.
-
 ## Version
-- ALWAYS target Python 3.13+, use newest language features
+- Use the Python version the project declares. PEP 695 aliases require 3.12+.
 - `type Alias = int | str` (PEP 695), not `TypeAlias`
 - `type Point[T] = tuple[T, T]` for generic type aliases
 
@@ -48,6 +46,8 @@ Read on demand, in this directory — ALWAYS before the first edit its row names
 ## Naming
 `software/code.md` § Naming owns names. Python additions:
 - ALWAYS call `datetime.now(UTC)` and `.date()` directly — NEVER add a `now()`/`today()` wrapper.
+- When a local supplies a keyword argument, match the callee's parameter
+  name unless the domain already has a more precise name.
 - ALWAYS name item-iteration helpers `iter_<items>`; preserve framework-required names.
 
 ## Properties and accessor overrides
@@ -60,14 +60,11 @@ Read on demand, in this directory — ALWAYS before the first edit its row names
   4. **A `Protocol`'s data member** — a read-only declaration with only `...` or `pass` (§ Type Annotations)
 - Instead: plain method (`def program_lookup(self)`) or compute once and store on the dataclass field
 
-## getattr/setattr
-- Legitimate ONLY when the attribute name is a code-derived value (variable, loop var, expression) unknown until runtime
-- Legitimate: `getattr(obj, field_name)` where `field_name` comes from `__dataclass_fields__`, a loop, or an arg
-- Legitimate: `setattr(obj, attr, value)` in a reflection loop (applying a dict of field overrides)
-- Legitimate: `getattr(obj, 'attr', default)` when `obj` genuinely may lack `attr` (duck typing, optional mixin, `app.state`, enum `.name` fallback)
-- Slop: `getattr(world, 'cfg', None)` when `world.cfg` is a declared typed field — write `world.cfg`
-- Slop: `setattr(obj, 'literal_field', value)` when the field is declared — write `obj.literal_field = value`
-- Test: if you can swap the call for `.attr` syntax and pyright stays quiet, it's slop
+## Reflection
+
+Use dot access for declared fields. Reserve `getattr` and `setattr`
+for runtime-selected field names or an external object whose optional
+attributes are not declared.
 
 ## Stack
 - With no repo choice (`software/code.md` § System changes), ALWAYS use aiohttp clients (HTTP + WS) and FastAPI servers.
@@ -136,9 +133,10 @@ Read on demand, in this directory — ALWAYS before the first edit its row names
 
 ## Build
 - uv for packages, pyright for types
-- In this container the system `python3` is 3.11: ALWAYS run a script with
-  `uv run --python 3.14`, a one-off tool with `uvx`, a dependency with `uv add`;
-  NEVER bare `pip`.
+- The system `python3` is 3.11. Run a script with
+  `uv run --python 3.14` when it needs newer syntax. Use
+  `uv run --python 3.14 --with <package> <script.py>` for a temporary
+  dependency and `uv add` for a project dependency.
 - ALWAYS keep `pyproject.toml` and other build config to what is needed, defaults implicit,
   and recheck each entry by removing it: one nothing misses stays out, even `[build-system]`.
 - NEVER a binary wheel of a native dependency (`psycopg2-binary`, `psycopg[binary]`): its

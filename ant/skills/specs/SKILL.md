@@ -1,46 +1,20 @@
 ---
 name: specs
 description: >
-  Write and manage arizuko design specs in `specs/` with status
-  frontmatter. USE for new specs, status updates (draft→spec→partial
-  →shipped), `specs/index.md`, architecture docs. NOT for CLAUDE.md
-  (use wisdom) or in-flight tasks (use ship).
+  USE for "write a spec", design contract, spec status or specs/index.md.
+  NOT for day-to-day execution (use ship) or repo docs (use readme).
 ---
 
-# Specs
+# Design specs
 
-Design references in `specs/`. Master index: `specs/index.md`.
+Read the project's spec rules and index. In the arizuko repository,
+use `specs/<phase>/<sequence>-<topic>.md` and update `specs/index.md`.
+Follow existing sequence names when adding a spec.
+Use the project's `status:` values. In arizuko they include `draft`,
+`spec`, `partial`, `shipped` and `reference`.
 
-## Frontmatter
-
-```yaml
----
-status: shipped|partial|spec|planned|draft
----
-```
-
-Lifecycle: `draft` → `spec` → `partial` → `shipped`.
-`reference` for analysis docs that don't ship.
-
-## File naming
-
-`<phase>/<base58>-<topic>.md` (base58 = 0-9, A-H, J-N, P-Z, a-k, m-z) for
-stable sort. Update `specs/index.md` when adding a spec.
-
-## Specs contain
-
-- **Problem** — why this exists, what was wrong before
-- **Approach** — design decisions, tradeoffs, why this way
-- **Code pointers** — where the code lives and why
-
-## Specs don't contain
-
-- Step-by-step implementation details (read the code)
-- Code snippets that duplicate the codebase
-- Completed checklists or TODO items
-
-## After shipping
-
-1. Update frontmatter to `status: shipped`
-2. Trim implementation details; keep problem, design, why
-3. Keep code pointers (where + why), drop how
+Record the problem, requested behavior, constraints, owned interfaces
+and acceptance checks. Name paths and symbols when they settle a contract.
+Before writing code, resolve a mismatch between the intended contract
+and the spec. Verify the contract against callers and tests. When
+behavior ships, update the status and links and keep the design rationale.

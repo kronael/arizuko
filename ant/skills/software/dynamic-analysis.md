@@ -104,6 +104,9 @@ Targets: `miri`, `test-san`, `fuzz`, `mutants`.
   - NEVER run bare `mutmut run` on a package — ALWAYS the script: mutmut 3
     takes no scope on its command line, and generating every mutant of a large
     `source_paths` ran past a 6 GB cgroup.
+  - Run one mutation job per worktree. Check scratch space with `df -h`.
+    List external fixtures in `also_copy`. A symlink into an ancestor
+    can make the mutation copy recurse.
   - ALWAYS settle each survivor as a test that fails with the mutant's diff
     applied, or as `equivalent` with the reason no input tells it apart, named
     in the closing report. NEVER a bare `# pragma: no mutate`.

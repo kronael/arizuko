@@ -1,7 +1,7 @@
 # Security headers and the lockdown script
 
-Values for `SKILL.md` § Security. The server that serves the bundle sends
-the headers on every HTML response; the cookie is set at login.
+Send the headers from the server on HTML responses. Set the session cookie
+at login. Choose directives for the assets and integrations the app uses.
 
 ## The header set — static bundle, same-origin API
 
@@ -36,12 +36,22 @@ Set-Cookie: __Host-session=<id>; Path=/; Secure; HttpOnly; SameSite=Lax
   development.
 - `Cross-Origin-Opener-Policy: same-origin` severs `window.opener`; an OAuth
   or payment popup needs `same-origin-allow-popups`.
-- `Permissions-Policy` has limited browser support (MDN); it is harmless
-  where unsupported.
 - Roll-out on an existing app: `Content-Security-Policy-Report-Only` first,
   then every page with the devtools console open until no violation logs.
 
-## Lockdown first
+- Keep session tokens out of JavaScript-readable storage. Validate
+  message origins before accepting messages from embedded content.
+- Bundle production scripts. If an external script is required, pin it
+  with Subresource Integrity and use `crossorigin`.
+
+## Lockdown before plugin code
+
+For third-party code consider a sandboxed cross-origin iframe or a worker
+with a narrow message API. Send messages to a specific origin. Use SES
+when running a capability-based plugin system.
+
+Trusted Types policies must sanitize untrusted markup. Verify support in
+the deployed React and browser versions before enabling enforcement.
 
 Copy `node_modules/ses/dist/ses.umd.js` into the static dir at build; two
 classic scripts run in order before the deferred module bundle:

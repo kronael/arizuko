@@ -1,52 +1,24 @@
 ---
 name: sql
 description: >
-  SQL query, schema, and migration patterns — JOIN USING, RETURNING,
-  CTEs, DDL. USE for "write a SQL query", "add a migration", "design
-  this schema", JOIN patterns, .sql files, ALTER TABLE. NOT for
-  ORM/model code (use the matching language skill).
+  USE for "SQL query", "add a migration", DDL, JOIN, schema or round-trip
+  reduction. NOT for ORM or model code (use the language skill).
 user-invocable: true
 ---
 
 # SQL
 
-## Style
+Use `JOIN ... USING (col)` for names shared by both relations. Line up
+clause keywords in embedded SQL and indent multiple conditions or
+assignments one per line. Put `RETURNING` on its own line.
 
-- No `AS` for column aliases: `MAX(rtime) max_rtime`
-- `JOIN ... USING (col)` when columns share names
-- Direct JOINs over `WHERE x IN (SELECT ...)` subqueries
-- `WHERE enabled` not `WHERE enabled = true`
-- `ON CONFLICT ... DO UPDATE SET` — each assignment on its own line
-- `RETURNING` on its own line
-- CTEs stacked before the main query
-
-## Embedded SQL
-
-- Clause keywords (SELECT, FROM, WHERE, GROUP BY) at the same indent
-- Single column/condition: same line as the keyword
-- Multiple: one per line, indented two spaces
-
-## Migrations
-
-- One migration per change, never modify existing
-- User adds indexes (remind, don't add them)
-- Stored-proc params suffix `_param`, locals suffix `_var`
-- Dynamic SQL: `format()` with `%I` (identifiers), `%s` (values)
-
-## Round trips
-
-- ALWAYS count round trips, not statements: one call per unit of work,
-  and a number that does not grow with the batch.
-- ALWAYS pass a batch as one parameter: `jsonb` for heterogeneous records,
-  read with `jsonb_to_recordset`; a SQL array for plain keys, read with
-  `= ANY($1)` or `unnest`. NEVER one round trip per row.
-
-## Concurrency
-
-- NEVER an advisory or global lock for row concurrency — ALWAYS row locks:
-  compare inside the write (`ON CONFLICT ... DO UPDATE ... WHERE t.hash IS
-  DISTINCT FROM EXCLUDED.hash`, `UPDATE ... WHERE hash = $2`), sort a batch by
-  its key before writing, and `SELECT ... FOR UPDATE` only where code must read
-  before it decides.
-- ALWAYS retry the whole call on a deadlock, a bounded number of times — NEVER
-  one statement of it.
+- Keep applied migrations intact. Add a new migration for a correction so
+  an existing database takes the same path as a fresh one. Test both.
+- Bind query values. In PostgreSQL dynamic SQL use `format('%I', ...)`
+  for identifiers and `EXECUTE ... USING` for data.
+- Use one call per unit of work. Pass batches as one array or `jsonb`
+  parameter and expand with `unnest`, `= ANY($1)` or
+  `jsonb_to_recordset`. Keep round trips independent of row count.
+- Put the concurrency predicate in the write where possible. If a
+  decision needs a prior read, lock the affected rows in a stable order.
+  On deadlock, retry the full transaction a bounded number of times.

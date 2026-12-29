@@ -1,7 +1,10 @@
 ---
 name: software
-description: "Router for engineering knowledge — the language-agnostic code baseline plus engineering runbooks. NOT for language idioms (use go/rs/py/ts/sh/sql) or terse Docker/systemd rules (ops)."
-when_to_use: "writing or reviewing code in any language, naming, comments policy, file layout; writing tests, test failure diagnosis, testcontainers, which tests to run; Python uv Dockerfile, .dockerignore; Makefile for uv, CI targets; Ansible docker-service role; logging format, Prometheus metrics, SLO alerts; PEP 723 script, uvx; strict typing config, ban Any; race detector, sanitizers, fuzzing, Miri, mutation testing, mutmut; fast JS for V8; money as float, checked overflow; NOTICE file, attribution, port upstream code; CLI tool, argparse/click/clap, --instance, exit codes; REST API, /health endpoint; scraper, ETL pipeline, real-time feed, trading bot, exchange API"
+description: >
+  USE for engineering rules, naming, code layout, test design, build or
+  runtime checks, strict typing, profiling, exact money arithmetic, CLI
+  and REST conventions, collectors or attribution. NOT for language
+  syntax or deployment (use ops).
 ---
 
 # Software — runbook router
@@ -26,5 +29,3 @@ Paths are relative to this directory.
 | an HTTP service or REST API: `/health` and `/ready`, versioned paths, request-ID logs, the error shape | `service.md` |
 | a data collector, scraper or ETL pipeline: collectors, resume state, idempotent writes; a trading bot also reads `trader.md` | `data.md` |
 | to port or adapt upstream code: the `NOTICE` file, per-file headers and LICENSE retention, license compatibility | `credits.md` |
-
-NEVER duplicate these runbooks into ops or language skills — link here instead.

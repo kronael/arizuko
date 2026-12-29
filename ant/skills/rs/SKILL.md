@@ -1,7 +1,8 @@
 ---
 name: rs
-description: Rust development. NOT for non-Rust code (use go, py, ts, tsx, or sh).
-when_to_use: "editing .rs files or writing Rust code; rename a Rust symbol, rust-analyzer ssr, tokio, clap, cargo clippy, unwrap, Cargo.toml"
+description: >
+  USE for Rust, Cargo, Tokio, unsafe, rust-analyzer, crate layout or
+  slow Cargo builds. NOT for shell scripts (use sh).
 ---
 
 # Rust
@@ -10,23 +11,6 @@ ALWAYS Read `../software/code.md` before the first edit — it owns naming,
 comments, design and the boring-code rules. Also requires
 `../software/dynamic-analysis.md` (test-target checkers: Miri, `-Zsanitizer`, loom,
 cargo-fuzz, cargo-mutants, nextest). Below are Rust-specific additions.
-
-## Imports
-- NEVER arbitrary `as` aliases to rename external types
-- NEVER `use super::`, NEVER local `use` inside function bodies
-  (exception: tests/main where scoping demands it)
-- ALWAYS `use crate::` for absolute paths
-- **Common items bare, rare items prefixed — the same way project-wide.**
-  An item a crate uses often (`Arc`, its main error type, common wire types)
-  gets a top-of-file `use` and reads bare. A rare std or external item may
-  stay a full inline path (`std::time::Duration`). A rare item of this crate
-  goes through its imported module: `use crate::store;` then `store::open(..)`.
-  NEVER `crate::` inside a body (a macro body needs `$crate::` paths; that is
-  the exception), and NEVER a generic prefix (`types::`, `args::`,
-  `accounts::`) that hides which module is meant; keep a prefix only where it
-  carries meaning (`postgres::connect` beside `redis::connect`).
-- Keep files small enough to hold in one mental context; small files + uniform
-  imports make any file quick to reason about. Split a file that outgrows that.
 
 ## Naming
 `software/code.md` § Naming owns names. Rust additions:
@@ -177,6 +161,9 @@ fn main() -> eyre::Result<()> {
 - NEVER `rust-analyzer ssr` — it rewrites files in place with no preview.
 
 ## Development Workflow
+
+Use the repository's toolchain. Check availability before invoking a
+nightly tool or optional Cargo subcommand.
 - `cargo check` fastest for error checking (no codegen, no link: 1.3 s after
   an edit where `cargo build` takes 2.1 s)
 - ALWAYS read `fast-builds.md` before adding a profile, linker, cache or
