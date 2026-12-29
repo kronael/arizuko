@@ -13,7 +13,9 @@ test.describe('grants', () => {
     await expect(page.locator('h1')).toContainText('Grants');
     // grants page shows the ACL table and the add-grant form.
     // testadmin's ** grant is instance-wide, not shown in folder-scoped page.
-    await expect(page.locator('form')).toBeVisible();
+    await expect(
+      page.locator('form[action="/dash/groups/inbox/grants"]'),
+    ).toBeVisible();
   });
 
   test('add grant via form, row appears, then revoke removes it', async ({
@@ -33,7 +35,7 @@ test.describe('grants', () => {
     const revoke = await context.request.post(
       '/dash/groups/inbox/grants/revoke',
       {
-        form: { principal, action: 'admin', effect: 'allow' },
+        form: { principal, action: 'admin', effect: 'allow', scope: 'inbox' },
         maxRedirects: 0,
       },
     );

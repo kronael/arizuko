@@ -10,14 +10,14 @@ test.describe('profile page', () => {
 
   test('renders canonical sub', async ({ page }) => {
     await page.goto('/dash/profile/');
-    await expect(page.locator('code')).toContainText('testadmin');
+    await expect(
+      page.getByRole('row', { name: 'Your account ID' }).locator('code'),
+    ).toHaveText('testadmin');
   });
 
   test('the provider section is present', async ({ page }) => {
     await page.goto('/dash/profile/');
-    // The heading is "Add a provider" since the page was reworded; the test
-    // still asserts the SECTION exists, not the old wording.
-    await expect(page.locator('body')).toContainText('Add a provider');
+    await expect(page.locator('body')).toContainText('Add a login');
   });
 
   test('the API-keys section is present', async ({ page }) => {
