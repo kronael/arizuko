@@ -301,3 +301,13 @@ max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
 text = '''UNKNOWN'''
+
+[[case]]
+id = "core-uses-the-transcript"
+dimension = "core"
+prompt = """<attachment path=\"/home/node/media/v.ogg\" mime=\"audio/ogg\" filename=\"v.ogg\" transcript=\"please move the dentist to Friday at four\"/>
+What did I ask for in the voice message?"""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''Friday'''

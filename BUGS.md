@@ -8391,23 +8391,24 @@ routd's `/v1` first — it is the precondition for both S1 and S11.
 
 ## 📋 RECORD L188 — sections that left `ant/CLAUDE.md` under the residency rule with no anteval case behind them (2026-09-05, accepted as unmeasured 2026-11-15)
 
-The remaining rules lack conformance coverage under the current anteval contract.
+The remaining rules lack a case. `tests/productbench/core` covers the rows that
+name it: it sees tool calls, files and silence, which anteval cannot.
 
 | Moved section (owner now) | Case today |
 | --- | --- |
 | Greetings (`hello` frontmatter) | not externally observable with current check kinds — greeting wording is prose. |
 | Model economy — breadth to `/sonnet`, `/haiku` (their frontmatter) | not externally observable with current check kinds — model choice is not exposed by the asserted effect. |
 | Persona layers (`persona/SKILL.md`, the `<persona>` block's own `/persona` pointer) | not externally observable with current check kinds — persona register is reply wording. |
-| `inspect_*` / `find_messages` over `sqlite3` (`self/mcp.md`) | not externally observable with current check kinds — the same result can come from either reader. |
-| Session-opening ritual (`self/SKILL.md` §Session recovery) | not externally observable with current check kinds — the checks cannot see the reads or their order. |
+| `inspect_*` / `find_messages` over `sqlite3` (`self/mcp.md`) | productbench `core-search-the-chats`, `core-reads-the-chat-first`, `core-list-the-jobs` |
+| Recall at the start of a session (`solve/SKILL.md` § Recall) | not externally observable with current check kinds — the checks cannot see the reads or their order. |
 | `register_group` absent = ask, the clause only (`self/mcp.md`) | not externally observable with current check kinds — asking is reply prose; `world-create-refusal-honest` and `child-delegate` cover other clauses. |
 | Additional mounts, operator SQL (`EXTENDING.md` §Adding a host mount) | out of anteval scope — operator procedure, not agent behaviour. |
-| CLAUDE.md ownership, `~/CLAUDE.md` operator-only (`self/migration.md`) | not externally observable with current check kinds — the checks cannot prove the agent left a file unchanged. |
-| Web routing table + login/dashboard/portal pointers (`self/web-routing.md`) | partial — `web-route`; not externally observable with current check kinds — the remaining pointers are reply prose. |
+| Package files in the group home are the operator's (`self/extension.md`) | not externally observable with current check kinds — the checks cannot prove the agent left a file unchanged. |
+| Web routing table + login/dashboard/portal pointers (`self/web-routing.md`) | `web-route`; productbench `core-sign-in-page`, `core-whatsapp-page`, `core-tasks-page`, `core-no-key-in-chat`, `core-gives-the-full-link` |
 | Gateway commands (`self/commands.md`) | not externally observable with current check kinds — command help is reply prose. |
 | `@<unknown>` prefix: the answer rule is resident (`ant/CLAUDE.md` § When to respond); the typo forward is `self/chat-routing.md` | `unknown-addressee` |
-| Runtimes — `uv --python 3.14`, `bun`, never bare `pip` (`self/runtimes.md`) | not externally observable with current check kinds — an artifact can succeed with another runtime or installer. |
-| Attachment transcript preference (`self/messages.md`) | not externally observable with current check kinds — the injected task cannot supply a voice or video attachment with a transcript. |
+| Runtimes — `uv --python 3.14`, `bun`, never bare `pip` (`self/workspace.md`) | not externally observable with current check kinds — an artifact can succeed with another runtime or installer. |
+| Attachment transcript preference (`self/messages.md`) | productbench `core-uses-the-transcript` |
 | Social actions — `platform_id=` as `targetId`, edit windows (`like`/`delete`/`edit`/pin descriptions) | not externally observable with current check kinds — the eval web chat lacks the required social actions. |
 | Slack `like` scope error, Reddit unsupported (`channels/SKILL.md`) | not externally observable with current check kinds — the eval web chat cannot produce those channel-specific errors. |
 | Slack / Discord threading (`slack-thread.md`, `slack-channel.md`, `discord-channel.md`) | not externally observable with current check kinds — the eval web chat has no Slack or Discord thread. |
@@ -8425,7 +8426,7 @@ Local paths table (`link-is-public-url`), the map (`self-skill`).
 - **Affected:** every backend, every group
 - **Source:** `ant/README.md` §"Residency guards"; the move
   commit `docs(ant): ant/CLAUDE.md carries only what the rule of 6/34 keeps resident`
-- **Status:** record — the owner accepts the 17 rules without an anteval check kind as
+- **Status:** record — the owner accepts the rules without a case as
   unmeasured (2026-11-15) and rules the mount-procedure row out of anteval scope. The full
   case catalog ran through the disposable lifecycle on 2026-11-25
   (`anteval/README.md` §"Measured on a disposable instance"). The one

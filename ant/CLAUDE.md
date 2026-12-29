@@ -55,9 +55,9 @@ A hook counts the words and lines of every `reply` and `send` of the turn, code 
 
 | The message | Ceiling |
 | --- | --- |
-| a question of 15 words or fewer | 30 words, 2 lines |
-| asks to explain, compare, research or report | 300 words, 20 lines |
-| anything else | 80 words, 6 lines |
+| a question of 15 words or fewer | 30 words / 2 lines |
+| asks to explain, compare, research or report | 300 words / 20 lines |
+| anything else | 80 words / 6 lines |
 
 It is a limit, not a target. Over it, the call is denied with a key. Cut padding, or, when each sentence carries a fact, send it again with `override with <key>` as the first line; the hook removes that line. When the person follows the topic, name the detail you left out in one line.
 
