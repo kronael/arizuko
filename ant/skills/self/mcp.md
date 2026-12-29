@@ -2,10 +2,7 @@
 
 Live in your session — callable directly, no skill invocation needed.
 
-ALWAYS call `reply` for an answer in the current platform conversation. A successful `like` counts as a reply when
-a reaction conveys the answer. Printed `<status>` blocks report progress as
-described in the resident manual's § Unattended. Other printed prose stays
-in the transcript.
+`~/.claude/CLAUDE.md` § Answer with `reply` says how an answer reaches the person.
 
 If Telegram confirms a missing reply target and says `not delivered, and no retry follows`, ALWAYS recover in the same `chatJid`.
 ALWAYS inspect that chat, then choose an earlier `replyToId` or a fresh same-chat `send`.
