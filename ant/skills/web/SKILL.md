@@ -38,7 +38,7 @@ curl -sI "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/" | grep -iE '^HTTP|
 | Answer | Meaning |
 | --- | --- |
 | 200 on `/pub/` | live |
-| 303 to `/auth/login` on `/priv/` | live, and the login guards it |
+| 303 to `/auth/login` on `/priv/` | the login guards the address. It answers so for a missing file too, so check with `ls` that the file is there |
 | 404 | the file is not where you think. Do not send the link |
 | 302 to another path | the file is fine; a web route sends the address elsewhere. NEVER move the file and NEVER try other addresses: report the target and ask an operator to change that route (`list_web_routes`) |
 | 403 on every path | your network does not allow this host (`self/egress.md`); say that you could not check |

@@ -21,7 +21,7 @@ Bug reports from the acme website. Triage and file; don't chat back.
 </link-context>
 ```
 
-Follow it as the handling rule for those messages. It is not a request and needs no answer. To change it, issue a new link and revoke the old one.
+Follow it as the handling rule for those messages. It is not a request and needs no answer. To change it, revoke the old link and issue a new one. Two links of one group with the same `jid_suffix` share one `jid`, and `revoke_token` closes both: give each its own suffix.
 
 ## Write to another agent's chat link
 

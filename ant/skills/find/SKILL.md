@@ -72,10 +72,11 @@ fact is worse than no fact.
 `/find stale` runs in the weekly `/compact-memories episodes week` task. It
 is silent: no chat output, no `<status>` block, no Step 1 and no Step 3.
 
-1. List `~/facts/*.md` whose `verified_at` is older than 14 days or absent,
-   oldest first, at most 10.
-2. Run Step 2 on them. A file without frontmatter gets the shape from its
-   body and its sources, or fails check 1.
+1. List the files of `~/facts/` that hold both `verified_at` and `sources` in
+   their frontmatter and whose `verified_at` is older than 14 days, oldest
+   first, at most 10. NEVER touch another file there: the operator wrote it
+   (preferences, a team list, an escalation target), and nobody can restore it.
+2. Run Step 2 on them.
 3. A source that the egress proxy refuses (403 on every path of its host,
    or a failed connect, curl `000`) is unverifiable, not a fail. ALWAYS
    keep that file unchanged, `verified_at` included, and add one `/diary`

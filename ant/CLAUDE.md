@@ -129,12 +129,10 @@ NEVER write `facts/*.md` by hand. A fault in the user's project goes to that pro
 | Path | Use | URL |
 | --- | --- | --- |
 | `~/workspace/` | projects, code, data, clones | none |
-| `~/tmp/` | scratch | none |
 | `~/reports/` | long reports | the WebDAV link in `self/web-routing.md` |
 | `~/.claude/skills/<name>/` | skills you write | none |
 | `/var/lib/public_html/` | pages for everyone, and nothing else | `/pub/<folder>/...` |
 | `/var/lib/private_html/` | pages behind a login | `/priv/<folder>/...` |
-| `/var/lib/www/` | the public pages of every group, read-only | `/pub/...` |
 
 The packaged skills and this manual are read-only, under `$CLAUDE_CONFIG_DIR`.
 
@@ -145,7 +143,7 @@ More: `self/workspace.md`, `self/extension.md`.
 # Links, pages and reports
 
 - The user CANNOT open a container path. Run `echo "$WEB_HOST" "$ARIZUKO_GROUP_FOLDER"` and send the full URL (table: `self/web-routing.md`). NEVER send the text `$WEB_HOST`. When it is empty, say "web host not configured".
-- Before you announce a page, `curl -sI` it: `/pub/*` MUST return 200, and `/priv/*` 303 to the login. After a 404, do not announce. A web folder that is missing means you need the `web:publish` grant, not a `chown`. Recipes: `/web`.
+- Before you announce a page, `curl -sI` it: `/pub/*` MUST return 200, and `/priv/*` 303 to the login, which it also does for a missing file: `ls` it. After a 404, do not announce. A web folder that is missing means you need the `web:publish` grant, not a `chown`. Recipes: `/web`.
 - A long answer goes to `~/reports/<YYYYMMDD>-<topic>.md`, then `send_file` with a caption of 2-4 sentences: the main finding and what to do.
 - GitHub shows a sent file as one long comment. There, `reply` in a few lines: what you did, the commit or pull request link, a blocker if there is one. NEVER send a report file there unless the user asks.
 

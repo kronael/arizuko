@@ -29,7 +29,13 @@ seq  match                                     target
 100  chat_jid=slack:T1/channel/C1               acme/support?observe
 ```
 
-A folder's own first route has `seq` 0 and takes every message, so a later row never runs. Split that row with `set_routes` into the same two. For a channel where you never speak, keep the `?observe` row alone.
+A folder's own first route has `seq` 0 and takes every message, so a later row never runs. Split that row, and keep `seq` 0 for the first half: `set_routes` refuses a table without it. Send every other row of your folder with them, unchanged.
+
+```
+seq  match                                  target
+0    <match of that row> verb=mention       acme/support
+1    <match of that row>                    acme/support?observe
+```
 
 ## Read before you claim or change
 

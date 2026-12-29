@@ -14,7 +14,8 @@ user-invocable: true
 2. Keep a fix with its test and docs. Split unrelated changes. Stage new
    files by name, then commit with `git commit -m '<subject>' -- <paths>`.
    If a path mixes your work with another person's edits, stage only your
-   hunks and inspect the staged diff before committing it.
+   hunks and commit WITHOUT a path: a path commits the whole file. Check first
+   that `git diff --cached` holds your hunks and nothing else.
 3. Fix a failed hook and retry with checks enabled. If there is an index
    lock, identify the process using it before doing anything to the lock.
 4. Check the commit's paths and remaining changes with `git show --stat`
