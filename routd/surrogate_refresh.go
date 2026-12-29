@@ -39,7 +39,13 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 		tok, rerr := d.surrogate.Refresh(context.Background(), oa.Provider, oa.Refresh)
 		if rerr != nil {
 			if errors.Is(rerr, surrogate.ErrReconnect) {
-				if cerr := secrets.ClearOAuthSecret(d.Store, userSub, oa.Key); cerr != nil {
+				cerr := secrets.ClearOAuthSecret(d.Store, userSub, oa)
+				if errors.Is(cerr, secrets.ErrSecretChanged) {
+					slog.Warn("surrogate: rejected token was replaced meanwhile; keeping the new one",
+						"sub", userSub, "key", oa.Key, "err", cerr)
+					continue
+				}
+				if cerr != nil {
 					slog.Warn("surrogate: clear revoked row", "sub", userSub, "key", oa.Key, "err", cerr)
 				}
 				delete(out, oa.Key)
@@ -58,7 +64,7 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 				"sub", userSub, "key", oa.Key, "provider", oa.Provider, "err", rerr)
 			continue
 		}
-		if uerr := secrets.UpdateOAuthSecret(d.Store, userSub, oa.Key, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
+		if uerr := secrets.UpdateOAuthSecret(d.Store, userSub, oa, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
 			slog.Warn("surrogate: write refreshed row", "sub", userSub, "key", oa.Key, "err", uerr)
 		}
 		out[oa.Key] = tok.Access

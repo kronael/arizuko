@@ -105,7 +105,8 @@ func TestUpdateOAuthSecret_Reseals(t *testing.T) {
 		t.Fatal(err)
 	}
 	newExp := time.Now().Add(2 * time.Hour).UTC()
-	if err := UpdateOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "v2", "r2", newExp, "repo"); err != nil {
+	read := readOAuth(t, s)
+	if err := UpdateOAuthSecret(s, "github:alice", read, "v2", "r2", newExp, "repo"); err != nil {
 		t.Fatal(err)
 	}
 	rows, _ := UserOAuthSecrets(s, "github:alice", []string{"GITHUB_TOKEN"})
@@ -116,10 +117,34 @@ func TestUpdateOAuthSecret_Reseals(t *testing.T) {
 		t.Errorf("expires_at not updated: %v", rows[0].ExpiresAt)
 	}
 
-	// Updating an absent row is a not-found, not a silent insert.
-	if err := UpdateOAuthSecret(s, "github:alice", "MISSING", "x", "y", newExp, ""); err != ErrSecretNotFound {
-		t.Errorf("update missing row = %v, want ErrSecretNotFound", err)
+	// The row moved on since `read`: a late writer changes nothing.
+	if err := UpdateOAuthSecret(s, "github:alice", read, "v3", "r3", newExp, "repo"); err != ErrSecretChanged {
+		t.Errorf("update from a stale read = %v, want ErrSecretChanged", err)
 	}
+	if err := ClearOAuthSecret(s, "github:alice", read); err != ErrSecretChanged {
+		t.Errorf("clear from a stale read = %v, want ErrSecretChanged", err)
+	}
+	if now := readOAuth(t, s); now.Value != "v2" || now.Refresh != "r2" {
+		t.Errorf("a stale write landed: %+v", now)
+	}
+
+	// Writing a removed row is a refusal, not a silent insert.
+	read = readOAuth(t, s)
+	if err := DeleteSecretRow(s, ScopeUser, "github:alice", "GITHUB_TOKEN"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateOAuthSecret(s, "github:alice", read, "x", "y", newExp, ""); err != ErrSecretChanged {
+		t.Errorf("update of a removed row = %v, want ErrSecretChanged", err)
+	}
+}
+
+func readOAuth(t *testing.T, s *store.Store) OAuthSecret {
+	t.Helper()
+	rows, err := UserOAuthSecrets(s, "github:alice", []string{"GITHUB_TOKEN"})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("read oauth row: %d rows, %v", len(rows), err)
+	}
+	return rows[0]
 }
 
 func TestClearOAuthSecret_NullsExpiryAndRefresh(t *testing.T) {
@@ -127,7 +152,7 @@ func TestClearOAuthSecret_NullsExpiryAndRefresh(t *testing.T) {
 	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "acc", "github", "ref", time.Now().Add(30*time.Second), "repo"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ClearOAuthSecret(s, "github:alice", "GITHUB_TOKEN"); err != nil {
+	if err := ClearOAuthSecret(s, "github:alice", readOAuth(t, s)); err != nil {
 		t.Fatal(err)
 	}
 	// Absent is the only null this model has: the clear TAKES both attributes
