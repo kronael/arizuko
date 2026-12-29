@@ -182,6 +182,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	send := func(event runedv1.LoginEvent) {
+		if event.Kind == runedv1.LoginDone || event.Kind == runedv1.LoginFailed {
+			stop() // the caller leaves on this one, and the guest still has to exit
+		}
 		// a caller that left cancels ctx, which ends the guest
 		_ = json.NewEncoder(w).Encode(event)
 		_ = http.NewResponseController(w).Flush()
@@ -189,9 +192,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	send(runedv1.LoginEvent{Kind: runedv1.LoginStarted, ID: id})
 	last := s.relayLogin(ctx, socket, id, send)
 	if last == runedv1.LoginDone || last == runedv1.LoginFailed {
-		// the guest exits by itself now, whether or not the caller stays
-		stop()
-		time.AfterFunc(loginExitGrace, cancel)
+		grace := time.AfterFunc(loginExitGrace, cancel)
+		defer grace.Stop()
 		<-ended
 		return
 	}
@@ -219,11 +221,11 @@ func (s *Server) relayLogin(ctx context.Context, socket net.Listener, id string,
 }
 
 func (s *Server) relayLoginConn(ctx context.Context, conn net.Conn, id string, send func(runedv1.LoginEvent)) (last string) {
-	defer conn.Close() //nolint:errcheck // the guest is done with it
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stop()
 	s.logins.add(id, conn)
 	defer s.logins.remove(id)
+	defer conn.Close() //nolint:errcheck // the guest is done with it; it also ends a stuck sendCode
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	lines := bufio.NewScanner(conn)
 	lines.Buffer(nil, maxLoginLine)
 	for lines.Scan() {

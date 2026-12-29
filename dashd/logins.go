@@ -55,9 +55,14 @@ func (l *loginStates) start(key string, cancel context.CancelFunc) *loginState {
 	return state
 }
 
+// set records an event. The first final one stands: what a canceled sign-in says
+// afterwards is no news.
 func (l *loginStates) set(state *loginState, event runedv1.LoginEvent) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if state.event.Kind == runedv1.LoginDone || state.event.Kind == runedv1.LoginFailed {
+		return
+	}
 	if event.ID != "" {
 		state.id = event.ID
 	}
@@ -195,8 +200,8 @@ func (d *dash) handleLoginCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := d.sendLoginCode(r.Context(), id, code); err != nil {
-		state.cancel()
 		d.signIns.set(state, runedv1.LoginEvent{Kind: runedv1.LoginFailed, Error: err.Error()})
+		state.cancel()
 	} else {
 		d.signIns.setCodeSent(state)
 	}

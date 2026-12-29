@@ -213,3 +213,15 @@ func TestLoginFilesAreOnlyForTheSignInPage(t *testing.T) {
 		}
 	}
 }
+
+// A second click on Finish after the sign-in worked does not turn it into a failure.
+func TestLateFailureKeepsTheResult(t *testing.T) {
+	var states loginStates
+	key := loginKey("github:operator", "agy")
+	state := states.start(key, func() {})
+	states.set(state, runedv1.LoginEvent{Kind: runedv1.LoginDone})
+	states.set(state, runedv1.LoginEvent{Kind: runedv1.LoginFailed, Error: "late"})
+	if got, _ := states.snapshot(key); got.event.Kind != runedv1.LoginDone {
+		t.Errorf("state = %+v, want done", got.event)
+	}
+}
