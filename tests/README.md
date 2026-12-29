@@ -72,12 +72,21 @@ go test -tags browser ./webd -count=1 -run TestBrowserProgress
 `tests/productbench` starts the real `ant` agent of this checkout on a
 package's `eval/` cases. A recording socket takes routd's place, so the bench
 proves what a product says and which tools it calls. `anteval` proves the
-platform. The bench uses the Codex login of `~/.codex` and spends its quota.
+platform. The bench runs on Claude with the default model of `ant`, and spends the
+quota of the token in `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token` makes one).
+`-backend codex` runs the same cases on the Codex login of `~/.codex`.
+
+`-without` is the control run. It leaves out what the cases test: the product, or
+for `core` the manual, the skills and the hooks. A product case that still passes
+proves nothing about the product: give it a sharper check or delete it. A core
+case may pass there when it guards a tool's description, the message envelope or
+a safety rule. ALWAYS run a new case both ways before you commit it.
 
 ```bash
 sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/ant /var/lib/public_html /var/lib/private_html
 for package in packages/*/; do sudo mkdir -p /opt/arizuko/$package; done
 (cd ant && bun install)
+export CLAUDE_CODE_OAUTH_TOKEN=<token>
 go run ./tests/productbench -j 4 -o tmp/bench $(ls packages)
 ```
 

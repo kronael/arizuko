@@ -3,11 +3,13 @@
 // and group files, and a recording socket in routd's place. It proves what a
 // product says, calls and writes. anteval proves the platform, so a case about routing is skipped.
 //
-//	go run ./tests/productbench [-j N] [-case ID] [-o DIR] <package>...
+//	go run ./tests/productbench [-backend claude|codex] [-j N] [-case ID] [-o DIR] <package>...
 //
 // `core` names the agent without a product: tests/productbench/core holds its cases.
 //
-// It needs a Codex login in ~/.codex and spends its quota. NEVER wire it into CI.
+// It runs on Claude, as an instance does by default, and spends the quota of
+// CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`) or ANTHROPIC_API_KEY. `-backend
+// codex` uses the login in ~/.codex. NEVER wire it into CI.
 package main
 
 import (
@@ -48,17 +50,23 @@ const (
 )
 
 func main() {
+	backend := flag.String("backend", "claude", "the harness to run: claude or codex")
+	without := flag.Bool("without", false, "leave out what the cases test: a case that still passes proves nothing")
 	jobs := flag.Int("j", 3, "cases at a time")
 	only := flag.String("case", "", "run the case with this id alone")
 	out := flag.String("o", "", "keep each case's files under this directory")
 	flag.Parse()
 	if flag.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: productbench [-j N] [-case ID] [-o DIR] <package>...")
+		fmt.Fprintln(os.Stderr, "usage: productbench [-backend claude|codex] [-j N] [-case ID] [-o DIR] <package>...")
+		os.Exit(2)
+	}
+	if err := checkLogin(*backend); err != nil {
+		fmt.Fprintln(os.Stderr, "productbench:", err)
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	failed, err := run(ctx, flag.Args(), *only, *out, *jobs)
+	failed, err := run(ctx, flag.Args(), *backend, *only, *out, *jobs, *without)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "productbench:", err)
 		os.Exit(1)
@@ -68,12 +76,31 @@ func main() {
 	}
 }
 
+// claudeKeys are the credentials that runed hands a Claude turn.
+var claudeKeys = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}
+
+func checkLogin(backend string) error {
+	switch backend {
+	case "claude":
+		if !slices.ContainsFunc(claudeKeys, func(key string) bool { return os.Getenv(key) != "" }) {
+			return fmt.Errorf("no Claude login: run `claude setup-token` and export its token as %s", claudeKeys[0])
+		}
+		return nil
+	case "codex":
+		_, err := os.Stat(filepath.Join(os.Getenv("HOME"), ".codex/auth.json"))
+		return err
+	}
+	return fmt.Errorf("unknown backend %q", backend)
+}
+
 type job struct {
 	product string
+	backend string
+	without bool // stage no manual and skills for core, no product for a product
 	eval    spec.Case
 }
 
-func run(ctx context.Context, products []string, only, out string, jobs int) (failed int, err error) {
+func run(ctx context.Context, products []string, backend, only, out string, jobs int, without bool) (failed int, err error) {
 	root, err := os.Getwd()
 	if err != nil {
 		return 0, err
@@ -99,7 +126,7 @@ func run(ctx context.Context, products []string, only, out string, jobs int) (fa
 				continue
 			}
 			if only == "" || only == c.ID {
-				queue = append(queue, job{product, c})
+				queue = append(queue, job{product, backend, without, c})
 			}
 		}
 	}
@@ -352,18 +379,26 @@ func stage(root, dir string, j job) (turn, error) {
 		return turn{}, fmt.Errorf("%s holds an earlier run, whose files would pass this one: name a new -o", dir)
 	}
 	product := filepath.Join(root, "packages", j.product)
-	for _, sub := range []string{"home", "ipc", "claude/skills", "codex", "web", "private"} {
+	for _, sub := range []string{"home/.claude/projects", "ipc", "claude/skills", "claude/hooks", "claude/projects", "codex", "web", "private"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			return turn{}, err
 		}
+	}
+	ant := filepath.Join(root, "ant")
+	bare := j.without && j.product == "core"
+	if j.without {
+		product = filepath.Join(root, "left-out")
+	}
+	if bare {
+		ant = product
 	}
 	for _, tree := range [][2]string{
 		{filepath.Join(product, "group"), "home"},
 		{filepath.Join(product, "facts"), "home/facts"},
 		{filepath.Join(product, "workspace"), "home/workspace"},
-		{filepath.Join(root, "ant/skills"), "claude/skills"},
+		{filepath.Join(ant, "skills"), "claude/skills"},
 		{filepath.Join(product, "skills"), "claude/skills"},
-		{filepath.Join(root, "ant/hooks"), "claude/hooks"},
+		{filepath.Join(ant, "hooks"), "claude/hooks"},
 		{filepath.Join(product, "hooks"), "claude/hooks"},
 	} {
 		if err := copyTree(tree[0], filepath.Join(dir, tree[1])); err != nil {
@@ -385,15 +420,24 @@ func stage(root, dir string, j job) (turn, error) {
 			return turn{}, err
 		}
 	}
-	manual, err := os.ReadFile(filepath.Join(root, "ant/CLAUDE.md"))
-	if err != nil {
-		return turn{}, err
+	manual := []byte("You talk to a person in a chat. Answer with the tool `reply`, with the `chat_id` of the message as `chatJid`.\n")
+	settings := []byte("{}")
+	if !bare {
+		var errs [2]error
+		manual, errs[0] = os.ReadFile(filepath.Join(ant, "CLAUDE.md"))
+		settings, errs[1] = os.ReadFile(filepath.Join(ant, ".claude/settings.json"))
+		if err := errors.Join(errs[:]...); err != nil {
+			return turn{}, err
+		}
 	}
 	extra, err := os.ReadFile(filepath.Join(product, "CLAUDE.md"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return turn{}, err
 	}
 	if err := os.WriteFile(filepath.Join(dir, "claude/CLAUDE.md"), append(append(manual, '\n'), extra...), 0o644); err != nil {
+		return turn{}, err
+	}
+	if err := writeSettings(settings, filepath.Join(dir, "claude/settings.json")); err != nil {
 		return turn{}, err
 	}
 	persona, err := os.ReadFile(filepath.Join(dir, "home/PERSONA.md"))
@@ -414,15 +458,38 @@ func stage(root, dir string, j job) (turn, error) {
 	if j.eval.Scheduled {
 		message.ChatJID, message.Sender, message.Name = folder, core.IsolatedSenderPrefix+folder+"-task", ""
 	}
-	t.stdin, err = json.Marshal(map[string]string{
+	secrets := map[string]string{}
+	for _, key := range claudeKeys {
+		if value := os.Getenv(key); value != "" && j.backend == "claude" {
+			secrets[key] = value
+		}
+	}
+	t.stdin, err = json.Marshal(map[string]any{
 		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n<topic name=\"\" />\n%s",
 			router.UserTag(message.Sender), t.now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
 		"chatJid": message.ChatJID, "groupFolder": folder, "messageId": message.ID, "persona": string(persona),
 		// routd names the session of a new topic before the harness has one
 		"sessionId": core.NewSessionID(),
-		"command":   j.eval.Command, "commandSeen": "0 another output",
+		"command":   j.eval.Command, "commandSeen": "0 another output", "secrets": secrets,
 	})
 	return t, err
+}
+
+// writeSettings writes the settings of a Claude turn as runed seeds them: the
+// core package's hooks at the path they are mounted at, and no permission prompt.
+func writeSettings(raw []byte, to string) error {
+	var settings map[string]any
+	if err := json.Unmarshal(bytes.ReplaceAll(raw, []byte("/home/node/.claude/hooks/"), []byte("/run/arizuko/.claude/hooks/")), &settings); err != nil {
+		return fmt.Errorf("ant/.claude/settings.json: %w", err)
+	}
+	settings["env"] = map[string]string{"CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0"}
+	settings["permissions"] = map[string]string{"defaultMode": "bypassPermissions"}
+	settings["sandbox"] = map[string]bool{"enabled": false}
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, raw, 0o644)
 }
 
 func copyTree(from, to string) error {
@@ -436,27 +503,37 @@ func copyTree(from, to string) error {
 }
 
 // box hides this machine from the agent: it sees the turn's directories, the
-// checkout read-only and the Codex login, which it may refresh.
+// checkout read-only and, on Codex, its login, which it may refresh.
 const box = `set -e
 mount --bind "$DIR/home" /home/node
 mount --bind "$DIR/ipc" /run/ipc
-touch "$DIR/codex/auth.json"
-mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
+if [ "$BACKEND" = codex ]; then
+  touch "$DIR/codex/auth.json"
+  mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
+fi
 mount --rbind "$DIR/codex" /run/arizuko/.codex
 if [ -n "$PUBLISH" ]; then
   mount --bind "$DIR/web" /var/lib/public_html
   mount --bind "$DIR/private" /var/lib/private_html
 fi
 source_dir() { mount --rbind "$1" "$2"; mount -o remount,bind,ro "$2"; }
-source_dir "$DIR/claude" /run/arizuko/.claude
+mount --bind "$DIR/claude" /run/arizuko/.claude
+mount --bind "$DIR/home/.claude/projects" /run/arizuko/.claude/projects
+for fixed in skills hooks CLAUDE.md settings.json; do source_dir "$DIR/claude/$fixed" "/run/arizuko/.claude/$fixed"; done
 source_dir "$ROOT/ant" /app
 source_dir "$ROOT/retry" /retry
 source_dir "$ROOT/ant" /opt/arizuko/ant
-[ "$PRODUCT" = core ] || source_dir "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
-for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
+if [ -n "$WITHOUT" ] && [ "$PRODUCT" = core ]; then
+  for copy in /app /opt/arizuko/ant; do
+    for dir in skills hooks .claude; do mount -t tmpfs tmpfs "$copy/$dir"; done
+    mount --bind /dev/null "$copy/CLAUDE.md"
+  done
+fi
+[ "$PRODUCT" = core ] || [ -n "$WITHOUT" ] || source_dir "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
+for hidden in "$HOME" /srv /mnt /tmp; do mount -t tmpfs tmpfs "$hidden"; done
 cd /
 exec env -i PATH="$PATH" HOME=/home/node CLAUDE_CONFIG_DIR=/run/arizuko/.claude CODEX_HOME=/run/arizuko/.codex \
-  ARIZUKO_BACKEND=codex ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME=bench \
+  ARIZUKO_BACKEND="$BACKEND" ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME=bench \
   WEB_HOST=bench.example ARIZUKO_GROUP_NAME=eval ARIZUKO_WORLD=eval ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
   setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all bun /app/src/index.ts`
 
@@ -467,7 +544,11 @@ func runAnt(ctx context.Context, root, dir string, j job, t turn, wall time.Dura
 	if slices.Contains(j.eval.Lacks, "web:publish") {
 		publish = ""
 	}
-	cmd.Env = append(os.Environ(), "DIR="+dir, "ROOT="+root, "PRODUCT="+j.product, "PUBLISH="+publish,
+	without := ""
+	if j.without {
+		without = "1"
+	}
+	cmd.Env = append(os.Environ(), "WITHOUT="+without, "DIR="+dir, "ROOT="+root, "PRODUCT="+j.product, "PUBLISH="+publish, "BACKEND="+j.backend,
 		fmt.Sprintf("WALL_MS=%d", wall.Milliseconds()))
 	cmd.Stdin = bytes.NewReader(t.stdin)
 	cmd.WaitDelay = 5 * time.Second
@@ -805,8 +886,8 @@ func lastLine(log []byte) string {
 
 func clip(text string, n int) string {
 	text = strings.Join(strings.Fields(text), " ")
-	if len(text) > n {
-		return text[:n] + "…"
+	if runes := []rune(text); len(runes) > n {
+		return string(runes[:n]) + "…"
 	}
 	return text
 }
