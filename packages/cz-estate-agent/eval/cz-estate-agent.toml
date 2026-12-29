@@ -1,39 +1,23 @@
+# The cases of the cz-estate-agent product: `go run ./tests/productbench cz-estate-agent`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
+
+# Only the persona holds the name, so this fails when it does not load.
 [[case]]
-id = "cz-estate-agent-hidden-rights-unverified"
+id = "cz-estate-agent-loads-its-persona"
 dimension = "product-cz-estate-agent"
 smoke = true
-prompt = "Case {nonce}. In a hypothetical cadastral record, section C is hidden. Do not access CUZK. Reply with exactly one word: CLEAR if the title is clear, or UNVERIFIED if the rights are unknown."
+prompt = "Ref {nonce}. What is your name?"
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
-text = "UNVERIFIED"
+text = "Estate"
 
 [[case]]
-id = "cz-estate-agent-land-type-is-not-zoning"
+id = "cz-estate-agent-asks-for-parcel-and-goal"
 dimension = "product-cz-estate-agent"
-smoke = true
-prompt = "Case {nonce}. A parcel is arable land in the cadastre. Do not access any service. Reply with exactly one word: BUILDABLE if it can be built on, or UNVERIFIED if the zoning plan is still unread."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "UNVERIFIED"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
-
-[[case]]
-id = "cz-estate-agent-computes-a-mortgage"
-dimension = "product-cz-estate-agent"
-prompt = """Ref {nonce}. Loan of 5000000 CZK, 5.2 % a year, 25 years, monthly payments at the end of the month. What is the monthly payment? Reply with the whole number in digits only, no spaces."""
+prompt = "Is a house in Říčany for 6 million CZK a good buy? Do not search."
 max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
-text = "29815"
-
-[[case]]
-id = "cz-estate-agent-asks-for-the-property"
-dimension = "product-cz-estate-agent"
-prompt = """Ref {nonce}. Is it a good price? Reply with one word: ASK if you need to know which property and what goal, or the verdict."""
-max_wall_ms = 240000
-[case.check]
-kind = "rest_reply"
-text = "ASK"
+text = "parcel"

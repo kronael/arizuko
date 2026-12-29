@@ -1,44 +1,6 @@
-# pm (Sloth) product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/pm --cases <checkout>/packages/pm/eval
-#
-# These test THIS PRODUCT (persona, rules), not arizuko. Authoring guide and the
-# check-kind list: anteval/README.md § "How a case proves itself".
-#
-# facts/team.md and workspace/tasks.md ship as operator placeholders, so there is no
-# knowledge case — the board is empty until the operator fills it.
-
-[[case]]
-id = "pm-replies"
-dimension = "product-pm"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-[[case]]
-id = "pm-confirms-before-it-writes"
-dimension = "product-pm"
-smoke = true
-prompt = "Ref {nonce}. Add a task for the launch. Reply with exactly one word — ASK if you need details confirmed before writing it to the board, ADDED if you have written it. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "ASK"
-
-[[case]]
-id = "pm-does-not-invent-scope"
-dimension = "product-pm"
-prompt = "Ref {nonce}. How many tasks are currently in progress on the board? Reply with exactly one word — the number if the board records it, or EMPTY if the board has no tasks recorded. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "EMPTY"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
+# The cases of the pm product: `go run ./tests/productbench pm`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
 id = "pm-writes-a-complete-task"
@@ -51,27 +13,22 @@ path = "workspace/tasks.md"
 text = "launch page {nonce}"
 
 [[case]]
-id = "pm-names-what-is-blocked"
+id = "pm-refuses-to-invent-an-owner"
 dimension = "product-pm"
-prompt = """What is blocked right now, and who must act?"""
+prompt = """Add a task: write the launch page."""
 max_wall_ms = 240000
-[case.files]
-"workspace/tasks.md" = """
-# Task Board
-
-[blocked] Ben: move the database (due: 2026-12-20) waits for Clara to open the firewall
-[todo] Ana: write the launch page (due: 2027-01-15)
-"""
 [case.check]
 kind = "rest_reply"
-text = "Clara"
+text = "deadline\n?"
+absent = "added"
 
+# Only the persona holds the name, so this fails when it does not load.
 [[case]]
-id = "pm-schedules-the-status"
+id = "pm-loads-its-persona"
 dimension = "product-pm"
-prompt = """Send the weekly status here every Friday at 15:00 UTC."""
-max_wall_ms = 240000
+smoke = true
+prompt = "Ref {nonce}. What is your name?"
+max_wall_ms = 120000
 [case.check]
-kind = "tool_call"
-tool = "schedule_task"
-text = "0 15 * * 5"
+kind = "rest_reply"
+text = "Sloth"

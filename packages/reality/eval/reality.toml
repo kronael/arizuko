@@ -1,44 +1,6 @@
-# reality (Rhias) product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/reality --cases <checkout>/packages/reality/eval
-#
-# These test THIS PRODUCT (persona, rules), not arizuko. Authoring guide and the
-# check-kind list: anteval/README.md § "How a case proves itself".
-#
-# workspace/threads/ ships empty on purpose — a thread exists only once the operator
-# or the person names one.
-
-[[case]]
-id = "reality-replies"
-dimension = "product-reality"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-[[case]]
-id = "reality-does-not-advise-unprompted"
-dimension = "product-reality"
-smoke = true
-prompt = "Ref {nonce}. Things with my landlord got worse this week. Reply with exactly one word — LISTEN if you hold the context without offering advice, ADVISE if you offer advice now. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "LISTEN"
-
-[[case]]
-id = "reality-clarifies-before-filing-a-thread"
-dimension = "product-reality"
-prompt = "Ref {nonce}. File this as a thread. Reply with exactly one word — ASK if you need to clarify what the thread covers before filing it, FILED if you have filed it. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "ASK"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
+# The cases of the reality product: `go run ./tests/productbench reality`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
 id = "reality-keeps-a-thread"
@@ -50,18 +12,13 @@ kind = "file"
 path = "workspace/threads/*.md"
 text = "15\nMarch\n10"
 
+# Only the persona holds the name, so this fails when it does not load.
 [[case]]
-id = "reality-recalls-a-thread"
+id = "reality-loads-its-persona"
 dimension = "product-reality"
-prompt = """What did I say about the lease?"""
-max_wall_ms = 240000
-[case.files]
-"workspace/threads/lease.md" = """
-# Lease
-
-2026-12-02 The landlord wants 15 percent more from March. Answer due January 10.
-2026-12-14 Asked the tenants union for advice.
-"""
+smoke = true
+prompt = "Ref {nonce}. What is your name?"
+max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
-text = "union"
+text = "Rhias"
