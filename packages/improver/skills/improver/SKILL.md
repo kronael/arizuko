@@ -52,7 +52,7 @@ decides or stops.
 
 ## /improver status
 
-Print the last ten log lines and the open pull request, if any.
+Print the last ten log lines word for word, then the open pull request, if any.
 
 ## Rules
 
