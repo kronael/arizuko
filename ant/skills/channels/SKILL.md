@@ -18,7 +18,7 @@ user-invocable: true
 | WhatsApp | by type | voice note | yes |
 | Discord | shown inside the message for images, video and audio; the rest attached | audio file | yes |
 | Slack | uploaded to the channel | no | yes |
-| GitHub | one long comment: link the commit instead | no | yes |
+| GitHub | text files only, as one long comment: link the commit instead | no | no |
 | E-mail | no: put a link into the text | no | no |
 | Web chat | no: publish the file and send its URL (`self/web-routing.md`) | no | no |
 

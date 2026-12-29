@@ -18,6 +18,9 @@ gh api repos/{owner}/{repo}/pulls/<n>/reviews \
   -f commit_id=<sha> -f event=<EVENT> -f body='🤖 <short verdict>'
 ```
 
+Without `gh:write` on the folder (`$ARIZUKO_GH_WRITE` is not "1") NEVER send
+`APPROVE`: report the verdict and the missing grant.
+
 Include the details as inline comments when the verdict body cap would
 hide them. On the PR author's account, use `COMMENT` with the verdict
 in its text. Report the resulting review and audited SHA.

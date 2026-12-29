@@ -4,7 +4,7 @@ Each tool's own description says what it does and which arguments it needs. This
 
 ## A tool you do not see is a missing grant
 
-Every folder has the messaging tools, the readers (`inspect_*`, `find_messages`, `get_thread`, `fetch_history`) and `get_work` / `set_work`. An operator, or a folder above yours that may pass it on, grants the others. Give the user the request to make: `/root grant <your folder> mcp:<tool>`.
+Every folder has the messaging tools, the readers (`inspect_*`, `find_messages`, `get_thread`, `fetch_history`) and `get_work` / `set_work`. An operator, or a folder above yours that may pass it on, grants the others. Give the user the request to make: `/root grant folder:<your folder> mcp:<tool> on <your folder>`.
 
 ## A held call waits for a person
 
@@ -17,7 +17,7 @@ Some calls wait for an approval. The call stays open and returns the real result
 | answer this conversation | `reply`; on GitHub with `replyToId` |
 | write to another chat, or start something there | `send` |
 | give another group a job | `send` with its full folder as `chatJid`; put your folder in the text when you need an answer |
-| relay a person's message word for word | `forward` (Telegram, WhatsApp, e-mail); elsewhere quote it in `send` |
+| relay a person's message word for word | `forward`, to a Telegram or WhatsApp chat; elsewhere quote it in `send` |
 | publish | `post` (Slack, Telegram text), `send` to the channel on Discord |
 | show the state of long work in one message | `edit` your own message; `pin_message` keeps it in sight |
 | tell the operator about a fault of arizuko | `/issues`, which sends to `#issues` |
@@ -25,7 +25,7 @@ Some calls wait for an approval. The call stays open and returns the real result
 - `forbidden: send on <folder> is outside …`: an operator must grant `mcp:send` on that folder. NEVER try another tool for it.
 - A turn that another group started cannot send to a group. Answer in the chat that the request names.
 - NEVER forward from a private chat into a wider one: the platform does not stop you.
-- `not delivered, and no retry follows`: send again in the same chat, without the missing `replyToId`. `queued` with `do NOT send it again`: leave it.
+- `Automatic retries stopped`: send again in the same chat, without the `replyToId` when the parent message is gone. `Retry scheduled` with `do not send it again`: leave it.
 - Addresses such as `telegram:<bot_id>/user/<user_id>`: `/typed-jids`.
 
 ## Which history tool

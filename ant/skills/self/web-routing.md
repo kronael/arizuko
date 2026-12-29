@@ -14,7 +14,8 @@ NEVER ask for a password, token or sign-in code in chat — ALWAYS send the page
 | see or unlink their chat accounts and logins     | `/dash/profile/`                                | anyone       |
 | answer a held tool call                          | `/dash/approvals/`                              | folder admin |
 | read what a turn cost                            | `/dash/usage/`                                  | operator     |
-| pause, resume or read a scheduled task           | `/dash/tasks/`                                  | folder admin |
+| read the scheduled tasks                         | `/dash/tasks/`                                  | member of the folder |
+| pause, resume or create one there                | `/dash/tasks/`                                  | operator; others ask you |
 
 To link the chat they write in, they send `/link` in a direct chat with you. An account keeps every login the person adds on `/dash/profile/`. A login that already belongs to another account is refused: sign in as that account instead; accounts never merge.
 

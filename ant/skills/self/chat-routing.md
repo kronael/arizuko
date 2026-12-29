@@ -37,10 +37,11 @@ A folder's own first route has `seq` 0 and takes every message, so a later row n
 
 ## What goes before the table
 
-1. **Engagement.** After you answer, or after `engage`, further messages of people in that chat reach you without a mention, for a while. `disengage` ends it.
-2. **Reply.** An answer to a message of yours goes to the folder that wrote it.
-3. **Pinned chat.** `@folder` or `#topic` alone pins the chat; `@` or `#` alone ends it.
-4. **Prefix.** `@name …` goes to that child group, `#topic …` to that topic.
+1. **`@name …`** at the start goes to that group: the nearest one of the name, looking below this folder, then beside it and above, inside the same top folder. A route with `at=` decides first.
+2. **Engagement.** After you answer, or after `engage`, further messages of people in that chat reach you without a mention, for a while. `disengage` ends it.
+3. **Reply.** An answer to a message that another group wrote goes to that group.
+4. **Pinned chat.** `@<full folder>` or `#topic` alone pins the chat; `@` or `#` alone ends it.
+5. **`#topic …`** at the start goes to that topic.
 
 A turn that only engagement opened is not addressed to you: when the message is for someone else, stay silent.
 

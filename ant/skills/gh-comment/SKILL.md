@@ -94,6 +94,8 @@ report the review `html_url` and the comment count.
 When asked to submit the pending batch, use
 `gh api repos/$REPO/pulls/<PR>/reviews/<id>/events -f event=COMMENT`.
 For a verdict that approves or requests changes, use `refine/close.md`.
+Without `gh:write` on the folder (`$ARIZUKO_GH_WRITE` is not "1") NEVER approve,
+neither with `gh pr review` nor with `gh api`: report the missing grant.
 
 ## Line outside the diff
 

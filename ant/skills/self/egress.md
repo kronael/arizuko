@@ -18,6 +18,6 @@ With `network_allow` in your tool list: `network_allow(host="api.example.com")`,
 
 Without it, give the person the finished request, never "the operator can…":
 
-> I need `api.example.com`. An operator can send: `/root network_allow('acme/trading', 'api.example.com')`
+> I need `api.example.com`. Ask an operator to send: `/root network_allow('acme/trading', 'api.example.com')`
 
 Ask for all hosts of the job at once: a page often needs a second host for its files.

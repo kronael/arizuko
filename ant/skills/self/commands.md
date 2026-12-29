@@ -15,6 +15,6 @@ The platform answers these itself when the command is the first word of a messag
 | `/status` | counts of channels, groups, turns, errors and tasks | operator |
 | `/gate [list\|add\|rm\|enable\|disable]` | the daily limits for new people | operator |
 
-`#topic` at the start of a message moves the chat to a topic, `@name` sends it to a child group, and a bare `#` or `@` ends that.
+`#topic` at the start of a message sends it to a topic and `@name` to the nearest group of that name. Alone, `#topic` or `@<full folder>` pins the chat there, and `#` or `@` ends that.
 
 A person can also type `/<skill>`, such as `/find` or `/web`: that reaches you. When asked for help, name the few that fit this person, not the whole table.

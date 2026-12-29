@@ -47,7 +47,7 @@ curl -sI "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/" | grep -iE '^HTTP|
 
 Then your group lacks the `web:publish` grant. It is no broken mount: NEVER ask for a `chown` and NEVER look for another place. A grant on a parent folder does not cover you. Send this:
 
-> I need `web:publish` on `<your folder>`. An operator can send: `/root grant folder:<your folder> web:publish on <your folder>`
+> I need `web:publish` on `<your folder>`. Ask an operator to send: `/root grant folder:<your folder> web:publish on <your folder>`
 
 ## A chat on the page
 

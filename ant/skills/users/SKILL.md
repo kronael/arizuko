@@ -61,7 +61,8 @@ not every message.
 `/users sweep` runs in the weekly `/compact-memories episodes week` task. It
 is silent: no chat output, no `<status>` block.
 
-1. Collect each `<user id="…" />` id from `~/.claude/projects/*/*.jsonl`
+1. Collect each `<user id="…" />` id from the session
+   files that `/recall-memories` names,
    changed in the last 7 days. Skip `timed` and ids that start with `ti-`:
    those are the scheduler, not a person.
 2. An id with no `~/users/<id>.md` gets one, in the format above, from what
