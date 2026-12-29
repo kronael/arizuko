@@ -533,3 +533,27 @@ describe('buildReactionPayload', () => {
     expect(out.chat_jid).toBe('whatsapp:12345@s.whatsapp.net');
   });
 });
+
+describe('a person with a private id', () => {
+  const pn = '420123456789@s.whatsapp.net';
+  const lid = '123456789012345@lid';
+  const text = { content: 'hi', isVoiceNote: false };
+  const build = (key: WAMessage['key']) =>
+    buildMessagePayload({ key: { id: 'm1', ...key }, message: { conversation: 'hi' } } as WAMessage, text, null, () => 1);
+
+  it('goes by the phone number when the message carries both', () => {
+    const direct = build({ remoteJid: lid, remoteJidAlt: pn });
+    expect([direct?.chat_jid, direct?.sender]).toEqual([`whatsapp:${pn}`, `whatsapp:${pn}`]);
+    const group = build({ remoteJid: '1-2@g.us', participant: lid, participantAlt: pn });
+    expect([group?.chat_jid, group?.sender]).toEqual(['whatsapp:1-2@g.us', `whatsapp:${pn}`]);
+    const reaction = buildReactionPayload(
+      { key: { remoteJid: '1-2@g.us', id: 'm1' }, reaction: { text: '👍', key: { participant: lid, participantAlt: pn } } },
+      () => 1,
+    );
+    expect(reaction?.sender).toBe(`whatsapp:${pn}`);
+  });
+
+  it('goes by the private id when WhatsApp hides the number', () => {
+    expect(build({ remoteJid: lid })?.chat_jid).toBe(`whatsapp:${lid}`);
+  });
+});

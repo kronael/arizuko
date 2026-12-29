@@ -123,6 +123,13 @@ export function isGroupJid(jid: string): boolean {
   return jid.endsWith('@g.us');
 }
 
+// WhatsApp names a person twice: by phone number (`@s.whatsapp.net`) and by a
+// private id (`@lid`). Routes, links and stored chats hold the number, so a
+// message that carries both goes by the number.
+export function stableJid(jid: string, alt?: string | null): string {
+  return jid.endsWith('@lid') && alt?.endsWith('@s.whatsapp.net') ? alt : jid;
+}
+
 // Build the RouterMessage for a regular (non-reaction) inbound message.
 // mediaBuffer is passed in from the caller (main.ts) so the pure
 // function stays free of Baileys socket plumbing.
@@ -132,17 +139,20 @@ export function buildMessagePayload(
   mediaBuffer: Buffer | null,
   nowSec: () => number,
 ): RouterMessage | null {
-  const jid = msg.key.remoteJid;
-  if (!jid || jid === 'status@broadcast') return null;
-  if (msg.key.fromMe) return null;
+  const { key } = msg;
+  if (!key.remoteJid || key.remoteJid === 'status@broadcast') return null;
+  if (key.fromMe) return null;
   if (!extracted.content && !mediaBuffer) return null;
 
-  const rawSender = msg.key.participant || jid;
+  const jid = stableJid(key.remoteJid, key.remoteJidAlt);
+  const rawSender = key.participant
+    ? stableJid(key.participant, key.participantAlt)
+    : jid;
   const senderName = msg.pushName || rawSender.split('@')[0];
   const ts = Number(msg.messageTimestamp) || nowSec();
 
   const payload: RouterMessage = {
-    id: msg.key.id || '',
+    id: key.id || '',
     chat_jid: `whatsapp:${jid}`,
     sender: `whatsapp:${rawSender}`,
     sender_name: senderName,
@@ -169,11 +179,19 @@ export function buildMessagePayload(
   return payload;
 }
 
+interface ReactionKey {
+  remoteJid?: string | null;
+  remoteJidAlt?: string | null;
+  id?: string | null;
+  participant?: string | null;
+  participantAlt?: string | null;
+}
+
 export interface ReactionEvent {
-  key: { remoteJid?: string | null; id?: string | null; participant?: string };
+  key: ReactionKey;
   reaction?: {
     text?: string | null;
-    key?: { participant?: string };
+    key?: ReactionKey;
     senderTimestampMs?: number | bigint;
   };
 }
@@ -187,10 +205,13 @@ export function buildReactionPayload(
 ): RouterMessage | null {
   const text = ev.reaction?.text;
   if (!text) return null;
-  const jid = ev.key.remoteJid;
-  if (!jid || jid === 'status@broadcast') return null;
+  if (!ev.key.remoteJid || ev.key.remoteJid === 'status@broadcast') return null;
+  const jid = stableJid(ev.key.remoteJid, ev.key.remoteJidAlt);
   const targetId = ev.key.id || '';
-  const senderJid = ev.reaction?.key?.participant || ev.key.participant || jid;
+  const by = ev.reaction?.key?.participant ? ev.reaction.key : ev.key;
+  const senderJid = by.participant
+    ? stableJid(by.participant, by.participantAlt)
+    : jid;
   const tsMs = Number(ev.reaction?.senderTimestampMs ?? 0);
   const ts = tsMs > 0 ? Math.floor(tsMs / 1000) : nowSec();
 

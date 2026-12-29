@@ -13,6 +13,12 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- WhatsApp runs on Baileys 7.3.1. A pairing code now comes only after WhatsApp
+  accepted the request, so a refusal is an error and not a code that never
+  links. The 6.x releases let a stranger forge messages (GHSA-qvv5-jq5g-4cgg)
+  and answered messages in a way WhatsApp bans accounts for. An existing link
+  stays valid, and chats keep their phone-number names.
+
 - Google sign-in verifies Google's signed ID token, bound to the sign-in by a
   nonce, on the same code as Dex. It no longer calls the userinfo endpoint,
   and accounts, settings and routes are unchanged.

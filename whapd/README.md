@@ -13,6 +13,8 @@ until scanned.
 
 - Pair via QR, maintain Baileys websocket.
 - Post inbound as `whatsapp:<jid>` to router; download media.
+- Name a person by phone number. WhatsApp also uses a private id (`@lid`); when
+  a message carries both, whapd posts the number (`stableJid`, `src/inbound.ts`).
 - Handle social-action HTTP surface (see Verb support).
 - Back up `creds.json`; recover from `.bak` on crash.
 - Hold no outbound queue of its own: `/send` returns 502 when the socket is
@@ -124,6 +126,8 @@ code instead of a QR scan. `GET /v1/pair/status` reports the state: `idle`,
 - **One flow at a time.** A mutex guards the flow; a second `start` while one
   is `requesting` or `pending` gets 429. The code is valid for 60 s, and the
   reconnect loop is suspended while a flow runs.
+- **A refusal is an error, not a code.** `start` waits for WhatsApp to accept
+  the request, so a code that it returns can link.
 - **The number is digits only.** `start` drops a plus sign and spaces.
 - **At most 5 starts per rolling hour** per process, then 429 "too many
   attempts". WhatsApp bans a number that makes too many link attempts.
@@ -194,7 +198,6 @@ Grep `session invalidated`, `router registration failed, retrying`, `inbound swe
 `retaining an inbound message failed`, and `the inbound ledger is unreadable`.
 Application logs use the local JSON logger; Baileys logs through pino at warn level.
 The health probe does not verify ledger readability or routd delivery.
-The dashboard pairing proxy presents a caller whapd refuses ([BUGS L492](../BUGS.md)).
 A live invalidated pairing needs the operator's phone ([BUGS L63 and L42](../BUGS.md)).
 
 Sources: [runtime and env](src/main.ts), [HTTP and health](src/server.ts), [router client](src/client.ts),

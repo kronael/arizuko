@@ -107,7 +107,8 @@ async function makeSocket(dir = authDir): Promise<{
     printQRInTerminal: false,
     logger,
     browser: Browsers.macOS('Chrome'),
-    shouldSyncHistoryMessage: () => false,
+    // The short first sync carries the pairs of private id and phone number.
+    syncFullHistory: false,
   });
   s.ev.on('creds.update', saveCreds);
   return { s, saveCreds };
