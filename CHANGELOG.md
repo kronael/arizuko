@@ -18,6 +18,12 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   links. The 6.x releases let a stranger forge messages (GHSA-qvv5-jq5g-4cgg)
   and answered messages in a way WhatsApp bans accounts for. An existing link
   stays valid, and chats keep their phone-number names.
+- WhatsApp: text and media in disappearing and view-once messages arrive, and
+  a person stays in one chat when a message names them by private id only.
+  Replacing a link opens one connection, and a pairing code that does not come
+  within 12 s is an error that a new try clears.
+- WhatsApp reactions: two people with the same emoji are both delivered, a
+  direct reaction goes by the phone number, and the bot no longer reads its own.
 
 - Google sign-in verifies Google's signed ID token, bound to the sign-in by a
   nonce, on the same code as Dex. It no longer calls the userinfo endpoint,
