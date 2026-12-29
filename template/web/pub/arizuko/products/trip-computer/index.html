@@ -68,13 +68,13 @@
         <dt>Preferences file</dt>
         <dd><code>facts/preferences.md</code> is the traveller profile: the usual budget range, the type of accommodation, the pace, food limits and interests. The operator fills it before the first use. The agent updates it when you mention a preference.</dd>
         <dt>Research with oracle</dt>
-        <dd>For each destination, May searches the web for current conditions, visa rules, transport and accommodation. Then the <code>oracle</code> skill combines the sources into one plan. Oracle accepts a host Codex login or a <code>CODEX_API_KEY</code> or <code>OPENAI_API_KEY</code>.</dd>
+        <dd>For each destination, May searches the web for current conditions, visa rules, transport and accommodation. Then she builds one plan from the checked sources.</dd>
         <dt>Structured output</dt>
         <dd>The itinerary is one document: the daily schedule, the logistics for flights and ground transport, the visa block, the budget estimate and the packing list. May saves it to <code>facts/trips/YYYY-&lt;dest&gt;.md</code>.</dd>
         <dt>Trip archive</dt>
         <dd>Every finished trip stays in <code>facts/trips/</code>. A question such as "how did the Kyoto trip go?" reads from the archive.</dd>
         <dt>Published itinerary, optional</dt>
-        <dd>The agent can write an HTML version to <code>~/public_html/</code>. You can then share a link with travel companions, and they need no chat access.</dd>
+        <dd>The agent can write an HTML version to <code>/var/lib/public_html/</code>. You can then share a link with travel companions, and they need no chat access.</dd>
       </dl>
 
       <h2>A sample exchange</h2>
@@ -139,7 +139,7 @@
       <h2>A package selection installs Telegram</h2>
       <pre><code>arizuko create -i travel
 arizuko package add -i travel -g main github.com/kronael/arizuko/packages/trip-computer@v0.75.8
-$EDITOR /srv/data/arizuko_travel/.env    # CODEX_API_KEY, a model key
+$EDITOR /srv/data/arizuko_travel/.env    # a model key
 $EDITOR /srv/data/arizuko_travel/groups/main/facts/preferences.md</code></pre>
       <p>Start the instance as a systemd service using <a href="../../howto/">getting started</a>. Select the adapter package and restart the service:</p>
       <pre><code>arizuko package add -i travel teled

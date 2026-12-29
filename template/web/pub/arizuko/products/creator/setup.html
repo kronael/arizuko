@@ -54,7 +54,7 @@
       <h2>The pipeline needs an instance, a Codex key and a channel</h2>
       <ul>
         <li>A running instance, from <a href="../../howto/">getting started</a>.</li>
-        <li><code>CODEX_API_KEY</code>, which the product declares as required. The oracle skill combines several sources. Without it, the agent drafts from one source at a time.</li>
+        <li>Optional: a Codex login for the <code>oracle</code> skill, a second model that checks a draft. An operator signs in with <code>/login codex</code> in the chat.</li>
         <li>An approval channel, for example Telegram with <code>TELEGRAM_BOT_TOKEN</code> and the Telegram adapter. For publishing, also add a publish adapter.</li>
       </ul>
 

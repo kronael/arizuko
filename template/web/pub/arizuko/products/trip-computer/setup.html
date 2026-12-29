@@ -57,7 +57,7 @@
         <li>The build part of the <a href="../../howto/index.html#install">install</a>: the binary and the images. A turn is one gVisor sandbox, so the host needs the <code>runsc</code> runtime.</li>
         <li>A model credential for Claude Code, Codex or pi. See the <a href="../../concepts/ant.html">supported backends</a>.</li>
         <li>A Telegram bot token, <code>TELEGRAM_BOT_TOKEN</code>. The planner is a personal Telegram bot.</li>
-        <li>Codex authentication for oracle: a host login, <code>CODEX_API_KEY</code>, or <code>OPENAI_API_KEY</code>. The host login reaches every group when the instance has no model gateway; the trip manifest lists <code>CODEX_API_KEY</code> as an optional fallback.</li>
+        <li>Optional: a Codex login for the <code>oracle</code> skill. An operator signs in with <code>/login codex</code> in the chat.</li>
       </ul>
 
       <h2>package add selects the trip product for the main group</h2>
@@ -117,8 +117,8 @@ EOF</code></pre>
 
       <h2>Verify the checks and car research</h2>
       <p>For a published trip, run the static checker over the site and the browser checker over its map links:</p>
-      <pre><code>python3 ~/.claude/skills/itinerary/scripts/trip_lint.py ~/public_html/TRIP
-python3 ~/.claude/skills/itinerary/scripts/link_check.py ~/public_html/TRIP/day*.html</code></pre>
+      <pre><code>python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/trip_lint.py /var/lib/public_html/TRIP
+python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/link_check.py /var/lib/public_html/TRIP/day*.html</code></pre>
       <p>Inspect route geometry and the page at 390 px width separately. Recheck affected sources when a stop, date, route or venue changes.</p>
       <p>Ask for a used-car comparison. May must clarify missing requirements and cite listing dates, specification sources, ownership costs and unknowns.</p>
       <h2>The preferences file is the main control</h2>

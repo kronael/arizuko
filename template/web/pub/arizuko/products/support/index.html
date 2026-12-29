@@ -57,7 +57,7 @@
 
       <h2>Atlas answers from your files and cites the path</h2>
       <p>Atlas searches <code>facts/</code> and <code>refs/</code> before anything else. Training data is the last source. Every answer starts with the answer and names the path that it came from.</p>
-      <p>The persona sets a dry, lowercase voice. When the files hold no answer, the persona tells Atlas to say "I don't have that recorded", and <code>CLAUDE.md</code> tells it to log the question to <code>~/questions.md</code>.</p>
+      <p>The persona sets a dry, lowercase voice. When the files hold no answer, the persona tells Atlas to say "I don't have that recorded", and <code>CLAUDE.md</code> tells it to log the question to <code>~/escalations.md</code>.</p>
 
       <h2>Helpdesk classifies messages, and Atlas cites documents</h2>
       <p>Both products sort inbound questions. <a href="../helpdesk/">Helpdesk</a> ships a <code>triage</code> skill that classifies a message as billing, technical or account, and one file of every kind a product can ship. Atlas ships no <code>skills/</code> directory. It searches <code>facts/</code> and <code>refs/</code> and cites the path.</p>
@@ -80,7 +80,7 @@ agent  i don't have that recorded. logging it and escalating &mdash;
           <tr><td><code>arizuko.yml</code></td><td>the manifest: name, brand, tagline and env hints</td></tr>
           <tr><td><code>group/PERSONA.md</code></td><td>who the agent is: dry, cites paths, does not guess</td></tr>
           <tr><td><code>CLAUDE.md</code></td><td>package operating rules, mounted with the other package manuals</td></tr>
-          <tr><td><code>facts/</code></td><td><code>kb.md</code> and a <code>README.md</code> that explains one file for each topic; replace both with your own</td></tr>
+          <tr><td><code>facts/</code></td><td><code>escalation.md</code>, which names who takes an open question, and a <code>README.md</code>; add one file for each topic</td></tr>
         </tbody>
       </table>
       <p>The product also ships its tests in <code>eval/</code>.</p>

@@ -142,7 +142,7 @@ sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
       <dt><code>groups/main/</code></dt>
       <dd>The home of the first agent, with <code>.claude/</code> and <code>logs/</code>. A product adds its files here, for example <code>PERSONA.md</code> and <code>facts/</code>.</dd>
       <dt><code>web/pub/main/</code> and <code>web/priv/main/</code></dt>
-      <dd>The public and the private web folder of the group. A group with the <code>web:publish</code> grant sees them as <code>~/public_html</code> and <code>~/private_html</code>.</dd>
+      <dd>The public and the private web folder of the group. A group with the <code>web:publish</code> grant sees them as <code>/var/lib/public_html</code> and <code>/var/lib/private_html</code>.</dd>
       <dt><code>services/</code> and <code>surrogate/</code></dt>
       <dd>The installed compose fragments and your own OAuth provider files.</dd>
     </dl>

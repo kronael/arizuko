@@ -65,9 +65,6 @@
       <pre><code>arizuko group -i &lt;instance&gt; add telegram:&lt;bot-id&gt;/user/12345678 me -p github.com/kronael/arizuko/packages/personal@v0.75.8
 arizuko package sync -i &lt;instance&gt;</code></pre>
 
-      <h2>.env holds the model key</h2>
-      <pre><code>OPENAI_API_KEY=REPLACE_ME   # optional: the oracle skill</code></pre>
-
       <h2>package add installs the Telegram adapter</h2>
       <p>Start the instance as a systemd service, as <a href="../../howto/">getting started</a> shows. Select the package, then restart the service to start the adapter. For an existing instance, replace <code>fiu</code> with its name:</p>
       <pre><code>arizuko package add -i fiu teled

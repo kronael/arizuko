@@ -54,7 +54,7 @@
       <h2>The researcher needs a Codex key, a channel and egress</h2>
       <ul>
         <li>A running instance, from <a href="../../howto/">getting started</a>.</li>
-        <li><code>CODEX_API_KEY</code>, which the product declares as required. The oracle skill combines long documents. Without it, the briefings become lists of links.</li>
+        <li>Optional: a Codex login for the <code>oracle</code> skill, a second model for long documents. An operator signs in with <code>/login codex</code> in the chat.</li>
         <li>A delivery channel: <code>TELEGRAM_BOT_TOKEN</code> or <code>DISCORD_TOKEN</code>, with its adapter installed.</li>
         <li>Egress for the sources that the agent must read. An instance allows only listed domains by default, so add the domains or grant the folder open egress before the first briefing. <a href="../../security/">Security</a> explains egress and isolation.</li>
       </ul>

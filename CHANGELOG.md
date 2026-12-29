@@ -24,6 +24,24 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- The agent's manual opens with the one rule it broke most: the answer goes out
+  through `reply`. In 81 product cases the agent needed the reminder 28 times
+  with the old manual and 2 times with this one. The manual is 14 KB, not 24 KB.
+- The scripts of a packaged skill run from the path the agent is told. The
+  skills named `~/.claude/skills/<name>` and `~/public_html`; the sandbox mounts
+  them at `$CLAUDE_CONFIG_DIR/skills/<name>` and `/var/lib/public_html`, so the
+  trip, estate, knowledge-site and macrohype scripts failed as written.
+- Every product has a persona that loads. `creator`, `personal`, `pm`,
+  `reality`, `socials` and `strategy` shipped it as `SOUL.md`, which nothing
+  reads. `helpdesk` and `support` log each request they hand over in
+  `~/escalations.md` and send it to the chat or group in `facts/escalation.md`.
+- `self`, `web`, `howto`, `channels`, `voice` and the other platform skills are
+  rewritten from the code. `reload`, `infra`, `info` and `auth` are gone: `self`
+  answers what they answered.
+- `tests/productbench` runs the cases of a product, and of the agent alone, on
+  the real agent without an instance. A case can check a tool call, a file or
+  silence.
+
 - The agent sends the dashboard page when a step needs the person: a sign-in, a
   key, an approval. It no longer has a reason to ask for a token in chat.
 

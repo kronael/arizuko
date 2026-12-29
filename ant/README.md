@@ -314,7 +314,7 @@ The guest mounts the group folder at `/home/node/`:
   private_html/       bind-mount → /priv/<folder>/ (JWT)
 ```
 
-Packaged skills mount read-only at `~/.claude/skills/<name>/`.
+Packaged skills mount read-only at `$CLAUDE_CONFIG_DIR/skills/<name>/`.
 Custom skills remain writable. Package selection and updates follow
 [EXTENDING.md](../EXTENDING.md#installing-packages).
 
