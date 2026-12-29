@@ -5,7 +5,7 @@ const stateFile = join(__dirname, '.test-state.json');
 
 export default async function globalTeardown(): Promise<void> {
   if (!existsSync(stateFile)) return;
-  const { pid, routdPid, storePid, dataDir } = JSON.parse(readFileSync(stateFile, 'utf8'));
+  const { pid, routdPid, authdPid, storePid, dataDir } = JSON.parse(readFileSync(stateFile, 'utf8'));
   try {
     process.kill(pid, 'SIGTERM');
     // small grace; SIGKILL fallback after 500ms
@@ -18,10 +18,12 @@ export default async function globalTeardown(): Promise<void> {
   } catch {
     /* already gone */
   }
-  try {
-    process.kill(routdPid, 'SIGTERM');
-  } catch {
-    /* already gone */
+  for (const daemon of [routdPid, authdPid]) {
+    try {
+      process.kill(daemon, 'SIGTERM');
+    } catch {
+      /* already gone */
+    }
   }
   try {
     process.kill(storePid, 'SIGTERM'); // removes the store container

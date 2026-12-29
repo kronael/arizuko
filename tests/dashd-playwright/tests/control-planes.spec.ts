@@ -90,6 +90,26 @@ test.describe('routd control plane', () => {
   });
 });
 
+test.describe('authd control plane behind the transit guard', () => {
+  test("opens with proxyd's bearer and refuses an operator without it", async ({
+    context,
+    page,
+  }) => {
+    const url = `${process.env.DASHD_AUTHD_URL}/dash/authd/`;
+    await asOperator(context);
+    expect((await page.goto(url))?.status()).toBe(403);
+
+    await context.setExtraHTTPHeaders({
+      'X-User-Sub': 'testadmin',
+      'X-User-Groups': '["**"]',
+      Authorization: `Bearer ${process.env.DASHD_TRANSIT_BEARER}`,
+    });
+    expect((await page.goto(url))?.status()).toBe(200);
+    await expect(page.locator('h1')).toHaveText('authd');
+    await expect(page.locator('nav.rail')).toBeVisible();
+  });
+});
+
 // The stub stands in for the daemons dashd READS from; these pins keep its
 // fixtures the shape the decoders declare.
 test.describe('the stub upstream', () => {

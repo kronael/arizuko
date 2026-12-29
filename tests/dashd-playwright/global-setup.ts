@@ -15,6 +15,7 @@ const seedBin = join(repoRoot, 'tmp', 'dashd-seed');
 const dashdBin = join(repoRoot, 'tmp', 'dashd-bin');
 const routdBin = join(repoRoot, 'tmp', 'dashd-routd');
 const storeBin = join(repoRoot, 'tmp', 'dashd-store');
+const authdBin = join(repoRoot, 'tmp', 'dashd-authd');
 const stateFile = join(__dirname, '.test-state.json');
 
 function run(
@@ -38,6 +39,14 @@ async function freePort(): Promise<number> {
   });
 }
 
+// start spawns a daemon and copies its output to the suite's under its name.
+function start(name: string, bin: string, env: NodeJS.ProcessEnv, cwd: string) {
+  const child = spawn(bin, [], { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout!.on('data', (b) => process.stdout.write(`[${name}] ${b}`));
+  child.stderr!.on('data', (b) => process.stdout.write(`[${name}] ${b}`));
+  return child;
+}
+
 async function waitHealth(url: string, timeoutMs = 5000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -49,7 +58,7 @@ async function waitHealth(url: string, timeoutMs = 5000): Promise<void> {
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`dashd health timeout: ${url}`);
+  throw new Error(`health timeout: ${url}`);
 }
 
 export default async function globalSetup(): Promise<void> {
@@ -66,6 +75,7 @@ export default async function globalSetup(): Promise<void> {
   run('go', ['build', '-o', dashdBin, './dashd'], repoRoot);
   run('go', ['build', '-o', routdBin, './routd/cmd/routd'], repoRoot);
   run('go', ['build', '-o', storeBin, './tests/dashd-playwright/store/'], repoRoot);
+  run('go', ['build', '-o', authdBin, './authd'], repoRoot);
 
   // The store endpoint (the store tests' own container). Its environment goes
   // to the seed and to dashd; the teardown stops it with the rest.
@@ -112,6 +122,29 @@ export default async function globalSetup(): Promise<void> {
   await waitHealth(`${routdURL}/health`, 20000);
   process.env.DASHD_ROUTD_URL = routdURL;
 
+  // authd serves its own /dash/authd/ page behind the transit guard, which
+  // admits only a request carrying proxyd's service token. The harness mints
+  // that token the way proxyd does.
+  const serviceKey = 'playwright-proxyd-service-key';
+  const authdPort = await freePort();
+  const authdURL = `http://127.0.0.1:${authdPort}`;
+  const authd = start('authd', authdBin, {
+    ...process.env,
+    DATA_DIR: dataDir,
+    HOST_DATA_DIR: dataDir,
+    LISTEN_ADDR: `127.0.0.1:${authdPort}`,
+    AUTHD_SERVICE_KEYS: `service:proxyd=${serviceKey}`,
+  }, dataDir);
+  await waitHealth(`${authdURL}/health`, 20000);
+  const minted = await fetch(`${authdURL}/v1/service-token`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${serviceKey}` },
+    body: JSON.stringify({ daemon: 'proxyd' }),
+  });
+  if (!minted.ok) throw new Error(`mint the transit bearer: ${minted.status}`);
+  process.env.DASHD_TRANSIT_BEARER = (await minted.json()).token;
+  process.env.DASHD_AUTHD_URL = authdURL;
+
   const port = await freePort();
   const baseURL = `http://127.0.0.1:${port}`;
   const env = {
@@ -131,11 +164,8 @@ export default async function globalSetup(): Promise<void> {
     ONBOD_URL: stub.url,
     // AUTHD_URL is deliberately NOT set. It is the switch that builds dashd's
     // key set, and a non-nil key set turns `guard` on — every request would
-    // then need a real service:proxyd ES256 transit bearer and the whole suite
-    // would see 303 /auth/login. The cost is that /dash/authd/ is covered on
-    // its unreachable path only; the gain is that every other page is reachable
-    // at all. Closing that gap means minting a transit bearer in the harness
-    // (BUGS L98).
+    // then need the service:proxyd transit bearer and the whole suite would see
+    // 303 /auth/login. authd's own page runs with its guard on.
   };
   const child = spawn(dashdBin, [], {
     env,
@@ -158,6 +188,7 @@ export default async function globalSetup(): Promise<void> {
       pid: child.pid,
       storePid: store.pid,
       routdPid: routd.pid,
+      authdPid: authd.pid,
       dataDir,
       port,
       baseURL,
