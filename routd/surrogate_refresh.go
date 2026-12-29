@@ -39,7 +39,14 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 		tok, rerr := d.surrogate.Refresh(context.Background(), oa.Provider, oa.Refresh)
 		if rerr != nil {
 			if errors.Is(rerr, surrogate.ErrReconnect) {
-				if cerr := secrets.ClearOAuthSecret(d.Store, userSub, oa.Key); cerr != nil {
+				cerr := secrets.ClearOAuthSecret(d.Store, userSub, oa)
+				if errors.Is(cerr, secrets.ErrSecretChanged) {
+					slog.Warn("surrogate: rejected token was replaced meanwhile; keeping the new one",
+						"sub", userSub, "key", oa.Key, "err", cerr)
+					d.keepReconnected(userSub, oa.Key, out)
+					continue
+				}
+				if cerr != nil {
 					slog.Warn("surrogate: clear revoked row", "sub", userSub, "key", oa.Key, "err", cerr)
 				}
 				delete(out, oa.Key)
@@ -58,7 +65,12 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 				"sub", userSub, "key", oa.Key, "provider", oa.Provider, "err", rerr)
 			continue
 		}
-		if uerr := secrets.UpdateOAuthSecret(d.Store, userSub, oa.Key, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
+		uerr := secrets.UpdateOAuthSecret(d.Store, userSub, oa, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope)
+		if errors.Is(uerr, secrets.ErrSecretChanged) {
+			d.keepReconnected(userSub, oa.Key, out)
+			continue
+		}
+		if uerr != nil {
 			slog.Warn("surrogate: write refreshed row", "sub", userSub, "key", oa.Key, "err", uerr)
 		}
 		out[oa.Key] = tok.Access
@@ -67,4 +79,18 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 		return fmt.Errorf("credential %s revoked — reconnect at /dash/me/connections", strings.Join(reconnect, ", "))
 	}
 	return nil
+}
+
+// keepReconnected puts the credential the person connected during the refresh
+// in out; without one the key has no value any more.
+func (d *DB) keepReconnected(userSub, key string, out map[string]string) {
+	rows, err := secrets.UserOAuthSecrets(d.Store, userSub, []string{key})
+	if err != nil {
+		slog.Warn("surrogate: read the reconnected row", "sub", userSub, "key", key, "err", err)
+		return
+	}
+	delete(out, key)
+	for _, row := range rows {
+		out[key] = row.Value
+	}
 }

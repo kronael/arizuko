@@ -14,7 +14,7 @@ import { test, expect, asUser } from './_helpers';
 // Whether a tile links is read from proxyd's route table, which the stub serves:
 // a daemon with a /dash/<name>/ row links, the rest read "coming soon".
 const ROUTED = ['routd', 'runed', 'authd', 'proxyd', 'onbod', 'webd'];
-const UNROUTED = ['davd', 'slakd', 'teled', 'discd', 'emaid', 'whapd'];
+const UNROUTED = ['davd', 'slakd', 'teled', 'discd', 'emaid', 'googd', 'whapd'];
 const BUILT = ROUTED;
 const UNBUILT = UNROUTED;
 const ALL = [...ROUTED, ...UNROUTED];
@@ -48,7 +48,7 @@ test.describe('services hub', () => {
       // This suite never resolves a daemon hostname — the tile is unknown,
       // yet the link must still render (D6: link is gated on Built alone).
       await expect(tile).toHaveAttribute('data-status', 'unknown');
-      const link = tile.locator('a');
+      const link = tile.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       const href = await link.getAttribute('href');
       expect(href).toBe(`/dash/${name}/`);

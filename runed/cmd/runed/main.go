@@ -26,6 +26,10 @@ import (
 // lives.
 const spawnRetention = 7 * 24 * time.Hour
 
+// turnDirGrace is how long a turn dir nobody has written to is left alone: far
+// longer than the gap between its creation and the claim of its run.
+const turnDirGrace = time.Hour
+
 // newRunedMux includes discovery and optional metrics in runed's HTTP surface.
 func newRunedMux(srv *runed.Server) *http.ServeMux {
 	mux := srv.Handler()
@@ -111,7 +115,7 @@ func main() {
 		Folders: folders,
 	})
 
-	// Hourly GC of aged spawns. The RETENTION is this policy's, not the
+	// Hourly GC of aged spawns and ownerless turn dirs. The RETENTION is this policy's, not the
 	// store's: spawns lives in one partition and this sweep is what keeps it a
 	// window rather than an archive (runed/runstore/spawns.go).
 	go func() {
@@ -127,6 +131,12 @@ func main() {
 					slog.Error("runed: sweep aged spawns", "err", err)
 				} else if n > 0 {
 					slog.Info("runed: swept aged spawns", "count", n)
+				}
+				n, err = mgr.SweepTurnDirs(ctx, time.Now().Add(-turnDirGrace))
+				if err != nil {
+					slog.Error("runed: sweep orphan turn dirs", "err", err)
+				} else if n > 0 {
+					slog.Info("runed: swept orphan turn dirs", "count", n)
 				}
 			}
 		}

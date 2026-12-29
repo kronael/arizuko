@@ -34,6 +34,26 @@ replacement of a deleted message were refused.
 - **Severity:** high, correctness. `packages/company-brain`; not on an instance before its next deploy.
 - **Fix:** each send declares `plain`. The fake `mcpc` of `tests/digest_post_test.go` refuses a send
   without it, as routd does.
+## ✅ FIXED 2026-12-29 ef2f27406b86110aaca9e2d34c943aa07052ba9c L1145 — a reply on the channel root that quotes a thread message landed outside the thread (2026-12-29)
+
+`mcpDeliver` looked up the thread of the quoted message for another chat only. A person said to
+continue in a thread, the agent quoted a message of it, and the answer went to the channel root.
+
+- **Severity:** medium, correctness. Every chat with threads.
+- **Fix:** a turn without a topic answers in the thread of the message it quotes. A turn inside a
+  thread keeps its thread.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 ef2f27406b86110aaca9e2d34c943aa07052ba9c L1144 — a reply quoted an id that only routd knows (2026-12-29)
+
+`/root`, `/new <text>`, `#topic <text>` and a scheduled task start a turn from a row routd writes, with
+an id such as `root-<folder>-<nanoseconds>`. That id became the default quote and the root of a new
+thread, and Discord refused the reply: the id is not a snowflake. `/root` in a thread also answered
+outside the thread.
+
+- **Severity:** medium, correctness. Discord and every chat that threads replies.
+- **Fix:** `core.PlatformMsgID` answers "" for those ids where a reply takes its quote or its thread
+  root, and `/root` keeps the topic of the command.
 - **Status:** fixed
 
 ## ✅ FIXED 2026-12-29 3dbdb3412900c3ab86b21257dcdf66ea22270154 L1143 — a "tell me when X changes" task could stay silent on the change (2026-12-29)
@@ -84,6 +104,29 @@ memory overlay of the sandbox. **Measured:** the session log of
   `/etc/codex/config.toml` for a codex that the agent starts (`/oracle`); Claude has `strictMcpConfig` and pi `--no-extensions`.
 - **Status:** fixed
 
+## L1149 — a WhatsApp chat that began under the private id splits when the number becomes known (2026-12-29, open — needs sign-off)
+
+WhatsApp can deliver the first message of a person under a private id (`111@lid`) and tell the number
+later. whapd then posts to `whatsapp:<number>@s.whatsapp.net`, a second chat with its own history,
+session and grants. Found by an audit probe on Baileys 7.3.1 with the real `LIDMappingStore`.
+
+- **Severity:** medium, correctness. People new to the bot after the move to Baileys 7.
+- **Options:** (a) routd joins the two chats when whapd reports the pair: messages, session, links
+  and routes move. (b) whapd keeps such a chat under the private id for good.
+- **Status:** open — needs sign-off
+
+## L1150 — a quiet chat resets the session that another chat of the group uses (2026-12-29, open)
+
+Idle expiry measures the newest input of one chat and topic (`routd/reads.go`, `lastTopicInput`), and
+deletes the session of the folder and topic, which every chat of the group shares. A message in a chat
+that was quiet for two days starts the main session fresh although another chat used it an hour ago.
+The chat's cursor, which was the measure before `L1081`, had the same fault. Read by the audit of
+2026-12-29, not run.
+
+- **Severity:** medium, correctness. Groups with more than one chat.
+- **Fix:** measure the last turn of the folder and topic. No index answers that today.
+- **Status:** open
+
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
@@ -91,18 +134,6 @@ The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `delive
 - **Severity:** medium, correctness. Reported from a deployment, not reproduced.
 - **Fix:** on the instance, count the bot rows and `mcp-*` ids of both dates: two ids means two calls.
 - **Status:** open
-
-## L1103 — a refused claim of a saved turn ends the replay with no error (2026-12-23, open)
-
-`routd/turn/control.go` `Admit` returns the `false` of `store/turns.ClaimControlledTurn` with no
-error, so `routd/dispatch.go` `runBoundTurn` returns nil: the replay runs nothing, logs
-`outcome=success` and takes no backoff, and the turn stays `pending_retry`.
-**Measured:** `routd/refused_binding_test.go::TestARefusedClaimOfASavedTurnFails`, a saved turn
-under a `turn_control` row whose `next_probe_at` is not the stored layout.
-
-- **Severity:** medium, a saved turn never runs and no line says why.
-- **Proposal:** name the refusing condition as `OpenTurnContext` does, and fail the pass.
-- **Status:** open (record only)
 
 ## L1105 — a failed attempt that routd retries leaves no usage record (2026-12-23, open)
 
@@ -114,21 +145,6 @@ holds the cost at its gateway.
 - **Severity:** low, self-reported usage undercounts failed attempts.
 - **Proposal:** a usage record keyed by attempt, separate from the turn's outcome.
 - **Status:** open
-
-## L1097 — the webhooks page says each hook JID can have its own route, and `routd` never reads the route table for one (2026-12-20, open)
-
-`howto/webhooks.html` says each suffixed hook JID "can have its own route" (line 59) and that one
-route can start turns for one JID while another stores a second JID with `?observe` ("A suffix keeps
-several sources apart"). `routd` sends a `web:` or `hook:` JID to the folder recorded at mint: when
-`directFolder` returns a folder, `resolveRows` skips `routes.RouteTable` (`routd/loop.go:588-623`,
-`directFolder` at `:767-778`). `FEATURES.md:38` states the real rule, and
-`routd/loop_test.go::TestSuffixedRouteTokenDispatchesToMintedFolder` pins it. A route written for a
-hook JID has no effect on where or how its messages arrive.
-
-- **Severity:** low, docs. No test — docs.
-- **Fix:** rewrite line 59 and the suffix section to say a suffix gives each source its own JID and
-  URL, and that every one of them reaches the folder recorded at mint.
-- **Status:** open (record only)
 
 ## L1089 — the web chat has no file from the agent to the person (2026-12-18, open — needs the owner's decision)
 
@@ -162,16 +178,6 @@ past `uploadTTL` in `routd/dispatch_topics_test.go`.
 - **Proposal:** have routd keep its fetched copy across a hold, or tie a file's life to its turn instead of the clock.
 - **Status:** open (record only)
 
-## L1086 — `chanlib.AuthWith` is a second exported name for `authGate` (2026-12-18, open)
-
-webd's `/files/{id}` uses `chanlib.AuthWith(s.ks, …)`; its siblings and teled's `/files/` use
-`chanlib.Auth`. `Auth` builds its keyset once from the process env, so `webd/files_test.go`
-cannot swap in a test keyset through it; that is the one reason `AuthWith` exists.
-
-- **Severity:** low, naming.
-- **Proposal:** let a test set the keyset `Auth` reads, then delete `AuthWith`.
-- **Status:** open (record only)
-
 ## L1085 — `/dash/groups/` is one accordion column; a wide screen leaves two thirds empty (2026-12-18, open — needs sign-off)
 
 Baseline finding L1. Settings now sit in two columns and the hub is a grid, but the groups
@@ -203,7 +209,8 @@ in a browser. Their phone and dark rendering share the CSS the routd cases prove
 The transit guard is also off in the suite (no `AUTHD_URL`).
 
 - **Severity:** low, coverage.
-- **Proposal:** boot proxyd and authd in the suite with a minted transit bearer.
+- **Built 2026-12-29:** authd runs in the suite, and its page is opened behind the guard.
+- **Open:** the page of proxyd needs a session from a login; the guard of dashd stays off.
 - **Status:** open (record only)
 
 ## L1090 — whapd's token gates still ignore `aud` after L481 (2026-12-18, open)
@@ -215,7 +222,7 @@ mint path signs with one.
 
 - **Severity:** low, security. Read, not run.
 - **Fix:** refuse a non-empty `aud` in whapd's gates.
-- **Status:** open (record only)
+- **Status:** fixed on pull request 8; the entry goes when that one is merged.
 
 ## L1082 — a web `/stop` cannot stop a scheduled task's turn that replies into `web:<folder>` (2026-12-18, open — needs sign-off)
 
@@ -226,27 +233,6 @@ topic-scoped stop, `/stop` ended every turn of the folder.
 - **Severity:** low, correctness. Read, not run.
 - **Proposal:** none yet; the stop of a turn that belongs to no conversation is a
   contract decision (plan 04, decision 4).
-- **Status:** open (record only)
-
-## L1081 — idle expiry reads the chat's cursor but sessions are per topic (2026-12-18, open)
-
-`runBoundTurn` passes the chat-level agent cursor to `sessionIdleExpired` and the
-`new_day` event. A recent message in web conversation A hides conversation B's two
-days of idleness, and the reverse. Unchanged from the base; parallel web conversations
-make it common.
-
-- **Severity:** low, correctness. Read, not run.
-- **Proposal:** read the topic's last row instead of the chat cursor.
-- **Status:** open (record only)
-
-## L1080 — `WakeRefused(folder)` still wakes every in-flight key (2026-12-18, open)
-
-`Engine.WakeRefused` (`routd/turn/control.go`) enqueues every `candidate` key whatever
-its folder, because a key being processed has no folder yet. Each success in any folder
-gives every key in flight elsewhere one extra no-op rerun. Bounded and cheap.
-
-- **Severity:** low, efficiency. Read, not run.
-- **Proposal:** record the folder at `SetCandidate`.
 - **Status:** open (record only)
 
 ## L1079 — a one-word `#word` or `@group` message from a sender without access never reaches the agent on `web:` (2026-12-18, open)
@@ -286,32 +272,6 @@ shared one turn at a time.
   of the folder into the pin; `/stop` and the sibling-topic order read the
   turn's effective topic (`TestPinnedWebFollowupWaitsBehindOlderRetry`,
   `TestPinnedWebStopAnswersInPinTopic`).
-
-## L1073 — an open chat stream outlives the revocation of the access that opened it (2026-12-17, open)
-
-`handleMeSSE` checks `mayFolder` once, the guest stream resolves its token once
-(`handleRouteTokenStream`), and the hub loop (`webd/hub.go`) only forwards frames
-until the connection closes. A person whose grant is deleted, or a guest whose
-link is switched off, keeps receiving that conversation's frames.
-
-- **Severity:** medium, security.
-- **Fix:** recheck the grant or the token on the keepalive tick and close the
-  stream when it no longer holds.
-- **Status:** open
-
-## L1074 — the request logger writes a guest link's credential into the log (2026-12-17, open)
-
-`chanlib.LogMiddleware` logs `r.URL.Path` (`chanlib/httplog.go`), and webd wraps
-its whole mux in it (`webd/server.go` `handler`), so
-`GET /chat/<token>/` and `POST /chat/<token>` appear with the live token. The
-token-specific log sites already log `chanlib.ShortHash(token)`. A reader of the
-log can use a still-valid link. The chat page keys its browser storage by `storeKey`,
-a longer hash of the token (`webd/chat.go`), not by the token.
-
-- **Severity:** medium, security.
-- **Fix:** log the matched route pattern (`r.Pattern`), or the path with the token
-  segment replaced by its hash, in `LogMiddleware`.
-- **Status:** open
 
 ## L1075 — the topic list and the progress read scan a chat's whole partition (2026-12-17, open)
 
@@ -476,18 +436,6 @@ sizes, `qemuhost.go` memory checks), `specs/9/21-state-transitions.md`
 - **Fix:** rebase each onto `runed/gvisor.go`, or retire it.
 - **Status:** open — needs sign-off.
 
-## L1040 — `arizuko dump` writes no invite redemptions and no onboarding work (2026-12-16, open)
-
-`archiveSecretsDoc` carries `Invites` and `Onboarding` only
-(`cmd/arizuko/archive.go:42-47`), while onbod owns `Onboarding`, `OnboardingGates`,
-`Invites`, `InviteRedemptions` and `OnboardingWork` (`store/schema/entities.go:167`).
-A restore loses pending invitees and queued onboarding work. `L249` records the
-routd runtime tables; these are onbod's.
-
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** export and import both entities beside `Invites`.
-- **Status:** open (record only)
-
 ## ✅ FIXED 2026-12-16 2f7eb60f6ee5097583ad3672e6961167231c8819 L1042 — proxyd accepted the route mode `operator` and enforced it as `user` (2026-12-16)
 
 `validAuth` lists `operator` (`proxyd/routes.go:13`), but the dispatch switch
@@ -558,40 +506,6 @@ daemons' links. `service:dashd` sits in `trustedForwarders`
 It statted `ipc/<folder>/gated.sock`, and routd binds a socket per turn under
 `TurnIpcDir`, never one at the folder level. The command is deleted;
 `arizuko chat thread-replies` stays.
-
-## L1048 — `surrogate.Engine.Revoke` ignores the provider's HTTP status (2026-12-16, open)
-
-It closes the response body and returns nil for any status
-(`auth/surrogate/engine.go:247-268`). A refused revocation reads as success. The
-one caller logs only an error (`dashd/me_connections.go:277`) and then deletes
-the local row, so the provider-side token stays live with no trace.
-
-- **Severity:** low, correctness. Read, not run; no test yet.
-- **Fix:** return an error on a non-2xx status.
-- **Status:** open (record only)
-
-## L1049 — the refresh broker writes a refreshed token with no version condition (2026-12-16, open)
-
-`UpdateOAuthSecret` writes with `Op: Update` and no `Cond`
-(`store/secrets/secrets_oauth.go:62-80`), called from `routd/surrogate_refresh.go:61`.
-A refresh still in flight can overwrite a credential the person reconnected
-meanwhile.
-
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** condition the write on the version the refresh read.
-- **Status:** open (record only)
-
-## L1050 — OAuth connect binds no subject or provider into its state (2026-12-16, open)
-
-The start signs an empty intent, `auth.SignState(d.stateSecret, auth.StateIntent{})`
-(`dashd/me_connections.go:184`). The callback discards the verified intent and
-stores the credential under whoever is signed in at callback time
-(`dashd/me_connections.go:213,229`).
-
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** sign the subject and provider into the state, and refuse a callback
-  whose signed-in person or provider differs.
-- **Status:** open (record only)
 
 ## L1071 — an operator cannot remove a tenant's deny through any door (2026-12-17, open — needs the owner's decision)
 
@@ -689,16 +603,6 @@ The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
 `runed/mounts.go:59`), so a parent turn can edit a child's `settings.json` and
 `SYSTEM.md`. Owner, 2026-12-06: "Intended, record it" — a parent owns its
 subtree (5/33 path model). `SECURITY.md` states it. `IsValidFolder` refuses a `.` segment (`70f5d06d4`).
-
-## L1030 — routd removes and transcribes inbound media by name after the safe write (2026-12-07, open)
-
-After L1026 (`b52b58663`) the write goes through `safefs`, but the cleanup
-`os.Remove` and the whisper/ffmpeg reads in `routd/enrich.go` still open the file
-by path. A link swapped in after the write redirects the remove or the read.
-
-- **Fix:** keep the written file open and read it through the handle; remove
-  through a no-follow `unlinkat` beneath the groups dir.
-- **Status:** open
 
 ## L1031 — `post` hands media paths to the adapter, which opens them by name (2026-12-07, open)
 
@@ -926,26 +830,6 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
-
-`routd/turn_control.go` `savePending` returns
-`save pending turn <id> refused: <nil>` when `turns.SavePendingTurn` answers
-`ok=false, err=nil`. That is a refused guarded write, and the line does not say
-which guard refused it. The batch has three: the group item is present, no
-`turn_contexts` item exists for the turn id, and the chat's agent cursor equals
-the value routd read before the write (`store/turns/turn_control.go:176-178`).
-`routd/dispatch.go:225` returns the error, and `Loop.Enqueue` logs it as
-`process commands` (`routd/loop.go:200`).
-**Measured:** `journalctl -u arizuko_sloth --since 2026-11-20` has two lines,
-both `jid=github:vumilan/morha`: 2026-11-23 23:43:53 UTC
-(`gh-db73dd1ee-e797-11f1-8eea-14a27e6de00e`) and 2026-11-29 17:14:38 UTC
-(`gh-d5a2c776e-ec18-11f1-81aa-621fa5019662`). The second turn id logged
-`dispatch run` 0.8 s after the refusal and later reported model usage, so the
-message was not lost in that case. Which guard refused is not measured.
-**Fix:** first make the refusal name its guard, then decide from the next
-occurrence. No test — the cause is not measured.
-**Type:** traceability.
-
 ## ✅ FIXED 2026-11-29 485f08d237cff1075e5c16b5302a88a46ce641ae L974 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
 
 These are three criteria from checks 11–13, measured on the active groups.
@@ -988,66 +872,6 @@ subagents, a client that does not close its connections, or socat bridges.
 **First step:** read the turn's log and transcript for its tool-call
 concurrency. Then decide whether the limit or the client is wrong.
 **Type:** finding. Its premise is not measured.
-
-## L972 — a turn killed by an unclean restart leaves its ipc dir, which holds the model credential copies (2026-11-29, open)
-
-`ipc/sloth/morha/t-8000cd0afc73/` has been on disk since 2026-11-26 20:05:16. It
-holds `gated.sock`, `codex-cred-auth.json` and `codex-cred-config.toml`. Its
-turn (`gh-c7202228702`, guest `arizuko-sloth-sloth-morha-1795723516416-385f1af8`)
-booted at 20:05:16 and never logged `guest exited`. runed and routd logged
-`started` at 20:20:56 with no `stopping` line before it. There is also a
-folder-level `ipc/sloth/morha/gated.sock` from 2026-11-24.
-**Measured:** across both instances this is 1 leaked `t-*` dir. Normal turns
-remove their own dir.
-**Fix target:** runed's existing aged-spawn sweep (`runed: swept aged spawns`)
-also removes `t-*` dirs that have no live spawn. Do not add a second sweeper.
-**Regression:** a sweep test with one orphan `t-*` dir and one live `t-*` dir.
-The sweep removes only the orphan.
-**Severity:** low. The files are on the host, and no other turn mounts them.
-routd's startup sweep, `sweepOrphanSocks` (`routd/loop.go:292-305`), removes only
-`ipc/<folder>/gated.sock`, a path no turn binds, so it clears no `t-*` socket. An
-`arizuko ant` killed by SIGKILL leaves its `t-*` dir the same way.
-
-## L973 — the eval checks drifted from the release in ten places, and three of the drifts hide a real failure (2026-11-29, open)
-
-All ten are in `.claude/skills/eval/{SKILL.md,checks.md}` at `aa4c7b371`. Each
-drift was found with a control in this pass.
-
-1. `sq` names container `arizuko_extenddb_db_<inst>`, which does not exist. The
-   store is one ExtendDB server: catalog `dynamo_catalog`, data `dynamo` on
-   `10.0.5.1`. `tables` is keyed by account, so the helper must filter
-   `account_id` (krons `518418912175`, sloth `174627386724`).
-2. The census grep `"level":"(ERROR|WARN)"` is case-sensitive, so it misses
-   whapd's `"level":"error"` lines. **Hides a failure.**
-3. The journal holds no agent stderr. Check 9a's login grep and the census
-   cannot see a login failure or a spend-limit failure: the 02:05 krons sample
-   has 3 hits in its turn log and 0 in the journal. Grep the turn logs.
-   **Hides a failure.**
-4. Check 1 accepts "Up (unhealthy)", and check 23 greps only `starting`. So
-   whapd (`unhealthy`, `FailingStreak=29`, `RestartCount=0`) passes both checks.
-   **Hides a failure.**
-5. Checks 17 and 19 read `groups/<g>/.claude/skills/`. Skills are mounted for
-   each turn from `packages/*/skills/`, and `.disabled` excludes a skill. Read
-   the mounts in the turn log.
-6. Check 20 greps the group `.claude/CLAUDE.md` and
-   `packages/core/.claude/settings.json`. The guest reads
-   `ipc/<folder>/t-*/package-CLAUDE.md`, and the hook is wired in the group's
-   `settings.json`. 20 of 22 groups fail the check, but every guest gets solve.
-7. Check 21 counts `delegate` senders and `is_observed` messages as people who
-   wait for a reply. On sloth it lists 80 chats, and the refined filter lists 0.
-8. Check 22 reports a glob route that an observe row shadows, also when the
-   room's own answering route sorts before the observe row. Sloth example:
-   `seq 1 sloth/trading?observe` and `seq 0 sloth/trading verb=mention`.
-9. Check 10's counts are old (routd 33, onbod 6). The release declares routd
-   40, onbod 8, authd 7, runed 4, adapter 5, counting `audit_log` and
-   `resreg_scopes`.
-10. Check 6 expects `"status":"success"`. The log carries an `Exit Code: N`
-    header and has stderr only when the turn fails.
-
-**Fix target:** edit the checks to match the release, and give each check a
-query that the incident samples above make fail. Follow the `wisdom` skill when
-you change the skill files.
-**Type:** docs and tooling, one concern: the eval check file.
 
 ## L955 — the spec checker rejects the repository's lifecycle and index forms (2026-11-26, open — needs sign-off)
 
@@ -1563,19 +1387,6 @@ test to follow with the fix.
 **Fix:** dynstore marks the throttle error codes transient (plan-09: a
 provider decoder translates published provider facts).
 
-## L881 — maintenance wakes bypass processing retry state (2026-11-14)
-
-`routd/turn_control.go::runForGroup` keeps the failure count but discards due time
-and Stop. `EnqueueMessageCheck` admits ordinary attachment and deferred-turn
-maintenance without either guard.
-**Measured:** `routd/process_retry_test.go::TestProcessRetryMaintenanceCannotRearm`
-fails for both transient and permanent errors in 0.015s at
-`2c75ee82db8e99fe388a3c1bf4060aa5e984ef7c`. A second ordinary check immediately
-calls the processor again; expected count 1, actual count 2.
-Log: `tmp/retry-logs/process-wake-parent-red.log`.
-**Fix:** retain the whole process decision and distinguish ordinary checks from
-confirmed new input or an intentional control wake. Fence obsolete timers.
-
 ## L857 — the full router gate loses its test database control plane (2026-11-14)
 
 At candidate `66e8e2f4b7ebf9a6bc41a5fd9a027ecdc0249f7b`, the single full
@@ -1600,62 +1411,29 @@ at 321.319s. A fresh `TestApproval` slice passed in 16.678s. Evidence:
 `/tmp/cut2-routd-A-H.log` and `/tmp/cut2-routd-approval.log`.
 
 
-## L862 — retry policy differs by feature (2026-11-14)
-
-At `635ca04ea3a5d1ed0de889d3b894d6167e8c3d57`, `chanlib/retry.go`
-repeats HTTP calls after 300/800 ms, `chanlib/inbound.go` doubles from 30 s
-to 15 min without exhaustion, and `store/feeds/message_delivery.go` doubles from
-30 s to one hour with a caller-supplied budget. `routd/turn_control.go`
-chooses different tables for ordinary and scheduled turns. Attachment
-deferral uses message age and an in-memory busy timer. These independent
-rules change the result of the same failure and lose pending timing on restart.
-**Status:** approved by the owner's 2026-11-14 unified-retry request.
-**Fix:** one shared policy, consumed by each existing owner; durable work
-uses guarded due-time transitions. Keep replay safety and the breaker separate.
-**Measurement:** source tables and call sites above; no test — design.
-Each implementation concern must add a failing regression and kill its guard mutations.
-
-## L866 — the native panel does not register its SSE message swap (2026-11-14)
-
-`webd/pages.go` emits `sse-swap:message="beforeend"` on the thread element.
-The pinned HTMX SSE extension reads `sse-swap` and splits its value into event
-names. The panel therefore supplies no message listener to that extension.
-`webd/me.go` uses the supported `sse-swap="message"` form.
-**Measured:** source at `pages.go:90`; a read-only fetch of
-`https://unpkg.com/htmx-ext-sse@2.2.2/sse.js` shows the selectors at line31 and
-the exact attribute reads at lines89/101. No browser or live instance was used.
-**Fix:** preserve the panel's initial innerHTML load and append streamed messages
-through the common reconnect owner. Add a regression for the actual panel markup
-and a streamed message; remove the attribute/listener guard and require failure.
-The browser retry integration owns this fix after the current serial capacity work.
-
 ## What needs you
 
+- `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
+- `L1150` — a quiet chat resets the session that another chat of the group uses; needs an index.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
-- `L1103` — a refused claim of a saved turn reads as success and the turn never runs; record only.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
-- `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
-- `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
+- `L1075`, `L1077` — partition scans, sender guard without a registry entry; record only.
+- `L1083` — the dash suite opens the pages of routd and authd; proxyd's needs a login.
 - `L1084` — a group's message count may miss web chat rows; record only.
 - `L1089` — the web chat has no file from the agent to the person; the owner decides.
-- `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, a held turn outlives its upload, `AuthWith` duplicates `Auth`; record only.
+- `L1088`, `L1087` — a browser without `Sec-Fetch-Site` cannot attach, a held turn outlives its upload; record only.
 - `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
-- `L1097` — the webhooks page says a hook JID can have its own route, and `routd` never reads the route table for one; record only.
-- `L1090` — whapd's gates still ignore `aud`; record only.
+- `L1090` — whapd's gates still ignore `aud`; fixed on pull request 8.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
-- `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
+- `L1079` — web pin refusal swallows one-word `#`/`@` text; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.
 - `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
-- `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
 - `L1045` — proxyd stamps any verified bearer as the person and reloads the account's whole policy; record only.
 - `L1046` — dashd's services hub cannot read proxyd's routes; record only.
-- `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
-- `L1049` — the refresh broker writes a refreshed token with no version condition; record only.
-- `L1050` — OAuth connect binds no subject or provider into its state; record only.
 - `L1071` — an operator cannot remove a tenant's deny through any door; the host CLI removes it; the owner decides.
 - `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
-- `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
+- `L1031` — `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
@@ -1665,10 +1443,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
-- `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
-- `L972` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
-- `L973` — the eval checks drifted in ten places; three hide real failures; update checks.md.
 - `L955` — approve one lifecycle/index contract for the spec checker and corpus; the baseline full-corpus checker reports 66 errors.
 - `L937` — an operator with a narrower local row cannot delegate inside it; change `checkAuthority` (a) or document the rule (b); needs sign-off.
 - `L910` — the Google connector has no resolve or reopen tool; the `rest` schema cannot fix a body field; needs sign-off.
@@ -1682,10 +1457,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L686` — decide whether to retire the four duplicated top-level creative skill names; proposal, needs sign-off.
 - `L687` — decide whether to retire the scheduler's two external write endpoints; proposal, needs sign-off.
 - `L676` — decide whether dashboard group creation must check the creator's new subtree grant.
-- `L675` — the guest's Python is under `/root` (700); fix at the next rootfs build.
-- `L674` — `compose down` fails on a deleted fragment despite `required: false`; proposal.
-- `L672` — a spend-limit failure: retry silently, one `#issues` notice to the operator; approved, queued after L670.
-- `L761` — a mention-routed folder cannot read the chat it answers; fix 6832c16ce is in v0.75.4, verify the live report.
+- `L672` — should a turn on a spend limit without a reset time retry after an hour? The notice is built.
 - `L763` — reproduce Nemo's intermittent approval failures and dead buttons before choosing a fix.
 - `L764` — decide how Telegram supergroup migration updates route identity; live route and schedule repair stays with the operator.
 - `L765` — choose whether cached property search results get a global warning or block; proposal, needs sign-off.
@@ -1698,7 +1470,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L655` — persona layering (`PERSONA.local.md`); proposal, needs sign-off. Products install from GitHub (`L818`).
 - `L650` — an `extenddb` reached 10 GB and was OOM-killed; the host reset 8 times on 11-03; cause unmeasured.
 - `L647` — weekly memory rollups missing on alternate Mondays (W40, W42 in every active krons group); cause unmeasured, spawn rows gone.
-- `L639` — refuse a platformless JID in `send_file`, `send_voice` and `post` after the return swap; fix queued.
 - `L540` — dashd's grant form and `POST /v1/acl` write rows without
   `auth.Delegate`: run it there, or let a folder admin grant any row inside
   its subtree?
@@ -1720,11 +1491,6 @@ line; none can be answered from the code.
 - `L249`, `L159` — proposals, each costed in its entry.
 - `L167`, `L200` — proposals too. `L200` and `L133` were re-measured
   2026-09-21 and each came back narrower than filed.
-- `L436` — measure whether a route target holding `..` resolves, then fix the
-  gate in every resource that takes a folder.
-- `L437` — emit `WHISPER_BASE_URL` into the turn and hand every guest an
-  ungated host service, or drop the self-transcription claim from the two
-  skills that make it.
 - `L443` — should a dispatch retry re-run the 👀 mark? Making the mark
   idempotent hides the retries; stopping the retry needs to know why the first
   four did not count as done.
@@ -1785,13 +1551,8 @@ ones no measurement can settle.
 **Small fixes awaiting a go.** Each is bounded, and its entry names the fix.
 - `L469` — CUZK Chromium runs as a host process rather than inside Rhias's
   QEMU sandbox; host browser stopped and disabled pending guest replacement.
-- `L428` — the web design guard passes shapes it should refuse, and a site that
-  loses fifteen sidebars.
-- `L429` — four classes the pages use have no rule in `hub.css`.
 - `L432` — codex and pi start fresh under the declared session id and
   `submit_turn` overwrites it.
-- `L433` — nothing fails when an isolated turn's session is written back, or
-  when ant stops passing the declared id.
 **An operator action on live data.** The platform side is done in each.
 (`L334` is closed and carries one too: the third party's `**` on sloth is not
 revoked — see its entry.)
@@ -1845,10 +1606,8 @@ reads those words now.
 - `L513` — may runed's start check sum the guest budget of every instance on
   the host? Today each instance passes alone; krons and sloth together cap 8 GB
   of guests on a 16 GB host.
-- `L515` — pin the kokoro image to a digest instead of `:latest`.
 - `L516` — krons rhias/nemo turns end at the 20-minute deadline with no exit
   frame; find what the turn waits on.
-- `L517` — onbod never sweeps expired pairing rows.
 **Found by the dead-code sweep (2026-10-22).**
 - `L536` — delete the stored numeric route id (−371 lines, astra): the id
   becomes the encoded coordinate. Changes the route API and the tie order.
@@ -1866,8 +1625,6 @@ reads those words now.
 **Found while migrating the Telegram DMs (2026-10-25).**
   routd stored the rows as a chat: refuse a JID without a platform?
 **Found while folding the lowercase `bugs.md` into this file (2026-10-20).**
-- `L480` — slakd sends a whole reply as one `chat.postMessage`; `chanlib.Chunk`
-  exists and discd and teled use it.
 **Outside this repo.**
 - `L40` — the edge must set `X-Forwarded-For` before `TRUSTED_PROXIES` may
   widen. Adding the gateway without that buys nothing.
@@ -2639,33 +2396,6 @@ The current tools use `send` for group handoffs. Each group send queues a turn;
 the description directs progress to `<status>` and `TodoWrite`. Live verification
 of bounded handoffs remains open.
 
-## L761 — a mention-routed folder cannot read the chat it answers: history reads refuse with `jid not routed to your group` (2026-11-08, open)
-
-MEASURED 2026-11-08 on sloth: kronael mentioned sloth in thread `1567944066765824111`
-of `discord:837270552959516682/920916162416635944`; routd dispatched `sloth/trading`
-(19:46:11, the route `platform=discord room=837270552959516682/920916162416635944
-verb=mention` → `sloth/trading`). In rollout
-`groups/sloth/trading/.codex/sessions/2026/11/08/rollout-2026-11-08T19-47-03-…`
-three reads were refused with `access_denied: jid not routed to your group`:
-`get_thread(chat_jid=…/920916162416635944, topic=1567944066765824111)`,
-`fetch_history(chat_jid=…/920916162416635944, before=…)` and
-`fetch_history(chat_jid=…/1567944066765824111)`. The agent told the owner "I can read
-your mention, but the thread history returns access_denied".
-
-Read from code: the reads gate on `JIDRoutedToFolder` (`ipc/ipc.go:2268`, `:2388`,
-`:2427`, `ipc/inspect.go:30`), which is the chat's DEFAULT route target only
-(`routd/reads.go:50`), so a `verb=mention` route never counts. `JIDRoutableToFolder`
-(`routd/reads.go:61`, verb ignored) already exists for the reply path. The own-chat
-exception admits the exact bound JID and folder in `TestMentionRouteReadAccess`;
-the live socket's binding is not measured. `discordThreadJID` maps the bound
-parent and topic to the thread JID.
-
-- **Status:** local change admits mention routes and the bound Discord thread JID; live report remains unverified.
-- **Severity:** high — every mention-routed sub-folder answers blind to its thread.
-- **Scope:** the read gate's predicate in `routd`/`ipc`; reuse the existing functions.
-- **Test:** a mention-routed folder's turn reads its own chat and thread (parent JID +
-  topic, and the thread's own JID); a folder with no route to a chat is still refused.
-
 ## L763 — Nemo reports intermittent approval refusals and dead approval buttons (2026-11-08, open — unmeasured)
 
 FOUND 2026-11-08, premise unmeasured: N10/N26/N30/N32 in
@@ -2949,41 +2679,6 @@ Queued messages can therefore repeat the same warning while the condition holds.
 - **Test:** `TestFailureNoticePerChat` and `TestFailureNoticeDoesNotRetryFailedDelivery` (`routd/failure_notice_test.go`).
 - **Status:** fixed — the stored errored flag suppresses repeat notices per chat until a successful turn clears it.
 
-## L675 — the guest's only Python lives under `/root`, which the agent cannot read (2026-11-06, open)
-
-MEASURED 2026-11-06 on sloth's rootfs `rootfs-417487f600e2`: `/usr/local/bin/python3.14`
-is a symlink to `/root/.local/share/uv/python/cpython-3.14-linux-x86_64-gnu/bin/python3.14`,
-and `/root` is mode 700. The rootfs has no `/usr/bin/python3`. A turn running
-`uv run --python /usr/local/bin/python3.14` failed: "failed to canonicalize path
-`/usr/local/bin/python3.14`: Permission denied". The cause is `ant/Dockerfile`
-~131: `uv python install 3.14` runs as root with the default install dir. Every
-package script that needs Python must download its own interpreter (terminal-agent
-now does, into `~/.cache/uv`).
-
-- **Severity:** medium (no usable Python in the guest; each package re-downloads one)
-- **Scope:** `ant/Dockerfile` (the uv Python install)
-- **Fix:** install with `UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python` (world-readable)
-  and link `/usr/local/bin/python3`; takes effect at the next rootfs build.
-- **Status:** open
-
-## L674 — `docker compose down` fails on a deleted fragment although the include says `required: false` (2026-11-06, open)
-
-MEASURED 2026-11-06 during the sloth store move: after `services/extenddb.yml`
-(a catalog symlink, not a selected package, so `package rm` refused it) was
-moved away, the unit's `docker compose ... down --remove-orphans` failed on
-every start with `open /srv/data/arizuko_sloth/services/extenddb.yml: no such
-file or directory`, although the generated include carries `required: false`
-(BUGS L653's guard). The instance restart-looped 59 times until `generate` ran
-by hand and dropped the include. So L653's guard does not hold for `down` on
-this host's compose version.
-
-- **Severity:** medium (a removed fragment stops the instance)
-- **Scope:** compose generation (`compose/compose.go` include list) and the unit's `down` step
-- **Fix (proposal):** run `generate` before `down` in the unit (the generator
-  already rewrites the include list from the fragments on disk), or check
-  which compose version honours `required: false` for `down` and pin it.
-- **Status:** open
-
 ## ✅ FIXED 2026-11-06 a072b9562 L673 — a long turn is killed at 30 minutes with no warning, then posts "I ran out of time" (2026-11-06)
 
 MEASURED 2026-11-06: a sloth turn ended with "⚠️ I ran out of time on that —
@@ -3045,6 +2740,9 @@ on krons. A limit failure is a condition that clears, not a bad request.
   first build (`48a4ca948` in .terra-fail) is discarded: it matched text and
   retried a hard-killed turn forever.
 - **Status:** open — approved, queued for Terra after the L670 rework
+- **Built 2026-12-29:** the operator notice, once in an episode, to the `?issues` chats.
+  **Open:** `retry/policy.json` (2026-11-14) stops a turn on a spend limit without a reset
+  time; the owner asked on 2026-11-06 for a retry after about an hour.
 
 ## ✅ FIXED 2026-11-06 8c262dcd4 L671 — `store enroll` scans without a page limit and the old store server runs out of memory (2026-11-06)
 
@@ -3449,26 +3147,6 @@ spend limit" in the group logs. Last successful krons run 2026-11-01T07:38
 - **Status:** ✅ RESOLVED 2026-11-07: krons `.env` now carries the sloth token (sha256 d81e2c8c); a Fable turn on `rhias/trip` exited 0 at 12:39.
 - **Fix:** set a token with budget, restart `arizuko_krons`
 
-## L639 — the platform-prefix refusal sits before the delegation return swap (2026-11-02, open)
-
-`send` accepts a bare group folder and posts an inbound message there.
-`send_file`, `send_voice` and `post` use platform delivery, but still accept
-`user/137865889` without a platform prefix. A delivery can fail after the
-outbound writer creates a pending row for the invalid destination.
-
-A routed turn's chat JID can be a bare folder. `placeTurnDelivery` in
-`routd/placement.go` maps that chat to its recorded return address for
-`reply`, `send_file` and `send_voice`. A platform-prefix check must follow
-that mapping. `post` does not use the mapping.
-
-- **Severity:** low (needs an agent to pass a wrong JID)
-- **Scope:** `routd/mcp.go`, `routd/placement.go`, the ipc failure path
-- **Source:** `make test` 2026-11-02 on `.fix-bugs-code`
-- **Status:** open
-- **Fix:** refuse a platformless JID after `placeTurnDelivery` for
-  `send_file` and `send_voice`, and before delivery for `post`, without
-  writing a pending row (the L572 test shape).
-
 ## ✅ FIXED 2026-11-02 599f7f0ed L596 — scheduled prompts are routed to observation and never execute (2026-10-27)
 
 The last24h audit finds twelve scheduled prompts with the expected `routed_to`
@@ -3723,16 +3401,6 @@ also runs two store stacks; swap was full (5 GB) that day.
   is a redesign (memory plan step 9, `ship/plan-memory-20261021.md`).
 - **Status:** open — needs sign-off.
 
-## L515 — the kokoro fragment pulls `:latest` (2026-10-21, open)
-
-`template/services/kokoro.yml:7` names
-`ghcr.io/remsky/kokoro-fastapi-cpu:latest`, so two hosts or two pulls can run
-different builds. Every other third-party image should be pinned the same way.
-
-- **Severity:** low.
-- **Fix:** pin a digest.
-- **Status:** open.
-
 ## L516 — krons rhias/nemo turns end at the 20-minute deadline with no exit frame (2026-10-21, open)
 
 OBSERVED by the memory pass 2026-10-21: rhias/nemo turns at 18:42 and 19:25
@@ -3742,17 +3410,6 @@ UTC ran to runed's 20-minute deadline (`runed/manager.go:21`
 
 - **Severity:** medium — the turn holds a guest slot for 20 minutes.
 - **Fix:** read the two turns' transcripts and runed logs first.
-- **Status:** open.
-
-## L517 — expired pairing rows are never swept (2026-10-21, open)
-
-MEASURED on krons 2026-10-21: the only code that removes a pairing row is
-`RedeemPairing`; nothing deletes an expired one. After the eval cleanup, 3
-expired rows from 2026-10-14 remain. The cleanup had to delete 24 rows with a
-one-off `objstore` program because no API exists.
-
-- **Severity:** low — dead rows, no access.
-- **Fix:** sweep expired rows in onbod's existing loop.
 - **Status:** open.
 
 ## ✅ FIXED 2026-12-16 L519 — the `repost` verb had no adapter (2026-10-21)
@@ -3946,24 +3603,6 @@ comment, the locks and the image. The session lifecycle differs between them
 - **Default if nothing is decided:** the image keeps whatever its cached layer
   holds.
 - **Status:** open — needs sign-off (which version policy). No test — config.
-
-## L480 — slakd posts a whole reply as ONE chat.postMessage, so a long reply is cut by Slack (2026-10-20, open)
-
-FOUND 2026-10-20 folding the lowercase `bugs.md` (an atlas deep-dive on
-marinade, 2026-06-14) into this file. Re-measured at `29ebeda0`:
-`slakd/bot.go:1197` (`Send`) sets `text` to `toMrkdwn(req.Content, …)` and calls
-`/chat.postMessage` once; no code in `slakd/` splits the text. `chanlib.Chunk`
-(`chanlib/chanlib.go:377`) exists and `discd/bot.go:416` (2000) and
-`teled/bot.go:439` (4096) call it. Slack documents a 40,000-character limit on
-`text` and truncates past it; that figure is Slack's, not measured here.
-
-Not carried over from the old entry: the SIGKILL-after-22-minutes cause (the
-turn path is a KVM guest now, no `--memory` flag exists to add) and the
-"engagement commits only on reply" note (still true at `routd/turns.go:83` and
-by design: `routd/server.go:520`).
-
-**Fix:** call `chanlib.Chunk` in `Send` and post each part into the same
-thread. No test yet — this pass records only.
 
 ## ✅ FIXED 2026-12-18 L481 — spec `5/7` promises `require_audience` per route, and no code reads a token's `aud` (2026-10-20)
 
@@ -4330,73 +3969,6 @@ which is the row id, and the two would agree. That changes `platform_id`,
 which other readers compare against, so it is a contract change rather than
 a fix.
 
-## L437 — two shipped skills tell the agent to call `$WHISPER_BASE_URL`, and the guest never gets it (2026-10-17, open)
-
-MEASURED 2026-10-17 while sweeping `specs/3/0-agent-capabilities.md`, which
-claims "`WHISPER_BASE_URL` env var passed to container. Agent transcribes audio
-it downloads (yt-dlp, podcast episodes) without going through gateway IPC."
-
-The guest's whole env is `turnEnv` (`runed/render.go:102`), and it emits `TZ`,
-`ARIZUKO_MODEL`, `ARIZUKO_EFFORT`, `ARIZUKO_QUERY_TIMEOUT_MS`,
-`ARIZUKO_BACKEND`, `MODEL_GATEWAY_URL`, `MODEL_GATEWAY_KEY`,
-`ARIZUKO_IS_ROOT`, `ARIZUKO_GH_WRITE` — and nothing else. `git grep WHISPER --
-runed/ container/ ant/` returns no producer: the only hits are the two
-consumers below. `WHISPER_BASE_URL` reaches routd
-(`routd/cmd/routd/main.go:224`) and the daemon env lists
-(`compose/compose.go:142,174`), which is the inbound enrichment path, not the
-agent's.
-
-Two consumers read it inside the guest and get an empty string:
-
-- `ant/skills/acquire/SKILL.md:41` — `curl -F "file=@audio.ogg"
-  "$WHISPER_BASE_URL/inference" | jq -r '.text'`
-- `ant/skills/self/migrations/031-rich-container-tooling.md:15` — the same
-  line, announced to every group as a capability
-
-So the documented self-transcription path has never worked: the curl goes to
-`/inference`, which resolves to nothing, and the agent reports a failed
-download rather than a missing grant.
-
-This is [[ant_env_delivery]].
-
-- **Severity:** medium — silent, and it is advertised to agents in a migration
-  broadcast, so the failure reads as the audio being unreachable
-- **Scope:** `runed/render.go` `turnEnv`, `ant/skills/acquire/SKILL.md`,
-  `ant/skills/self/migrations/031-rich-container-tooling.md`
-- **Status:** open — needs a decision, because the two honest fixes differ in
-  what they grant. Emitting `WHISPER_BASE_URL` into `turnEnv` hands every turn
-  a host service the egress allowlist does not gate (the URL is internal, so
-  the turn's proxy is not in the path); dropping the claim from both skills
-  keeps the surface as built and loses the capability. Either way the spec's
-  claim goes.
-
-## L436 — the github_sources target passes containment with `..` in it (2026-10-17, open)
-
-`routd/github_sources_resource.go:69` gates the target with
-`groupfolder.Contains(folder, target)` alone. `Contains` is a prefix test, so
-`eng/../ops` is contained in `eng` and the register answers 201, seeding four
-route rules whose target is the literal string `eng/../ops`.
-`groupfolder.IsValidFolder` exists and refuses `..` (`groupfolder/folder.go:74`),
-and this handler never calls it.
-
-Measured while writing the gdrive handler, which now calls `IsValidFolder`
-before `Contains` and answers 400. I did not change github.
-
-What the stored rule then does is NOT measured. Whether a target holding `..`
-ever resolves to a real folder decides whether this is a cross-folder reach or
-only a dead rule that looks live on the dashboard. Measure before fixing.
-
-- **Severity:** unknown until the resolution is measured — a cross-folder reach
-  if the target resolves, cosmetic if it cannot
-- **Scope:** `routd/github_sources_resource.go:69`; the same gate shape is in
-  every resource that resolves a folder parameter, so the sweep is the fix
-- **Measurement:** read the handler 2026-10-17; `Contains` is
-  `strings.HasPrefix` plus a separator check, and no call site validates the
-  folder first
-- **Status:** open — one probe answers it: seed the rule and ask routd to route
-  a message for that repository
-- **Related:** `L435` (the same file, the revoke path), `L417`
-
 ## 📋 RECORD L435 — a GitHub target changes route targets, not predicates
 
 The orphan-route premise is false: `GitHubSourceRoutes` uses the source key
@@ -4513,44 +4085,6 @@ posted nothing.
   carrying either joins the retryable class instead of dead-lettering.
   `TestCall_RateLimited403IsRetryable` pins all three 403s.
 
-## L428 — the web design guard passes on a page that carries its own colour, and on a site that loses fifteen sidebars (2026-10-16, open)
-
-`tests/webdocs/design_test.go` detects a `<style` tag and a colour inside a
-quoted `style="…"` attribute. It passes on: a named colour (`style="color:
-white"`); `background: url(…)`; an unquoted `style=color:red`; an SVG
-`fill="#…"`/`stroke="#…"`; `<font color>`; a second `<link rel="stylesheet">`;
-`<style/media=all>`; an entity-hidden `#` (`&#35;ff0000`); `oklch(`, `lab(`,
-`light-dark(`. `TestWebDocsNavListsEverySection` skips a page with no
-`<nav class="docs-nav"` and its floor is 100 against 115 sidebars, so fifteen
-sidebars can vanish and the suite stays green (measured on a copy: 15 pass, 16
-fail). `hub.css` itself is read by no test: a raw hex outside `:root`, a
-gradient and a `border-left` accent — all in `template/web/CLAUDE.md`
-§Forbidden — pass. None of these shapes is on the live site today (0 `style=`
-attributes, 0 `<svg`, 120/120 pages link `hub.css`).
-
-- **Severity:** low — coverage gap, nothing live
-- **Scope:** `tests/webdocs/design_test.go`, `template/web/CLAUDE.md` §Forbidden
-- **Fix:** floors at the measured counts less a small slack; named colours and
-  the attribute shapes in `colourRe`; a hub.css check for a colour literal
-  outside the token blocks. no test — the entry is about the test
-- **Status:** open
-
-## L429 — three classes the pages use are defined nowhere, so the elements render unstyled (2026-10-16, open)
-
-`class="docs-updated"` on 119 pages and `tbl` on `reference/packages.html` have
-no rule in `template/web/pub/arizuko/assets/hub.css`, and `chanlib/dash.go:55`
-renders `<div class="crumb">` where `theme/theme.go:109` defines only `.crumbs`.
-All predate the conversion (`989c440c`). `docs-updated` is part of the shell in
-`template/web/CLAUDE.md`, so it may be a deliberate unstyled hook; the other two
-read as leftovers. `group-header` and `docs-main`, named when this was filed,
-no longer occur in any page (re-measured 2026-10-20).
-
-- **Severity:** low
-- **Scope:** `template/web/pub/arizuko/assets/hub.css`, `theme/theme.go`, the pages
-- **Fix:** define or drop each; a test that every `class="…"` token resolves to
-  a hub.css rule would hold it. no test — docs
-- **Status:** open
-
 ## L430 — a verdict handled at ingress skips message-id dedup and the transcript, and the inbound request waits on the ack's send (2026-10-16, open — needs a decision)
 
 `5c096b17` runs `/approve`, `/reject` and `/always` in `handleMessages`
@@ -4600,23 +4134,6 @@ plus a queue ERROR and a re-feed, nothing in the chat.
 - **Severity:** low — continuity on codex and pi is what it was before the change
 - **Scope:** `ant/src/codex.ts`, `ant/src/pi.ts`, `routd/dispatch.go:735-747`
 - **Status:** open; no test — the harnesses are not run in the suite
-
-## L433 — nothing fails when an isolated turn's session is written back to the chat, or when ant stops passing the declared id (2026-10-16, open)
-
-`routd/turns.go:236` guards the write-back with `&& !isolated` (`L54`: a cron's
-throwaway transcript handed to the chat). Removing the guard passes the whole
-routd suite (`go test -overlay … ./routd/ -count=1 -short`, 495 s, ok); the
-three `persistSessionBackstop` tests that covered the backstop half went with
-the function in `50fe8823` and `routd/isolated_session_test.go` exercises
-`dispatchRun` only. On the ant side, deleting `sessionId: session.sessionId`
-(`ant/src/claude.ts:493`) fails no test (`bun test src/`, same result as the
-unmutated copy).
-
-- **Severity:** medium — the two halves of the session contract this release
-  rests on have no guard
-- **Scope:** `routd/turns_test.go` (a `recordTurnResult` case with an isolated
-  trigger asserting `SessionID(folder, topic)` unchanged), `ant/src/claude.test.ts`
-- **Status:** open — tests to write; this entry is the pin until they exist
 
 ## L413 — a GitHub timeout releases the dedup claim, so the retry posts the comment twice (2026-10-16, ✅ FIXED 2026-10-16 — `80b71cb6`)
 

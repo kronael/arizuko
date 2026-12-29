@@ -266,8 +266,10 @@ def gather_channels(mcp, channels, window, max_pages, backfill):
             mcp, "inspect_messages", window.start, max_pages, chat_jid=jid
         )
         if backfill and sig == "high":
-            res = mcp.call("fetch_history", chat_jid=jid, limit=200)
-            add_missing(rows, parse_rows(res.get("messages", "")))
+            history = fetch_pages(
+                mcp, "fetch_history", window.start, max_pages, chat_jid=jid
+            )
+            add_missing(rows, history.values())
         for row in rows.values():
             row["_chan"] = jid
             row["_chan_name"] = name

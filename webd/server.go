@@ -34,6 +34,7 @@ type server struct {
 	limiter     *rateLimiter
 	anonDOS     *anonShield // anon DoS shield for /chat/ + /hook/, client-IP keyed
 	uploads     *uploads
+	keepalive   time.Duration // between SSE pings, and between access rechecks
 }
 
 const (
@@ -45,11 +46,12 @@ const (
 func newServer(cfg config, stRoutd *store.Store, h *hub, rc *chanlib.RouterClient, ks *auth.KeySet, svc *auth.TokenSource) *server {
 	s := &server{
 		cfg: cfg, stRoutd: stRoutd, hub: h, rc: rc,
-		proxyd:  newProxydClient(cfg.proxydURL, svc),
-		ks:      ks,
-		limiter: newRateLimiter(hookRequestsPerMinute, webRequestsPerMinute),
-		anonDOS: newAnonShield(anonymousRequestsPerMinute, time.Minute),
-		uploads: newUploads(),
+		proxyd:    newProxydClient(cfg.proxydURL, svc),
+		ks:        ks,
+		limiter:   newRateLimiter(hookRequestsPerMinute, webRequestsPerMinute),
+		anonDOS:   newAnonShield(anonymousRequestsPerMinute, time.Minute),
+		uploads:   newUploads(),
+		keepalive: sseKeepalive,
 	}
 	s.requireUser = s.requireIdentified
 	return s
@@ -64,7 +66,7 @@ func (s *server) requireIdentified(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.identified(r) {
 			slog.Warn("webd: identity verify failed",
-				"path", r.URL.Path, "attempted_sub", r.Header.Get("X-User-Sub"))
+				"path", obs.LogPath(r.URL.Path), "attempted_sub", r.Header.Get("X-User-Sub"))
 			if isAPI(r) {
 				apiErr(w, http.StatusUnauthorized, "unauthorized", "You are signed out. Sign in again.")
 				return
@@ -86,7 +88,7 @@ func (s *server) handler() http.Handler {
 
 	mux.HandleFunc("POST /send", chanlib.Auth(s.handleSend))
 	mux.HandleFunc("POST /edit", chanlib.Auth(s.handleEdit))
-	mux.HandleFunc("GET /files/{id}", chanlib.AuthWith(s.ks, s.handleFile))
+	mux.HandleFunc("GET /files/{id}", chanlib.Auth(s.handleFile))
 	mux.HandleFunc("POST /delete", chanlib.Auth(s.handleDelete))
 	mux.HandleFunc("POST /v1/round_done", chanlib.Auth(s.handleRoundDone))
 	mux.HandleFunc("GET /health", s.handleHealth)
@@ -202,7 +204,7 @@ func (s *server) requireFolder(next http.HandlerFunc) http.HandlerFunc {
 		folder := folderParam(r)
 		if !s.mayFolder(r, folder) {
 			slog.Warn("folder access denied",
-				"sub", userSub(r), "folder", folder, "path", r.URL.Path)
+				"sub", userSub(r), "folder", folder, "path", obs.LogPath(r.URL.Path))
 			if isAPI(r) {
 				apiErr(w, http.StatusForbidden, "forbidden", "You do not have access to "+folder+".")
 				return

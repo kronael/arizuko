@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/kronael/arizuko/obs"
 )
 
 // StatusWriter wraps http.ResponseWriter to capture the response status code,
@@ -42,7 +44,7 @@ func LogMiddleware(next http.Handler) http.Handler {
 		start := time.Now()
 		sw := &StatusWriter{ResponseWriter: w, Code: 200}
 		next.ServeHTTP(sw, r)
-		slog.Log(r.Context(), RequestLevel(r, sw.Code), "request", "method", r.Method, "path", r.URL.Path,
+		slog.Log(r.Context(), RequestLevel(r, sw.Code), "request", "method", r.Method, "path", obs.LogPath(r.URL.Path),
 			"status", sw.Code, "dur", time.Since(start).String(),
 			"sub", r.Header.Get("X-User-Sub"))
 	})

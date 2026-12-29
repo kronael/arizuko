@@ -15,6 +15,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -113,6 +114,34 @@ func TestArchiveOnboarding_TravelsAndRestores(t *testing.T) {
 	// its pinned version 4, so the assertion is on the DOCUMENT, not the table.
 	if bytes.Contains(buf.Bytes(), []byte("token_ref:")) {
 		t.Error("the archive still carries onboarding.token_ref")
+	}
+}
+
+// A person who followed an invite and did not create the world yet can still
+// create it after a restore.
+func TestArchiveKeepsAnUnspentInviteRedemption(t *testing.T) {
+	ctx := t.Context()
+	srcDataDir, srcStores := openInstance(t)
+	at := invites.RedemptionStamp("2026-08-06T00:00:00.000000000Z", "0a1b2c3d")
+	w, err := invites.RedemptionWrite("google:7", at, "acme/**", "google:1", "telegram:user/7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srcStores[resreg.SubsystemOnbod].WriteEntities(ctx, nil, w); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if _, err := buildArchive(ctx, srcStores, srcDataDir, false, &buf); err != nil {
+		t.Fatal(err)
+	}
+	dstDataDir, dstStores := openInstance(t)
+	report, err := applyArchive(ctx, dstStores, dstDataDir, bytes.NewReader(buf.Bytes()), true, nil)
+	if err != nil {
+		t.Fatalf("applyArchive: %v\n%s", err, report)
+	}
+	got, ok, err := invites.LatestRedemption(ctx, dstStores[resreg.SubsystemOnbod], "google:7")
+	if err != nil || !ok || got.TargetGlob != "acme/**" || got.IssuedBy != "google:1" || got.ChatJID != "telegram:user/7" {
+		t.Fatalf("restored redemption = %+v, %v, %v\n%s", got, ok, err, report)
 	}
 }
 

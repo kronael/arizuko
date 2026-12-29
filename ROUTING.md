@@ -730,6 +730,7 @@ own Claude session, reply chain and message history.
    `send` stays top-level. The chat setting `thread_replies` toggles new-thread
    creation. It is on by default for group chats and off in direct messages.
    Existing-thread replies and progress stay in that thread.
+   A reply from the channel root that quotes a message of a thread goes into it.
    The chat JID identifies the setting in the CLI, dashboard, REST and MCP.
    `GET` and `PUT /v1/chats/{jid}` and `get_chat` and `set_chat` use the same
    value. Omitting `thread_replies` on an update restores the default.

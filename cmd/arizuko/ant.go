@@ -192,7 +192,7 @@ func runAnt(ctx context.Context, base, token string, req apiv1.InteractiveRunReq
 const drainGrace = 3 * time.Second
 
 // removeTurnDir removes the empty turn dir through a pinned parent. A dir the
-// run left non-empty stays for the operator.
+// run left non-empty stays until runed's sweep of ownerless turn dirs.
 func removeTurnDir(ipcRoot, turnDir string) {
 	parent, err := safefs.Pin(ipcRoot, filepath.Dir(turnDir))
 	if err != nil {

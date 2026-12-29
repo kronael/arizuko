@@ -12,6 +12,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -53,11 +55,40 @@ func (e *Engine) SavePending(tc turns.TurnContext, input, ambient []core.Message
 	if exists && prior.State == schema.TurnDone {
 		return nil
 	}
-	ok, err := turns.SavePendingTurn(ctx, e.st, tc, agentCursor(e.st, tc.ChatJID))
-	if err != nil || !ok {
-		return fmt.Errorf("save pending turn %s refused: %v", tc.TurnID, err)
+	cursor := agentCursor(e.st, tc.ChatJID)
+	ok, err := turns.SavePendingTurn(ctx, e.st, tc, cursor)
+	if err != nil {
+		return fmt.Errorf("save pending turn %s: %w", tc.TurnID, err)
+	}
+	if !ok {
+		return e.refusedSave(ctx, tc, cursor)
 	}
 	return nil
+}
+
+// refusedSave names the guard of a refused pending-turn save, as a read made
+// after it sees them.
+func (e *Engine) refusedSave(ctx context.Context, tc turns.TurnContext, cursor string) error {
+	var seen []string
+	_, registered, groupErr := groups.GroupByFolderChecked(e.st, tc.Folder)
+	now, cursorErr := chats.AgentCursor(e.st, tc.ChatJID)
+	stored, exists, err := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
+	if err := errors.Join(groupErr, cursorErr, err); err != nil {
+		return fmt.Errorf("save pending turn %s refused, and its guards do not read: %w", tc.TurnID, err)
+	}
+	if !registered {
+		seen = append(seen, fmt.Sprintf("group %q is not registered", tc.Folder))
+	}
+	if exists {
+		seen = append(seen, fmt.Sprintf("a turn with this id is stored in state %q", stored.State))
+	}
+	if now != cursor {
+		seen = append(seen, fmt.Sprintf("the agent cursor of chat %s moved from %q to %q", tc.ChatJID, cursor, now))
+	}
+	if len(seen) == 0 {
+		seen = []string{"every guard holds on a later read"}
+	}
+	return fmt.Errorf("save pending turn %s refused: %s", tc.TurnID, strings.Join(seen, ", "))
 }
 
 // Cancel stops the turns of folder that owns accepts: a folder runs several
@@ -174,11 +205,27 @@ func (e *Engine) Admit(tc turns.TurnContext, admission *turns.TurnAdmission, sav
 		admission.ControlAfter = &after
 		work.Probe, work.Successor = &after, after.Successor
 	}
+	var ok bool
 	if saved != nil {
-		ok, err := turns.ClaimControlledTurn(ctx, e.st, *saved, admission, e.now())
-		return work, ok, err
+		ok, err = turns.ClaimControlledTurn(ctx, e.st, *saved, admission, e.now())
+		if err == nil && !ok {
+			_, registered, groupErr := groups.GroupByFolderChecked(e.st, tc.Folder)
+			current, exists, readErr := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
+			switch {
+			case groupErr != nil || readErr != nil:
+				err = errors.Join(groupErr, readErr)
+			case !registered:
+				err = fmt.Errorf("claim saved turn %s: %w", tc.TurnID, turns.ErrGroupMissing)
+			// A turn another pass, a stop or a retry moved is theirs to run.
+			case exists && current.Revision == saved.Revision:
+				err = &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: fmt.Errorf(
+					"claim saved turn %s: %w; compare its turn_contexts item, group %q, the cursor of chat %s and turn_control/singleton",
+					tc.TurnID, turns.ErrBindingRefused, tc.Folder, tc.ChatJID)}
+			}
+		}
+	} else {
+		ok, err = turns.OpenTurnContext(e.st, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
 	}
-	ok, err := turns.OpenTurnContext(e.st, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
 	if errors.Is(err, turns.ErrBindingRefused) {
 		// A breaker that moved since this admission read it, and now holds the
 		// folder, holds the chat like any breaker.
@@ -362,7 +409,16 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 	}
 }
 
-func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) error {
+// limitHold reports a breaker that waits on a model's spend or usage limit: a
+// spend cap, or a rate limit that names its reset. A bare 429 is throttling.
+func limitHold(state turns.TurnControlState) bool {
+	return state.Reason == "spend_limit" || state.Reason == "rate_limit" && state.Folder != ""
+}
+
+// Refuse records a provider's refusal of the turn's attempt. started is the
+// breaker as written when this refusal begins a limit episode, else nil; the
+// episode lasts until a turn succeeds and closes the breaker.
+func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) (started *turns.TurnControlState, err error) {
 	ctx := context.Background()
 	now := e.now()
 	if !retry.IsProviderReason(reason) {
@@ -372,15 +428,15 @@ func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) er
 	for {
 		current, ok, err := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !ok || !groupExists(e.st, tc.Folder) || current.AttemptID != tc.AttemptID || current.RunReturned ||
 			current.State != schema.TurnRunning || current.ProviderFailureAttempt == tc.AttemptID {
-			return fmt.Errorf("turn attempt is closed")
+			return nil, fmt.Errorf("turn attempt is closed")
 		}
 		before, exists, err := turns.ReadTurnControl(ctx, e.st)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var prior *turns.TurnControlState
 		if exists {
@@ -409,8 +465,14 @@ func (e *Engine) Refuse(tc turns.TurnContext, reason string, reset time.Time) er
 			after.Episode, after.Reason = randHex(16), reason
 		}
 		ok, err = turns.RecordControlledProviderFailure(ctx, e.st, current, prior, &after)
-		if err != nil || ok {
-			return err
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			if limitHold(after) && !limitHold(before) {
+				return &after, nil
+			}
+			return nil, nil
 		}
 	}
 }
@@ -497,18 +559,26 @@ func (e *Engine) waitsForWake(key string) bool {
 }
 
 // WakeRefused re-enqueues the work keys a finished turn of folder may have
-// unblocked: the refused keys of that folder, or every refused key when folder
-// is empty, and the keys being processed.
+// unblocked: the refused keys of that folder, and the keys being processed for
+// it or for a folder not yet known. An empty folder names them all.
 func (e *Engine) WakeRefused(folder string) {
-	var refused []string
+	var refused, processing []string
 	e.mu.Lock()
 	for jid, s := range e.groups {
-		if s.candidate || (s.refused && (folder == "" || s.folder == folder)) {
+		matches := folder == "" || s.folder == folder
+		switch {
+		case s.refused && matches:
 			refused = append(refused, jid)
+		case s.candidate && (matches || s.folder == ""):
+			processing = append(processing, jid)
 		}
 	}
 	e.mu.Unlock()
 	for _, jid := range refused {
+		e.Wake(jid)
+	}
+	// A key still being processed runs again, on its own retry schedule.
+	for _, jid := range processing {
 		e.EnqueueMessageCheck(jid)
 	}
 }
@@ -629,13 +699,15 @@ func (e *Engine) Recover(startup bool) error {
 var ErrDependencyDown = errors.New("execution plane unreachable")
 
 type groupState struct {
-	processFailures int
-	active          bool
-	again           bool
-	refused         bool
-	folder          string
-	candidate       bool
-	heldEpisode     string
+	// decision is the retry state of the key's last pass: zero after a success.
+	decision    retry.Decision
+	active      bool
+	again       bool
+	woken       bool
+	refused     bool
+	folder      string
+	candidate   bool
+	heldEpisode string
 }
 
 type turnReservation struct {
@@ -687,7 +759,10 @@ func (e *Engine) TopicHeldByOther(workKey, folder, topic string) bool {
 }
 
 func (e *Engine) activateLocked(jid string) {
-	e.getGroup(jid).active = true
+	s := e.getGroup(jid)
+	s.active = true
+	// The pass answers the retry that was due, so its timer has nothing left to do.
+	s.decision.NextAt = time.Time{}
 }
 
 func (e *Engine) canReserve(r turnReservation) bool {
@@ -749,24 +824,41 @@ func (e *Engine) Release(jid string) {
 	e.drainWaitingLocked()
 }
 
-func (e *Engine) EnqueueMessageCheck(groupJid string) {
+// EnqueueMessageCheck runs the work key unless its last failure says not yet,
+// or never: a maintenance check.
+func (e *Engine) EnqueueMessageCheck(groupJid string) { e.enqueue(groupJid, false) }
+
+// Wake runs the work key whatever its last failure says: new input or a control
+// event can change the outcome.
+func (e *Engine) Wake(groupJid string) { e.enqueue(groupJid, true) }
+
+func (e *Engine) enqueue(groupJid string, wake bool) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.enqueueLocked(groupJid, wake)
+}
+
+func (e *Engine) enqueueLocked(groupJid string, wake bool) {
 	if e.shuttingDown {
-		e.mu.Unlock()
 		return
 	}
 
 	s := e.getGroup(groupJid)
+	if wake {
+		s.decision.NextAt, s.decision.Stop = time.Time{}, false
+	}
 
 	if s.active {
 		s.again = true
-		e.mu.Unlock()
+		s.woken = s.woken || wake
+		return
+	}
+
+	if !s.decision.IsDue(e.now()) {
 		return
 	}
 
 	e.activateLocked(groupJid)
-	e.mu.Unlock()
-
 	go e.runForGroup(groupJid)
 }
 
@@ -794,17 +886,10 @@ func (e *Engine) runForGroup(groupJid string) {
 	e.mu.Lock()
 	s := e.getGroup(groupJid)
 	s.active = false
-	again := s.again
-	s.again = false
-	var decision retry.Decision
-	if err == nil {
-		s.processFailures = 0
-	} else {
-		now := e.now()
-		failure := retry.FromError(err, now)
-		decision = retry.Next(s.processFailures, failure, now, time.Time{})
-		s.processFailures = decision.Failures
-	}
+	again, woken := s.again, s.woken
+	s.again, s.woken = false, false
+	s.decision.Record(err, e.now(), time.Time{})
+	decision := s.decision
 	e.releaseLocked(groupJid)
 	if err == nil && !again && !s.refused && strings.HasPrefix(groupJid, DeferredWorkPrefix) {
 		delete(e.groups, groupJid)
@@ -823,14 +908,44 @@ func (e *Engine) runForGroup(groupJid string) {
 	if shutdown {
 		return
 	}
-	if again {
-		e.EnqueueMessageCheck(groupJid)
-	} else if err != nil && !decision.Stop {
+	if err != nil && !decision.Stop {
 		e.mu.Lock()
 		if !e.shuttingDown {
-			time.AfterFunc(max(0, decision.NextAt.Sub(e.now())), func() { e.EnqueueMessageCheck(groupJid) })
+			time.AfterFunc(max(0, decision.NextAt.Sub(e.now())), func() { e.retryDue(groupJid, decision.NextAt) })
 		}
 		e.mu.Unlock()
+	}
+	switch {
+	case woken:
+		e.Wake(groupJid)
+	case again:
+		e.EnqueueMessageCheck(groupJid)
+	}
+}
+
+// ForgetFailure drops the retry state of a work key, so the next check runs it:
+// the operator asked for a retry.
+func (e *Engine) ForgetFailure(groupJid string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	s, ok := e.groups[groupJid]
+	if !ok {
+		return
+	}
+	s.decision = retry.Decision{}
+	if s.active {
+		// The pass in progress records its own failure when it ends.
+		s.again, s.woken = true, true
+	}
+}
+
+// retryDue is a retry timer's wake; a wake or a later pass since it was set
+// makes it obsolete.
+func (e *Engine) retryDue(groupJid string, at time.Time) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if s, ok := e.groups[groupJid]; ok && s.decision.NextAt.Equal(at) {
+		e.enqueueLocked(groupJid, true)
 	}
 }
 

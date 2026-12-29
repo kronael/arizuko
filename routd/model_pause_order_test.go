@@ -114,7 +114,7 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 		t.Fatal(err)
 	}
 	pauseInput(t, db, "web:b", "older", "v", "first", time.Now().Add(-time.Second))
-	l.cmdRoot("web:a", "a", "root work", "u")
+	l.cmdRoot("web:a", "a", "root work", core.Message{Sender: "u"})
 	rows, err := messages.NewMessagesForChat(context.Background(), db.Store, "web:a", "", 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("root input: %v %v", rows, err)

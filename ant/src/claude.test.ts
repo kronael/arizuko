@@ -454,9 +454,10 @@ async function collect(frames: AsyncIterable<Frame>): Promise<Frame[]> {
 // prompt the agent receives. A consumer that leaves the loop closes the query,
 // and the list stops there.
 function fakeQuery(messages: unknown[]) {
-  const probe: { env?: Record<string, string | undefined>; open: boolean[]; prompts: string[] } = { open: [], prompts: [] };
-  const query = async function* ({ prompt, options }: { prompt: AsyncIterable<{ message: { content: string } }>; options: { env?: Record<string, string | undefined> } }) {
-    probe.env = options.env;
+  type Seen = { env?: Record<string, string | undefined>; sessionId?: string; resume?: string };
+  const probe: { options?: Seen; open: boolean[]; prompts: string[] } = { open: [], prompts: [] };
+  const query = async function* ({ prompt, options }: { prompt: AsyncIterable<{ message: { content: string } }>; options: Seen }) {
+    probe.options = options;
     let promptEnded = false;
     void (async () => {
       for await (const p of prompt) probe.prompts.push(p.message.content);
@@ -473,6 +474,15 @@ function fakeQuery(messages: unknown[]) {
   };
   return { query, probe };
 }
+
+// routd has already stored the id, so a fresh session made under any other id
+// is one no later turn can resume.
+test('runClaude: a session id with no transcript is passed to the SDK as the new session id', async () => {
+  const { query, probe } = fakeQuery([result('done')]);
+  await collect(runClaude({ ...turn, continuity: UUID }, query));
+  expect(probe.options?.sessionId).toBe(UUID);
+  expect(probe.options?.resume).toBeUndefined();
+});
 
 /**
  * A background Agent's notification arrives after the first result: the
@@ -497,7 +507,7 @@ test('runClaude: the session stays open for a task-notification after the first 
   expect(results[0]).toMatchObject({ kind: 'result', ok: true, text: 'posted the review' });
   expect(frames.at(-1)).toBe(results[0]);
   expect(probe.open).toEqual([true, true, true, true, true, true, true, false]);
-  expect(probe.env?.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS).toBe('1');
+  expect(probe.options?.env?.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS).toBe('1');
 });
 
 const tasks = (list: unknown[]) => ({ type: 'system', subtype: 'background_tasks_changed', tasks: list });

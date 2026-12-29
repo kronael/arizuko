@@ -92,7 +92,7 @@ Shipped today (see `server.go`):
   reads/writes (groups list, topics, messages); routed via
   `splitFolderSuffix` (`api.go`).
 - `GET /files/{id}` — an attached file, for routd's enrichment: behind
-  `chanlib.AuthWith` (the `service:routd` bearer; 401 without it, open in local
+  `chanlib.Auth` (the `service:routd` bearer; 401 without it, open in local
   dev), 404 for an unknown or expired id. Not routed through proxyd.
 - `GET|POST /chat/{token}/...` — public unauthenticated guest surface:
   chat page root + config, topic list, message post, history, turn snapshot/status/SSE,

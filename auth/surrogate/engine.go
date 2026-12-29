@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"sort"
@@ -245,7 +246,7 @@ func (e *Engine) Refresh(ctx context.Context, provider, refresh string) (Tokens,
 }
 
 // Revoke best-effort revokes a token at the provider's revoke_url ({client_id}
-// substituted). Errors are swallowed by the caller — revocation is advisory.
+// substituted). An error means the provider may still honor the token.
 func (e *Engine) Revoke(ctx context.Context, provider, token string) error {
 	p, c, err := e.resolve(provider)
 	if err != nil {
@@ -258,12 +259,20 @@ func (e *Engine) Revoke(ctx context.Context, provider, token string) error {
 	if err != nil {
 		return err
 	}
-	form := url.Values{"access_token": {token}, "token": {token}}
-	resp, err := auth.PostForm(ctx, endpoint, form)
+	var resp *http.Response
+	if p.RevokeMethod == http.MethodDelete {
+		resp, err = auth.DeleteToken(ctx, endpoint, c.ID, c.Secret, token)
+	} else {
+		resp, err = auth.PostForm(ctx, endpoint, url.Values{"access_token": {token}, "token": {token}})
+	}
 	if err != nil {
 		return err
 	}
 	_ = resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("surrogate revoke: %s answered %s; revoke the token in the %s account settings",
+			endpoint, resp.Status, provider)
+	}
 	return nil
 }
 

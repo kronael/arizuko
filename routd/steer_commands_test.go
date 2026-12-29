@@ -327,6 +327,20 @@ func TestCmdRootElevates(t *testing.T) {
 	}
 }
 
+// A /root typed inside a thread is answered inside that thread.
+func TestCmdRootKeepsTheThread(t *testing.T) {
+	db, loop, _ := recLoop(t)
+	loop.channels = &recChannel{}
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = addMembership(db, "u", "role:operator", "test")
+	loop.steer("discord:g/c", core.Message{ChatJID: "discord:g/c", Sender: "u", Content: "/root fix it",
+		Topic: "th-9", Timestamp: time.Now().UTC()}, "demo", false)
+	msgs, _ := messages.MessagesSince(db.Store, "discord:g/c", time.Time{})
+	if len(msgs) != 1 || msgs[0].Topic != "th-9" {
+		t.Fatalf("re-injected rows = %+v, want one in th-9", msgs)
+	}
+}
+
 // TestWorkerSteersRootCommand: the queue worker path (processGroupMessages) —
 // what adapter ingest enqueues into directly (server.go handleInbound) —
 // intercepts /root itself. Before the fix steering lived only in the pollOnce

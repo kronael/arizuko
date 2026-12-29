@@ -442,6 +442,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if saved != nil {
 		workKey = turn.DeferredWorkPrefix + turnID
 	}
+	l.q.SetFolder(workKey, folder)
 	oldest, err := l.oldestModelInput(folder, workKey, topic, trigger[0])
 	if err != nil {
 		return err
@@ -463,8 +464,21 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	case firstAttempt(saved):
 		prior = saved.PriorCursor
 	}
+	// Sessions are per topic, so a topic with a session is idle since its own
+	// newest input, not since the chat's cursor. A topic with none before this
+	// one keeps the cursor.
+	resumable := prior != "" && l.db.SessionID(folder, topic) != ""
+	if resumable {
+		row, found, err := l.db.lastTopicInput(ctx, chatJID, topic, messages.MessageCursor(trigger[0]))
+		if err != nil {
+			return err
+		}
+		if found {
+			prior = messages.MessageCursor(row)
+		}
+	}
 	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		if l.db.SessionID(folder, topic) != "" && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
+		if resumable && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
 			slog.Info("session: resetting on idle expiry",
 				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
 			if err := chats.DeleteSession(l.db.Store, folder, topic); err != nil {
@@ -585,7 +599,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		defer func() {
 			stop()
 			// runed removed its files when the run returned; a dir it left
-			// non-empty stays for the operator
+			// non-empty stays for its hourly sweep
 			_ = os.Remove(turnDir)
 		}()
 	}

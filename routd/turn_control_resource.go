@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 	mcpserver "github.com/mark3labs/mcp-go/server"
@@ -90,6 +91,9 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		if !ok {
 			return nil, resreg.Errorf(http.StatusConflict, "turn control changed; list it again")
+		}
+		if tc != nil && s.loop != nil {
+			s.loop.q.ForgetFailure(turn.DeferredWorkPrefix + tc.TurnID)
 		}
 		return map[string]bool{"ok": true}, nil
 	}

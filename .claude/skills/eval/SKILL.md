@@ -14,14 +14,17 @@ schema, census, `anteval --smoke` — live in `gates.md`.
 ## Method: causes, not symptoms
 
 Eval hunts ALL errors and maps each to its CAUSE — not just pass/fail health.
-For every ERROR/WARN across journald and `audit_log`:
+For every ERROR/WARN across journald, the turn logs and `audit_log`:
 
 > `docker logs` does not work on this host — `/etc/docker/daemon.json` sets
 > `log-driver: none`, so it exits 1 and piping it to `grep -c` answers 0, which
 > reads as a healthy daemon. Compose forwards every container's output to the
 > unit, so one query covers the instance and each line names its container:
-> `sudo journalctl -u arizuko_${INSTANCE} --since '-1 hour' --no-pager | grep -E '"level":"(ERROR|WARN)"'`
-
+> `sudo journalctl -u arizuko_${INSTANCE} --since '-1 hour' --no-pager | grep -iE '"level":"(ERROR|WARN)"'`
+>
+> ALWAYS keep `-i`: whapd writes `"level":"error"`. The journal holds no agent
+> stderr, so ALWAYS read the failed turns' logs too:
+> `sudo find /srv/data/arizuko_${INSTANCE}/groups -path '*/logs/container-*.log' -mmin -60 -exec grep -l '^=== Stderr ===' {} +`
 
 1. **Census** — collect every distinct error with count + first/last seen. A
    rare error still counts; a swallowed one (see check 16) counts double.
@@ -53,26 +56,32 @@ Groups: `sudo ls /srv/data/arizuko_<instance>/groups/`.
 
 ## Reaching the store
 
-Every owner's tables live on the instance's store server — ExtendDB over
-PostgreSQL, one per instance (`specs/8/42`). There is no file to open, and the
+Every owner's tables live on an ExtendDB server over PostgreSQL, one per host
+and outside every instance's compose project; each instance has its own account,
+`arizuko_<instance>` (`specs/8/42`). There is no file to open, and the
 `store/<owner>/` directories a pre-v0.68.0 instance left behind are FROZEN: a
 query against one answers what was true before the flip, which reads like a
 healthy instance that stopped working (BUGS `L284` is this class).
 
 Source this once per session. `sq` takes an entity and SQL over the view `e`,
-which is `(pk, sk_s, attrs)`:
+which is `(pk, sk_s, attrs)`. The catalog is `dynamo_catalog` and the data is
+`dynamo` (`INSTALL.md`); `list-accounts` there prints the account id. The
+catalog keys tables by account, so ALWAYS filter on it: the same entity name
+exists once per instance. `psql` takes the password from `~/.pgpass`.
 
 ```bash
 INSTANCE=krons
+PG_HOST=<PostgreSQL host of the store server>
+ACCOUNT=<account id of arizuko_${INSTANCE}>
+PG=postgresql://dynamo@${PG_HOST}:5432
 sq() {  # sq <owner.entity> <sql over e(pk, sk_s, attrs)>
   local ent="$1"; shift
   local id
-  id=$(sudo docker exec -e PGUSER=arizuko_${INSTANCE} arizuko_extenddb_db_${INSTANCE} \
-        psql -d extenddb_catalog -At -c "select table_id from tables where table_name='${ent}';")
+  id=$(psql "$PG/dynamo_catalog" -At -c \
+    "select table_id from tables where account_id='${ACCOUNT}' and table_name='${ent}';")
   [ -n "$id" ] || { echo "no such entity: ${ent}" >&2; return 1; }
-  sudo docker exec -e PGUSER=arizuko_${INSTANCE} arizuko_extenddb_db_${INSTANCE} \
-        psql -d extenddb -At -F'|' -c \
-        "with e as (select pk, sk_s, item_data as attrs from \"_ddb_${id}\") $*"
+  psql "$PG/dynamo" -At -F'|' -c \
+    "with e as (select pk, sk_s, item_data as attrs from \"_ddb_${id}\") $*"
 }
 ```
 

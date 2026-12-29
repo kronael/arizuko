@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -826,6 +827,18 @@ func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, 
 	return retry.Decision{}, err
 }
 
+// ErrNoPlatform refuses a delivery to a chat id that no channel can own.
+var ErrNoPlatform = errors.New("chat id names no platform")
+
+// CheckPlatform is asked after a delegated turn's chat id became its return
+// address: a bare folder is a legal chatJid until then.
+func CheckPlatform(jid string) error {
+	if core.JidPlatform(jid) != "" {
+		return nil
+	}
+	return fmt.Errorf("%w: %q; pass the chat id as <platform>:<id>, such as telegram:user/1", ErrNoPlatform, jid)
+}
+
 // internalSend delivers one MCP send and records it. Both outcomes write a
 // durable row, and a failure returns the error that names which of them owns the
 // retry. It returns the last platform-assigned message id it recorded,
@@ -851,6 +864,10 @@ func internalSend(routd RoutdFns, db StoreFns, folder, jid, text, title string, 
 		// One id per file: each file is its own delivery and its own row.
 		msgID := core.MsgID("mcp")
 		platformID, thread, err := routd.SendDocument(jid, f.LocalPath, f.Filename, text, f.ReplyTo, f.ThreadID, msgID, title)
+		if errors.Is(err, ErrNoPlatform) {
+			// Nothing was attempted, so there is no delivery to record.
+			return "", err
+		}
 		if err != nil {
 			return "", recordOutboundFailure(routd, db, jid, text, folder, f.ReplyTo, thread, msgID, "", title, false, err)
 		}
@@ -1382,7 +1399,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "id": platformID})
 		})
 
-	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. A quote outside the destination thread may be omitted. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
@@ -1402,7 +1419,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if err := refuseText(text, false); err != nil {
 				return toolErr(err.Error())
 			}
-			replyToID := req.GetString("replyToId", "")
+			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
 			if g, ok := chanlib.ParseGitHubJID(jid); ok && g.Kind != "" && replyToID == "" {
 				return toolErr("reply on a GitHub chat needs replyToId: the id of the message you answer (gh-rc<id> answers in that code thread, gh-c<id> in the conversation)")
 			}
@@ -1444,7 +1461,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if err := refuseText(caption, true); err != nil {
 				return toolErr(err.Error())
 			}
-			replyToID := req.GetString("replyToId", "")
+			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
 			// Fall back to the active turn's topic so a file sent inside a
 			// thread lands in that thread, not the channel root. Same key
 			// the gateway seeds via SetLastReply (mirrors the `reply` fix).
@@ -1524,6 +1541,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("post", jid); err != nil {
+				return toolErr(err.Error())
+			}
+			if err := CheckPlatform(jid); err != nil {
 				return toolErr(err.Error())
 			}
 			if routd.Post == nil {
@@ -2393,7 +2413,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			}
 			oldest := ""
 			if len(h.Messages) > 0 {
-				oldest = h.Messages[0].Timestamp.Format(time.RFC3339)
+				// the platforms answer in either order
+				first := slices.MinFunc(h.Messages, func(a, b core.Message) int { return a.Timestamp.Compare(b.Timestamp) })
+				oldest = first.Timestamp.Format(time.RFC3339)
 			}
 			return toolJSON(map[string]any{
 				"messages": router.FormatMessages(h.Messages),

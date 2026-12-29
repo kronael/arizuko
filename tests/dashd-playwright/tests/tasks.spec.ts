@@ -50,7 +50,7 @@ test.describe('tasks', () => {
       expect(blank, `${path}: empty cells`).toEqual([]);
     }
     await page.goto('/dash/tasks/');
-    const created = page.locator('tbody tr').first().locator('td').nth(5);
+    const created = page.locator('tbody tr').first().locator('td').nth(6);
     await expect(created).toHaveText(/^(—|\d+[mhd]|now)$/);
   });
 });

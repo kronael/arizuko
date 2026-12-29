@@ -2,12 +2,13 @@ package main
 
 import (
 	"bytes"
-	"crypto/ecdsa"
 	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore/dynstore"
+	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -116,25 +119,48 @@ func TestUploadWithoutTextAndWithSeveralFiles(t *testing.T) {
 	}
 }
 
-func routdBearer(t *testing.T, sub string) (*auth.KeySet, string) {
+func serviceBearer(t *testing.T, k *auth.SigningKey, sub string) string {
+	t.Helper()
+	tok, err := k.Sign(auth.TokenClaims{Sub: sub, Typ: "service"}, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
+func signingKey(t *testing.T) *auth.SigningKey {
 	t.Helper()
 	k, err := auth.NewSigningKey("k1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, err := k.Sign(auth.TokenClaims{Sub: sub, Typ: "service"}, time.Minute)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return auth.NewKeySet(map[string]*ecdsa.PublicKey{"k1": &k.Priv.PublicKey}), tok
+	return k
 }
 
 func TestFileIsServedToRoutdOnlyAndExpires(t *testing.T) {
+	// chanlib.Auth reads AUTHD_URL once per process, so the gate is tried in a
+	// process of its own.
+	const child = "WEBD_TEST_FILE_GATE"
+	if os.Getenv(child) == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+		cmd.Env = append(os.Environ(), child+"=1", dyntest.EnvEndpoint+"="+os.Getenv(dynstore.EnvURL))
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()) {
+			t.Fatalf("gate run: %v\n%s", err, out)
+		}
+		return
+	}
+	k := signingKey(t)
+	jwks, err := auth.PublicJWKS(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(jwks)
+	}))
+	t.Cleanup(authd.Close)
+	t.Setenv("AUTHD_URL", authd.URL)
+
 	s, _ := uploadServer(t)
-	ks, tok := routdBearer(t, "service:routd")
-	_, other := routdBearer(t, "service:routd")
-	_, teled := routdBearer(t, "service:teled")
-	s.ks = ks
 	id, _ := s.uploads.put("a.txt", "text/plain", []byte("data"), 1<<20)
 	h := s.handler()
 	get := func(bearer string) int {
@@ -149,13 +175,13 @@ func TestFileIsServedToRoutdOnlyAndExpires(t *testing.T) {
 	if c := get(""); c != 401 {
 		t.Errorf("no bearer: %d, want 401", c)
 	}
-	if c := get(other); c != 401 {
+	if c := get(serviceBearer(t, signingKey(t), "service:routd")); c != 401 {
 		t.Errorf("a token the keyset does not know: %d, want 401", c)
 	}
-	if c := get(teled); c != 401 {
+	if c := get(serviceBearer(t, k, "service:teled")); c != 401 {
 		t.Errorf("another service: %d, want 401", c)
 	}
-	if c := get(tok); c != 200 {
+	if c := get(serviceBearer(t, k, "service:routd")); c != 200 {
 		t.Errorf("routd bearer: %d, want 200", c)
 	}
 }
@@ -245,12 +271,9 @@ func TestAPIGroupsReportsMedia(t *testing.T) {
 	}
 }
 
-func fetchAsRoutd(t *testing.T, s *server, url string) *httptest.ResponseRecorder {
+func fetchFile(t *testing.T, s *server, url string) *httptest.ResponseRecorder {
 	t.Helper()
-	ks, tok := routdBearer(t, "service:routd")
-	s.ks = ks
 	req := httptest.NewRequest("GET", strings.TrimPrefix(url, "http://webd:8080"), nil)
-	req.Header.Set("Authorization", "Bearer "+tok)
 	rec := httptest.NewRecorder()
 	s.handler().ServeHTTP(rec, req)
 	return rec
@@ -261,7 +284,7 @@ func TestFetchedFileIsStillServedForRoutdsRetry(t *testing.T) {
 	postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, filePart{"a.txt", "text/plain", "hello"})
 	url := mr.sent()[0].Attachments[0].URL
 	for i := range 3 {
-		if rec := fetchAsRoutd(t, s, url); rec.Code != 200 || rec.Body.String() != "hello" {
+		if rec := fetchFile(t, s, url); rec.Code != 200 || rec.Body.String() != "hello" {
 			t.Fatalf("fetch %d: %d %q", i, rec.Code, rec.Body.String())
 		}
 	}
@@ -270,7 +293,7 @@ func TestFetchedFileIsStillServedForRoutdsRetry(t *testing.T) {
 func TestFileIsServedWithNosniff(t *testing.T) {
 	s, mr := uploadServer(t)
 	postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, filePart{"a.html", "text/html", "<b>x</b>"})
-	rec := fetchAsRoutd(t, s, mr.sent()[0].Attachments[0].URL)
+	rec := fetchFile(t, s, mr.sent()[0].Attachments[0].URL)
 	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
 	}

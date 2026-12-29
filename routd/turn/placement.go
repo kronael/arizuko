@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
@@ -44,7 +45,7 @@ func PlaceDelivery(st *store.Store, tc turns.TurnContext, jid, explicitThread st
 	}
 	// A thread id is the bare platform id every adapter sends as a topic; teled
 	// and slakd spell the trigger row id "<jid>/<id>".
-	trigger := strings.TrimPrefix(tc.TriggerMsgID, tc.ChatJID+"/")
+	trigger := strings.TrimPrefix(core.PlatformMsgID(tc.TriggerMsgID), tc.ChatJID+"/")
 	if reply && p.ThreadID != "" && p.ThreadID == trigger &&
 		p.JID == tc.ChatJID {
 		p.ThreadRoot, p.ThreadID = p.ThreadID, ""

@@ -51,8 +51,12 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		if s.loop == nil {
 			return ipc.TurnAck{}, fmt.Errorf("turn controller unavailable")
 		}
-		if err := s.loop.q.Refuse(tc, req.ProviderFailure.Reason, reset); err != nil {
+		limit, err := s.loop.q.Refuse(tc, req.ProviderFailure.Reason, reset)
+		if err != nil {
 			return ipc.TurnAck{}, err
+		}
+		if limit != nil {
+			s.loop.noticeModelLimit(tc.Folder, *limit)
 		}
 		s.loop.q.PauseProgress(turn.ReturnTarget(tc, tc.ChatJID), tc.Topic)
 		if err := s.loop.q.PublishOwedStatusLocked(tc); err != nil {

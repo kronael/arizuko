@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -157,6 +158,110 @@ func TestMcpDeliverReplyThreadsSendDoesNot(t *testing.T) {
 	}
 	if dl.sends[1].threadRoot != "" {
 		t.Errorf("mcp send threadRoot = %q, want empty", dl.sends[1].threadRoot)
+	}
+}
+
+// The row routd writes to start a turn has an id no platform knows: a reply
+// neither roots a thread on it nor quotes it.
+func TestReplyNeverUsesARowRoutdWrote(t *testing.T) {
+	jid := "discord:g1/ch-1"
+	for _, trigger := range []string{
+		core.MsgID(core.RootMsgPrefix + "-demo"), core.MsgID(core.NewMsgPrefix), core.MsgID(core.TopicMsgPrefix), core.MsgID(core.GroupMsgPrefix),
+		core.ScheduledTurnID("morning", time.Now()),
+	} {
+		db := memDB(t)
+		dl := &recChannel{}
+		srv := NewServer(db, nil, dl, nil, 0, "")
+		_ = chats.SetChatIsGroup(db.Store, jid, true)
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+			t.Fatal(err)
+		}
+		threadTurn(t, db, "t1", "demo", jid, trigger)
+		_ = chats.SetLastReply(db.Store, jid, "", trigger, "demo")
+
+		srv.replyForTest(t, "t1", jid, "answer")
+		srv.replyToForTest(t, "t1", jid, "quoting", trigger)
+		if len(dl.sends) != 2 {
+			t.Fatalf("%s: sends = %d, want 2", trigger, len(dl.sends))
+		}
+		for _, sent := range dl.sends {
+			if sent.threadRoot != "" || sent.replyTo == trigger {
+				t.Errorf("%s: threadRoot = %q, replyTo = %q", trigger, sent.threadRoot, sent.replyTo)
+			}
+		}
+	}
+}
+
+// A turn on the channel root whose reply quotes a message of a thread lands in
+// that thread; a quote of a root message, or of a #topic, starts none.
+func TestReplyFollowsTheQuotedMessageIntoItsThread(t *testing.T) {
+	jid := "discord:g1/ch-1"
+	db := memDB(t)
+	dl := &recChannel{}
+	srv := NewServer(db, nil, dl, nil, 0, "")
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	threadTurn(t, db, "t1", "demo", jid, "100")
+	for id, topic := range map[string]string{"200": "th-9", "300": "", "400": "#notes"} {
+		if err := db.PutMessage(core.Message{ID: id, ChatJID: jid, Sender: "u1", Content: "hi", Topic: topic, Timestamp: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ quoted, threadID, threadRoot string }{
+		{"200", "th-9", ""}, {"300", "", "100"}, {"400", "", "100"},
+	} {
+		srv.replyToForTest(t, "t1", jid, "answer", tc.quoted)
+		got := dl.sends[len(dl.sends)-1]
+		if got.threadID != tc.threadID || got.threadRoot != tc.threadRoot {
+			t.Errorf("quote %s: threadID = %q, threadRoot = %q, want %q and %q", tc.quoted, got.threadID, got.threadRoot, tc.threadID, tc.threadRoot)
+		}
+	}
+}
+
+// A task of a group that answers in a chat follows a quote into its thread, too.
+func TestScheduledReplyFollowsTheQuotedMessageIntoItsThread(t *testing.T) {
+	jid := "discord:g1/ch-1"
+	db := memDB(t)
+	dl := &recChannel{}
+	srv := NewServer(db, nil, dl, nil, 0, "")
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "demo", core.ScheduledSender, jid, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.PutMessage(core.Message{ID: "200", ChatJID: jid, Sender: "u1", Content: "hi", Topic: "th-9", Timestamp: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srv.mcpDeliver("t1", "demo", "demo", "answer", "200", "mcp-1", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := dl.sends[0]; got.jid != jid || got.threadID != "th-9" {
+		t.Errorf("delivered to %s in thread %q", got.jid, got.threadID)
+	}
+}
+
+// A retried reply goes to the thread it was meant for, and starts one only on
+// the message that started the turn.
+func TestRetriedReplyKeepsItsThread(t *testing.T) {
+	jid := "discord:g1/ch-1"
+	db := memDB(t)
+	dl := &recChannel{}
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	threadTurn(t, db, "t1", "demo", jid, "100")
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
+	for topic, want := range map[string]string{"th-9": "th-9|", "100": "|100"} {
+		loop.retryOutbound(time.Now(), feeds.PendingMessage{Message: core.Message{
+			ID: "out-" + topic, ChatJID: jid, Topic: topic, TurnID: "t1", RoutedTo: "demo", Verb: "reply", Content: "answer",
+			BotMsg: true, FromMe: true, Timestamp: time.Now()}})
+		got := dl.sends[len(dl.sends)-1]
+		if got.threadID+"|"+got.threadRoot != want {
+			t.Errorf("topic %s: thread %q, root %q", topic, got.threadID, got.threadRoot)
+		}
 	}
 }
 

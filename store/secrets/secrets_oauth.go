@@ -10,6 +10,7 @@ package secrets
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -29,6 +30,9 @@ type OAuthSecret struct {
 	Refresh   string
 	ExpiresAt time.Time
 	Scope     string
+	// sealed is `value` as stored when the row was read. Every seal draws a
+	// new nonce, so any later write of the credential changes it.
+	sealed string
 }
 
 // PutOAuthSecret upserts a user-scoped OAuth credential row: the dashd
@@ -54,13 +58,21 @@ func PutOAuthSecret(s *store.Store, userSub, key, value, provider, refresh strin
 	return s.WriteEntities(context.Background(), nil, w)
 }
 
-// UpdateOAuthSecret reseals value+refresh and updates expiry/scope for an
-// existing user OAuth row: the broker's near-expiry refresh writeback.
-// ErrSecretNotFound when there is no such row. A zero expiry or an empty scope
+// ErrSecretChanged: the row was rewritten or removed since it was read.
+var ErrSecretChanged = errors.New("secret changed or removed since it was read")
+
+// unchanged holds while the stored credential is still the one in read.
+func unchanged(read OAuthSecret) objstore.Cond {
+	return objstore.Cond{Where: []objstore.Cmp{{Attr: attrSecValue, Op: objstore.Eq, Value: read.sealed}}}
+}
+
+// UpdateOAuthSecret reseals value+refresh and updates expiry/scope of the user
+// OAuth row read: the broker's near-expiry refresh writeback. ErrSecretChanged
+// when the row is no longer what was read. A zero expiry or an empty scope
 // TAKES THE ATTRIBUTE AWAY rather than writing an empty one. `created_at` is
 // NOT touched: a refresh is not a new connection.
-func UpdateOAuthSecret(s *store.Store, userSub, key, value, refresh string, expiresAt time.Time, scope string) error {
-	k, err := secretKey(ScopeUser, userSub, key)
+func UpdateOAuthSecret(s *store.Store, userSub string, read OAuthSecret, value, refresh string, expiresAt time.Time, scope string) error {
+	k, err := secretKey(ScopeUser, userSub, read.Key)
 	if err != nil {
 		return err
 	}
@@ -68,7 +80,7 @@ func UpdateOAuthSecret(s *store.Store, userSub, key, value, refresh string, expi
 	if err != nil {
 		return err
 	}
-	w := objstore.Write{Op: objstore.Update, Entity: schema.Secrets, Key: k, Attrs: attrs}
+	w := objstore.Write{Op: objstore.Update, Entity: schema.Secrets, Key: k, Attrs: attrs, Cond: unchanged(read)}
 	for _, name := range []string{attrSecExpiresAt, attrSecScopeList} {
 		if _, ok := attrs[name]; !ok {
 			w.Remove = append(w.Remove, name)
@@ -79,7 +91,7 @@ func UpdateOAuthSecret(s *store.Store, userSub, key, value, refresh string, expi
 		return err
 	}
 	if !updated {
-		return ErrSecretNotFound
+		return ErrSecretChanged
 	}
 	return nil
 }
@@ -87,18 +99,24 @@ func UpdateOAuthSecret(s *store.Store, userSub, key, value, refresh string, expi
 // ClearOAuthSecret takes `expires_at` and `refresh_val` away from a user OAuth
 // row (refresh rejected, reconnect required); value + provider stay so the
 // connections page can show a stale link. ONE write: a reset that left one
-// behind is a row the broker still reads as refreshable. A row that is not
-// there is an ERROR: the refresh path read it a moment ago.
-func ClearOAuthSecret(s *store.Store, userSub, key string) error {
-	k, err := secretKey(ScopeUser, userSub, key)
+// behind is a row the broker still reads as refreshable. ErrSecretChanged when
+// the row is no longer what was read: the rejection was of an older token.
+func ClearOAuthSecret(s *store.Store, userSub string, read OAuthSecret) error {
+	k, err := secretKey(ScopeUser, userSub, read.Key)
 	if err != nil {
 		return err
 	}
-	err = s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: schema.Secrets, Key: k,
+	cleared, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
+		Op: objstore.Update, Entity: schema.Secrets, Key: k, Cond: unchanged(read),
 		Remove: []string{attrSecExpiresAt, attrSecRefreshVal},
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if !cleared {
+		return ErrSecretChanged
+	}
+	return nil
 }
 
 // UserOAuthSecrets returns the user-scoped OAuth rows (provider set) among
@@ -138,7 +156,8 @@ func oauthSecrets(s *store.Store, userSub string, want func(key string) bool) ([
 		if !want(key) {
 			continue
 		}
-		oa := OAuthSecret{Key: key, Provider: provider, Scope: it.Attrs[attrSecScopeList]}
+		oa := OAuthSecret{Key: key, Provider: provider, Scope: it.Attrs[attrSecScopeList],
+			sealed: it.Attrs[attrSecValue]}
 		if oa.Value, err = s.Open(it.Attrs[attrSecValue]); err != nil {
 			return nil, err
 		}

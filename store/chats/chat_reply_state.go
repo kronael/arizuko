@@ -77,7 +77,7 @@ func LastReplyID(s *store.Store, jid, topic string) string {
 	if err != nil || !ok {
 		return ""
 	}
-	return it.Attrs[attrReplyLastID]
+	return core.PlatformMsgID(it.Attrs[attrReplyLastID])
 }
 
 // SetLastReply records the thread anchor for (jid, topic), and on the row it

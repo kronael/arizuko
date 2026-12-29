@@ -80,7 +80,10 @@ func sseHeaders(w http.ResponseWriter) {
 	w.Header().Set("X-Accel-Buffering", "no")
 }
 
-func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan string, filter func(string) bool) {
+// serveSSE forwards ch until the client leaves. Each keepalive asks mayRead
+// again: access can be revoked while the stream is open.
+func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan string, keepalive time.Duration,
+	filter func(string) bool, mayRead func() bool) {
 	sseHeaders(w)
 	flusher, _ := w.(http.Flusher)
 	rc := http.NewResponseController(w)
@@ -100,7 +103,7 @@ func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan string, filter f
 		return
 	}
 
-	tick := time.NewTicker(sseKeepalive)
+	tick := time.NewTicker(keepalive)
 	defer tick.Stop()
 
 	for {
@@ -116,7 +119,7 @@ func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan string, filter f
 				return
 			}
 		case <-tick.C:
-			if writeWithDeadline(": ping\n\n") != nil {
+			if !mayRead() || writeWithDeadline(": ping\n\n") != nil {
 				return
 			}
 		case <-r.Context().Done():

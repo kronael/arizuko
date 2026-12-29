@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -123,5 +124,61 @@ func TestHandlePress_IgnoresEverythingElse(t *testing.T) {
 	}
 	if n := len(rm.Snapshot()); n != 0 {
 		t.Errorf("routed %d non-press payloads", n)
+	}
+}
+
+// Slack cuts a text at 40000 characters: a longer reply arrives whole, in one
+// thread and in order, and the returned id is that of the first part.
+func TestSend_LongReplyArrivesInParts(t *testing.T) {
+	mock := newSlackMock()
+	defer mock.Close()
+	b, _ := setupBot(t, mock)
+	long := strings.Repeat("a", maxSlackText) + strings.Repeat("b", maxSlackText) + "c"
+	if first, err := b.Send(chanlib.SendRequest{ChatJID: "slack:T012/channel/C1", Content: long, ThreadID: "1700.1"}); err != nil || first != "1700000099.000200" {
+		t.Fatalf("Send = %q, %v; want the first part's ts", first, err)
+	}
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	var got string
+	for _, post := range mock.posted {
+		if len(post["text"]) > maxSlackText || post["thread_ts"] != "1700.1" {
+			t.Errorf("part of %d characters in thread %q", len(post["text"]), post["thread_ts"])
+		}
+		got += post["text"]
+	}
+	if len(mock.posted) != 3 || got != long {
+		t.Errorf("%d parts hold %d of %d characters", len(mock.posted), len(got), len(long))
+	}
+}
+
+// A section block holds 3000 characters, so a long text with buttons is split
+// and the buttons sit under its last part alone.
+func TestSend_ButtonsFollowTheLastPart(t *testing.T) {
+	mock := newSlackMock()
+	defer mock.Close()
+	b, _ := setupBot(t, mock)
+	if _, err := b.Send(chanlib.SendRequest{
+		ChatJID: "slack:T012/channel/C1", Content: strings.Repeat("a", maxSlackSection) + "end",
+		Options: []chanlib.Option{{Label: "Approve", Data: "/approve ab12"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	if len(mock.posted) != 2 || mock.posted[0]["blocks"] != "" || !strings.Contains(mock.posted[1]["blocks"], "end") {
+		t.Errorf("posts = %+v", mock.posted)
+	}
+}
+
+// A failure after a part arrived must not read as "nothing was sent": the
+// router would send the first part again.
+func TestSend_FailureAfterAPartIsFinal(t *testing.T) {
+	mock := newSlackMock()
+	defer mock.Close()
+	mock.postErrorAfter = 1
+	b, _ := setupBot(t, mock)
+	_, err := b.Send(chanlib.SendRequest{ChatJID: "slack:T012/channel/C1", Content: strings.Repeat("a", maxSlackText+1)})
+	if errors.Is(err, chanlib.ErrNotDelivered) || !errors.Is(err, chanlib.ErrInvalidRequest) || !strings.Contains(err.Error(), "1 of 2") {
+		t.Errorf("a refused second part answers %v", err)
 	}
 }

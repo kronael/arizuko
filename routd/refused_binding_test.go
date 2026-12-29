@@ -2,12 +2,16 @@ package routd
 
 import (
 	"context"
+	"errors"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
@@ -120,9 +124,8 @@ func TestABreakerOpeningDuringBindingHoldsTheChat(t *testing.T) {
 }
 
 // A saved turn's claim carries the same turn_control condition, and its refusal
-// answers no error: the replay ends with nothing run and nothing logged as failed.
+// fails the replay with an error that names the claim.
 func TestARefusedClaimOfASavedTurnFails(t *testing.T) {
-	t.Skip("L1103: Admit answers a refused ClaimControlledTurn as not live, with no error")
 	db := memDB(t)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -144,7 +147,95 @@ func TestARefusedClaimOfASavedTurnFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := l.replay("m1"); err == nil {
-		t.Fatal("the replay ran nothing and answered no error")
+	err = l.replay("m1")
+	if !errors.Is(err, turns.ErrBindingRefused) || !strings.Contains(err.Error(), "claim saved turn m1") {
+		t.Fatalf("the replay ran nothing and did not name the refused claim: %v", err)
+	}
+	if failure := retry.FromError(err, time.Now()); failure.Kind != "transient" {
+		t.Errorf("a refused claim is %q, so nothing retries it", failure.Kind)
+	}
+}
+
+// A refused save of a pending turn names the guard that refused it.
+func TestARefusedSaveOfAPendingTurnNamesItsGuard(t *testing.T) {
+	db := memDB(t)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	l := NewLoop(db, newGateRunner(), LoopConfig{})
+	l.StopQueue()
+	at := time.Now().Add(-time.Minute)
+	putRowAt(t, db, &at, "telegram:1", "m1", "telegram:u1", "a question")
+	msgs, _, err := l.pendingBatch("telegram:1", "", pollBatch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.savePendingBatches("telegram:1", "demo", "", [][]core.Message{msgs}, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ folder, want string }{
+		{"demo", `a turn with this id is stored in state "pending_retry"`},
+		{"gone", `group "gone" is not registered`},
+	} {
+		_, err := l.savePendingBatches("telegram:1", tc.folder, "", [][]core.Message{msgs}, nil, nil, nil)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("folder %s: error = %v, want it to say %s", tc.folder, err, tc.want)
+		}
+	}
+}
+
+// stoppedHost fails every pass for good, and counts them.
+type stoppedHost struct {
+	loopHost
+	passes *atomic.Int32
+}
+
+func (h stoppedHost) ProcessMessages(string) error {
+	h.passes.Add(1)
+	return errors.New("permanent")
+}
+
+// A saved turn whose replay stopped retrying waits through the recovery tick,
+// and the operator's retry runs it again.
+func TestTheOperatorsRetryRunsAStoppedReplay(t *testing.T) {
+	db := memDB(t)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	l := NewLoop(db, newGateRunner(), LoopConfig{})
+	defer l.StopQueue()
+	srv := NewServer(db, l, &recChannel{}, nil, 0, "")
+	var passes atomic.Int32
+	l.q.SetHost(stoppedHost{loopHost{l}, &passes})
+	at := time.Now().Add(-time.Minute)
+	putRowAt(t, db, &at, "telegram:1", "m1", "telegram:u1", "a question")
+	msgs, _, err := l.pendingBatch("telegram:1", "", pollBatch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := l.savePendingBatches("telegram:1", "demo", "", [][]core.Message{msgs}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick := func() {
+		l.q.Tick()
+		for l.q.Busy() {
+			runtime.Gosched()
+		}
+	}
+	l.q.EnqueueMessageCheck(keys[0])
+	for l.q.Busy() {
+		runtime.Gosched()
+	}
+	tick()
+	if got := passes.Load(); got != 1 {
+		t.Fatalf("passes after a tick = %d, want the stopped replay left alone", got)
+	}
+	if w := doJSON(t, srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "m1"}); w.Code != 200 {
+		t.Fatalf("retry=%d %s", w.Code, w.Body.String())
+	}
+	tick()
+	if got := passes.Load(); got != 2 {
+		t.Errorf("passes after the operator's retry = %d, want 2", got)
 	}
 }

@@ -40,10 +40,11 @@ const (
 )
 
 type archiveSecretsDoc struct {
-	Secrets     []secrets.ArchiveSecretRow    `yaml:"secrets,omitempty"`
-	RouteTokens []routes.ArchiveRouteTokenRow `yaml:"route_tokens,omitempty"`
-	Invites     []invites.ArchiveInviteRow    `yaml:"invites,omitempty"`
-	Onboarding  []onboarding.OnboardingRow    `yaml:"onboarding,omitempty"`
+	Secrets     []secrets.ArchiveSecretRow     `yaml:"secrets,omitempty"`
+	RouteTokens []routes.ArchiveRouteTokenRow  `yaml:"route_tokens,omitempty"`
+	Invites     []invites.ArchiveInviteRow     `yaml:"invites,omitempty"`
+	Redemptions []invites.ArchiveRedemptionRow `yaml:"invite_redemptions,omitempty"`
+	Onboarding  []onboarding.OnboardingRow     `yaml:"onboarding,omitempty"`
 }
 
 func cmdDump(args []string) {
@@ -214,8 +215,12 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	if err != nil {
 		return "", fmt.Errorf("export invites: %w", err)
 	}
+	redemptionRows, err := invites.ExportRedemptions(ctx, stores[resreg.SubsystemOnbod])
+	if err != nil {
+		return "", fmt.Errorf("export invite redemptions: %w", err)
+	}
 	secretsBytes, err := yaml.Marshal(archiveSecretsDoc{
-		Secrets: secretRows, RouteTokens: tokenRows, Invites: inviteRows, Onboarding: onboardingRows,
+		Secrets: secretRows, RouteTokens: tokenRows, Invites: inviteRows, Redemptions: redemptionRows, Onboarding: onboardingRows,
 	})
 	if err != nil {
 		return "", err
@@ -492,6 +497,14 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 	if err := restoreGated(report, "invites", len(doc.Invites), force,
 		func() (int, error) { return invites.CountInvites(ctx, onbodSt) },
 		func() (int, error) { return invites.ImportInvites(ctx, onbodSt, doc.Invites) }); err != nil {
+		return err
+	}
+	if err := restoreGated(report, "invite_redemptions", len(doc.Redemptions), force,
+		func() (int, error) {
+			held, err := invites.ExportRedemptions(ctx, onbodSt)
+			return len(held), err
+		},
+		func() (int, error) { return invites.ImportRedemptions(ctx, onbodSt, doc.Redemptions) }); err != nil {
 		return err
 	}
 	if err := restoreGated(report, "onboarding", len(doc.Onboarding), force,

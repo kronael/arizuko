@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kronael/arizuko/obs"
 )
 
 // The anonymous DoS shield for the route-token surface (`/chat/`, `/hook/`).
@@ -98,7 +100,7 @@ func (rl *anonShield) allow(key string) bool {
 func (s *server) shieldAnon(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.identified(r) && !s.anonDOS.allow(clientIP(r)) {
-			slog.Warn("anon route-token shield", "path", r.URL.Path, "ip", clientIP(r))
+			slog.Warn("anon route-token shield", "path", obs.LogPath(r.URL.Path), "ip", clientIP(r))
 			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}

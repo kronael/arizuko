@@ -66,6 +66,9 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 		if target == "" {
 			target = folder
 		}
+		if !groupfolder.IsValidFolder(target) {
+			return nil, resreg.Errorf(http.StatusBadRequest, "invalid target_folder %q", target)
+		}
 		if x.Surface == audit.SurfaceREST && !groupfolder.Contains(folder, target) {
 			return nil, resreg.Errorf(http.StatusForbidden, "target_folder must equal or descend from owner_folder")
 		}

@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
@@ -108,13 +110,13 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	if err := safefs.MkdirAll(l.groupsDir, mediaDir, 0o755, -1); err != nil {
 		return err
 	}
-	langs := readWhisperLanguages(groupPath)
+	langs := readWhisperLanguages(l.groupsDir, groupPath)
 	var extra strings.Builder
 	var created []string
 	var terminal *retry.Decision
 	cleanup := func() {
 		for _, path := range created {
-			_ = os.Remove(path)
+			removeMedia(l.groupsDir, path)
 		}
 	}
 	for i, att := range atts {
@@ -176,17 +178,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 		if displayName == "" {
 			displayName = fname
 		}
-		transcript := ""
-		if l.media.WhisperURL != "" {
-			if l.media.VoiceEnabled && strings.HasPrefix(att.Mime, "audio/") {
-				transcript = whisperTranscribe(ctx, l.media.WhisperURL, dest, att.Mime, langs)
-			} else if l.media.VideoEnabled && strings.HasPrefix(att.Mime, "video/") {
-				if audioPath := extractVideoAudio(dest); audioPath != "" {
-					transcript = whisperTranscribe(ctx, l.media.WhisperURL, audioPath, "audio/mpeg", langs)
-					_ = os.Remove(audioPath)
-				}
-			}
-		}
+		transcript := l.transcribeMedia(ctx, dest, att.Mime, langs)
 		containerPath := core.ContainerHome + "/media/" + day + "/" + fname
 		if transcript != "" {
 			fmt.Fprintf(&extra, "\n<attachment path=%q mime=%q filename=%q transcript=%q/>", containerPath, att.Mime, displayName, transcript)
@@ -214,6 +206,64 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	}
 	*caller = *msg
 	return nil
+}
+
+// The agent owns the group's tree and can swap a link in after routd's write, so
+// a saved attachment is read and removed with no link followed.
+
+func openMedia(root, path string) (*os.File, error) {
+	file, err := safefs.OpenFile(root, path, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = &os.PathError{Op: "read", Path: path, Err: safefs.ErrNotRegular}
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func removeMedia(root, path string) {
+	dir, err := safefs.Pin(root, filepath.Dir(path))
+	if err == nil {
+		defer dir.Close() //nolint:errcheck // O_PATH fd holds no data
+		err = unix.Unlinkat(int(dir.Fd()), filepath.Base(path), 0)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		slog.Warn("attachment not removed; check the group's media dir for a link and remove the file by hand", "path", path, "err", err)
+	}
+}
+
+// transcribeMedia is the transcript of a saved voice or video attachment, or "".
+func (l *Loop) transcribeMedia(ctx context.Context, path, mimeType string, langs []string) string {
+	voice := l.media.VoiceEnabled && strings.HasPrefix(mimeType, "audio/")
+	video := l.media.VideoEnabled && strings.HasPrefix(mimeType, "video/")
+	if l.media.WhisperURL == "" || !voice && !video {
+		return ""
+	}
+	file, err := openMedia(l.groupsDir, path)
+	if err != nil {
+		slog.Warn("attachment not transcribed; the saved file changed, check the group's media dir", "path", path, "err", err)
+		return ""
+	}
+	defer file.Close() //nolint:errcheck // read-only
+	name := filepath.Base(path)
+	var audio []byte
+	if video {
+		audio, err = extractVideoAudio(file)
+		name, mimeType = strings.TrimSuffix(name, filepath.Ext(name))+"-audio.mp3", "audio/mpeg"
+	} else {
+		audio, err = io.ReadAll(file)
+	}
+	if err != nil {
+		slog.Warn("attachment not transcribed; check ffmpeg and the groups disk", "path", path, "err", err)
+		return ""
+	}
+	return whisperTranscribe(ctx, l.media.WhisperURL, name, audio, mimeType, langs)
 }
 
 type attachmentDeferred struct{ at time.Time }
@@ -314,7 +364,7 @@ func downloadFile(ctx context.Context, root, url, dest string, bearer func(conte
 		cpErr = fmt.Errorf("%w: file exceeds %d bytes", errFetchPermanent, maxBytes)
 	}
 	if cpErr != nil {
-		_ = os.Remove(dest)
+		removeMedia(root, dest)
 	}
 	return cpErr
 }
@@ -328,29 +378,25 @@ func fetchCause(ctx context.Context, err error) error {
 	return err
 }
 
-func whisperTranscribe(ctx context.Context, baseURL, path, mimeType string, langs []string) string {
+func whisperTranscribe(ctx context.Context, baseURL, name string, audio []byte, mimeType string, langs []string) string {
 	if len(langs) == 0 {
 		langs = []string{""}
 	}
 	var results []string
 	for _, lang := range langs {
-		if t := transcribeOnce(ctx, baseURL, path, lang, mimeType); t != "" {
+		if t := transcribeOnce(ctx, baseURL, name, audio, lang, mimeType); t != "" {
 			results = append(results, t)
 		}
 	}
 	return strings.Join(results, "\n")
 }
 
-func transcribeOnce(ctx context.Context, baseURL, path, lang, mimeType string) string {
-	audio, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
+func transcribeOnce(ctx context.Context, baseURL, name string, audio []byte, lang, mimeType string) string {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	header := make(textproto.MIMEHeader)
 	header.Set("Content-Disposition", mime.FormatMediaType("form-data",
-		map[string]string{"name": "file", "filename": filepath.Base(path)}))
+		map[string]string{"name": "file", "filename": name}))
 	header.Set("Content-Type", mimeType)
 	part, err := form.CreatePart(header)
 	if err == nil {
@@ -395,8 +441,13 @@ func transcribeOnce(ctx context.Context, baseURL, path, lang, mimeType string) s
 	return strings.TrimSpace(out.Text)
 }
 
-func readWhisperLanguages(groupPath string) []string {
-	data, err := os.ReadFile(filepath.Join(groupPath, ".whisper-language"))
+func readWhisperLanguages(root, groupPath string) []string {
+	file, err := openMedia(root, filepath.Join(groupPath, ".whisper-language"))
+	if err != nil {
+		return nil
+	}
+	defer file.Close() //nolint:errcheck // read-only
+	data, err := io.ReadAll(file)
 	if err != nil {
 		return nil
 	}
@@ -409,13 +460,12 @@ func readWhisperLanguages(groupPath string) []string {
 	return langs
 }
 
-func extractVideoAudio(videoPath string) string {
-	audioPath := strings.TrimSuffix(videoPath, filepath.Ext(videoPath)) + "-audio.mp3"
-	cmd := exec.Command("ffmpeg", "-y", "-i", videoPath, "-vn", "-acodec", "libmp3lame", "-q:a", "4", audioPath)
-	if err := cmd.Run(); err != nil {
-		return ""
-	}
-	return audioPath
+// extractVideoAudio reads the video from its open handle and answers the audio
+// from ffmpeg's stdout, so ffmpeg opens no name in the group's tree.
+func extractVideoAudio(video *os.File) ([]byte, error) {
+	cmd := exec.Command("ffmpeg", "-i", "/proc/self/fd/3", "-vn", "-acodec", "libmp3lame", "-q:a", "4", "-f", "mp3", "pipe:1")
+	cmd.ExtraFiles = []*os.File{video}
+	return cmd.Output()
 }
 
 func sanitizeFilename(name string) string {

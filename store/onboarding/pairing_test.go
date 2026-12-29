@@ -243,3 +243,26 @@ func TestPairing_EdgeStampedAddedBy(t *testing.T) {
 		t.Errorf("added_by = %q, want %q (edges %+v)", addedBy, schema.PairingAddedBy, edges)
 	}
 }
+
+// A link past its ten minutes is deleted; a live link and a delivery token of
+// any age stay.
+func TestSweepExpiredPairings(t *testing.T) {
+	s := storetest.OpenMem(t)
+	old := seedPairing(t, s, "telegram:user/1", "", time.Now().Add(-2*PairingTTL))
+	live := seedPairing(t, s, "telegram:user/2", "", time.Now())
+	if err := routes.InsertRouteToken(s, "delivery", routes.RouteToken{JID: "hook:acme/x", OwnerFolder: "acme", TargetFolder: "acme"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := SweepExpiredPairings(t.Context(), s); err != nil || n != 1 {
+		t.Fatalf("swept %d, %v; want 1", n, err)
+	}
+	if _, held, err := routes.RouteTokenItem(t.Context(), s.Obj(), old, schema.RouteTokenKindPair); err != nil || held {
+		t.Errorf("the expired link is still stored: %v", err)
+	}
+	if _, err := PeekPairing(s, live); err != nil {
+		t.Errorf("the live link is gone: %v", err)
+	}
+	if _, ok := routes.LookupRouteToken(s, "delivery"); !ok {
+		t.Error("a delivery token was swept")
+	}
+}

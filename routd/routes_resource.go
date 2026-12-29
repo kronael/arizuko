@@ -148,6 +148,9 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		if route.Target == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "route.target required")
 		}
+		if err := refuseDotDot(route.Target); err != nil {
+			return nil, err
+		}
 		// Invariant 1: the arg-carried target must be within the caller's reach.
 		if err := contain(x.Caller, routesActionAdd, route.Target); err != nil {
 			return nil, err
@@ -183,6 +186,11 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		var rows []core.Route
 		if err := json.Unmarshal([]byte(argJSONString(x.Args, "routes")), &rows); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "invalid routes json: %v", err)
+		}
+		for _, r := range rows {
+			if err := refuseDotDot(r.Target); err != nil {
+				return nil, err
+			}
 		}
 		// Every target must be the own folder or a descendant. Skipped for the
 		// empty folder (root via REST), which replaces the whole table; the agent
@@ -329,6 +337,15 @@ func argJSONString(args resreg.Args, key string) string {
 // concurrent adds reading a maximum would hand one handle to two rules.
 // added_by/added_via carry the same (who, act) pair onbod stamps (onbod/README.md):
 // a reader must not need to know which daemon wrote a rule to learn who did.
+
+// refuseDotDot keeps a path step out of a stored target: containment is a
+// prefix test, which puts `a/../b` inside `a`.
+func refuseDotDot(target string) error {
+	if strings.Contains(core.ParseRouteTarget(target).Folder, "..") {
+		return resreg.Errorf(http.StatusBadRequest, "invalid route target %q: a folder holds no \"..\"", target)
+	}
+	return nil
+}
 
 func routeTargetWithin(target, owner string) bool {
 	folder := core.ParseRouteTarget(target).Folder

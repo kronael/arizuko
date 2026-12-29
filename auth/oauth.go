@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -33,6 +34,23 @@ func PostForm(ctx context.Context, endpoint string, data url.Values) (*http.Resp
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	return httpClient.Do(req)
+}
+
+// DeleteToken revokes token at a provider that takes a DELETE from the client
+// itself.
+func DeleteToken(ctx context.Context, endpoint, clientID, clientSecret, token string) (*http.Response, error) {
+	body, err := json.Marshal(map[string]string{"access_token": token})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(clientID, clientSecret)
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	return httpClient.Do(req)
 }
@@ -120,6 +138,10 @@ type StateIntent struct {
 	Intent   string `json:"i,omitempty"`
 	LinkFrom string `json:"f,omitempty"`
 	Return   string `json:"r,omitempty"`
+	// A connect callback stores a credential, so its state names the person
+	// and the provider that asked for it.
+	Subject  string `json:"s,omitempty"`
+	Provider string `json:"p,omitempty"`
 }
 
 func SignState(secret []byte, p StateIntent) string {
@@ -128,7 +150,7 @@ func SignState(secret []byte, p StateIntent) string {
 	_, _ = rand.Read(nonceB)
 	nonce := base64.RawURLEncoding.EncodeToString(nonceB)
 	signed := ts + "." + nonce
-	if p.Intent != "" || p.LinkFrom != "" || p.Return != "" {
+	if p != (StateIntent{}) {
 		raw, _ := json.Marshal(p)
 		signed += "." + base64.RawURLEncoding.EncodeToString(raw)
 	}

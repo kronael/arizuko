@@ -231,7 +231,7 @@ func stripUnsignedGuard(ks *auth.KeySet) func(http.HandlerFunc) http.HandlerFunc
 				return
 			}
 			slog.Warn("onbod: unproven identity stripped",
-				"path", r.URL.Path, "attempted_sub", r.Header.Get("X-User-Sub"))
+				"path", obs.LogPath(r.URL.Path), "attempted_sub", r.Header.Get("X-User-Sub"))
 			for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups"} {
 				r.Header.Del(h)
 			}
@@ -297,6 +297,11 @@ func pollOnboarding(xdb, obdb *store.Store, cfg config) {
 	}
 	promptUnprompted(xdb, obdb, cfg, awaiting)
 	consumePairings(xdb, obdb, cfg)
+	if n, err := onboarding.SweepExpiredPairings(context.Background(), xdb); err != nil {
+		slog.Error("expired pairing links not deleted; the next poll tries again", "err", err)
+	} else if n > 0 {
+		slog.Info("deleted expired pairing links", "count", n)
+	}
 	admitFromQueue(obdb)
 	queueNotices(xdb, obdb, cfg)
 }

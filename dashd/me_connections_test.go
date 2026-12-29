@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
@@ -200,5 +201,48 @@ func TestConnections_DeleteWithoutRowKeepsPastedPAT(t *testing.T) {
 	got, err := secrets.GetSecret(seed, secrets.ScopeUser, "github:alice", "GITHUB_TOKEN")
 	if err != nil || got.Value != "pasted-pat" {
 		t.Errorf("the pasted PAT must survive a disconnect: %+v err=%v", got, err)
+	}
+}
+
+// The callback stores a credential, so it accepts only the state that this
+// person was given for this provider.
+func TestConnections_CallbackRefusesAnotherConnectsState(t *testing.T) {
+	d, db := connectionsDash(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("exchange must not run")
+	})
+	mux := newMux(d)
+	start := httptest.NewRequest("POST", "/dash/me/connections/github/start", nil)
+	start.Header.Set("X-User-Sub", "github:alice")
+	started := httptest.NewRecorder()
+	mux.ServeHTTP(started, start)
+	issued := cookieByName(started.Result().Cookies(), "oauth_state")
+	if issued == nil {
+		t.Fatalf("start = %d, no state cookie", started.Code)
+	}
+	unbound := &http.Cookie{Name: "oauth_state",
+		Value: auth.SignState(d.stateSecret, auth.StateIntent{})}
+	otherProvider := &http.Cookie{Name: "oauth_state",
+		Value: auth.SignState(d.stateSecret, auth.StateIntent{Subject: "github:alice", Provider: "google"})}
+
+	for name, tc := range map[string]struct {
+		sub   string
+		state *http.Cookie
+	}{
+		"another person":   {"github:mallory", issued},
+		"another provider": {"github:alice", otherProvider},
+		"a login state":    {"github:alice", unbound},
+	} {
+		cb := httptest.NewRequest("GET", "/dash/me/connections/github/callback?code=c&state="+tc.state.Value, nil)
+		cb.Header.Set("X-User-Sub", tc.sub)
+		cb.AddCookie(tc.state)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, cb)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("%s: %d, want 403", name, w.Code)
+		}
+		rows, err := secrets.ListUserConnections(store.NewOver(db), tc.sub)
+		if err != nil || len(rows) != 0 {
+			t.Errorf("%s stored a credential: %+v %v", name, rows, err)
+		}
 	}
 }

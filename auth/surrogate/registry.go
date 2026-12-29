@@ -25,11 +25,14 @@ var builtinProviders embed.FS
 // Provider is one registry entry: the endpoints, scopes, and the secrets.key an
 // obtained token is written to. Loaded from providers/<name>.toml.
 type Provider struct {
-	AuthURL   string   `toml:"auth_url"`
-	TokenURL  string   `toml:"token_url"`
-	RevokeURL string   `toml:"revoke_url"`
-	Scopes    []string `toml:"scopes"`
-	SecretKey string   `toml:"secret_key"`
+	AuthURL   string `toml:"auth_url"`
+	TokenURL  string `toml:"token_url"`
+	RevokeURL string `toml:"revoke_url"`
+	// RevokeMethod is empty for the standard form POST (RFC 7009). "DELETE"
+	// sends the token as JSON with the client's id and secret as basic auth.
+	RevokeMethod string   `toml:"revoke_method"`
+	Scopes       []string `toml:"scopes"`
+	SecretKey    string   `toml:"secret_key"`
 	// AllowedDomain IS PARSED AND ENFORCED BY NOTHING. Both shipped providers
 	// set it and no code in the tree reads it — egress is decided elsewhere, by
 	// the folder-scoped host allowlists in `routd/network_rules_resource.go`

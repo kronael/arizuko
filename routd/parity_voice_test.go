@@ -48,13 +48,13 @@ func TestExtFromMime(t *testing.T) {
 // TestReadWhisperLanguages: one language per non-blank line; missing file → nil.
 func TestReadWhisperLanguages(t *testing.T) {
 	dir := t.TempDir()
-	if got := readWhisperLanguages(dir); got != nil {
+	if got := readWhisperLanguages(dir, dir); got != nil {
 		t.Errorf("missing .whisper-language → %v, want nil", got)
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".whisper-language"), []byte("en\n\ncs\n  de  \n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := readWhisperLanguages(dir)
+	got := readWhisperLanguages(dir, dir)
 	want := []string{"en", "cs", "de"}
 	if len(got) != len(want) {
 		t.Fatalf("readWhisperLanguages = %v, want %v", got, want)
@@ -75,9 +75,7 @@ func TestWhisperTranscribe_MultiLanguage(t *testing.T) {
 		return "[" + lang + "]"
 	})
 
-	f := filepath.Join(t.TempDir(), "a.ogg")
-	os.WriteFile(f, []byte("audio"), 0o644)
-	got := whisperTranscribe(context.Background(), srv.URL, f, "audio/ogg", []string{"en", "cs"})
+	got := whisperTranscribe(context.Background(), srv.URL, "a.ogg", []byte("audio"), "audio/ogg", []string{"en", "cs"})
 
 	if got != "[en]\n[cs]" {
 		t.Errorf("transcribe = %q, want %q (one line per language)", got, "[en]\n[cs]")
@@ -98,9 +96,7 @@ func TestWhisperTranscribe_DefaultSingleLang(t *testing.T) {
 		return "hi"
 	})
 
-	f := filepath.Join(t.TempDir(), "a.ogg")
-	os.WriteFile(f, []byte("audio"), 0o644)
-	if got := whisperTranscribe(context.Background(), srv.URL, f, "audio/ogg", nil); got != "hi" {
+	if got := whisperTranscribe(context.Background(), srv.URL, "a.ogg", []byte("audio"), "audio/ogg", nil); got != "hi" {
 		t.Errorf("transcribe = %q, want hi", got)
 	}
 	if atomic.LoadInt32(&hits) != 1 {

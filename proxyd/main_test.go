@@ -1,16 +1,21 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
@@ -2050,6 +2055,30 @@ func TestClientIdentityHeadersNeverReachABackend(t *testing.T) {
 			if v := seen.Get(k); v != "" {
 				t.Errorf("%s: the backend received the client's %s = %q", path, k, v)
 			}
+		}
+	}
+}
+
+// The edge sees every guest link first: neither its request line nor the audit
+// row it writes may hold the token.
+func TestEdgeLogAndAuditDoNotCarryTheGuestToken(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	dir := t.TempDir()
+	handler := logging(http.NotFoundHandler(),
+		audit.New(audit.Config{Enabled: true, DataDir: dir, MaxBytes: 1 << 20, RotateHours: 1}))
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/chat/s3cret/config", nil))
+
+	audited, err := os.ReadFile(filepath.Join(dir, "audit-web.jl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, got := range map[string]string{"log": logs.String(), "audit": string(audited)} {
+		if strings.Contains(got, "s3cret") || !strings.Contains(got, "/chat/{token}/config") {
+			t.Errorf("%s = %s", name, got)
 		}
 	}
 }

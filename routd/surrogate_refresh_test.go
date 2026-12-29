@@ -220,3 +220,32 @@ func TestBroker_MisconfiguredProviderIsErrorNotTransient(t *testing.T) {
 		t.Errorf("misconfiguration laundered as transient:\n%s", out)
 	}
 }
+
+// A person can connect again while a refresh is in flight. Neither the refreshed
+// token nor the rejection of the old one may overwrite what they connected.
+func TestBroker_ReconnectDuringRefreshKeepsTheNewCredential(t *testing.T) {
+	for name, answer := range map[string]string{
+		"refreshed": `{"access_token":"stale-access","refresh_token":"stale-refresh","expires_in":3600}`,
+		"rejected":  `{"error":"invalid_grant"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var db *DB
+			db, _ = brokerDB(t, func(w http.ResponseWriter, _ *http.Request) {
+				seedOAuthRow(t, db, "reconnected", "refresh-new", time.Now().Add(time.Hour))
+				_, _ = w.Write([]byte(answer))
+			})
+			seedOAuthRow(t, db, "old-access", "refresh-1", time.Now().Add(30*time.Second))
+
+			got, _, err := db.ConnectorSecrets("main", "github:alice", []string{"GITHUB_TOKEN"})
+			if err != nil || got["GITHUB_TOKEN"] != "reconnected" {
+				t.Fatalf("the call got %q, %v; want the new credential", got["GITHUB_TOKEN"], err)
+			}
+			reader := store.NewOver(db.Obj())
+			reader.SetSecretKeys([]byte("k"))
+			rows, err := secrets.UserOAuthSecrets(reader, "github:alice", []string{"GITHUB_TOKEN"})
+			if err != nil || len(rows) != 1 || rows[0].Value != "reconnected" || rows[0].Refresh != "refresh-new" {
+				t.Fatalf("row = %+v %v", rows, err)
+			}
+		})
+	}
+}

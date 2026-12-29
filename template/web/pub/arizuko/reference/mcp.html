@@ -135,7 +135,7 @@
     <p class="returns"><strong>Returns:</strong> JSON <code>{"ok": true, "id": "&lt;platformId&gt;"}</code>; on adapter "unsupported", returns error text with platform hint.</p>
 
     <h3 id="reply"><code>reply</code></h3>
-    <p>Use <code>reply</code> for answers to the user. Omit <code>replyToId</code> to use the current conversation, or supply an earlier message to quote. On a GitHub chat <code>replyToId</code> is required: the call fails and sends nothing without it. Existing threads take precedence.</p>
+    <p>Use <code>reply</code> for answers to the user. Omit <code>replyToId</code> to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. On a GitHub chat <code>replyToId</code> is required: the call fails and sends nothing without it. Existing threads take precedence.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1312"><code>ipc/ipc.go:1312</code></a> &middot; Grant action: <code>reply(jid=...)</code> &middot; In <code>role:member</code>, granted to every folder at create.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
