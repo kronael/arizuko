@@ -9,6 +9,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -143,5 +144,50 @@ func TestSelfRoutedDispatchCannotReEcho(t *testing.T) {
 	// processGroupMessages strips bot rows. Process the bot-only chat → no run.
 	if err := loop.processGroupMessages(folder); err != nil || len(rr.runs) != 0 {
 		t.Errorf("bot-only chat triggered a run (runs=%d err=%v); self-echo must be impossible", len(rr.runs), err)
+	}
+}
+
+// Sessions are per topic: recent traffic in one topic does not keep another
+// topic's three-day-old session alive.
+func TestIdleResetReadsTheTurnsOwnTopic(t *testing.T) {
+	for _, c := range []struct {
+		name, turn, other string
+		turnAge, otherAge time.Duration
+		reset             bool
+	}{
+		{"idle topic beside a busy one", "a", "b", 72 * time.Hour, time.Hour, true},
+		{"idle main topic beside a busy thread", "", "b", 72 * time.Hour, time.Hour, true},
+		{"busy topic beside an idle one", "b", "a", time.Hour, 72 * time.Hour, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db := memDB(t)
+			rr := &sidRunner{}
+			loop := NewLoop(db, rr, LoopConfig{})
+			loop.StopQueue()
+			const jid, folder = "telegram:42", "main"
+			_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
+			doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
+			now := time.Now().UTC()
+			var cursor string
+			for _, row := range []core.Message{
+				{ID: "turn-old", Topic: c.turn, Timestamp: now.Add(-c.turnAge)},
+				{ID: "other-old", Topic: c.other, Timestamp: now.Add(-c.otherAge)},
+			} {
+				row.ChatJID, row.Sender, row.Content = jid, "u", "earlier"
+				_ = db.PutMessage(row)
+				cursor = max(cursor, messages.MessageCursor(row))
+			}
+			_ = chats.SetAgentCursor(db.Store, jid, cursor)
+			_ = chats.SetSession(db.Store, folder, c.turn, "sid-old")
+			_ = db.PutMessage(core.Message{ID: "new", ChatJID: jid, Topic: c.turn, Sender: "u",
+				Content: "again", Timestamp: now})
+
+			if err := loop.processGroupMessages(jid); err != nil {
+				t.Fatalf("process: %v", err)
+			}
+			if got := rr.gotSID != "sid-old"; got != c.reset {
+				t.Errorf("session %q: reset = %v, want %v", rr.gotSID, got, c.reset)
+			}
+		})
 	}
 }

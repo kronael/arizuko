@@ -3,15 +3,18 @@ package routd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // reads.go holds the routd.DB query methods behind the agent's read/manage
@@ -35,6 +38,28 @@ func (d *DB) MessagesByThread(jid, topic, before string, limit int) ([]core.Mess
 		return nil, err
 	}
 	return messages.MessagesByThread(d.Store, jid, topic, t, limit)
+}
+
+// lastTopicRow is the newest row of (jid, topic) older than cursor, progress
+// rows aside. A row of the main topic stores no topic attribute.
+func (d *DB) lastTopicRow(ctx context.Context, jid, topic, cursor string) (core.Message, bool, error) {
+	inTopic := objstore.Cmp{Attr: "topic", Op: objstore.Eq, Value: topic}
+	if topic == "" {
+		inTopic = objstore.Cmp{Attr: "topic", Op: objstore.Absent}
+	}
+	items, err := d.Obj().Query(ctx, objstore.Query{
+		Entity: schema.Messages, Partition: jid,
+		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: cursor},
+		Where:      []objstore.Cmp{inTopic, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
+		Descending: true, Limit: 1,
+	})
+	if err != nil {
+		return core.Message{}, false, fmt.Errorf("read the newest row of %s#%s: %w", jid, topic, err)
+	}
+	if len(items) == 0 {
+		return core.Message{}, false, nil
+	}
+	return messages.MessageFrom(items[0]), true, nil
 }
 
 // JIDRoutedToFolder reports whether jid's default route target is folder or a

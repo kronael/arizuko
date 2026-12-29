@@ -463,6 +463,18 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	case firstAttempt(saved):
 		prior = saved.PriorCursor
 	}
+	// Sessions are per topic, so a topic with a session is idle since its own
+	// newest row, not since the chat's cursor. A topic with no row before this
+	// input keeps the cursor.
+	if prior != "" && l.db.SessionID(folder, topic) != "" {
+		row, found, err := l.db.lastTopicRow(ctx, chatJID, topic, messages.MessageCursor(trigger[0]))
+		if err != nil {
+			return err
+		}
+		if found {
+			prior = messages.MessageCursor(row)
+		}
+	}
 	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
 		if l.db.SessionID(folder, topic) != "" && l.sessionIdleExpired(prior) && !l.turnDone(turnID) {
 			slog.Info("session: resetting on idle expiry",
