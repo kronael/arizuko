@@ -13,6 +13,28 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2026-12-29 3dbdb3412900c3ab86b21257dcdf66ea22270154 L1131 — a "tell me when X changes" task could stay silent on the change (2026-12-29)
+
+A task with a `command` starts the agent only when the output or the exit code differs from the last
+run. The block that carried the output did not say so. The agent looked for the old value, found
+none, stored the new one and sent nothing.
+**Measured:** `core-a-watch-reports-the-change` in `tests/productbench/core/memory.toml` failed before the fix.
+
+- **Severity:** medium, correctness. Every task with a `command`.
+- **Fix:** `renderTaskCommand` says that the output has changed, or that it is the first run.
+- **Status:** fixed
+
+## ✅ FIXED 2026-12-29 12dec04c52f31c3dcb1b30b5c4b7022d0179f5d7 L1130 — a Codex or pi turn started without the group's memory (2026-12-29)
+
+`prompt_context.py` puts `~/work.md`, the sender's `~/users/<id>.md` and the newest diary and episode
+summaries on a prompt. Core wires it in `ant/.claude/settings.json` alone, and codex and pi do not
+read that file. The manual says that the text is there, so the agent did not look for it.
+**Measured:** no hook ran in the Codex cases of `tests/productbench`; `ant/src/index.test.ts` pins `withMemory`.
+
+- **Severity:** medium, correctness. Every group that runs on Codex or pi.
+- **Fix:** `ant` runs the same script for a harness whose `manual` is `rendered`.
+- **Status:** fixed
+
 ## ✅ FIXED 2026-12-29 811f462b8f7327a7adf111f10925096c0e64698a L1129 — a Codex or pi turn had no `WEB_HOST`, group or world (2026-12-29)
 
 `runed/settings.go` wrote `WEB_HOST`, `ARIZUKO_GROUP_FOLDER`, `ARIZUKO_GROUP_NAME`, `ARIZUKO_WORLD` and
