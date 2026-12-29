@@ -1,7 +1,11 @@
 ---
 name: create
-description: Router for creative artifact generation — CVs, web pages, explainers, videos, generative art, diagrams. NOT for code (use language skills), Unicode box diagrams in docs (use diagrams) or de-AI-ing prose (use humanize).
-when_to_use: "interactive explainer, narrated explainer, explain this visually, CV, resume, curriculum vitae, role-targeted application, logo, emblem, badge, brand mark, favicon, logo candidates sheet, landing page, HTML mockup, deck, reveal.js presentation, code talk slides, knowledge-session deck, sketch UI variants, wireframe, design tokens, DESIGN.md, make it look like Stripe/Linear/Vercel, video script, shorts/reel/TikTok, render video to MP4/GIF, Remotion, Motion Canvas, Manim, 3Blue1Brown math animation, p5.js, generative art, shaders, ASCII art, figlet, text banner, QR code, ASCII video, matrix effect, audio visualizer, pretext, kinetic typography, Excalidraw, sketch this system, concept map, mind map, architecture diagram, flowchart, SVG infra diagram, equation derivation, algorithm animation"
+description: >
+  USE for a CV, resume, landing page, HTML mockup, sketch, slide deck,
+  reveal.js, Google DESIGN.md, video script or render, Manim, logo,
+  favicon, ASCII art or video, QR code, p5.js, pretext, Excalidraw, SVG
+  architecture diagram or interactive explainer. NOT for refining a
+  rendered screen (use visual) or doc box diagrams (use diagrams).
 user-invocable: true
 ---
 
@@ -20,7 +24,7 @@ the subtree files it references (`<mode>/<slug>/references/...`, `scripts/`,
 | landing page, deck, HTML prototype, from-scratch design with taste | `web.md` § Claude Design |
 | reveal.js slides / code talk from a feature-work doc for a knowledge session | `web/code-presentation.md` |
 | throwaway mockups — 2-3 design variants to compare before building | `web.md` § Sketch |
-| DESIGN.md file, design tokens, token spec, WCAG/Tailwind/DTCG export | `web/design-md.md` |
+| Google DESIGN.md, design tokens, WCAG/Tailwind/DTCG export | `web/design-md.md` |
 | "look like Stripe/Linear/Vercel/Notion/..." — 54 real design systems | `web/popular-web-designs.md` |
 | video script: shorts, reels, TikTok, X video, voiceover (45-75s) | `video.md` |
 | render a script to MP4 — Remotion, Motion Canvas, Bevy, swarm, shaders | `video/render.md` |
@@ -33,31 +37,12 @@ the subtree files it references (`<mode>/<slug>/references/...`, `scripts/`,
 | hand-drawn-style diagram JSON for excalidraw.com | `diagram/excalidraw.md` |
 | dark-themed SVG architecture/cloud/infra diagram as HTML | `diagram/architecture-diagram.md` |
 
-## Quality gate
+## Review
 
-The maker NEVER certifies its own creative work. Judge every artifact against
-a WRITTEN rubric via an INDEPENDENT critic (a fresh agent that did NOT make
-it), tasked adversarially: "where does this read amateur?". Rubric = a few
-criteria — concept · composition / silhouette · craft · motion/timing ·
-"reads pro, not amateur" — each scored with a one-line descriptor. Ship ONLY
-when it clears the bar; iterate maker↔critic until it does. Ground the bar in
-real references first, not vibes.
+Write criteria for the requested artifact before generating it. Review
+the actual render and every interaction. For substantial design work,
+use a fresh critic via `sub` when available. Ask which visible choice
+fails the intended purpose. Verify the critique and rerender.
 
-## Rules
-
-- ALWAYS load one mode file first; NEVER bulk-read a subtree — each mode file
-  indexes its own `references/`, `scripts/`, `templates/`.
-- NEVER combine modes unless the artifact genuinely needs both (brand look +
-  landing page = `web/popular-web-designs.md` + `web.md`; ASCII look in p5.js
-  stays in `art/p5js.md`).
-- Manim via the script-to-video pipeline → `video/render.md` flavor table;
-  Manim as the primary deliverable → `video/manim.md`.
-- ALWAYS size a still image (diagram, logo sheet, poster) for a phone per
-  `$CLAUDE_CONFIG_DIR/CLAUDE.md` § Images are read on a phone.
-- Reviewing drafts: ALWAYS review local files by default; publish only when
-  the user asks. For published drafts, ALWAYS use your OWN draft directory
-  and a plain file-listing index OF THAT DIR. NEVER auto-index a shared root —
-  it exposes other people's projects.
-
-Related, NOT in this router: `humanize` (strip AI-isms from prose) and
-`diagrams` (Unicode box diagrams inside docs).
+Publish a draft only when requested. Index only the files in the
+draft's own directory. A shared-root index exposes other projects.
