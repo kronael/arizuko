@@ -334,7 +334,7 @@ func TestAnswering_ScopedTokenSeesItsSubtreeAndNoHeldChats(t *testing.T) {
 // timestamp.
 func TestAnswering_GateAndWindowRefusals(t *testing.T) {
 	_, srv, _ := newTestRoutd(t)
-	srv.verify = fakeVerifier{sub: "user:nobody", scope: []string{"audit:read"}}
+	srv.verify = fakeVerifier{sub: "nobody", scope: []string{"audit:read"}}
 	if code, _ := getAnswering(t, srv.Handler(), ""); code != 403 {
 		t.Errorf("token without routes:read = %d, want 403", code)
 	}

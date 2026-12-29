@@ -279,6 +279,7 @@ func TestDash_GrantRevoke(t *testing.T) {
 	form := url.Values{
 		"principal": {"dave@x"},
 		"action":    {"mcp:send"},
+		"scope":     {folder},
 		"effect":    {"allow"},
 		"params":    {""},
 		"predicate": {""},
@@ -304,6 +305,46 @@ func TestDash_GrantRevoke(t *testing.T) {
 		if r.Principal == "dave@x" && r.Action == "mcp:send" {
 			t.Errorf("grant still present after revoke")
 		}
+	}
+}
+
+// The page offers the row that is stored: a world owner's grant is scoped
+// `<folder>/**`, and a row the caller holds no authority over is refused.
+func TestDash_GrantRevokeNamesTheRowsOwnScope(t *testing.T) {
+	srv, inst, _ := newRWDashServer(t)
+	s := inst.Store
+	for _, row := range []core.ACLRow{
+		{Principal: "alice@x", Action: "admin", Scope: "world/**", Effect: "allow", GrantOption: true},
+		{Principal: "alice@x", Action: "admin", Scope: "world", Effect: "allow", GrantOption: true},
+		{Principal: "dave@x", Action: "mcp:send", Scope: "world/**", Effect: "allow"},
+		{Principal: "dave@x", Action: "mcp:send", Scope: "other", Effect: "allow"},
+	} {
+		if err := acl.AddACLRow(s, row, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	revoke := func(scope string) int {
+		t.Helper()
+		form := url.Values{"principal": {"dave@x"}, "action": {"mcp:send"}, "effect": {"allow"}, "scope": {scope}}
+		req, _ := http.NewRequest("POST", srv.URL+"/dash/groups/world/grants/revoke", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-User-Sub", "alice@x")
+		resp, err := noFollow().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := revoke("world/**"); got != http.StatusSeeOther {
+		t.Errorf("revoke of the world row = %d, want 303", got)
+	}
+	if got := revoke("other"); got != http.StatusForbidden {
+		t.Errorf("revoke outside the caller's folders = %d, want 403", got)
+	}
+	rows, err := acl.ListACL(s, "dave@x")
+	if err != nil || len(rows) != 1 || rows[0].Scope != "other" {
+		t.Errorf("rows left = %+v, %v; want only the one on other", rows, err)
 	}
 }
 

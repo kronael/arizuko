@@ -767,7 +767,7 @@ func (s *Server) ServeTurnMCP(t turnMCP, ipcDir string) (func(), error) {
 	// and the resreg Caller; its non-emptiness switches ipc's row-based authz
 	// on. It is NOT an authorization input: the gate's principals come from
 	// turnAuthorize (route + attested sender).
-	callerSub := turnPrincipal(t.folder)
+	callerSub := acl.FolderPrincipal(t.folder)
 	storeFns := s.buildStoreFns(t)
 	visible := storeFns.Visible
 	// resreg/README.md: one postBuild seam per resreg-mounted resource; ServeMCP

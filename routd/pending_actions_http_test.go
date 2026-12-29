@@ -181,12 +181,12 @@ func TestPendingActionsScopeGate(t *testing.T) {
 // answers only rows inside its folder subtree, and is recorded as its own sub
 // whatever `reviewer` the body names.
 func TestPendingActionsFolderBearerBound(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:alice", folder: "alice",
+	db, h := authSrv(t, fakeVerifier{sub: "alice", folder: "alice",
 		scope: []string{"pending_actions:write"}})
 	seedHeld(t, db, "in", "alice/sub", "")
 	seedHeld(t, db, "out", "demo", "")
 	for _, f := range []string{"alice/sub", "demo"} {
-		addACL(t, db, "user:alice", "admin", f, "allow")
+		addACL(t, db, "alice", "admin", f, "allow")
 	}
 
 	rec := doJSON(t, h, "POST", "/v1/pending_actions/out/approve", "",
@@ -203,7 +203,7 @@ func TestPendingActionsFolderBearerBound(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("approve inside the folder = %d body=%s", rec.Code, rec.Body.String())
 	}
-	if row, _ := pendingActionRow(db, "in"); row.ReviewedBy != "user:alice" {
+	if row, _ := pendingActionRow(db, "in"); row.ReviewedBy != "alice" {
 		t.Fatalf("reviewed_by = %q, want the caller's sub", row.ReviewedBy)
 	}
 }

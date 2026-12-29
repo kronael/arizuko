@@ -10,7 +10,7 @@ import (
 )
 
 func TestACLRESTAddDelegates(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:wa", scope: []string{"acl:write"}, folder: "world/a"})
+	db, h := authSrv(t, fakeVerifier{sub: "wa", scope: []string{"acl:write"}, folder: "world/a"})
 
 	// Holds nothing: inside its own subtree, but not delegable.
 	if rec := doJSON(t, h, "POST", "/v1/acl", "", aclReq{
@@ -22,7 +22,7 @@ func TestACLRESTAddDelegates(t *testing.T) {
 	}
 
 	// Holds a narrower action WITH the option: a broader one is refused.
-	if err := addACLRow(db, core.ACLRow{Principal: "user:wa", Action: "mcp:fetch_history",
+	if err := addACLRow(db, core.ACLRow{Principal: "wa", Action: "mcp:fetch_history",
 		Scope: "world/a/**", Effect: "allow", GrantOption: true, GrantedBy: "seed"}); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestACLRESTAddDelegates(t *testing.T) {
 }
 
 func TestACLRESTRemoveDenyRequiresGrantOption(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:wa", scope: []string{"acl:write"}, folder: "world/a"})
+	db, h := authSrv(t, fakeVerifier{sub: "wa", scope: []string{"acl:write"}, folder: "world/a"})
 	if err := addACLRow(db, core.ACLRow{Principal: "bob", Action: "mcp:send", Scope: "world/a", Effect: "deny"}); err != nil {
 		t.Fatal(err)
 	}

@@ -33,7 +33,7 @@ func (v es256Verifier) Verify(r *http.Request) (sub string, scope []string, fold
 	if verr != nil {
 		return "", nil, "", verr
 	}
-	return s.Sub, s.Scope, s.Extra["arz/folder"], nil
+	return auth.BareSub(s.Sub), s.Scope, s.Extra["arz/folder"], nil
 }
 
 // mintFor signs an ES256 token for sub/typ and returns it + the verifying KeySet.

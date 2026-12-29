@@ -29,7 +29,7 @@ import (
 )
 
 func TestRESTRouteGitHubIngressDenied(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 0, Match: "platform=github", Target: "alice"}})
 	if r.Code != http.StatusForbidden || routeCount(t, db) != 0 {
@@ -38,7 +38,7 @@ func TestRESTRouteGitHubIngressDenied(t *testing.T) {
 }
 
 func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	db.SetSecretKeys([]byte("k1"))
 	for _, folder := range []string{"alice", "bob"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
@@ -62,7 +62,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 }
 
 func TestRESTRouteGitHubOperator(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write"}})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write"}})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	for i, match := range []string{"platform=github", "chat_jid=*:owner/repo", "verb=mention"} {
 		r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: i + 1, Match: match, Target: "alice"}})
@@ -73,7 +73,7 @@ func TestRESTRouteGitHubOperator(t *testing.T) {
 }
 
 func TestRESTRouteGitHubReplacementDenied(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	id, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
 	if err != nil {
@@ -96,7 +96,7 @@ func TestRESTRouteGitHubReplacementDenied(t *testing.T) {
 }
 
 func TestRESTRouteReplacementIgnoresOtherFolderGitHub(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	for _, folder := range []string{"alice", "bob"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	}
@@ -118,7 +118,7 @@ func TestRESTRouteReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 // resreg wire shapes ({id}, a bare []RouteView annotated list, {deleted}, 404 on a
 // missing delete). id addressing (the autoincrement path {id}) is preserved.
 func TestRESTRouteParity(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 
@@ -179,7 +179,7 @@ func TestRESTRouteParity(t *testing.T) {
 // sibling folder's route are 403'd, and nothing is written / removed. This FAILS if
 // routesRESTGate's ownsFolder check is dropped (the tier-0 leak class).
 func TestRESTRouteTier0TenantContainment(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	for _, f := range []string{"alice", "alice/sub", "bob"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
@@ -225,7 +225,7 @@ func TestRESTRouteListScoping(t *testing.T) {
 	}
 
 	// tier-0 tenant "alice": only its own subtree, never bob's.
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read:own_group"}, folder: "alice"})
 	seed(db)
 	scoped := listTargets(t, h)
 	if len(scoped) != 2 || scoped["bob"] {
@@ -245,7 +245,7 @@ func TestRESTRouteListScoping(t *testing.T) {
 // through the REST face — DELETE of it is refused, and a set that omits it is
 // refused. Same guard the MCP twin enforces.
 func TestRESTRouteSelfDefaultGuard(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	defID, err := routes.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "room=hq", Target: "hq"})
@@ -275,7 +275,7 @@ func TestRESTRouteSelfDefaultGuard(t *testing.T) {
 // wrongly 403. Post-decouple the REST face uses ownsFolder (own-or-descendant): own
 // + descendant are 200 while a sibling or the parent is 403.
 func TestRESTRouteTier1OwnSubtree(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "alice/team"})
 	for _, f := range []string{"alice", "alice/team", "alice/team/sub", "alice/other"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
@@ -308,7 +308,7 @@ func TestRESTRouteTier1OwnSubtree(t *testing.T) {
 // management (403), so even an own-folder add failed. Post-decouple the REST face
 // uses ownsFolder: own + descendant are 200 while a sibling is 403.
 func TestRESTRouteTier2OperatorOwnSubtree(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group"}, folder: "alice/team/sub"})
 	for _, f := range []string{"alice/team/sub", "alice/team/sub/deep", "alice/team/other"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
@@ -364,7 +364,7 @@ func listTargets(t *testing.T, h http.Handler) map[string]bool {
 // The seed is two rules carrying one id, which is what the marinade merge left on
 // sloth. AddRoute writes a stated id, so the collision goes in directly.
 func TestRouteByIDAmbiguity_IsAConflictAndNotAnArbitraryRow(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	for _, r := range []core.Route{
@@ -394,7 +394,7 @@ func TestRouteByIDAmbiguity_IsAConflictAndNotAnArbitraryRow(t *testing.T) {
 }
 
 func TestRESTRoutesRejectInvalidTargets(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "hq"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "hq"})
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +410,7 @@ func TestRESTRoutesRejectInvalidTargets(t *testing.T) {
 }
 
 func TestRESTRouteGetDecoratedTarget(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read:own_group"}, folder: "alice"})
 	for i, target := range []string{"alice", "alice?observe", "alice#topic", "bob?observe"} {
 		id, err := routes.PutRouteRow(db.Store, core.Route{Seq: i + 1, Match: "room=" + strconv.Itoa(i), Target: target})
 		if err != nil {

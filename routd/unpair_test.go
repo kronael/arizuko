@@ -121,7 +121,7 @@ func TestUnpairMCP_ForeignChatRefused(t *testing.T) {
 func TestUnpairREST_AccountSide(t *testing.T) {
 	db := unpairFixture(t)
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
-	srv.verify = fakeVerifier{sub: "user:google:alice"}
+	srv.verify = fakeVerifier{sub: "google:alice"}
 	mux := http.NewServeMux()
 	srv.mountMembership(mux)
 
@@ -145,7 +145,7 @@ func TestUnpairREST_AccountSide(t *testing.T) {
 func TestUnpairREST_CannotReachRoleMembership(t *testing.T) {
 	db := unpairFixture(t)
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
-	srv.verify = fakeVerifier{sub: "user:google:alice"}
+	srv.verify = fakeVerifier{sub: "google:alice"}
 	mux := http.NewServeMux()
 	srv.mountMembership(mux)
 
@@ -239,7 +239,7 @@ func TestUnpairREST_ParentDeny(t *testing.T) {
 	if err := addACLRow(db, core.ACLRow{Principal: "google:alice", Action: "mcp:send", Scope: "hq", Effect: "deny"}); err != nil {
 		t.Fatal(err)
 	}
-	srv := NewServer(db, nil, nil, fakeVerifier{sub: "user:google:alice"}, 0, "https://x.test")
+	srv := NewServer(db, nil, nil, fakeVerifier{sub: "google:alice"}, 0, "https://x.test")
 	mux := http.NewServeMux()
 	srv.mountMembership(mux)
 	req := httptest.NewRequest("DELETE", "/v1/acl_membership", strings.NewReader(`{"child":"telegram:user/42","parent":"google:alice"}`))

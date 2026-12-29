@@ -1,13 +1,23 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/invites"
 )
+
+// migrateBareSubs is the two daemons' share of the rename, as their starts run it.
+func migrateBareSubs(ctx context.Context, routd, onbod *store.Store) error {
+	if err := acl.MigrateBareSubs(ctx, routd); err != nil {
+		return err
+	}
+	return invites.MigrateBareRedemptions(ctx, onbod)
+}
 
 // An older onbod wrote a world owner's rows, profile and invite redemption
 // under the JWT subject `user:<sub>`. The upgrade renames them to the bare sub
@@ -61,37 +71,48 @@ func TestMigrateBareSubsRenamesWhatOldOnbodWrote(t *testing.T) {
 	}
 }
 
-// Only the rows old onbod wrote are renamed. A `user:` row another writer
-// made is a live principal for routd's REST, which authorizes with the
-// prefixed subject, and stays.
-func TestMigrateBareSubsLeavesOtherWritersRows(t *testing.T) {
+// Every writer's rows are renamed: a deny keeps denying, a grant option stays,
+// and a membership moves with who wrote it.
+func TestMigrateBareSubsRenamesEveryWritersRows(t *testing.T) {
 	db := testDB(t)
 	for _, r := range []core.ACLRow{
-		{Principal: "user:cli", Action: "*", Scope: "**", Effect: "allow", GrantOption: true, GrantedBy: "op"},
-		{Principal: "user:alice", Action: "admin", Scope: "x/**", Effect: "deny", GrantedBy: "op"},
+		{Principal: "user:google:cli", Action: "*", Scope: "**", Effect: "allow", GrantOption: true, GrantedBy: "op"},
+		{Principal: "user:google:alice", Action: "admin", Scope: "x/**", Effect: "deny", GrantedBy: "op"},
 	} {
 		if err := acl.PutACLRow(db, r); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := migrateBareSubs(t.Context(), db, db); err != nil {
-		t.Fatal(err)
-	}
-	for _, who := range []string{"user:cli", "user:alice"} {
-		if rows, _ := acl.ListACL(db, who); len(rows) != 1 {
-			t.Errorf("%s rows after the rename = %+v, want the one other writers made", who, rows)
+	for child, parent := range map[string]string{"user:google:cli": "role:operator", "telegram:user/7": "user:google:alice"} {
+		if err := acl.AddMembership(db, child, parent, "op"); err != nil {
+			t.Fatal(err)
 		}
 	}
-	for _, who := range []string{"cli", "alice"} {
-		if rows, _ := acl.ListACL(db, who); len(rows) != 0 {
-			t.Errorf("%s gained rows: %+v", who, rows)
+	for range 2 {
+		if err := migrateBareSubs(t.Context(), db, db); err != nil {
+			t.Fatal(err)
+		}
+		if rows, _ := acl.ListACL(db, "google:cli"); len(rows) != 1 || !rows[0].GrantOption {
+			t.Errorf("google:cli rows = %+v", rows)
+		}
+		if rows, _ := acl.ListACL(db, "google:alice"); len(rows) != 1 || rows[0].Effect != "deny" {
+			t.Errorf("google:alice rows = %+v", rows)
+		}
+		for child, parent := range map[string]string{"google:cli": "role:operator", "telegram:user/7": "google:alice"} {
+			edges, err := acl.ParentEdges(db, child)
+			if err != nil || len(edges) != 1 || edges[0].Parent != parent || edges[0].AddedBy != "op" {
+				t.Errorf("%s edges = %+v, %v; want %s", child, edges, err, parent)
+			}
+		}
+		if edges, _ := acl.ParentEdges(db, "user:google:cli"); len(edges) != 0 {
+			t.Errorf("edges left under the JWT subject: %+v", edges)
 		}
 	}
 }
 
 // A restore that brings back a prefixed onbod row after the first start is
 // renamed at the next one, for both writers: a world owner's row and an
-// invitee's. Dropping either name from the rename's writer list leaves a row.
+// invitee's.
 func TestMigrateBareSubsHealsLaterRestore(t *testing.T) {
 	db := testDB(t)
 	if err := migrateBareSubs(t.Context(), db, db); err != nil {

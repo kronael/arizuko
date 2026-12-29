@@ -780,7 +780,7 @@ func TestAstraACLParamsSchema(t *testing.T) {
 
 func TestGroupRenameACLMatcherKeepsAuthorization(t *testing.T) {
 	db := routdStore(t)
-	grant := core.ACLRow{Principal: auth.FolderPrincipal("main"), Action: "mcp:send", Scope: "main/**", Params: "folder=main/main,chat_jid=web:main/main", Predicate: "sub=main", Effect: acl.EffectAllow}
+	grant := core.ACLRow{Principal: acl.FolderPrincipal("main"), Action: "mcp:send", Scope: "main/**", Params: "folder=main/main,chat_jid=web:main/main", Predicate: "sub=main", Effect: acl.EffectAllow}
 	if err := acl.PutACLRow(db, grant); err != nil {
 		t.Fatal(err)
 	}

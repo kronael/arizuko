@@ -160,7 +160,7 @@ func TestSecretDeleteEndpoint(t *testing.T) {
 // TestSecretSetRequiresWriteScope: a token without secrets:write is 403 (the
 // Authz scope check), and nothing is written.
 func TestSecretSetRequiresWriteScope(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	db.SetSecretKeys([]byte("k"))
 	rec := doJSON(t, h, "POST", "/v1/secrets", "", secretReq{
 		Scope: "folder", ScopeID: "main", Key: "K", Value: "v"})
@@ -197,7 +197,7 @@ func TestSecretEnvProfileKeyAtFolderRejected(t *testing.T) {
 // FAILS (the cross-world POST returns 200 + writes a row) if secretsAuthz's
 // ownsFolder check is dropped.
 func TestSecretRESTContainmentDenied(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:wa", scope: []string{"secrets:write"}, folder: "world/a"})
+	db, h := authSrv(t, fakeVerifier{sub: "wa", scope: []string{"secrets:write"}, folder: "world/a"})
 	db.SetSecretKeys([]byte("k"))
 
 	// Own subtree: allowed, row written.
@@ -260,7 +260,7 @@ func TestSecretRESTNoLeakOnSuccess(t *testing.T) {
 // any row is written, and secrets.SetSecret is never reached.
 func TestSecretRESTNoLeakOnDeny(t *testing.T) {
 	const canary = "DENY_LEAK_CANARY_71bc"
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	db.SetSecretKeys([]byte("k"))
 
 	rec := doJSON(t, h, "POST", "/v1/secrets", "", secretReq{

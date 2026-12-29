@@ -95,16 +95,14 @@ func (s *Server) mountMembership(mux *http.ServeMux) {
 		if s.verify == nil {
 			return nil
 		}
-		// c.Sub carries the JWT "user:" prefix; the stored parent is bare (auth/README.md
-		// § Files, sub.go). Comparing them raw never matches.
-		if c.Sub == "" || auth.BareSub(c.Sub) != target {
+		if c.Sub == "" || c.Sub != target {
 			return resreg.Errorf(http.StatusForbidden,
 				"only the linked account may unpair it")
 		}
 		return nil
 	}
 	res := s.membershipResource(contain, func(x resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.Store, auth.Caller{Principal: auth.BareSub(x.Caller.Sub)}, auth.Ask{}, m)
+		return auth.CheckGrant(s.db.Store, auth.Caller{Principal: x.Caller.Sub}, auth.Ask{}, m)
 	})
 	// No scope gate: being the edge's parent IS the authorization, and that
 	// check needs the row's parent arg, so it rides contain. resreg's

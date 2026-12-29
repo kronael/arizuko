@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"github.com/kronael/arizuko/store/turns"
 	"log/slog"
 	"net/url"
 	"path"
@@ -12,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kronael/arizuko/store/turns"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
@@ -135,14 +136,13 @@ func webReplyID(chatJID string, msg core.Message) string {
 
 // mayPin reports whether sender may set the chat's sticky pin toward folder.
 // Any sender may on a chat of a platform; on a web: chat the sender needs the
-// same access to the folder as webd's signed-in door (auth.MayInteract), so a
+// same `interact` on the folder as webd's signed-in door, so a
 // guest, a sender without access and a denied sender hold none.
 func (l *Loop) mayPin(chatJID, folder, sender string) bool {
 	if core.JidPlatform(chatJID) != "web" {
 		return true
 	}
-	ok, err := auth.MayInteract(l.db.Store, sender, folder)
-	return err == nil && ok
+	return l.db.Authorize(auth.BareSub(sender), folder, "interact", nil)
 }
 
 // Slash-command output text is fixed — operators rely on the exact responses.

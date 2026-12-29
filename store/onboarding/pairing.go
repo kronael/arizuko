@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
@@ -193,6 +194,18 @@ func pair(ctx context.Context, s *store.Store, sender, parentSub string, also ..
 		return false, fmt.Errorf("pair %s: %w", sender, err)
 	}
 	return ok, nil
+}
+
+// Unpair removes a pairing in one audited batch, proven against the policy
+// version its authorization read. ErrPairingUnavailable: no such pairing.
+func Unpair(s *store.Store, child, parent string, at objstore.Version) error {
+	ws := &store.WriteSet{}
+	ws.Prove(at)
+	if err := UnpairInto(s, ws, child, parent, ErrPairingUnavailable); err != nil {
+		return err
+	}
+	_, record := audit.WriteFor(s.AuditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, ""))
+	return s.Apply(context.Background(), ws, record)
 }
 
 // UnpairInto buffers the deletion of ONE acl_membership edge on the caller's

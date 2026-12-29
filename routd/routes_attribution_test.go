@@ -90,7 +90,7 @@ func TestRoutesMCP_SetStampsEveryReplacedRow(t *testing.T) {
 // TestRESTRouteStampsAttribution: the operator face records the JWT sub, not the
 // folder principal — same columns, the caller its own surface proved.
 func TestRESTRouteStampsAttribution(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 
@@ -101,8 +101,8 @@ func TestRESTRouteStampsAttribution(t *testing.T) {
 	}
 
 	by, via := routeAttribution(t, db, "chat_jid=slack:c1")
-	if by != "user:u" {
-		t.Errorf("added_by = %q, want the REST caller user:u", by)
+	if by != "u" {
+		t.Errorf("added_by = %q, want the REST caller u", by)
 	}
 	if via != "add_route" {
 		t.Errorf("added_via = %q, want add_route", via)

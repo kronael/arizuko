@@ -57,7 +57,7 @@ func (r *interactiveRig) post(t *testing.T, ctx context.Context, body map[string
 }
 
 func runsToken() fakeVerifier {
-	return fakeVerifier{sub: "user:cli", scope: []string{"runs:run"}, folder: "demo"}
+	return fakeVerifier{sub: "cli", scope: []string{"runs:run"}, folder: "demo"}
 }
 
 func interactiveBody(over map[string]string) map[string]string {
@@ -122,7 +122,7 @@ func TestInteractiveRunAnswers(t *testing.T) {
 }
 
 func TestInteractiveRunRequiresRunsScope(t *testing.T) {
-	rig := newInteractiveRig(t, fakeVerifier{sub: "user:cli", scope: []string{"messages:write"}, folder: "demo"})
+	rig := newInteractiveRig(t, fakeVerifier{sub: "cli", scope: []string{"messages:write"}, folder: "demo"})
 	if rec := rig.post(t, t.Context(), interactiveBody(nil)); rec.Code != 403 {
 		t.Fatalf("status = %d want 403", rec.Code)
 	}
@@ -165,7 +165,7 @@ func TestInteractiveRunRequestEqualsAChatTurns(t *testing.T) {
 		chat = req
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	}
-	if _, err := rig.loop.dispatchRun(context.Background(), "demo", "", "", interactiveTurn, "user:cli", "hello", false, false, "sk-x"); err != nil {
+	if _, err := rig.loop.dispatchRun(context.Background(), "demo", "", "", interactiveTurn, "cli", "hello", false, false, "sk-x"); err != nil {
 		t.Fatal(err)
 	}
 

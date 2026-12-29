@@ -90,7 +90,7 @@ func TestUserScopesEndpoint_NoGrants(t *testing.T) {
 
 // TestUserScopesEndpoint_RequiresGrantsRead: a token without grants:read is 403.
 func TestUserScopesEndpoint_RequiresGrantsRead(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	addACL(t, db, "user:alice", "admin", "atlas/main", "allow")
 
 	rec := getJSON(t, h, "/v1/users/user:alice/scopes")

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -14,7 +15,7 @@ func TestMembership_AddAndIndex(t *testing.T) {
 	if err := AddMembership(s, "alice", "role:operator", "admin"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
-	if got := Members(s, "role:operator"); len(got) != 1 || got[0] != "alice" {
+	if got := memberNames(t, s, "role:operator"); len(got) != 1 || got[0] != "alice" {
 		t.Fatalf("Members: %v", got)
 	}
 	if got, err := Ancestors(s, "alice"); err != nil || len(got) != 1 || got[0] != "role:operator" {
@@ -23,7 +24,7 @@ func TestMembership_AddAndIndex(t *testing.T) {
 	if err := RemoveMembership(s, "alice", "role:operator"); err != nil {
 		t.Fatal(err)
 	}
-	if got := Members(s, "role:operator"); len(got) != 0 {
+	if got := memberNames(t, s, "role:operator"); len(got) != 0 {
 		t.Fatalf("after remove: %v", got)
 	}
 }
@@ -36,7 +37,7 @@ func TestMembership_Idempotent(t *testing.T) {
 	if err := AddMembership(s, "a", "b", ""); err != nil {
 		t.Fatalf("second AddMembership: %v", err)
 	}
-	if got := Members(s, "b"); len(got) != 1 {
+	if got := memberNames(t, s, "b"); len(got) != 1 {
 		t.Fatalf("idempotency: %v", got)
 	}
 }
@@ -137,4 +138,18 @@ func TestACreateOnlyMergeIsIdempotentOnTheEdgeItDraws(t *testing.T) {
 		t.Errorf("added_by is %q, want system:first: re-adding an edge that is there must not "+
 			"restamp who drew it", edges[0].AddedBy)
 	}
+}
+
+// memberNames are the direct children of parent.
+func memberNames(t *testing.T, s *store.Store, parent string) []string {
+	t.Helper()
+	edges, err := MemberEdges(s, parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, edge := range edges {
+		names = append(names, edge.Child)
+	}
+	return names
 }

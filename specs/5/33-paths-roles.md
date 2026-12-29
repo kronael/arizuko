@@ -56,7 +56,7 @@ the tier axis was net cost.
 
 6. **Egress and publishing are grants.** Network egress, web publishing and
    GitHub writes are resolved from `acl` at dispatch, not from depth
-   (`routd/dispatch.go` → `auth.Policy.Capability` → typed
+   (`routd/dispatch.go` → `auth.Policy.Allows` → typed
    `Egress`/`WebPublish`/`GHWrite` booleans on the run request). Every turn's
    world share is writable; no grant changes it. **Still open:** skill modification as a grant,
    with global skills operator-only — no skill-write tool exists yet, so there
@@ -175,7 +175,7 @@ type makes it impossible rather than the convention discouraging it.
 Three reads stay single-axis on `folder:<folder>`, and each for its own reason:
 
 - **Container capabilities** (`egress`, `web:publish`, `gh:write`, resolved at
-  `routd/dispatch.go` by `auth.Policy.Capability`) describe the SANDBOX, not a
+  `routd/dispatch.go` from the folder's own policy) describe the SANDBOX, not a
   call. They are decided once
   per spawn; letting whoever spoke change what the container is mounted with
   makes the sandbox a function of the conversation.

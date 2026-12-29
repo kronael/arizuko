@@ -17,7 +17,6 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
-	"github.com/kronael/arizuko/store/folders"
 )
 
 // aclResource is the acl agent-face Resource. No RowType: args are the exact
@@ -144,7 +143,7 @@ func proveACL(x resreg.Execution, check grantCheck, row core.ACLRow, remove bool
 	m := auth.Mutation{Remove: remove, Row: acl.GrantDefaults(row)}
 	if acl.OperatorShape(row) {
 		m.Row = core.ACLRow{Principal: row.Principal}
-		m.Parent = folders.RoleOperator
+		m.Parent = acl.RoleOperator
 	}
 	v, err := check(x, m)
 	if err != nil {
@@ -233,7 +232,7 @@ func (d *DB) grantACLInto(ctx context.Context, ws *store.WriteSet, row core.ACLR
 	if acl.OperatorShape(row) {
 		// The edge is the operator role itself, so the cycle walk runs here too
 		// (acl.PutMembershipInto).
-		return acl.PutMembershipInto(ctx, d.Store, ws, row.Principal, "role:operator", grantedBy)
+		return acl.PutMembershipInto(ctx, d.Store, ws, row.Principal, acl.RoleOperator, grantedBy)
 	}
 	row = acl.GrantDefaults(row)
 	row.GrantedBy = grantedBy
@@ -249,7 +248,7 @@ func (d *DB) revokeACLInto(ws *store.WriteSet, row core.ACLRow, refused error) e
 	// Same raw-row test as the grant guard: keying on scope alone let a
 	// narrow-row revoke strip an operator membership granted separately.
 	if acl.OperatorShape(row) {
-		return acl.RemoveMembershipInto(d.Store, ws, row.Principal, "role:operator", refused)
+		return acl.RemoveMembershipInto(d.Store, ws, row.Principal, acl.RoleOperator, refused)
 	}
 	// The six coordinate fields address exactly one grant.
 	return acl.RemoveACLRowInto(d.Store, ws, acl.GrantDefaults(row), refused)

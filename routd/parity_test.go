@@ -323,7 +323,7 @@ func TestEngagementTopicRootNormalization(t *testing.T) {
 // TestRouteGetScopeFilter: a folder-scoped token cannot GET a route whose
 // target lies outside its subtree — 404, not a leak (info-leak fix).
 func TestRouteGetScopeFilter(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:read:own_group"}, folder: "a"})
+	db, h := authSrv(t, fakeVerifier{sub: "a", scope: []string{"routes:read:own_group"}, folder: "a"})
 	id, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "b"})
 	if err != nil {
 		t.Fatal(err)

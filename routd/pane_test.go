@@ -50,7 +50,7 @@ func TestPaneSetMissingChannel(t *testing.T) {
 }
 
 func TestPaneSetRequiresWriteScope(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	_, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	rec := doJSON(t, h, "POST", "/v1/pane", "", paneSetBody{ChannelID: "D0XY", JID: "x"})
 	if rec.Code != 403 {
 		t.Fatalf("POST /v1/pane without messages:write = %d want 403 body=%s", rec.Code, rec.Body.String())

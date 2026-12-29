@@ -1,14 +1,19 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -147,15 +152,22 @@ func (d *dash) handleProfileUnlink(w http.ResponseWriter, r *http.Request) {
 	}
 	id := strings.TrimSpace(r.FormValue("identity"))
 	s := d.routdStore()
-	mine, err := pairedIdentities(s, sub)
-	if err == nil && !slices.Contains(mine, id) {
+	version, err := auth.CheckGrant(s, auth.Caller{Principal: sub}, auth.Ask{},
+		auth.Mutation{Remove: true, Row: core.ACLRow{Principal: id, Scope: sub}, Parent: sub})
+	if err == nil {
+		err = onboarding.Unpair(s.AsUser(sub), id, sub, version)
+	}
+	switch {
+	case errors.Is(err, auth.ErrGrantRefused):
+		http.Error(w, "an operator set a limit on your account; ask an operator to unlink this chat", http.StatusForbidden)
+		return
+	case errors.Is(err, onboarding.ErrPairingUnavailable):
 		http.Error(w, "not linked to you", http.StatusNotFound)
 		return
-	}
-	if err == nil {
-		err = acl.RemoveMembership(s.AsUser(sub), id, sub)
-	}
-	if err != nil {
+	case errors.Is(err, objstore.ErrScopeMoved):
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	case err != nil:
 		slog.Error("profile: unlink", "sub", sub, "identity", id, "err", err)
 		http.Error(w, "unlink failed", http.StatusInternalServerError)
 		return

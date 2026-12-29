@@ -49,11 +49,16 @@ faces supply different callers and target bounds.
   A failed policy read refuses the request. Folder depth grants nothing.
 - **Containment is the scope glob.** Guest capabilities (`egress`,
   `web:publish`, `gh:write`) resolve from `acl` at dispatch into typed
-  booleans on the run request through `Policy.Capability`: only a row that
-  names the capability counts, so `*`, `admin` and `mcp:*` confer none. A capability derived from folder depth
+  booleans on the run request. They, `hold:mcp:<tool>` and `shell:env:<KEY>`
+  are isolated actions (`isIsolated`): only a row that names one, or its own
+  `hold:mcp:*` or `shell:env:*`, counts, so `*`, `admin` and `mcp:*` confer
+  none. A holder of `*` with the grant option can still hand one out. A capability derived from folder depth
   reaches every folder at that depth, whatever the operator granted, so no
   code derives one. `ARIZUKO_TIER` is not emitted: the agent's identity is
   its world, path and grants, never a rank.
+- **A pattern is a target too.** A call on `**` or `a/**` needs an allow row
+  that covers all of it (`rowReaches`): `*` names every top-level folder and is
+  not the instance. A deny takes `**` away only when it is scoped `**`.
 - **No cache.** Each ordinary non-elevated tool gate reads the current policy.
   A revoke therefore takes effect on the next checked call inside a live turn.
   The turn socket supplies the credential without a token, because a token
@@ -215,7 +220,7 @@ hand-rolled JWT code.
 
 ## Public API
 
-- Identity: `Identity`, `Resolve(folder)`, `BareSub`, `FolderPrincipal`,
+- Identity: `Identity`, `Resolve(folder)`, `BareSub`,
   `CallerGroups`, `IsOperator`
 - Containment: `MatchGroups(allowed, folder)` — the pattern IS the
   containment. `atlas` covers exactly `atlas`, `atlas/*` its direct children,
@@ -229,15 +234,12 @@ hand-rolled JWT code.
   `Policy.Allows` evaluates a request; `Authorize` reads and evaluates it.
   `EffectiveActions` lists tool actions with an allow at any scope in either
   layer. The per-call gate still enforces denies and target bounds.
-  `UserScopes` lists allow scopes from both layers. It includes `**` only
-  for an instance operator. A scope list is not a verdict.
-  `Policy.IsOperator` and `IsOperatorSub` are the one instance-operator test:
-  an `admin` allow row scoped exactly `**` and no `admin` deny row scoped
-  exactly `**`. A row scoped `*` or `a/**` does not qualify, and a deny inside
-  a folder narrows that folder only. Every `admin`-on-`**` gate uses it (dashd,
-  routd, proxyd's `operator` route mode, the `X-User-Groups` stamp). The
-  `installed_packages` reads authorize their own named actions on `**`, so an
-  explicit grant at `**` still reaches them (`L1070`).
+  `UserScopes` lists allow scopes from both layers, without isolated actions
+  and rows that hold only under a claim. It includes `**` only for an
+  instance operator. A scope list is not a verdict.
+  An instance operator is whoever `Allows("admin", "**")`; `Policy.IsOperator`
+  and `IsOperatorSub` spell that call. The `installed_packages` reads authorize
+  their own named actions on `**`, so an explicit grant at `**` reaches them.
   `CheckGrant` checks rule mutations and returns their policy version.
   `ShellEnvKeys` answers which `shell:env:<KEY>` secrets a
   folder may take into its shell. `CheckHold` decides whether a call is held
@@ -300,9 +302,9 @@ if !auth.HasScope(sub.Scope, "tasks", "write") { return 403 }
 - `jwks.go` — `KeySet`, `VerifyToken`, `VerifyHTTP`, `PublicJWKS`, `FetchKeys`
 - `scope.go` — `HasScope` and the coverage helpers
 - `service.go` — daemon service-token bootstrap (`ServiceToken`, `TokenSource`)
-- `sub.go` — `BareSub`. The `user:`/`service:` prefix exists ONLY in the JWT
-  sub claim; every stored principal is bare, and a prefixed subject compared
-  against stored rows matches nothing and silently grants nothing
+- `sub.go` — `BareSub`. A JWT names a person `user:<sub>`; every stored
+  principal names them `<sub>`, and each daemon converts once, where it verifies
+  the token or reads `X-User-Sub`. A service keeps its `service:` prefix
 - `dashauth.go` — `RequireOperator`/`RequireWrite`/`Forbidden`, the one
   dashboard gate
 - `csrf.go` — double-submit CSRF for cookie-authenticated forms

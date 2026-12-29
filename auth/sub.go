@@ -2,15 +2,7 @@ package auth
 
 import "strings"
 
-// BareSub strips the JWT subject prefix (auth/README.md § Files). The
-// "user:"/"service:" prefix exists ONLY in the JWT sub claim; every stored
-// principal — acl.principal, acl_membership.parent — is bare. A prefixed
-// subject compared against stored rows matches nothing and silently grants
-// nothing, which is exactly how identity pairing shipped inert (BUGS.md V1).
-//
-// TrimPrefix, not Cut: an already-bare "google:123" must pass through
-// unchanged, and Cut would return "123".
-func BareSub(sub string) string {
-	sub = strings.TrimPrefix(sub, "user:")
-	return strings.TrimPrefix(sub, "service:")
-}
+// BareSub is the principal of a verified subject: a JWT names a person
+// `user:<sub>`, and every stored principal, chat sender and pairing names them
+// `<sub>`. A service keeps its `service:` prefix, as its rows and grants do.
+func BareSub(sub string) string { return strings.TrimPrefix(sub, "user:") }

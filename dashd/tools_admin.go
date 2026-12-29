@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // GET /dash/groups/{folder}/tools — read-only MCP tool browser.
@@ -31,7 +32,7 @@ func (d *dash) handleGroupTools(w http.ResponseWriter, r *http.Request) {
 	// same view the agent socket uses — a tool shows iff the folder holds it, reads
 	// unconditional).
 	s := d.routdStore()
-	held := auth.EffectiveActions(s, auth.Caller{Principal: "folder:" + folder})
+	held := auth.EffectiveActions(s, auth.Caller{Principal: acl.FolderPrincipal(folder)})
 	tools := ipc.ListTools(folder, func(name string) bool { return held("mcp:" + name) })
 
 	_, _ = fmt.Fprintf(w, `<p class="dim">%d tools available to <code>%s</code>. Read-only — modify via grants.</p>`,

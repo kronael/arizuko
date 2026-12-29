@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -387,7 +388,7 @@ func (s *Server) holdGate(t turnMCP) func(string, map[string]any) (string, bool)
 		return nil
 	}
 	return func(tool string, args map[string]any) (string, bool) {
-		hold, err := s.db.CheckHold("folder:"+t.folder, t.folder, tool, stringArgs(args))
+		hold, err := s.db.CheckHold(acl.FolderPrincipal(t.folder), t.folder, tool, stringArgs(args))
 		if err != nil {
 
 			slog.Error("hitl could not read the hold policy; blocking the call",
@@ -401,7 +402,7 @@ func (s *Server) holdGate(t turnMCP) func(string, map[string]any) (string, bool)
 		id := NewPendingID()
 		raw, _ := json.Marshal(args)
 		p := PendingAction{
-			ID: id, GroupFolder: t.folder, CallerAgent: "folder:" + t.folder,
+			ID: id, GroupFolder: t.folder, CallerAgent: acl.FolderPrincipal(t.folder),
 			Tool: tool, Args: string(raw), Status: PendingHeld, ChatJID: t.chatJID,
 		}
 		if err := s.db.PutPendingAction(p); err != nil {

@@ -15,10 +15,6 @@ import (
 	"github.com/kronael/arizuko/store/tasks"
 )
 
-// RoleOperator is the delegation root (spec 5/33-paths-roles): it holds (*, **) WITH
-// GRANT OPTION. Every other grant starts without the option.
-const RoleOperator = "role:operator"
-
 // baseAllowlist is the instance-wide egress every folder inherits
 // (folderAncestry). Without it a spawned container reaches no model.
 var baseAllowlist = []string{"anthropic.com", "api.anthropic.com"}

@@ -314,5 +314,5 @@ func (v keysetVerifier) Verify(r *http.Request) (sub string, scope []string, fol
 	if verr != nil {
 		return "", nil, "", verr
 	}
-	return s.Sub, s.Scope, s.Extra["arz/folder"], nil
+	return auth.BareSub(s.Sub), s.Scope, s.Extra["arz/folder"], nil
 }

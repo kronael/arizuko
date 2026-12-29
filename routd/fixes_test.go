@@ -913,7 +913,7 @@ func statusOf(t *testing.T, db *DB, id string) string {
 // handleRoutesReplace ran a global DELETE FROM routes (routd/README.md
 // ownership): folder A's PUT erased folder B.
 func TestRoutesReplaceScopedToSubtree(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:write:own_group"}, folder: "a"})
+	db, h := authSrv(t, fakeVerifier{sub: "a", scope: []string{"routes:write:own_group"}, folder: "a"})
 	// Seed folder B's route directly (a different owner put it there).
 	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "b"}); err != nil {
 		t.Fatal(err)
@@ -948,7 +948,7 @@ func TestRoutesReplaceScopedToSubtree(t *testing.T) {
 // TestRoutesListScopedToSubtree: a folder-scoped read token sees only its own
 // subtree's routes, not the whole table (info-leak fix; matches gated /me).
 func TestRoutesListScopedToSubtree(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:read:own_group"}, folder: "a"})
+	db, h := authSrv(t, fakeVerifier{sub: "a", scope: []string{"routes:read:own_group"}, folder: "a"})
 	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "m", Target: "a"}); err != nil {
 		t.Fatal(err)
 	}

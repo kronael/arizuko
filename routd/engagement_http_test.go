@@ -147,7 +147,7 @@ func TestEngagementList_NoCrossFolderLeak(t *testing.T) {
 		}
 	}
 
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:read:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "a", scope: []string{"routes:read:own_group"}, folder: "alice"})
 	seed(db)
 
 	rec := getJSON(t, h, "/v1/engagement")
@@ -318,7 +318,7 @@ func TestEngagementSet_AuditsTheMutation(t *testing.T) {
 // mutation rather than emitted beside it — an audit_log full of rows for writes
 // that 403'd is worse than none.
 func TestEngagementSet_AuditRowRidesTheWriteTransaction(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "a", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	if err := db.SetEngagement("web:bob/chat", "", "bob", time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestEngagementSet_AuditRowRidesTheWriteTransaction(t *testing.T) {
 // nothing about this one. The fixture holds two folders and both directions are
 // asserted, so it cannot pass for want of anything to reach.
 func TestEngagementSet_NoCrossFolderWrite(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:write:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "a", scope: []string{"routes:write:own_group"}, folder: "alice"})
 
 	// Both chats live under alice by route (web:<folder> is the 1:1 binding
 	// ownsJID falls back to), so ownsJID passes for BOTH — the route target is

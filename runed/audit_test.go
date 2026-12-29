@@ -151,8 +151,8 @@ func TestHoldBusyEmitsAuditRow(t *testing.T) {
 	if row.Resource != "" {
 		t.Errorf("resource=%q want empty — a busy hold claimed no run", row.Resource)
 	}
-	if row.Actor != "service:backupd" || row.ActorSub != "backupd" {
-		t.Errorf("actor=%q actor_sub=%q want service:backupd/backupd", row.Actor, row.ActorSub)
+	if row.Actor != "service:backupd" || row.ActorSub != "service:backupd" {
+		t.Errorf("actor=%q actor_sub=%q want both service:backupd", row.Actor, row.ActorSub)
 	}
 	if row.ParamsSummary != `{"busy":true,"reason":"vacuum"}` {
 		t.Errorf("params_summary=%q want busy + the rejected reason", row.ParamsSummary)
@@ -231,8 +231,8 @@ func TestStopIdleFolderEmitsAuditRow(t *testing.T) {
 	}
 
 	row := oneRow(t, db, "run.kill")
-	if row.Actor != "service:routd" || row.ActorSub != "routd" {
-		t.Errorf("actor=%q actor_sub=%q want service:routd/routd", row.Actor, row.ActorSub)
+	if row.Actor != "service:routd" || row.ActorSub != "service:routd" {
+		t.Errorf("actor=%q actor_sub=%q want both service:routd", row.Actor, row.ActorSub)
 	}
 	if row.Folder != "idle" {
 		t.Errorf("folder=%q want idle — the only identifier an idle stop has", row.Folder)

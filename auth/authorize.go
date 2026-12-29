@@ -21,21 +21,13 @@ import (
 type Caller struct {
 	Principal string
 	Claims    map[string]string
-	// Extra principals to fold into the expansion set without a DB lookup,
-	// e.g. the room JID for channel-bot inbound (auth/README.md).
-	Extra []string
 	// Route is the ROUTE axis (spec 5/33-paths-roles §"Two axes"): the folder the router
 	// resolved this request TO. Empty on every single-axis caller — operator REST,
 	// dashd, UserScopes, IsOperator — and the evaluator is then bit-for-bit what it
 	// was. Non-empty folds `folder:<Route>` in as a principal of its own AND makes
-	// Principal+Extra the IDENTITY axis, which Authorize confines; see there.
+	// Principal the IDENTITY axis, which Authorize confines; see there.
 	Route string
 }
-
-// FolderPrincipal is the acl principal a folder holds its grants as. One spelling:
-// acl.SeedMemberRole seeds `folder:<f>` into role:member, routd.turnPrincipal
-// reads it back, and Caller.Route expands through it.
-func FolderPrincipal(folder string) string { return "folder:" + folder }
 
 // Authorize returns true iff caller is permitted to perform action on scope:
 // row-based grants over the caller's expanded principal set, deny-wins. It is the
@@ -48,7 +40,7 @@ func FolderPrincipal(folder string) string { return "folder:" + folder }
 //
 //   - ROUTE — `folder:<Route>` and its role memberships. What reaching through this
 //     destination confers. Unconfined: it is the authority the turn always had.
-//   - IDENTITY — Principal + Extra and their memberships. What the attested sender
+//   - IDENTITY — Principal and its memberships. What the attested sender
 //     holds. Confined twice: the target must lie in Route's own subtree, and the
 //     action must match without actionCovers' cross-namespace lattice.
 //
@@ -120,7 +112,7 @@ func readPolicy(s *store.Store, caller Caller) (Policy, error) {
 func (p Policy) matching(rows []core.ACLRow, action, scope string, params map[string]string) []core.ACLRow {
 	var out []core.ACLRow
 	for _, r := range rows {
-		if !matchPattern(r.Scope, scope) || !predicateMatches(r.Predicate, p.caller.Claims) || !paramsMatch(r.Params, params) {
+		if !rowReaches(r, scope) || !predicateMatches(r.Predicate, p.caller.Claims) || !paramsMatch(r.Params, params) {
 			continue
 		}
 		if r.Effect == acl.EffectDeny || p.caller.Route == "" || anyPrincipalMatches(r.Principal, p.route) {
@@ -134,6 +126,20 @@ func (p Policy) matching(rows []core.ACLRow, action, scope string, params map[st
 	return out
 }
 
+// rowReaches reports whether a row's scope reaches target. A target that is
+// itself a pattern, `**` for the instance or `a/**` for a subtree, needs an
+// allow row that covers all of it. A deny keeps `**` only when it is scoped
+// `**`: a tenant can write a deny inside its own folder, never on the instance.
+func rowReaches(r core.ACLRow, target string) bool {
+	if hasGlob(target) && (r.Effect != acl.EffectDeny || target == "**") {
+		return scopeCovers(r.Scope, target)
+	}
+	return matchPattern(r.Scope, target)
+}
+
+// hasGlob reports whether a scope or principal is a pattern.
+func hasGlob(s string) bool { return strings.ContainsAny(s, `*?[\`) }
+
 func verdict(rows []core.ACLRow) bool {
 	for _, r := range rows {
 		if r.Effect == acl.EffectDeny {
@@ -143,17 +149,6 @@ func verdict(rows []core.ACLRow) bool {
 	return len(rows) > 0
 }
 
-// MayInteract reports whether sub may use folder: its policy allows "interact"
-// there, deny rows included. sub is read bare, so the "user:" a surface
-// forwards and the bare sub the rows hold name the same person.
-func MayInteract(s *store.Store, sub, folder string) (bool, error) {
-	p, _, err := ReadPolicy(s, Caller{Principal: BareSub(sub)})
-	if err != nil {
-		return false, err
-	}
-	return p.Allows("interact", folder, nil), nil
-}
-
 func (p Policy) Allows(action, scope string, params map[string]string) bool {
 	if rows := p.matching(p.local, action, scope, params); len(rows) > 0 {
 		return verdict(rows)
@@ -161,43 +156,10 @@ func (p Policy) Allows(action, scope string, params map[string]string) bool {
 	return verdict(p.matching(p.defaults, action, scope, params))
 }
 
-// IsOperator reports whether the policy makes the caller an instance operator:
-// an `admin` allow row scoped exactly `**`, and no `admin` deny row scoped
-// exactly `**`. A deny on a narrower scope narrows Allows on that folder and
-// leaves the operator in place. A row scoped `*` or `a/**` is not enough,
-// though matchPattern("*","**") is true. Allows is the verdict for a folder;
-// this is the one test for the instance (dashd, routd and every `**` gate use
-// it). With Caller.Route set, only the route's rows grant it.
-func (p Policy) IsOperator() bool {
-	decide := func(rows []core.ACLRow) (relevant, ok bool) {
-		allowed := false
-		for _, r := range rows {
-			if !actionCovers(r.Action, "admin") || !predicateMatches(r.Predicate, p.caller.Claims) {
-				continue
-			}
-			if r.Effect == acl.EffectDeny {
-				// Only a deny scoped exactly `**` demotes: a tenant can write a
-				// deny inside its own folder, never at the instance scope.
-				if r.Scope == "**" {
-					return true, false
-				}
-				continue
-			}
-			// On a turn only the route's own rows confer it: the sender's rows
-			// never reach a glob scope (withinSubtree).
-			if r.Scope == "**" && paramsMatch(r.Params, nil) &&
-				(p.caller.Route == "" || anyPrincipalMatches(r.Principal, p.route)) {
-				allowed = true
-			}
-		}
-		return allowed, allowed
-	}
-	if relevant, ok := decide(p.local); relevant {
-		return ok
-	}
-	_, ok := decide(p.defaults)
-	return ok
-}
+// IsOperator reports whether the caller administers the instance: `admin` on
+// `**`, which only a row scoped exactly `**` gives or takes. With Caller.Route
+// set, only the route's rows give it.
+func (p Policy) IsOperator() bool { return p.Allows("admin", "**", nil) }
 
 // IsOperatorSub reads sub's policy and applies Policy.IsOperator. An unreadable
 // policy denies.
@@ -213,24 +175,6 @@ func IsOperatorSub(s *store.Store, sub string) bool {
 	return p.IsOperator()
 }
 
-// Capability reports whether the policy grants a container capability — `egress`,
-// `web:publish` or `gh:write` — at scope. Only a row that names the capability
-// counts, allow or deny, and a deny wins. A capability describes the sandbox,
-// not a call, so the action lattice does not reach it: `*`, `admin` and `mcp:*`
-// confer none of them (specs/5/33-paths-roles.md §"Where the axis deliberately
-// does NOT reach"; BUGS L538).
-func (p Policy) Capability(action, scope string) bool {
-	named := func(rows []core.ACLRow) []core.ACLRow {
-		return slices.DeleteFunc(p.matching(rows, action, scope, nil), func(r core.ACLRow) bool {
-			return r.Action != action
-		})
-	}
-	if rows := named(p.local); len(rows) > 0 {
-		return verdict(rows)
-	}
-	return verdict(named(p.defaults))
-}
-
 // routePrincipals is the ROUTE axis's own expansion: the destination folder's
 // principal plus its transitive role memberships. A row reachable from this set is
 // one the DESTINATION holds, so it authorizes unconfined. Empty when there is no
@@ -239,7 +183,7 @@ func routePrincipals(s *store.Store, caller Caller) ([]string, error) {
 	if caller.Route == "" {
 		return nil, nil
 	}
-	p := FolderPrincipal(caller.Route)
+	p := acl.FolderPrincipal(caller.Route)
 	anc, err := acl.Ancestors(s, p)
 	if err != nil {
 		return nil, err
@@ -257,7 +201,7 @@ func routePrincipals(s *store.Store, caller Caller) ([]string, error) {
 // so arguing containment from a pattern would confer package management — the widest
 // grant in the tree — on the identity axis.
 func withinSubtree(folder, scope string) bool {
-	if folder == "" || scope == "" || strings.ContainsAny(scope, "*?[") {
+	if folder == "" || scope == "" || hasGlob(scope) {
 		return false
 	}
 	return scope == folder || strings.HasPrefix(scope, folder+"/")
@@ -274,6 +218,9 @@ func withinSubtree(folder, scope string) bool {
 // HAS a mechanism — `/root`, gated on IsOperator and one-shot (routd.cmdRoot) — and
 // it is explicit on purpose. One mechanism, not a second implicit one.
 func identityCovers(rowAction, requested string) bool {
+	if isIsolated(requested) {
+		return actionCovers(rowAction, requested)
+	}
 	if rowAction == requested {
 		return true
 	}
@@ -348,6 +295,8 @@ func EffectiveActions(s *store.Store, caller Caller) func(action string) bool {
 // It is a LISTING, and it can never be the decision. A []string carries no action and
 // cannot represent a deny row, so anything gating access MUST call Authorize; a
 // caller that treats this result as a verdict has built a second, weaker evaluator.
+// A row that gives no access of its own is left out: an isolated action, or a
+// grant that holds only under a claim.
 func UserScopes(s *store.Store, sub string) ([]string, error) {
 	if s == nil || sub == "" {
 		return nil, nil
@@ -361,6 +310,7 @@ func UserScopes(s *store.Store, sub string) ([]string, error) {
 	var out []string
 	for _, r := range rows {
 		if r.Effect == "deny" || r.Scope == "" || seen[r.Scope] ||
+			isIsolated(r.Action) || r.Predicate != "" ||
 			(r.Scope == "**" && !p.IsOperator()) {
 			continue
 		}
@@ -394,16 +344,13 @@ func policyRows(s *store.Store, expanded []string) ([]core.ACLRow, error) {
 	return rows, nil
 }
 
-// expandPrincipals: caller.Principal + caller.Extra, plus the transitive
-// ancestors of each via acl_membership, plus route, the route axis routePrincipals
+// expandPrincipals: caller.Principal and its transitive ancestors via
+// acl_membership, plus route, the route axis routePrincipals
 // already expanded. Deduplicated. It deliberately loses which axis a principal
 // came from — the row read is one query over the union, and the route half is
 // the same slice the confinement reads, so the two never disagree about who is
 // in the set.
 func expandPrincipals(s *store.Store, caller Caller, route []string) ([]string, error) {
-	// Start a frontier; expand each new principal's ancestors. Ancestors
-	// is itself transitive but is keyed off a single child — fold them.
-	frontier := append([]string{caller.Principal}, caller.Extra...)
 	seen := map[string]bool{}
 	var out []string
 	add := func(p string) {
@@ -413,17 +360,13 @@ func expandPrincipals(s *store.Store, caller Caller, route []string) ([]string, 
 		seen[p] = true
 		out = append(out, p)
 	}
-	for _, p := range frontier {
-		add(p)
+	add(caller.Principal)
+	ancestors, err := acl.Ancestors(s, caller.Principal)
+	if err != nil {
+		return nil, err
 	}
-	for _, p := range frontier {
-		ancs, err := acl.Ancestors(s, p)
-		if err != nil {
-			return nil, err
-		}
-		for _, anc := range ancs {
-			add(anc)
-		}
+	for _, p := range ancestors {
+		add(p)
 	}
 	for _, p := range route {
 		add(p)
@@ -503,17 +446,26 @@ func segGlob(pat, s string) bool {
 	}
 }
 
+// isIsolated reports whether an action stands outside the lattice: a rule about
+// a call (`hold:mcp:<tool>`), a key in the shell (`shell:env:<KEY>`) or a sandbox
+// capability (acl.Capabilities). A row confers one only by naming it or its own
+// namespace, never through `*`, `admin` or `mcp:*` (specs/5/33-paths-roles.md
+// §"Where the axis deliberately does NOT reach").
+func isIsolated(action string) bool {
+	return strings.HasPrefix(action, HoldPrefix) || strings.HasPrefix(action, ShellEnvPrefix) ||
+		slices.Contains(acl.Capabilities, action)
+}
+
 // actionCovers: does a stored row action cover the requested action?
 // Lattice: `*` ⊃ admin ⊃ interact; `*` ⊃ mcp:<tool>; admin ⊃ mcp:<tool>;
-// `mcp:*` ⊃ mcp:<tool>.
+// `mcp:*` ⊃ mcp:<tool>. An isolated action has no lattice.
 func actionCovers(rowAction, requested string) bool {
 	if rowAction == requested {
 		return true
 	}
-	for _, ns := range []string{HoldPrefix, ShellEnvPrefix} {
-		if strings.HasPrefix(requested, ns) {
-			return rowAction == ns+"*"
-		}
+	if isIsolated(requested) {
+		return (rowAction == HoldPrefix+"*" && strings.HasPrefix(requested, HoldPrefix)) ||
+			(rowAction == ShellEnvPrefix+"*" && strings.HasPrefix(requested, ShellEnvPrefix))
 	}
 	if rowAction == "*" {
 		return true
@@ -527,65 +479,35 @@ func actionCovers(rowAction, requested string) bool {
 	return false
 }
 
-// predicateMatches: empty predicate = no claim required. Non-empty has
-// the form `key=glob`; the claim at `key` must glob-match `glob`. Only
-// one conjunction supported (spec open question 1).
+// predicateMatches: every clause of the row's predicate holds for the caller's
+// claims. A bare key asks for a claim that is not empty.
 func predicateMatches(predicate string, claims map[string]string) bool {
-	if predicate == "" {
-		return true
-	}
-	for part := range strings.SplitSeq(predicate, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		before, after, hasEq := strings.Cut(part, "=")
-		if !hasEq {
-			// Bare key: claim must be present and non-empty.
-			if claims[part] == "" {
-				return false
-			}
-			continue
-		}
-		k := strings.TrimSpace(before)
-		v := strings.TrimSpace(after)
-		got, ok := claims[k]
-		if !ok {
-			return false
-		}
-		if !segGlob(v, got) {
-			return false
-		}
-	}
-	return true
+	return clausesMatch(predicate, claims, func(key string) bool { return claims[key] != "" })
 }
 
-// paramsMatch: empty params = no constraint. Non-empty has the form
-// `key=glob[,key=glob]`; every key must be present in passed params and
-// glob-match.
-func paramsMatch(paramSpec string, params map[string]string) bool {
-	if paramSpec == "" {
-		return true
-	}
-	for part := range strings.SplitSeq(paramSpec, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
+// paramsMatch: every clause of the row's params holds for the call's arguments.
+// A bare key asks for an argument that is passed.
+func paramsMatch(spec string, params map[string]string) bool {
+	return clausesMatch(spec, params, func(key string) bool { _, ok := params[key]; return ok })
+}
+
+// clausesMatch reads `key=glob` and `key` clauses, joined by commas and all
+// required. An empty spec asks for nothing.
+func clausesMatch(spec string, values map[string]string, hasKey func(string) bool) bool {
+	for clause := range strings.SplitSeq(spec, ",") {
+		clause = strings.TrimSpace(clause)
+		if clause == "" {
 			continue
 		}
-		before, after, hasEq := strings.Cut(part, "=")
-		if !hasEq {
-			if _, ok := params[part]; !ok {
+		key, glob, hasGlob := strings.Cut(clause, "=")
+		if !hasGlob {
+			if !hasKey(clause) {
 				return false
 			}
 			continue
 		}
-		k := strings.TrimSpace(before)
-		v := strings.TrimSpace(after)
-		got, ok := params[k]
-		if !ok {
-			return false
-		}
-		if !segGlob(v, got) {
+		value, ok := values[strings.TrimSpace(key)]
+		if !ok || !segGlob(strings.TrimSpace(glob), value) {
 			return false
 		}
 	}
@@ -704,15 +626,6 @@ func CheckHold(s *store.Store, caller Caller, tool, scope string, params map[str
 }
 
 const ShellEnvPrefix = acl.ShellEnvPrefix
-
-// ExtScopePrefix opens the namespace an external connector's tools authorize
-// on. `routd.LoadExtProviders` carries each tool's `scope` from its TOML
-// (`ext:cloudflare:dns:read`) and the agent socket authorizes THAT string
-// when it registers the tool, then the tool's `mcp:` name at each call, so an
-// ext tool needs both grants. An action in this namespace has to be grantable
-// or the only rows that reach an ext tool are a blanket `*` and an operator
-// elevation, both of which confer everything (BUGS L230).
-const ExtScopePrefix = "ext:"
 
 // ShellEnvKeys returns the keys the policy's caller may read from the shell
 // environment at scope.

@@ -67,7 +67,7 @@ func TestIsOperatorTurnAxis(t *testing.T) {
 	if p.IsOperator() {
 		t.Fatal("a sender's operator row must not confer operator on a route's turn")
 	}
-	addRow(t, s, auth.FolderPrincipal("atlas"), "admin", "**", "allow")
+	addRow(t, s, acl.FolderPrincipal("atlas"), "admin", "**", "allow")
 	p, _, _ = auth.ReadPolicy(s, auth.Caller{Principal: "sender", Route: "atlas"})
 	if !p.IsOperator() {
 		t.Fatal("the route's own operator row must confer it")
@@ -119,7 +119,7 @@ func TestTenantDenyDoesNotDemoteOperators(t *testing.T) {
 	}
 	// owner: dashd door (admin on the folder); agent: mcp:add_acl on the folder.
 	addRowFull(t, s, core.ACLRow{Principal: "owner", Action: "admin", Scope: "w/**", Effect: "allow", GrantOption: true})
-	addRowFull(t, s, core.ACLRow{Principal: auth.FolderPrincipal("w/a"), Action: "mcp:add_acl", Scope: "w/a", Effect: "allow"})
+	addRowFull(t, s, core.ACLRow{Principal: acl.FolderPrincipal("w/a"), Action: "mcp:add_acl", Scope: "w/a", Effect: "allow"})
 	deny := core.ACLRow{Principal: "role:operator", Action: "admin", Scope: "w/a", Effect: "deny"}
 
 	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "owner"}, auth.Ask{Action: "admin", Scope: "w/a"}, auth.Mutation{Row: deny}); err != nil {

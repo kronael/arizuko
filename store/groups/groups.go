@@ -292,7 +292,7 @@ func DeleteCreatedGroup(s *store.Store, folder string) error {
 	if err != nil {
 		return err
 	}
-	edge, err := acl.MembershipKey("folder:"+folder, acl.RoleMember)
+	edge, err := acl.MembershipKey(acl.FolderPrincipal(folder), acl.RoleMember)
 	if err != nil {
 		return err
 	}

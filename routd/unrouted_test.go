@@ -128,7 +128,7 @@ func TestUnroutedChats_FolderScopedTokenRefused(t *testing.T) {
 	if code, _ := getUnrouted(t, srv.Handler()); code != 200 {
 		t.Fatalf("service token = %d, want 200", code)
 	}
-	srv.verify = fakeVerifier{sub: "user:nobody", scope: []string{"audit:read"}}
+	srv.verify = fakeVerifier{sub: "nobody", scope: []string{"audit:read"}}
 	if code, _ := getUnrouted(t, srv.Handler()); code != 403 {
 		t.Fatalf("token without routes:read = %d, want 403", code)
 	}

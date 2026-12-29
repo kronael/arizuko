@@ -74,6 +74,9 @@ func Open() (*DB, error) {
 	if err := d.MigrateStateIndexes(ctx); err != nil {
 		return nil, err
 	}
+	if err := acl.MigrateBareSubs(ctx, d.Store); err != nil {
+		return nil, err
+	}
 	if err := secrets.MigrateBareSubs(ctx, d.Store); err != nil {
 		return nil, err
 	}

@@ -58,7 +58,7 @@ func TestTaskListEndpoint(t *testing.T) {
 	}
 
 	// Gated by tasks:read.
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	_, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	if rec := doGet(t, h2, "/v1/tasks"); rec.Code != 403 {
 		t.Fatalf("GET /v1/tasks without tasks:read = %d want 403", rec.Code)
 	}
@@ -86,7 +86,7 @@ func TestTaskGetEndpoint(t *testing.T) {
 		t.Fatalf("GET missing task = %d want 404", rec.Code)
 	}
 
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	_, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	if rec := doGet(t, h2, "/v1/tasks/tg-1"); rec.Code != 403 {
 		t.Fatalf("GET /v1/tasks/{id} without tasks:read = %d want 403", rec.Code)
 	}
@@ -116,7 +116,7 @@ func TestTaskRunLogsEndpoint(t *testing.T) {
 		t.Fatalf("runs = %+v want one trl-1/7 row", resp.Runs)
 	}
 
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
+	_, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read"}})
 	if rec := doGet(t, h2, "/v1/tasks/trl-1/runs"); rec.Code != 403 {
 		t.Fatalf("GET runs without tasks:read = %d want 403", rec.Code)
 	}
@@ -163,7 +163,7 @@ func TestTaskPatchEndpoint(t *testing.T) {
 	}
 
 	// Gated by tasks:write.
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"tasks:read"}})
+	_, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"tasks:read"}})
 	rec3 := doJSON(t, h2, "PATCH", "/v1/tasks/tp-1", "", map[string]string{"status": core.TaskPaused})
 	if rec3.Code != 403 {
 		t.Fatalf("PATCH without tasks:write = %d want 403", rec3.Code)
@@ -188,7 +188,7 @@ func TestTaskDeleteEndpoint(t *testing.T) {
 	}
 
 	// Gated by tasks:write.
-	db2, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"tasks:read"}})
+	db2, h2 := authSrv(t, fakeVerifier{sub: "u", scope: []string{"tasks:read"}})
 	seedTask(t, db2, "td-2", "main", "web:main", "kept")
 	req2 := httptest.NewRequest("DELETE", "/v1/tasks/td-2", nil)
 	rec2 := httptest.NewRecorder()
@@ -222,7 +222,7 @@ func TestTaskPatchResumeClearsNextRun(t *testing.T) {
 }
 
 func TestTaskAuxFolderBoundary(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:a", folder: "alice", scope: []string{"tasks:read", "tasks:write"}})
+	db, h := authSrv(t, fakeVerifier{sub: "a", folder: "alice", scope: []string{"tasks:read", "tasks:write"}})
 	for _, task := range []struct{ id, owner string }{{"own", "alice"}, {"child", "alice/team"}, {"other", "bob"}} {
 		seedTask(t, db, task.id, task.owner, "web:"+task.owner, task.id)
 	}

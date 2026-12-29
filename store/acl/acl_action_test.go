@@ -73,3 +73,12 @@ func TestCodexIsNotAnACLAction(t *testing.T) {
 		t.Fatal("codex is a model credential, not a grant")
 	}
 }
+
+// A rule cut short is refused where it is typed: stored, it would match no call.
+func TestACLActionRefusesAHalfRule(t *testing.T) {
+	for _, action := range []string{"mcp:", "ext:", "hold:", "hold:send", "hold:mcp:", "shell:KEY", "shell:env:", ":list", "tasks:"} {
+		if err := ValidateACLAction(action); err == nil {
+			t.Errorf("%q was accepted", action)
+		}
+	}
+}

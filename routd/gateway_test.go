@@ -634,7 +634,7 @@ func TestSpendByFolderSumsTheDaysPerFolder(t *testing.T) {
 // otherwise read as "nothing was spent", which is a claim an unmetered instance
 // cannot make.
 func TestCostSummarySaysWhenThereIsNoMeter(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"cost:read"}, folder: ""})
+	_, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"cost:read"}, folder: ""})
 
 	rec := doJSON(t, h, "GET", "/v1/cost/summary?since=2026-09-01T00:00:00Z", "", nil)
 	if rec.Code != 200 {
@@ -671,7 +671,7 @@ func TestCostSummaryNarrowsToTheCallersSubtree(t *testing.T) {
 	})
 	loop.StopQueue()
 	srv := NewServer(db, nil, &recChannel{},
-		fakeVerifier{sub: "user:u", scope: []string{"cost:read:own_group"}, folder: "alice"}, 0, "")
+		fakeVerifier{sub: "u", scope: []string{"cost:read:own_group"}, folder: "alice"}, 0, "")
 	srv.loop = loop
 	h := srv.Handler()
 

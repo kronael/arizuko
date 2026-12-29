@@ -24,7 +24,7 @@ import (
 // with the resreg wire shapes ({ok:true}, []ipc.WebRoute redirect_to-omitempty,
 // 404 on a missing delete).
 func TestRESTWebRouteParity(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 
@@ -75,7 +75,7 @@ func TestRESTWebRouteParity(t *testing.T) {
 // folder's route but is 403'd cross-folder by the Gate's ownsFolder — a scoped
 // delete is bound to its own folder (no tier-0 widening).
 func TestRESTWebRouteScopedManage(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "world/eng"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "world/eng"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/eng"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/ops"})
 
@@ -110,7 +110,7 @@ func TestRESTWebRouteScopedManage(t *testing.T) {
 // claim — a root/service token (no folder) deletes ANY folder's route. This is
 // the genuine operator path (the `arizuko` CLI + service tokens carry no folder).
 func TestRESTWebRouteRootDeletesAny(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:op", scope: []string{"routes:write"}, folder: ""})
+	db, h := authSrv(t, fakeVerifier{sub: "op", scope: []string{"routes:write"}, folder: ""})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/other/x", Access: "public", Folder: "other"})
 
@@ -128,7 +128,7 @@ func TestRESTWebRouteRootDeletesAny(t *testing.T) {
 // tenant "hq" delete + re-claim tenant "other"'s route. Symmetric with
 // TestRESTWebRouteScopedListNoLeak, which proves the same for list.
 func TestRESTWebRouteTier0TenantNoCrossDelete(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "hq"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/other/x", Access: "public", Folder: "other"})
@@ -148,7 +148,7 @@ func TestRESTWebRouteTier0TenantNoCrossDelete(t *testing.T) {
 // top-level tenant. Content-level, because a status-only check can't tell
 // "own-only, 200" from "all, 200".
 func TestRESTWebRouteScopedListNoLeak(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "alice"})
+	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:read:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/alice/a", Access: "public", Folder: "alice"})
@@ -176,7 +176,7 @@ func TestRESTWebRouteScopedListNoLeak(t *testing.T) {
 // prefix that covers no group's slot stays a legal claim, and a folder still
 // governs its own root.
 func TestRESTWebRouteRedirectShadowRefused(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "atlas"})
 	for _, f := range []string{"atlas", "coach", "eval"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
@@ -213,7 +213,7 @@ func TestRESTWebRouteRedirectShadowRefused(t *testing.T) {
 // gets 403 for any access inside or above another group's slot; an operator
 // (empty folder claim) is unchanged.
 func TestRESTWebRouteForeignSlot(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+	db, h := authSrv(t, fakeVerifier{sub: "u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "b"})
 	for _, f := range []string{"a", "b"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
@@ -231,7 +231,7 @@ func TestRESTWebRouteForeignSlot(t *testing.T) {
 		t.Fatalf("own slot = %d body=%s", r.Code, r.Body.String())
 	}
 
-	db, h = authSrv(t, fakeVerifier{sub: "user:op", scope: []string{"routes:write", "routes:read"}})
+	db, h = authSrv(t, fakeVerifier{sub: "op", scope: []string{"routes:write", "routes:read"}})
 	for _, f := range []string{"a", "b"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}

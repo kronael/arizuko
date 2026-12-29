@@ -402,7 +402,7 @@ func (o *oauth) me(w http.ResponseWriter, r *http.Request) {
 // prefix. The raw claim forked the account and double-prefixed the next mint.
 func (o *oauth) bearerSub(r *http.Request) string {
 	if sub, err := o.a.verifyHTTP(r); err == nil {
-		return bareSub(sub.Sub)
+		return auth.BareSub(sub.Sub)
 	}
 	if c, err := r.Cookie("refresh_token"); err == nil {
 		if row, ok := o.a.st.RefreshTokenBySecret(c.Value); ok && !row.Used && !row.Revoked && time.Now().Before(row.Expires) {

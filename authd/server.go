@@ -143,7 +143,7 @@ func (a *Authd) extra(c auth.TokenClaims, folder string) map[string]string {
 		m["arz/folder"] = folder
 	}
 	if c.Typ == "user" {
-		if _, name, _, _, ok := a.st.OAuthIdentityForSub(bareSub(c.Sub)); ok && name != "" {
+		if _, name, _, _, ok := a.st.OAuthIdentityForSub(auth.BareSub(c.Sub)); ok && name != "" {
 			m["name"] = name
 		}
 	}

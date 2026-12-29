@@ -44,7 +44,7 @@ func TestCallerSubIsBareSoANamedACLRowMatches(t *testing.T) {
 	if !auth.Authorize(st, auth.Caller{Principal: c.Sub}, "proxyd_routes:list", "**", nil) {
 		t.Error("a named acl row did not admit the caller; the principal did not match")
 	}
-	// A service principal is stripped the same way.
+	// A service keeps its prefix: its rows are stored with it.
 	req2 := httptest.NewRequest(http.MethodGet, "/v1/proxyd_routes", nil)
 	req2.Header.Set("X-User-Sub", "service:webd")
 	req2.Header.Set("Authorization", "Bearer "+tok)
@@ -52,7 +52,7 @@ func TestCallerSubIsBareSoANamedACLRowMatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c2.Sub != "webd" {
-		t.Errorf("Caller.Sub = %q, want \"webd\"", c2.Sub)
+	if c2.Sub != "service:webd" {
+		t.Errorf("Caller.Sub = %q, want \"service:webd\"", c2.Sub)
 	}
 }

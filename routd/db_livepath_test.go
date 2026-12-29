@@ -145,5 +145,6 @@ func aclRows(t *testing.T, d *DB, principal string) []core.ACLRow {
 // answers the one direction the projection cares about; Ancestors would answer
 // about the transitive closure, which is a different question.
 func hasEdge(d *DB, child, parent string) bool {
-	return slices.Contains(acl.Members(store.NewOver(d.Obj()), parent), child)
+	edges, err := acl.MemberEdges(store.NewOver(d.Obj()), parent)
+	return err == nil && slices.ContainsFunc(edges, func(edge acl.MembershipEdge) bool { return edge.Child == child })
 }

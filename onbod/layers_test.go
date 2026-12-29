@@ -8,7 +8,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store/acl"
-	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -38,7 +37,7 @@ func TestWorldPolicyRows(t *testing.T) {
 	if err != nil || !slices.Contains(parents, acl.RoleWorld) || !slices.Contains(parents, acl.RoleMember) {
 		t.Fatalf("world roles = %v, %v", parents, err)
 	}
-	if err := acl.AddMembership(db, "user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := acl.AddMembership(db, "user:operator", acl.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(userFolders(db, "user:operator"), "**") {
@@ -48,7 +47,7 @@ func TestWorldPolicyRows(t *testing.T) {
 
 func TestWorldWriteRejectsMovedScope(t *testing.T) {
 	db := testDB(t)
-	if err := acl.AddMembership(db, "user:op", folders.RoleOperator, "test"); err != nil {
+	if err := acl.AddMembership(db, "user:op", acl.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	version, err := checkIssuer(db, "user:op", acl.WorldGrantRows("user:bob", "world"))

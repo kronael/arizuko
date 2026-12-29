@@ -29,7 +29,6 @@ func (d *DB) PaneContextJID(channelID string) (string, bool) {
 
 // AccountOf returns the account a sender is paired to, or the sender itself.
 func (d *DB) AccountOf(sender string) (string, error) {
-	sender = auth.BareSub(sender)
 	edges, err := acl.ParentEdges(d.Store, sender)
 	if err != nil {
 		return "", err
@@ -105,7 +104,7 @@ func (d *DB) ShellEnvSecrets(policy auth.Policy, folder string) (map[string]stri
 // FolderPolicy reads the policy of a folder's own principal once, for a caller
 // that asks it several questions. A failed read denies every one of them.
 func (d *DB) FolderPolicy(folder string) auth.Policy {
-	policy, _, err := auth.ReadPolicy(d.Store, auth.Caller{Principal: "folder:" + folder})
+	policy, _, err := auth.ReadPolicy(d.Store, auth.Caller{Principal: acl.FolderPrincipal(folder)})
 	if err != nil {
 		slog.Error("folder policy read failed; denying", "folder", folder, "err", err)
 		return auth.Policy{}
@@ -181,10 +180,6 @@ func (d *DB) Authorize(sub, folder, action string, params map[string]string) boo
 // fields, never one stacked string — that is how a confused deputy gets built.
 func (d *DB) AuthorizeTurn(senderSub, turnFolder, scope, action string, params map[string]string) bool {
 	caller := auth.Caller{Principal: senderSub, Route: turnFolder}
-	if action == "admin" && scope == "**" {
-		p, _, err := auth.ReadPolicy(d.Store, caller)
-		return err == nil && p.IsOperator()
-	}
 	return auth.Authorize(d.Store, caller, action, scope, params)
 }
 

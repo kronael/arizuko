@@ -10,7 +10,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store/acl"
-	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -163,7 +162,7 @@ func TestGrantActionReachesShellEnv(t *testing.T) {
 func TestGrantActionReachesAnExtTool(t *testing.T) {
 	s := newMem(t)
 	var out bytes.Buffer
-	const scope = auth.ExtScopePrefix + "cloudflare:dns:read"
+	const scope = "ext:" + "cloudflare:dns:read"
 
 	if err := runGrant(s, core.ACLRow{Principal: "folder:atlas", Scope: "atlas"}, &out); err != nil {
 		t.Fatalf("admin grant: %v", err)
@@ -190,7 +189,7 @@ func TestOperatorShortcutRequiresOmittedAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(ancestors, folders.RoleOperator) {
+	if !slices.Contains(ancestors, acl.RoleOperator) {
 		t.Fatalf("operator edge missing: %v", ancestors)
 	}
 	if err := runGrant(s, core.ACLRow{Principal: "ordinary", Scope: "**", Action: "admin"}, &out); err != nil {
@@ -200,7 +199,7 @@ func TestOperatorShortcutRequiresOmittedAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(ancestors, folders.RoleOperator) {
+	if slices.Contains(ancestors, acl.RoleOperator) {
 		t.Fatalf("explicit admin made operator: %v", ancestors)
 	}
 	rows, err := acl.ListACL(s, "ordinary")

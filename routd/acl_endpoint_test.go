@@ -145,7 +145,7 @@ func TestACLRemoveEndpoint(t *testing.T) {
 
 // TestACLEndpointRequiresScope: a token without acl:write is denied (403).
 func TestACLEndpointRequiresScope(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:nobody", scope: []string{"chats:read"}})
+	_, h := authSrv(t, fakeVerifier{sub: "nobody", scope: []string{"chats:read"}})
 	if rec := doJSON(t, h, "POST", "/v1/acl", "", aclReq{
 		Principal: "x", Scope: "y"}); rec.Code != 403 {
 		t.Fatalf("POST /v1/acl without scope = %d want 403", rec.Code)
@@ -173,10 +173,10 @@ func TestACLEndpointMissingFields(t *testing.T) {
 // Pre-5/33 a tier-1 caller at world/a could grant on its sibling world/b; now it
 // cannot, so the allowed arm targets world/a/team.
 func TestACLRESTContainmentDenied(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:wa", scope: []string{"acl:write"}, folder: "world/a"})
+	db, h := authSrv(t, fakeVerifier{sub: "wa", scope: []string{"acl:write"}, folder: "world/a"})
 
 	// The caller holds the row it grants (BUGS L658: delegation is subset-of-held).
-	if err := addACLRow(db, core.ACLRow{Principal: "user:wa", Action: "mcp:fetch_history",
+	if err := addACLRow(db, core.ACLRow{Principal: "wa", Action: "mcp:fetch_history",
 		Scope: "world/a/**", Effect: "allow", GrantOption: true, GrantedBy: "seed"}); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestACLRESTOperatorRootOnly(t *testing.T) {
 // TestACLRESTDeleteContainmentDenied: DELETE mirrors POST — a folder-scoped caller
 // is denied an out-of-subtree revoke, so the pre-seeded cross-world row survives.
 func TestACLRESTDeleteContainmentDenied(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:wa", scope: []string{"acl:write"}, folder: "world/a"})
+	db, h := authSrv(t, fakeVerifier{sub: "wa", scope: []string{"acl:write"}, folder: "world/a"})
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "google:x", Action: "admin", Scope: "other/x", Effect: "allow", GrantedBy: "seed"}); err != nil {
 		t.Fatal(err)
