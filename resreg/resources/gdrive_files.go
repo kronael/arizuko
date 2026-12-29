@@ -42,11 +42,11 @@ var GDriveFilesMCPDoc = map[resreg.Action]string{
 		"Share the file with the service account first; the binding does not grant access. " +
 		"Comment threads land on gdrive:<file_id>/c/<comment_id> JIDs; human comments and " +
 		"mentions trigger a turn, everything else is observed. Edit the seeded `routes` rows " +
-		"to change that. A file is bound to one folder per instance. See googd/README.md.",
+		"to change that. A file is bound to one folder per instance.",
 	resreg.ActionList: "List the Drive files bound by your folder. Returns " +
-		"{file_id, owner_folder, target_folder, created_at}. See googd/README.md.",
+		"{file_id, owner_folder, target_folder, created_at}.",
 	resreg.Action("revoke"): "Unbind a Drive file by its id. The adapter stops polling it and " +
-		"the seeded route rows are removed. Caller must own the binding. See googd/README.md.",
+		"the seeded route rows are removed. Caller must own the binding.",
 }
 
 var GDriveFilesMCPArgs = map[resreg.Action][]resreg.MCPArg{

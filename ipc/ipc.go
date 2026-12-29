@@ -1640,7 +1640,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:     "forward",
-		desc:     "Redeliver an existing message to a different chat with provenance preserved (Telegram forward, WhatsApp forward, email Fwd:). Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
+		desc:     "Redeliver an existing message to a different chat with its origin shown. Only Telegram and WhatsApp can; for any other target quote the text in `send`. Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
 		args:     []string{"sourceMsgId", "targetJid", "comment"},
 		jidArg:   "targetJid",
 		optional: map[string]bool{"comment": true},
@@ -1669,7 +1669,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "dislike",
-		desc: "Endorse-negative on a message (Discord 👎 reaction). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Native only — most platforms have no native downvote and return unsupported with a hint.",
+		desc: "Put a thumbs-down reaction on a message (Slack). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Every other platform returns unsupported with a hint.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Dislike == nil {
@@ -1781,7 +1781,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			})
 	}
 
-	granted("fork_topic", "Branch a topic from another's current state. Child gets a fresh session_id; the parent's Claude Code session jsonl is copied so the child resumes natively from parent's tail. Use when starting a focused side-conversation that needs the parent's recent state but should not pollute the parent's session. Pass force=true to overwrite an existing child topic.",
+	granted("fork_topic", "Branch a topic from another's current state. The child starts with a copy of the parent's session and goes its own way. Use when starting a focused side-conversation that needs the parent's recent state but should not pollute the parent's session. Pass force=true to overwrite an existing child topic.",
 		[]mcp.ToolOption{
 			mcp.WithString("parent", mcp.Required()),
 			mcp.WithString("child", mcp.Required()),
@@ -1884,7 +1884,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true})
 		})
 
-	granted("reset_session", "Drop the Claude session for a group so the next message starts fresh context. Use when the user asks for /new, when context is confused/polluted, or before a topic switch. Not for injecting content (inject_message) — this discards, it doesn't add.",
+	granted("reset_session", "Drop the session of a group's current topic, so the next message starts with a fresh context. `groupFolder` is your own folder unless you mean another. Use when the user asks for /new, when context is confused/polluted, or before a topic switch. Not for injecting content (inject_message) — this discards, it doesn't add.",
 		[]mcp.ToolOption{mcp.WithString("groupFolder", mcp.Required())},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			gf := req.GetString("groupFolder", "")
@@ -1955,7 +1955,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		})
 
 	granted("set_group_open",
-		"Toggle a group's visibility to its siblings. Defaults to this folder; pass `folder` to flip a descendant (e.g. a parent opening a child for cross-sibling observation). When open=true, sibling folders' ambient observed messages surface in that group's <observed> block (and vice versa) — see ROUTING.md. Target must be caller's folder or a descendant.",
+		"Toggle a group's visibility to its siblings. Defaults to this folder; pass `folder` to flip a descendant (e.g. a parent opening a child for cross-sibling observation). When open=true, sibling folders' ambient observed messages surface in that group's <observed> block (and vice versa). Target must be caller's folder or a descendant.",
 		[]mcp.ToolOption{
 			mcp.WithBoolean("open", mcp.Required(),
 				mcp.Description("true to expose to siblings, false to seal off")),

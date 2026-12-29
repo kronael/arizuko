@@ -210,7 +210,7 @@
     <p class="returns"><strong>Returns:</strong> text <code>"ok"</code>.</p>
 
     <h3 id="dislike"><code>dislike</code></h3>
-    <p>Endorse-negative on a message (Discord 👎 reaction). Native only &mdash; most platforms have no native downvote and return unsupported with a hint.</p>
+    <p>Put a thumbs-down reaction on a message (Slack). Every other platform returns unsupported with a hint.</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1594"><code>ipc/ipc.go:1594</code></a> &middot; Grant action: <code>dislike(jid=...)</code> &middot; See user-pref: on emoji-reaction platforms, prefer <code>like(reaction='👎')</code>.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
@@ -235,7 +235,7 @@
     <p class="returns"><strong>Returns:</strong> text <code>"ok"</code>.</p>
 
     <h3 id="forward"><code>forward</code></h3>
-    <p>Redeliver an existing message to a different chat with provenance preserved (Telegram forward, WhatsApp forward, email <code>Fwd:</code>). Not for replying within the same chat (<code>reply</code>) or quoting on a public feed (<code>quote</code>).</p>
+    <p>Redeliver an existing message to a different chat with its origin shown (Telegram and WhatsApp only). Not for replying within the same chat (<code>reply</code>) or quoting on a public feed (<code>quote</code>).</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1551"><code>ipc/ipc.go:1551</code></a> &middot; Grant action: <code>forward(jid=&lt;targetJid&gt;)</code> &mdash; <code>jidArg</code> is <code>targetJid</code>, not the source.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
@@ -546,7 +546,7 @@
     <p class="returns"><strong>Returns:</strong> JSON <code>{"ok": true}</code>.</p>
 
     <h3 id="reset_session"><code>reset_session</code></h3>
-    <p>Drop the Claude session for a group so the next message starts fresh context. Use when the user asks for <code>/new</code>, when context is confused/polluted, or before a topic switch. Not for injecting content (<code>inject_message</code>).</p>
+    <p>Drop the session of a group's current topic, so the next message starts with a fresh context. Use when the user asks for <code>/new</code>, when context is confused/polluted, or before a topic switch. Not for injecting content (<code>inject_message</code>).</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1813"><code>ipc/ipc.go:1813</code></a> &middot; Grant action: <code>reset_session</code> &middot; <code>auth.Authorize</code> on target folder.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
