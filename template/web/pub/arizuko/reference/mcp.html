@@ -235,7 +235,7 @@
     <p class="returns"><strong>Returns:</strong> text <code>"ok"</code>.</p>
 
     <h3 id="forward"><code>forward</code></h3>
-    <p>Redeliver an existing message to a different chat with its origin shown (Telegram and WhatsApp only). Not for replying within the same chat (<code>reply</code>) or quoting on a public feed (<code>quote</code>).</p>
+    <p>Redeliver an existing message to a different chat with its origin shown (Telegram only; WhatsApp delivers the comment, not the message). Not for replying within the same chat (<code>reply</code>) or quoting on a public feed (<code>quote</code>).</p>
     <p class="meta">Source: <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1551"><code>ipc/ipc.go:1551</code></a> &middot; Grant action: <code>forward(jid=&lt;targetJid&gt;)</code> &mdash; <code>jidArg</code> is <code>targetJid</code>, not the source.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>
@@ -485,7 +485,7 @@
     <p class="returns"><strong>Returns:</strong> JSON <code>{"injected": true, "id": "&lt;mid&gt;"}</code>.</p>
 
     <h3 id="fork_topic"><code>fork_topic</code></h3>
-    <p>Branch a topic from another&rsquo;s current state. The gateway copies the parent&rsquo;s Claude Code session file to a fresh <code>session_id</code>, so the child resumes natively with the parent&rsquo;s history already in its session &mdash; no prompt-injection block. Use when starting a focused side-conversation that needs the parent&rsquo;s recent state but should not pollute it. Pass <code>force=true</code> to overwrite an existing child.</p>
+    <p>Branch a topic from another&rsquo;s current state. The gateway copies the parent&rsquo;s Claude Code session file to a fresh <code>session_id</code>, so the child resumes natively with the parent&rsquo;s history already in its session &mdash; no prompt-injection block. pi works the same way; on Codex the child starts empty. Use when starting a focused side-conversation that needs the parent&rsquo;s recent state but should not pollute it. Pass <code>force=true</code> to overwrite an existing child.</p>
     <p class="meta">Source: <code>ipc/ipc.go</code> &middot; Grant action: <code>fork_topic</code> &middot; <code>auth.Authorize</code> re-run with the caller&rsquo;s folder as the scope.</p>
     <table class="params">
       <thead><tr><th>name</th><th>type</th><th>req</th><th>description</th></tr></thead>

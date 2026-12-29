@@ -17,7 +17,7 @@ Some calls wait for an approval. The call stays open and returns the real result
 | answer this conversation | `reply`; on GitHub with `replyToId` |
 | write to another chat, or start something there | `send` |
 | give another group a job | `send` with its full folder as `chatJid`; put your folder in the text when you need an answer |
-| relay a person's message word for word | `forward`, to a Telegram or WhatsApp chat; elsewhere quote it in `send` |
+| relay a person's message word for word | `forward`, inside Telegram; elsewhere quote it with its author in `send` |
 | publish | `post` (Slack, Telegram text), `send` to the channel on Discord |
 | show the state of long work in one message | `edit` your own message; `pin_message` keeps it in sight |
 | tell the operator about a fault of arizuko | `/issues`, which sends to `#issues` |
@@ -46,7 +46,7 @@ Only Discord and e-mail give more than what arizuko stored.
 
 - `contextMode`: `group` continues the group's session; `isolated` starts fresh.
 - `command`: a script that runs first and wakes you only when its output changes. Use it for "tell me when X changes": it costs nothing while nothing happens.
-- When a task fires, its prompt reaches you from the sender `timed…`, and `reply` goes to the task's chat. Send that one message, with no report that you sent it. A `<task-command>` block means that the output has changed already: do what the task asks, do not look for the old value.
+- When a task fires, its prompt reaches you from the sender `timed…`, and `reply` goes to the task's chat. Send that one message, with no report that you sent it. A `<task-command>` block says in its first lines why it woke you.
 - `list_tasks` before you add one, so that you never make a second. `inspect_tasks` says whether each task works and why not.
 
 ## Start another turn
@@ -54,8 +54,9 @@ Only Discord and e-mail give more than what arizuko stored.
 "Do that in the pull request", "continue there", "start another run for it": hand the work over. A new turn knows nothing of this one, so the context goes into a file.
 
 1. Write `~/workspace/handover/<name>.md`: the goal in the person's words, what is done, what is open, the decisions, and the files, branch and commit to start from.
-2. `schedule_task` with `targetJid` = the chat where the work belongs (`github:acme/app/pr/428`), `cron` = a time one minute from now, `contextMode` = `isolated`, and the prompt "Read ~/workspace/handover/<name>.md and do what it says." The turn runs in the group that holds that chat, and its `reply` goes there.
-3. Say here where the work continues.
+2. `schedule_task` with `targetJid` = the chat where the work belongs (`github:acme/app/pr/428`), `cron` = a time one minute from now, `contextMode` = `isolated`, and the prompt "Read ~/workspace/handover/<name>.md and do what it says." Its `reply` goes to that chat.
+3. The answer names `owner`, the group that runs it. When that is not your folder, it cannot read your file: `cancel_task`, then schedule it again with the text of the file in the prompt.
+4. Say here where the work continues.
 
 Without `schedule_task`, `send` to your own folder starts a turn of this group at once: name the file, and the chat for the answer, in the text. Your own comment, `engage` and `inject_message` start no turn.
 

@@ -29,7 +29,7 @@ seq  match                                     target
 100  chat_jid=slack:T1/channel/C1               acme/support?observe
 ```
 
-A folder's own first route has `seq` 0 and takes every message, so a later row never runs. Split that row, and keep `seq` 0 for the first half: `set_routes` refuses a table without it. Send every other row of your folder with them, unchanged.
+A folder's own first route has `seq` 0 and takes every message, so a later row never runs. Split that row, and keep `seq` 0 for the first half: `set_routes` refuses a table without it. Send every other row that `list_routes` shows with them, unchanged: those of the child groups too, or the call deletes them.
 
 ```
 seq  match                                  target

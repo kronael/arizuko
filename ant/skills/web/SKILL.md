@@ -50,12 +50,14 @@ curl -sI "https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/myapp/" | grep -iE '^HTTP|
 ```bash
 git init --bare ~/workspace/web.git
 printf '%s\n' node_modules/ .cache/ '*.log' > ~/workspace/web.git/info/exclude
+git --git-dir="$HOME/workspace/web.git" config user.name "$ARIZUKO_GROUP_FOLDER"
+git --git-dir="$HOME/workspace/web.git" config user.email agent@localhost
 ```
 
 After each change you have checked:
 
 ```bash
-git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html add <app>
+git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html add <app> /var/lib/public_html/index.html
 git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html commit -m '<what changed>'
 ```
 

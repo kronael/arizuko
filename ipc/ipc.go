@@ -1640,7 +1640,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:     "forward",
-		desc:     "Redeliver an existing message to a different chat with its origin shown. Only Telegram and WhatsApp can; for any other target quote the text in `send`. Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
+		desc:     "Redeliver an existing message to a different chat with its origin shown. Only Telegram can; for any other target, WhatsApp too, quote the text and name its author in `send`. Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
 		args:     []string{"sourceMsgId", "targetJid", "comment"},
 		jidArg:   "targetJid",
 		optional: map[string]bool{"comment": true},
@@ -1781,7 +1781,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			})
 	}
 
-	granted("fork_topic", "Branch a topic from another's current state. The child starts with a copy of the parent's session and goes its own way. Use when starting a focused side-conversation that needs the parent's recent state but should not pollute the parent's session. Pass force=true to overwrite an existing child topic.",
+	granted("fork_topic", "Branch a topic from another's current state. On Claude Code and pi the child starts with a copy of the parent's session; on Codex it starts empty, so give it the context in a file. Use when starting a focused side-conversation that needs the parent's recent state but should not pollute the parent's session. Pass force=true to overwrite an existing child topic.",
 		[]mcp.ToolOption{
 			mcp.WithString("parent", mcp.Required()),
 			mcp.WithString("child", mcp.Required()),
