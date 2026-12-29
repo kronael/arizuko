@@ -25,7 +25,7 @@ var supportedProviders = []struct {
 }
 
 func (d *dash) handleProfile(w http.ResponseWriter, r *http.Request) {
-	sub := strings.TrimSpace(r.Header.Get("X-User-Sub"))
+	sub := reviewerSub(r)
 	pageTopFor(w, r, "Profile")
 	if sub == "" {
 		_, _ = fmt.Fprint(w, htmlBanner("err", "no identity — sign in via proxyd to view your profile"))

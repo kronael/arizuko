@@ -37,6 +37,9 @@ func readSecrets() map[string]string {
 // through unchanged; with no gateway the map is exactly the merge.
 func spawnSecrets(cfg *core.Config, override map[string]string) map[string]string {
 	s := mergeSecrets(readSecrets(), override)
+	for key := range loginFiles {
+		delete(s, key) // stageLogins mounts it
+	}
 	if cfg.ModelGatewayURL == "" {
 		return s
 	}
@@ -76,10 +79,19 @@ func SpawnHoldsModelCredential(cfg *core.Config) bool {
 // the combined env map. base is the operator anchors (floor); override is the
 // trigger user's own env-profile keys (BYOA) — so a user's own ANTHROPIC_API_KEY
 // shadows the operator anchor, while a user with no BYOA key keeps the anchor.
+// A login takes the operator keys it replaces out of base.
 // Both sides hold secrets.EnvProfileKeys only; capability credentials are brokered.
 func mergeSecrets(base, override map[string]string) map[string]string {
 	if base == nil {
 		base = make(map[string]string, len(override))
+	}
+	for _, login := range secrets.Logins {
+		if override[login.Key] == "" {
+			continue
+		}
+		for _, key := range login.Replaces {
+			delete(base, key)
+		}
 	}
 	maps.Copy(base, override)
 	return base

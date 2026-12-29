@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
@@ -880,7 +881,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 		defer cancel()
 	}
 
-	req, err := l.runRequest(folder, topic, chatJID, turnID, trigger, elevated, progress)
+	req, account, err := l.runRequest(folder, topic, chatJID, turnID, trigger, elevated, progress)
 	if errors.As(err, new(groupAgentError)) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Terminal: true, Error: err.Error()}, nil
 	}
@@ -905,37 +906,59 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	req.SessionID = sessionID
 	req.MessageBatch = batch
 	req.ModelGatewayKey = gatewayKey
-	return l.runner.Run(ctx, req)
+	return l.runGuest(ctx, req, account)
+}
+
+// runGuest runs one guest and keeps the logins of account that it refreshed.
+func (l *Loop) runGuest(ctx context.Context, req runedv1.RunRequest, account string) (runedv1.RunOutcome, error) {
+	out, err := l.runner.Run(ctx, req)
+	for key, refreshed := range out.Logins {
+		if saveErr := secrets.RefreshLogin(l.db.Store, account, key, req.Secrets[key], refreshed); saveErr != nil {
+			slog.Error("refreshed login not saved; the next turn presents the old token",
+				"account", account, "key", key, "err", saveErr)
+		}
+	}
+	// a caller answers with out, and a credential goes no further than here
+	out.Logins = nil
+	return out, err
 }
 
 // groupAgentError is ParseGroupAgent's refusal, told apart from a config read failure.
 type groupAgentError struct{ error }
 
-func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevated, progress bool) (runedv1.RunRequest, error) {
-	caller := types.UserSub(turnCallerSub(trigger))
+func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevated, progress bool) (req runedv1.RunRequest, account string, err error) {
+	account, err = l.db.AccountOf(turnCallerSub(trigger))
+	if err != nil {
+		return runedv1.RunRequest{}, "", err
+	}
 
 	harness, agentValue, mounts, err := groups.GroupConfig(l.db.Store, folder)
 	if err != nil {
-		return runedv1.RunRequest{}, err
+		return runedv1.RunRequest{}, "", err
 	}
 	agent, err := groups.ParseGroupAgent(agentValue)
 	if err != nil {
-		return runedv1.RunRequest{}, fmt.Errorf("group %q: %w", folder, groupAgentError{err})
+		return runedv1.RunRequest{}, "", fmt.Errorf("group %q: %w", folder, groupAgentError{err})
 	}
 
 	allowlist, _ := groups.ResolveAllowlist(l.db.Store, folder)
 
-	secrets, err := l.db.EnvProfileSecrets(string(caller))
+	modelKeys, err := l.db.EnvProfileSecrets(account)
 	if err != nil {
-		return runedv1.RunRequest{}, err
+		return runedv1.RunRequest{}, "", err
+	}
+	for _, login := range secrets.Logins {
+		if modelKeys[login.Key] != "" && l.gateway == nil {
+			allowlist = append(allowlist, login.Hosts...)
+		}
 	}
 
 	policy := l.db.FolderPolicy(folder)
 	shellEnv, err := l.db.ShellEnvSecrets(policy, folder)
 	if err != nil {
-		return runedv1.RunRequest{}, err
+		return runedv1.RunRequest{}, "", err
 	}
-	maps.Copy(secrets, shellEnv)
+	maps.Copy(modelKeys, shellEnv)
 
 	egress := elevated || policy.Capability("egress", folder)
 	if egress {
@@ -951,12 +974,12 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 		"shell_env", slices.Sorted(maps.Keys(shellEnv)))
 	packages, managed, err := l.db.SelectedPackages(folder)
 	if err != nil {
-		return runedv1.RunRequest{}, err
+		return runedv1.RunRequest{}, "", err
 	}
 	var task core.Task
 	if id := core.ScheduledTaskID(turnID); id != "" {
 		if task, _, err = tasks.TaskByID(l.db.Store, id); err != nil {
-			return runedv1.RunRequest{}, err
+			return runedv1.RunRequest{}, "", err
 		}
 	}
 	return runedv1.RunRequest{
@@ -979,8 +1002,8 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 		WebPublish:      webPublish,
 		GHWrite:         ghWrite,
 		EgressAllowlist: allowlist,
-		Secrets:         secrets,
-	}, nil
+		Secrets:         modelKeys,
+	}, account, nil
 }
 
 // mintTurnKey is the turn's own virtual key at the model gateway

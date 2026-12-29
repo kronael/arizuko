@@ -56,7 +56,7 @@ func (s *Server) handleInteractiveRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runInteractive(w http.ResponseWriter, r *http.Request, body apiv1.InteractiveRunRequest, sub string) {
-	req, err := s.loop.runRequest(body.Folder, body.Topic, "", body.TurnID, sub, false, false)
+	req, account, err := s.loop.runRequest(body.Folder, body.Topic, "", body.TurnID, sub, false, false)
 	if errors.As(err, new(groupAgentError)) {
 		writeErr(w, 409, "conflict", err.Error())
 		return
@@ -88,7 +88,7 @@ func (s *Server) runInteractive(w http.ResponseWriter, r *http.Request, body api
 	defer s.loop.revokeTurnKey(body.Folder, body.TurnID, key)
 	req.ModelGatewayKey = key.Key
 
-	out, err := s.loop.runner.Run(r.Context(), req)
+	out, err := s.loop.runGuest(r.Context(), req, account)
 	var apiErr *runedv1.APIError
 	if errors.As(err, &apiErr) {
 		writeErr(w, apiErr.Status, apiErr.Code, apiErr.Msg)

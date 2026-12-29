@@ -112,7 +112,7 @@ func (r *profileRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 // of a chat may make. A change that lowers a count lowers its bound here.
 var turnCallBounds = map[string][2]int{
 	"ingest": {0, 1},
-	"admit":  {70, 3},
+	"admit":  {71, 3},
 	"reply":  {27, 4},
 	"result": {12, 4},
 	"finish": {21, 5},

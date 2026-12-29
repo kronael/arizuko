@@ -2,6 +2,7 @@ package runed
 
 import (
 	"context"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -59,7 +60,7 @@ func TestSpawnAbortsWhenKilledBeforeStart(t *testing.T) {
 	if n := launches.Load(); n != 0 {
 		t.Errorf("executor ran %d time(s) for a killed run on a free folder — exclusivity violated", n)
 	}
-	if want := (runedv1.RunOutcome{RunID: c.runID}); out != want {
+	if want := (runedv1.RunOutcome{RunID: c.runID}); !reflect.DeepEqual(out, want) {
 		t.Errorf("killed run outcome=%+v want %+v", out, want)
 	}
 	if sp, _ := db.SpawnByRunID(t.Context(), c.runID); sp.State != "killed" {
@@ -121,7 +122,7 @@ func TestKilledClaimDoesNotDoubleSpawnFolder(t *testing.T) {
 	close(release)
 	wg.Wait()
 
-	if out, want := <-aborted, (runedv1.RunOutcome{RunID: c.runID}); out != want {
+	if out, want := <-aborted, (runedv1.RunOutcome{RunID: c.runID}); !reflect.DeepEqual(out, want) {
 		t.Errorf("killed run outcome=%+v want %+v", out, want)
 	}
 

@@ -3,6 +3,7 @@ package runed
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -241,7 +242,7 @@ func TestKillFreesSlotForNextRun(t *testing.T) {
 	if err := mgr.Kill(t.Context(), runID); err != nil {
 		t.Fatalf("repeat kill: %v", err)
 	}
-	if out, want := <-firstDone, (runedv1.RunOutcome{RunID: runID}); out != want {
+	if out, want := <-firstDone, (runedv1.RunOutcome{RunID: runID}); !reflect.DeepEqual(out, want) {
 		t.Errorf("killed run outcome=%+v want %+v", out, want)
 	}
 	sp, err := mgr.db.SpawnByRunID(t.Context(), runID)

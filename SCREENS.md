@@ -92,7 +92,8 @@ Identity badge always right-aligned in nav: `{name} ◆` (operator) or
 ├── /dash/profile/               Linked accounts + add one + secrets
 ├── /dash/me/secrets             Per-user capability-secret CRUD (GITHUB_TOKEN, etc.)
 ├── /dash/me/env                 Per-user env-profile key CRUD (ANTHROPIC_API_KEY, etc.)
-└── /dash/me/connections         Per-user surrogate OAuth connections (connect/disconnect)
+├── /dash/me/connections         Per-user surrogate OAuth connections (connect/disconnect)
+└── /dash/login/{service}    Sign in to claude, codex or agy (operator only)
 ```
 
 External pages reached from the dashboard (not served by dashd):

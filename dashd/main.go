@@ -211,6 +211,8 @@ type dash struct {
 	surrogate   *surrogate.Engine
 	stateSecret []byte
 	connBaseURL string
+
+	signIns loginStates
 }
 
 func (d *dash) routdStore() *store.Store {
@@ -318,7 +320,14 @@ func (d *dash) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /dash/me/connections/{provider}/callback", g(d.handleMeConnectionCallback))
 	mux.HandleFunc("DELETE /dash/me/connections/{provider}", g(d.handleMeConnectionDelete))
 
-	mux.HandleFunc("GET /dash/channels/whatsapp/pair", g(d.handleWhatsappPair))
+	mux.HandleFunc("GET /dash/login/{$}", g(d.handleLogin))
+	mux.HandleFunc("GET /dash/login/{service}", g(d.handleLogin))
+	mux.HandleFunc("GET /dash/login/{service}/status", g(d.handleLoginStatus))
+	mux.HandleFunc("POST /dash/login/{service}/start", g(d.handleLoginStart))
+	mux.HandleFunc("POST /dash/login/{service}/code", g(d.handleLoginCode))
+	mux.HandleFunc("DELETE /dash/login/{service}", g(d.handleLoginDelete))
+
+	mux.HandleFunc("GET "+whatsappPairPath, g(d.handleWhatsappPair))
 	mux.HandleFunc("GET /dash/channels/whatsapp/pair/status", g(d.handleWhatsappPairStatus))
 	mux.HandleFunc("POST /dash/channels/whatsapp/pair/start", g(d.handleWhatsappPairStart))
 

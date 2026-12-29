@@ -90,6 +90,37 @@ type RunOutcome struct {
 	Busy     bool   `json:"busy"`
 	Terminal bool   `json:"terminal,omitempty"`
 	TimedOut bool   `json:"timed_out,omitempty"`
+	// Logins are the credentials of RunRequest.Secrets the guest refreshed.
+	Logins map[string]string `json:"logins,omitempty"`
+}
+
+// LoginRequest is the body of POST /v1/logins: Service is a secrets.Login's.
+type LoginRequest struct {
+	Service string `json:"service"`
+}
+
+// LoginEvent is one line of POST /v1/logins' response, an NDJSON stream that
+// ends with done or failed. started carries ID, the handle for a pasted code;
+// challenge carries URL and, when the vendor's page asks for one, Code.
+type LoginEvent struct {
+	Kind       string `json:"kind"`
+	ID         string `json:"id,omitempty"`
+	URL        string `json:"url,omitempty"`
+	Code       string `json:"code,omitempty"`
+	Credential string `json:"credential,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+const (
+	LoginStarted   = "started"
+	LoginChallenge = "challenge"
+	LoginDone      = "done"
+	LoginFailed    = "failed"
+)
+
+// LoginCodeRequest is the body of POST /v1/logins/{id}/code.
+type LoginCodeRequest struct {
+	Code string `json:"code"`
 }
 
 // Outcome values (the contract routd keys on).

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/kronael/arizuko/store/turns"
 	"log/slog"
+	"net/url"
 	"path"
 	"regexp"
 	"strconv"
@@ -220,6 +221,7 @@ var steerCommands = map[string]steerCommand{
 	"/root":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdRoot(chat, folder, arg, msg.Sender) },
 	"/invite": func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdInvite(chat, folder, arg, msg.Sender) },
 	"/link":   func(l *Loop, chat, _, _ string, msg core.Message) { l.cmdLink(chat, msg.Sender) },
+	"/login":  func(l *Loop, chat, _, arg string, msg core.Message) { l.cmdLogin(chat, arg, msg.Sender) },
 	"/gate":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdGate(chat, folder, arg, msg.Sender) },
 }
 
@@ -486,6 +488,31 @@ func (l *Loop) cmdLink(chatJID, sender string) {
 	}
 	l.ack(chatJID, fmt.Sprintf("Open this within %d minutes to link this chat to your account: %s/pair/%s",
 		int(onboarding.PairingTTL.Minutes()), base, token))
+}
+
+// cmdLogin answers with the page to sign in on, operator-only. dashd owns what
+// the word names, and lists every service for one it does not know. The link
+// carries no secret: the page asks who opens it.
+func (l *Loop) cmdLogin(chatJID, service, sender string) {
+	if l.denyNonOperator(chatJID, sender, "/login") {
+		return
+	}
+	base := core.PublicBaseURL(l.webHost)
+	if base == "" {
+		l.ack(chatJID, "This instance has no web host, so there is no page to sign in on.")
+		return
+	}
+	account, err := l.db.AccountOf(sender)
+	if err != nil {
+		slog.Warn("cmdLogin: account lookup failed", "sender", sender, "err", err)
+		l.ack(chatJID, "Failed to read your account.")
+		return
+	}
+	text := "Sign in here: " + base + "/dash/login/" + url.PathEscape(strings.ToLower(strings.TrimSpace(service)))
+	if account == sender && core.JidPlatform(chatJID) != "web" {
+		text += "\nThis chat is not linked to your account yet. Send /link to me in a direct message, so that your messages here use your logins."
+	}
+	l.ack(chatJID, text)
 }
 
 // cmdGate manages the onboarding gates via onbod's /v1/gates, operator-only.

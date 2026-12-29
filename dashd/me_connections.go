@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/theme"
@@ -141,6 +140,9 @@ func (d *dash) renderConnectionsPage(w http.ResponseWriter, r *http.Request, ite
 		_, _ = fmt.Fprint(w, `<p class="empty">No providers configured.</p>`)
 	} else {
 		_, _ = fmt.Fprint(w, htmlTable([]string{"Provider", "Status", "Scopes", ""}, rows))
+	}
+	if operator, _ := operatorFromCtx(r.Context()); operator {
+		_, _ = fmt.Fprint(w, renderLoginList())
 	}
 	_, _ = fmt.Fprint(w, `<p id="conn-err" class="banner-err" style="display:none"></p>`)
 	_, _ = fmt.Fprint(w, connectionsPageScript)
@@ -288,16 +290,7 @@ func (d *dash) handleMeConnectionDelete(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "delete failed", http.StatusInternalServerError)
 		return
 	}
-	audit.Emit(context.Background(), audit.Event{
-		Category: audit.CategorySecret,
-		Action:   "secret.delete",
-		Actor:    "user:" + sub,
-		ActorSub: sub,
-		Surface:  audit.SurfaceREST,
-		Resource: "secrets/user/" + sub + "/" + row.Key,
-		Scope:    "user",
-		Outcome:  audit.OutcomeOK,
-	})
+	emitSecretDelete(sub, row.Key)
 	slog.Info("me_connections disconnected", "sub", sub, "provider", provider)
 	w.WriteHeader(http.StatusNoContent)
 }

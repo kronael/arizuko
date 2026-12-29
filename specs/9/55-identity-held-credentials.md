@@ -9,15 +9,14 @@ Tool accounts and tool authority belong to [identity-held tools](56-identity-hel
 
 ## Deferred until billing and credential exposure are approved
 
-This phase-9 draft proposes a future billing contract; it is not implemented.
-At `880119f1b75548b3d3fdbab40d4eda526f3fd060`,
-`routd/sibling_db.go:98` reads a raw user's model rows and
-`runed/secrets.go:38` merges model credentials per key. A gateway removes
-those keys from the guest; attribution alone does not bind personal billing.
-The proposed canonical payer, no-operator-fallback rule, subscription enrollment
-and refusal of anonymous/hook execution change auth and dispatch contracts.
-Direct token delivery also exposes a later user's token to code in the shared
-group home. None of those choices receives approval through this move.
+This phase-9 draft proposes one payer per turn; that contract is not implemented.
+Two of its parts stand. An operator signs in to Claude, Codex or Antigravity at
+`/dash/login/{service}`, and `routd` `DB.AccountOf` maps a linked sender to
+the account that owns the login. SECURITY.md § "A credential reaches work through one of two doors" states both.
+What stays open: `runed/secrets.go` `mergeSecrets` still falls back to the
+operator's keys, a gateway drops a personal credential, and anonymous and hook
+turns run on the operator's account. Direct token delivery also exposes a later
+user's token to code in the shared group home.
 
 Estimated cost: **12–20 engineering days**, plus provider permission, enrollment
 and independently funded two-account acceptance. The feature replaces per-key

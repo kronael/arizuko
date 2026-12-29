@@ -41,6 +41,7 @@ These commands are handled by the gateway — the agent never receives them. The
 | `/ping`      | Check the gateway is alive — responds with pong.                                                |
 | `/chatid`    | Returns your current chat ID.                                                                   |
 | `/link`      | In a direct message: a page that links this chat account to your web account.                   |
+| `/login`     | Operators: a page to sign in to Claude, Codex or agy, or to link WhatsApp.                      |
 | `/file`      | `put` upload, `get` download, `ls` list workspace.                                              |
 
 ```

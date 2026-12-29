@@ -125,7 +125,7 @@ func (d *dash) countVisibleFailedTasks(p auth.Policy) int {
 }
 
 func reviewerSub(r *http.Request) string {
-	return strings.TrimPrefix(strings.TrimSpace(r.Header.Get("X-User-Sub")), "user:")
+	return auth.BareSub(strings.TrimSpace(r.Header.Get("X-User-Sub")))
 }
 
 func (d *dash) adminOn(r *http.Request, scope string) bool {
@@ -144,7 +144,7 @@ func (d *dash) requireWriter(w http.ResponseWriter, r *http.Request) (string, bo
 	if !requireSameOrigin(w, r) {
 		return "", false
 	}
-	return strings.TrimPrefix(sub, "user:"), true
+	return sub, true
 }
 
 func (d *dash) requireAdmin(w http.ResponseWriter, r *http.Request, scope string) (string, bool) {
@@ -156,13 +156,13 @@ func (d *dash) requireAdmin(w http.ResponseWriter, r *http.Request, scope string
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return "", false
 	}
-	return strings.TrimPrefix(sub, "user:"), true
+	return sub, true
 }
 
 // requireUser returns the verified caller sub from X-User-Sub (set by
 // proxyd's signed-identity middleware). Empty → 401, write a banner body.
 func requireUser(w http.ResponseWriter, r *http.Request) (string, bool) {
-	sub := strings.TrimSpace(r.Header.Get("X-User-Sub"))
+	sub := auth.BareSub(strings.TrimSpace(r.Header.Get("X-User-Sub")))
 	if sub == "" {
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
 		return "", false

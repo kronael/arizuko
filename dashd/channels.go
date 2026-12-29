@@ -17,6 +17,8 @@ import (
 // POST to whapd /v1/pair/start presenting its service:dashd ES256 token (whapd
 // admits it on /v1/pair/* only), and emits an audit_log event.
 
+const whatsappPairPath = "/dash/channels/whatsapp/pair"
+
 const whapdDefaultURL = "http://whapd:8080"
 
 func (d *dash) whapdURL() string {

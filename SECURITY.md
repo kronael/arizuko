@@ -457,9 +457,21 @@ has its own spender.
   `GITHUB_TOKEN`. They live encrypted in routd-owned `secrets` rows at folder
   scope or user scope. They enter the environment of the sandbox only through a
   `shell:env:<KEY>` grant.
+- **A model login** is an operator's own account at Claude, Codex or Antigravity
+  (`secrets.Logins`), made at `/dash/login/{service}`. runed runs the
+  vendor's CLI in a sandbox that holds no group files, and dashd seals the
+  result as a user row of that account. The turns that this person starts carry
+  it, from the web and from a chat linked to the account. The Claude token enters
+  the environment. A Codex or Antigravity login (`CODEX_AUTH_JSON`,
+  `AGY_AUTH_JSON`) is mounted as a file, and no page takes it pasted: runed
+  stages a copy for the turn (`runed/logins.go`), and a copy the CLI refreshed
+  replaces the row, unless the person signed out or signed in again meanwhile.
+  The login replaces the operator keys its CLI would read first, and its hosts
+  join the turn's egress allowlist. A model gateway drops it, as every model key.
 - **The host Codex login** is the operator's own `HOST_CODEX_DIR/auth.json`
   and `config.toml`, a credential of the host user and not of any folder. A
-  turn receives it when no model gateway is configured.
+  turn receives it when no model gateway is configured and the person who starts
+  the turn has no Codex login of their own.
   runed copies the two files per turn into the ipc dir, owned by the agent's
   uid, and deletes the copies when the turn ends. `config.toml` is mode 0400
   and mounted read-only. `auth.json` is mode 0600 and mounted read-write,

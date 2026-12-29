@@ -31,6 +31,7 @@ type Server struct {
 	// open.
 	dashKeys *auth.KeySet
 	sub      substrate.Profile
+	logins   liveLogins
 }
 
 // NewServer wires runed's HTTP server.
@@ -55,6 +56,8 @@ func (s *Server) Handler() *http.ServeMux {
 	mux.HandleFunc("POST /v1/runs/stop", s.handleRunStop)
 	mux.HandleFunc("GET /v1/runs/{run_id}", s.handleRunStatus)
 	mux.HandleFunc("DELETE /v1/runs/{run_id}", s.handleRunKill)
+	mux.Handle("POST /v1/logins", s.bindService("service:dashd", "logins:run", s.handleLogin))
+	mux.Handle("POST /v1/logins/{id}/code", s.bindService("service:dashd", "logins:run", s.handleLoginCode))
 	mux.HandleFunc("GET /v1/spawn_sessions/recent", s.handleRecentSessions)
 	s.mountAudit(mux)
 	// The operator dashboard (dashd/README.md).

@@ -69,12 +69,20 @@ func secretKeyOf(it objstore.Item) (string, error) {
 
 // secretsIn reads ONE scope's secrets, in key order.
 func secretsIn(ctx context.Context, s *store.Store, scope SecretScope, scopeID string) ([]objstore.Item, error) {
+	items, err := secretsWithPrefix(ctx, s, secretScopePrefix(scope, scopeID))
+	if err != nil {
+		return nil, fmt.Errorf("%s/%s: %w", scope, scopeID, err)
+	}
+	return items, nil
+}
+
+func secretsWithPrefix(ctx context.Context, s *store.Store, prefix string) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: secretScopePrefix(scope, scopeID)},
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: prefix},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read secrets of %s/%s: %w", scope, scopeID, err)
+		return nil, fmt.Errorf("read secrets: %w", err)
 	}
 	return items, nil
 }
@@ -200,7 +208,7 @@ func validateScope(scope SecretScope, scopeID, key string) error {
 		return errors.New("key required")
 	}
 	if scope == ScopeFolder {
-		if _, ok := EnvProfileKeys[key]; ok {
+		if IsModelKey(key) {
 			return fmt.Errorf("%s: env-profile key must be scope_kind=user (set via /dash/me/env)", key)
 		}
 	}

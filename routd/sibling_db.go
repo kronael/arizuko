@@ -6,7 +6,9 @@ import (
 	"os"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -25,6 +27,21 @@ func (d *DB) PaneContextJID(channelID string) (string, bool) {
 	return p.ContextJID, true
 }
 
+// AccountOf returns the account a sender is paired to, or the sender itself.
+func (d *DB) AccountOf(sender string) (string, error) {
+	sender = auth.BareSub(sender)
+	edges, err := acl.ParentEdges(d.Store, sender)
+	if err != nil {
+		return "", err
+	}
+	for _, edge := range edges {
+		if edge.AddedBy == schema.PairingAddedBy {
+			return edge.Parent, nil
+		}
+	}
+	return sender, nil
+}
+
 // EnvProfileSecrets resolves the caller's OWN user-scoped model credentials
 // (BYOA) for the container env: those keys are spent by the SDK subprocess, not
 // a tool call, so they have no broker path (SECURITY.md model). The
@@ -41,7 +58,7 @@ func (d *DB) EnvProfileSecrets(userSub string) (map[string]string, error) {
 		return nil, fmt.Errorf("read the model credentials of %s: %w", userSub, err)
 	}
 	for _, r := range rows {
-		if _, ok := secrets.EnvProfileKeys[r.Key]; ok {
+		if secrets.IsModelKey(r.Key) {
 			out[r.Key] = r.Value
 		}
 	}
@@ -74,7 +91,7 @@ func (d *DB) ShellEnvSecrets(policy auth.Policy, folder string) (map[string]stri
 	}
 	keys := make([]string, 0, len(vals))
 	for k := range vals {
-		if _, ok := secrets.EnvProfileKeys[k]; ok {
+		if secrets.IsModelKey(k) {
 			continue
 		}
 		keys = append(keys, k)
