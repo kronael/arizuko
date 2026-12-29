@@ -154,6 +154,44 @@ func RedemptionWrite(userSub, at, targetGlob, issuedBy, chatJID string) (objstor
 	}, nil
 }
 
+// ArchiveRedemptionRow is one unspent redemption in the archive.
+type ArchiveRedemptionRow struct {
+	UserSub    string `yaml:"user_sub"`
+	At         string `yaml:"at"`
+	TargetGlob string `yaml:"target_glob"`
+	IssuedBy   string `yaml:"issued_by_sub,omitempty"`
+	ChatJID    string `yaml:"chat_jid,omitempty"`
+}
+
+// ExportRedemptions answers every unspent redemption.
+func ExportRedemptions(ctx context.Context, s *store.Store) ([]ArchiveRedemptionRow, error) {
+	items, err := objstore.IndexItems(ctx, s.Obj(), schema.InviteRedemptionsIndex, objstore.KeyPredicate{}, 0)
+	if err != nil {
+		return nil, fmt.Errorf("read invite redemptions: %w", err)
+	}
+	var rows []ArchiveRedemptionRow
+	for _, it := range items {
+		rows = append(rows, ArchiveRedemptionRow{
+			UserSub: it.Key.Partition, At: it.Key.Sort, TargetGlob: it.Attrs[schema.AttrRedemptionGlob],
+			IssuedBy: it.Attrs["issued_by_sub"], ChatJID: it.Attrs[attrRedemptionChatJID],
+		})
+	}
+	return rows, nil
+}
+
+// ImportRedemptions writes the rows into a store that holds none.
+func ImportRedemptions(ctx context.Context, s *store.Store, rows []ArchiveRedemptionRow) (int, error) {
+	var writes []objstore.Write
+	for _, r := range rows {
+		w, err := RedemptionWrite(r.UserSub, r.At, r.TargetGlob, r.IssuedBy, r.ChatJID)
+		if err != nil {
+			return 0, err
+		}
+		writes = append(writes, w)
+	}
+	return s.ApplyInChunks(ctx, "import the invite redemptions", writes)
+}
+
 // MigrateBareRedemptions moves the redemptions onbod recorded under the JWT
 // subject (`user:<sub>`) to the bare sub. It is idempotent.
 func MigrateBareRedemptions(ctx context.Context, s *store.Store) error {
