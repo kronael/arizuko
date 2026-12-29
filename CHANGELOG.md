@@ -19,7 +19,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   and answered messages in a way WhatsApp bans accounts for. An existing link
   stays valid, and chats keep their phone-number names.
 - WhatsApp: text and media in disappearing and view-once messages arrive, and
-  a person stays in one chat when a message names them by private id only.
+  a person stays in one chat when a message names them by private id only and
+  WhatsApp has told us their number before.
   Replacing a link opens one connection, and a pairing code that does not come
   within 12 s is an error that a new try clears.
 - WhatsApp reactions: two people with the same emoji are both delivered, a

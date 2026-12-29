@@ -15,7 +15,9 @@ until scanned.
 - Post inbound as `whatsapp:<jid>` to router; download media.
 - Name a person by phone number. WhatsApp also uses a private id (`@lid`); when
   a message carries the number, or the library has stored it from an earlier one,
-  whapd posts the number (`stableJid`, `withPhoneNumbers`, `src/inbound.ts`).
+  whapd posts the number (`stableJid`, `withPhoneNumbers`, `src/inbound.ts`). A
+  chat that began under the private id stays under it: messages after the number
+  is known open a second chat.
 - Handle social-action HTTP surface (see Verb support).
 - Back up `creds.json`; recover from `.bak` on crash.
 - Hold no outbound queue of its own: `/send` returns 502 when the socket is

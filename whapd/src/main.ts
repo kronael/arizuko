@@ -7,6 +7,7 @@ import makeWASocket, {
   makeCacheableSignalKeyStore,
   normalizeMessageContent,
   useMultiFileAuthState,
+  type BaileysEventMap,
   type WAMessage,
   type WASocket,
 } from '@whiskeysockets/baileys';
@@ -250,8 +251,17 @@ async function connect(): Promise<void> {
   const { s } = await makeSocket();
   sock = s;
   bot.sock = s;
-  const phoneOf = (lid: string) =>
-    s.signalRepository.lidMapping.getPNForLID(lid);
+  const phoneOf = async (lid: string) => {
+    try {
+      return await s.signalRepository.lidMapping.getPNForLID(lid);
+    } catch (e) {
+      log('error', 'phone number not read; using the private id', {
+        lid,
+        err: String(e),
+      });
+      return null;
+    }
+  };
   s.ev.on('connection.update', (update) => {
     // end() awaits its shutdown before it emits `close`, so a replaced socket
     // closes when the flow has already opened the next one.
@@ -274,8 +284,12 @@ async function connect(): Promise<void> {
       //
       // Suspended stops the reconnect loop; /health answers 503 disconnected and
       // /v1/pair/status answers `unauthenticated`, which is where an operator
-      // looks.
-      if (code === DisconnectReason.loggedOut || code === 405) {
+      // looks. A pair flow in progress keeps its state, and opens the link again
+      // when it ends.
+      if (
+        !bot.suspended &&
+        (code === DisconnectReason.loggedOut || code === 405)
+      ) {
         log(
           'error',
           'session invalidated; staying up unpaired — re-pair through /v1/pair',
@@ -314,75 +328,85 @@ async function connect(): Promise<void> {
     if (connection === 'open') {
       reconnectAttempts = 0;
       connected = true;
-      bot.markIdle();
+      if (!bot.suspended) bot.markIdle();
       log('info', 'connected to whatsapp');
       s.sendPresenceUpdate('unavailable').catch(() => {});
     }
   });
+  async function deliverReaction({
+    key,
+    reaction,
+  }: BaileysEventMap['messages.reaction'][number]): Promise<void> {
+    const own = reaction.key && (await withPhoneNumbers(reaction.key, phoneOf));
+    const payload = buildReactionPayload(
+      { key, reaction: { ...reaction, key: own } },
+      () => Math.floor(Date.now() / 1000),
+    );
+    if (!payload) return;
+    const held = inbound.retain(payload);
+    try {
+      if (held) await inbound.sweep(sendInbound);
+      else await inbound.deliver(payload, sendInbound);
+    } catch (e) {
+      log('error', 'deliver reaction failed', {
+        jid: payload.chat_jid,
+        retained: held,
+        err: String(e),
+      });
+    }
+  }
   s.ev.on('messages.reaction', async (events) => {
-    for (const { key, reaction } of events) {
-      const own =
-        reaction.key && (await withPhoneNumbers(reaction.key, phoneOf));
-      const payload = buildReactionPayload(
-        { key, reaction: { ...reaction, key: own } },
-        () => Math.floor(Date.now() / 1000),
-      );
-      if (!payload) continue;
-      const held = inbound.retain(payload);
-      try {
-        if (held) await inbound.sweep(sendInbound);
-        else await inbound.deliver(payload, sendInbound);
-      } catch (e) {
-        log('error', 'deliver reaction failed', {
+    for (const event of events) await deliverReaction(event);
+  });
+  async function deliverMessage(received: WAMessage): Promise<void> {
+    if (!received.message) return;
+    const jid = received.key.remoteJid;
+    if (!jid || jid === 'status@broadcast') return;
+    if (received.key.fromMe) return;
+    // Disappearing, view-once and captioned-file messages wrap their content.
+    const msg = {
+      ...received,
+      message: normalizeMessageContent(received.message),
+    };
+    const { extracted, mediaBuffer } = await extractWithMedia(msg);
+    const payload = buildMessagePayload(
+      { ...msg, key: await withPhoneNumbers(msg.key, phoneOf) },
+      extracted,
+      mediaBuffer,
+      () => Math.floor(Date.now() / 1000),
+    );
+    if (!payload) return;
+    // Retain BEFORE the read receipt. readMessages tells WhatsApp the
+    // message is handled and Baileys never offers it again, so sending it
+    // first meant a routd that was restarting lost the message outright
+    // (BUGS L39). A retain that fails withholds the receipt instead.
+    const held = inbound.retain(payload);
+    if (held) sock!.readMessages([msg.key]).catch(() => {});
+    try {
+      if (held) await inbound.sweep(sendInbound);
+      else await inbound.deliver(payload, sendInbound);
+    } catch (e) {
+      log(
+        'error',
+        held
+          ? 'deliver failed; the sweep holds the message'
+          : 'deliver failed and NOTHING holds the message; it is lost',
+        {
           jid: payload.chat_jid,
+          id: payload.id,
           retained: held,
           err: String(e),
-        });
-      }
+        },
+      );
     }
-  });
+  }
   s.ev.on('messages.upsert', async ({ messages }) => {
     for (const received of messages) {
-      if (!received.message) continue;
-      const jid = received.key.remoteJid;
-      if (!jid || jid === 'status@broadcast') continue;
-      if (received.key.fromMe) continue;
-      // Disappearing, view-once and captioned-file messages wrap their content.
-      const msg = {
-        ...received,
-        message: normalizeMessageContent(received.message),
-      };
-      const { extracted, mediaBuffer } = await extractWithMedia(msg);
-      const payload = buildMessagePayload(
-        { ...msg, key: await withPhoneNumbers(msg.key, phoneOf) },
-        extracted,
-        mediaBuffer,
-        () => Math.floor(Date.now() / 1000),
-      );
-      if (!payload) continue;
-      // Retain BEFORE the read receipt. readMessages tells WhatsApp the
-      // message is handled and Baileys never offers it again, so sending it
-      // first meant a routd that was restarting lost the message outright
-      // (BUGS L39). A retain that fails withholds the receipt instead.
-      const held = inbound.retain(payload);
-      if (held) sock!.readMessages([msg.key]).catch(() => {});
-      try {
-        if (held) await inbound.sweep(sendInbound);
-        else await inbound.deliver(payload, sendInbound);
-      } catch (e) {
-        log(
-          'error',
-          held
-            ? 'deliver failed; the sweep holds the message'
-            : 'deliver failed and NOTHING holds the message; it is lost',
-          {
-            jid: payload.chat_jid,
-            id: payload.id,
-            retained: held,
-            err: String(e),
-          },
-        );
-      }
+      await deliverMessage(received);
+      // The library folds a reaction into the message when both arrive together,
+      // and then emits no reaction event.
+      for (const reaction of received.reactions ?? [])
+        await deliverReaction({ key: received.key, reaction });
     }
   });
 }

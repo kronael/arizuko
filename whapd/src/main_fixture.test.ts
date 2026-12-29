@@ -44,9 +44,8 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
       },
     };
   };
-  const { jidNormalizedUser, normalizeMessageContent } = await import(
-    '@whiskeysockets/baileys'
-  );
+  const { jidNormalizedUser, normalizeMessageContent } =
+    await import('@whiskeysockets/baileys');
   mock.module('@whiskeysockets/baileys', () => ({
     jidNormalizedUser,
     normalizeMessageContent,
@@ -77,17 +76,17 @@ if (process.env['WHAPD_FIXTURE'] === 'pair') {
   // One connection that hands whapd the events of WHAPD_FIXTURE_EVENTS, and
   // the library's own store of private ids and phone numbers, filled from
   // WHAPD_FIXTURE_PAIRS.
-  const { jidNormalizedUser, normalizeMessageContent } = await import(
-    '@whiskeysockets/baileys'
-  );
-  const { LIDMappingStore } = await import(
-    '@whiskeysockets/baileys/lib/Signal/lid-mapping.js'
-  );
+  const { jidNormalizedUser, normalizeMessageContent } =
+    await import('@whiskeysockets/baileys');
+  const { LIDMappingStore } =
+    await import('@whiskeysockets/baileys/lib/Signal/lid-mapping.js');
   const rows: Record<string, string | null> = {};
   const lidMapping = new LIDMappingStore(
     {
-      get: async (_, ids) =>
-        Object.fromEntries(ids.map((id) => [id, rows[id]])) as never,
+      get: async (_, ids) => {
+        if (ids.some((id) => id.startsWith('666'))) throw new Error('corrupt');
+        return Object.fromEntries(ids.map((id) => [id, rows[id]])) as never;
+      },
       set: async (data) => void Object.assign(rows, data['lid-mapping']),
       transaction: async (work) => work(),
       isInTransaction: () => false,

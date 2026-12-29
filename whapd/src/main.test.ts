@@ -3,6 +3,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { makeEventBuffer } from '@whiskeysockets/baileys';
+import pino from 'pino';
 import type { RouterMessage } from './inbound';
 
 // Runs whapd over these library events until the router has `count` messages,
@@ -127,6 +129,58 @@ it('keeps one chat per person when a message lacks the phone number', async () =
     ['whatsapp:222@s.whatsapp.net', 'whatsapp:222@s.whatsapp.net'],
     ['whatsapp:1-2@g.us', 'whatsapp:222@s.whatsapp.net'],
     ['whatsapp:999@lid', 'whatsapp:999@lid'],
+  ]);
+}, 10000);
+
+/** The library folds a reaction into its message when both arrive in one batch; routd still gets both. */
+it('delivers a reaction that arrives together with its message', async () => {
+  const target = { remoteJid: 'human@s.whatsapp.net', id: 'target' };
+  const reaction = (id: string, text: string) => ({
+    key: target,
+    reaction: {
+      text,
+      key: { remoteJid: '1-2@g.us', participant: `${id}@s.whatsapp.net`, id },
+    },
+  });
+  const buffer = makeEventBuffer(pino({ level: 'silent' }));
+  const events: [string, unknown][] = [];
+  buffer.process((batch) => void events.push(...Object.entries(batch)));
+  buffer.buffer();
+  buffer.emit('messages.upsert', {
+    type: 'notify',
+    messages: [{ key: target, message: { conversation: 'hi' } }],
+  });
+  buffer.emit('messages.reaction', [reaction('1', '👍'), reaction('2', '❤️')]);
+  buffer.flush();
+  expect(events.map(([name]) => name)).toEqual(['messages.upsert']);
+  const { received } = await deliver(events, 3);
+  expect(received.map((m) => [m.id, m.reply_to])).toEqual([
+    ['target', undefined],
+    ['1', 'target'],
+    ['2', 'target'],
+  ]);
+}, 10000);
+
+/** A phone number that cannot be read costs neither its message nor the next one. */
+it('delivers under the private id when the phone number is unreadable', async () => {
+  const { received } = await deliver(
+    [
+      upsert(
+        {
+          key: { remoteJid: '666@lid', id: 'unreadable' },
+          message: { conversation: 'hi' },
+        },
+        {
+          key: { remoteJid: 'human@s.whatsapp.net', id: 'next' },
+          message: { conversation: 'hi' },
+        },
+      ),
+    ],
+    2,
+  );
+  expect(received.map((m) => [m.id, m.chat_jid])).toEqual([
+    ['unreadable', 'whatsapp:666@lid'],
+    ['next', 'whatsapp:human@s.whatsapp.net'],
   ]);
 }, 10000);
 
@@ -270,11 +324,27 @@ it('replaces a working link with exactly one new connection', async () => {
       .split('\n')
       .filter((dir) => dir === whapd.dir);
     expect(connections).toHaveLength(2);
-    expect(JSON.parse(fs.readFileSync(`${whapd.dir}/creds.json`, 'utf-8')).me).toBe(
-      '420735544891',
-    );
+    expect(
+      JSON.parse(fs.readFileSync(`${whapd.dir}/creds.json`, 'utf-8')).me,
+    ).toBe('420735544891');
     await whapd.health(200);
   } finally {
     await whapd.stop();
+  }
+}, 20_000);
+
+/** The live link can open or end while a code is on its way: that ends no pairing and lets no second one start. */
+it('keeps one pairing while the live link changes', async () => {
+  for (const creds of ['{"me":"420000000000"}', '{"dead":true}']) {
+    const whapd = await startPairing(creds, { WHAPD_FIXTURE_OPEN_MS: '1500' });
+    try {
+      await whapd.state('idle');
+      const first = whapd.pair();
+      await Bun.sleep(2000);
+      expect(await whapd.pair()).toMatchObject({ error: 'pair in progress' });
+      expect(await first).toMatchObject({ code: 'ABCD1234' });
+    } finally {
+      await whapd.stop();
+    }
   }
 }, 20_000);
