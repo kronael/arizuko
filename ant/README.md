@@ -231,8 +231,9 @@ A turn has one ceiling: `RUNED_RUN_TIMEOUT`, default 40m.
 runed passes it unchanged as `ARIZUKO_QUERY_TIMEOUT_MS`.
 At half the ceiling, ant sends the checkpoint note from `src/spool.ts`.
 Claude and pi receive it through steering. Codex interrupts and resumes its
-thread with the same note. The agent uses `reply` to post completed and
-remaining work to the source chat, saves work notes, and ends the turn.
+thread with the same note. When a person waits, the agent uses `reply` to
+post completed and remaining work to the source chat. It saves work notes and
+ends the turn.
 
 routd queues a continuation behind waiting chats after the guest returns.
 A ceiling kill takes the same path. The continuation resumes the topic's

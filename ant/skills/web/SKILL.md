@@ -57,11 +57,11 @@ git --git-dir="$HOME/workspace/web.git" config user.email agent@localhost
 After each change you have checked:
 
 ```bash
-git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html add <app> /var/lib/public_html/index.html
+git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html add <app>
 git --git-dir="$HOME/workspace/web.git" --work-tree=/var/lib/public_html commit -m '<what changed>'
 ```
 
-For the pages behind a login use `private.git` and `/var/lib/private_html`.
+Add `index.html` too when you changed it. For the pages behind a login use `private.git` and `/var/lib/private_html`.
 
 ## The web folder is missing
 

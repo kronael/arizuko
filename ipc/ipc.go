@@ -1621,7 +1621,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "like",
-		desc: "Add a reaction to an existing message (unicode emoji on discord/slack/telegram). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Prefer a reaction over a limp text 'ok'/'done' when its meaning is unambiguous (👍 ack, ✅ done, 👀 seen, ❤️ warmth); when nuance or a question is present, react AND `reply` — a reaction alone reads as dismissal. Mirror the user's own emoji register and never inject enthusiasm they haven't shown; in DMs react sparingly, never to your own messages, never 👍 on something that deserves a word. Not for new posts (`post`). Platform decides what reaction strings are valid; unsupported platforms return an error — do not retry.",
+		desc: "Add a reaction to an existing message: a unicode emoji, or on Slack the emoji's name such as `eyes`. `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Prefer a reaction over a limp text 'ok'/'done' when its meaning is unambiguous (👍 ack, ✅ done, 👀 seen, ❤️ warmth); when nuance or a question to you is present, react AND `reply` — a reaction alone reads as dismissal. Mirror the user's own emoji register and never inject enthusiasm they haven't shown; in DMs react sparingly, never to your own messages, never 👍 on something that deserves a word. Not for new posts (`post`). Platform decides what reaction strings are valid; unsupported platforms return an error — do not retry.",
 		args: []string{"chatJid", "targetId", "reaction"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Like == nil {
@@ -2051,7 +2051,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "observer": folder, "source": src})
 		})
 
-	granted("inject_message", "Store a message in a chat as if it had arrived there; nothing is posted. The chat's route decides what happens, and the message carries no mention: where the group only listens (`?observe`, or mentions only, as in most repositories and busy channels) it is context and starts NO turn. To hand work to another turn, write the context into a file and call `schedule_task` with `targetJid`. The message carries the sender of the turn that injects it; `senderName` is a display name only. Not for clearing context (reset_session) or sending output to users (`send`).",
+	granted("inject_message", "Store a message in a chat as if it had arrived there; nothing is posted. The chat's route decides what happens, and the message carries no mention: where the group only listens (`?observe`, or mentions only, as in most repositories and busy channels) and is in no conversation, it is context and starts NO turn. To hand work to another turn, write the context into a file and call `schedule_task` with `targetJid`. The message carries the sender of the turn that injects it; `senderName` is a display name only. Not for clearing context (reset_session) or sending output to users (`send`).",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("content", mcp.Required()),

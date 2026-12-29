@@ -58,7 +58,7 @@ Only Discord and e-mail give more than what arizuko stored.
 3. The answer names `owner`, the group that runs it. When that is not your folder, it cannot read your file: `cancel_task`, then schedule it again with the text of the file in the prompt.
 4. Say here where the work continues.
 
-Without `schedule_task`, `send` to your own folder starts a turn of this group at once: name the file, and the chat for the answer, in the text. Your own comment, `engage` and `inject_message` start no turn.
+Without `schedule_task`, `send` to your own folder starts a turn of this group at once: name the file, and the chat for the answer, in the text. Your own comment and `engage` start no turn, and what `inject_message` starts depends on the route of the chat.
 
 ## Groups, access, people
 
