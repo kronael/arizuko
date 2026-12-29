@@ -877,6 +877,9 @@ func classifySendErr(err error, firstID string) error {
 		failure = retry.HTTPFailure(code, rest.Response.Header.Get("Retry-After"), nil, time.Now())
 		refused = code >= 400 && code < 500 && code != 408
 		invalid = failure.Kind == "permanent" && code >= 400 && code < 500
+		if code == 401 {
+			err = fmt.Errorf("discord rejects the bot token; an operator sets a valid DISCORD_TOKEN: %w", err)
+		}
 	} else {
 		return fmt.Errorf("discord send: %w", err)
 	}

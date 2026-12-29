@@ -107,6 +107,13 @@ func TestReplaceMentions_NoLeadingAtPrefix(t *testing.T) {
 	}
 }
 
+func TestARejectedTokenIsNamed(t *testing.T) {
+	err := classifySendErr(&discordgo.RESTError{Response: &http.Response{StatusCode: 401, Status: "401 Unauthorized"}}, "")
+	if !strings.Contains(err.Error(), "DISCORD_TOKEN") || !errors.Is(err, chanlib.ErrNotDelivered) {
+		t.Fatalf("a 401 answers %v", err)
+	}
+}
+
 func TestClassifySendErr(t *testing.T) {
 	rl := &discordgo.RateLimitError{RateLimit: &discordgo.RateLimit{
 		TooManyRequests: &discordgo.TooManyRequests{}, URL: "/channels/1/messages",
