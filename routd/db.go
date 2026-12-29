@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -71,6 +72,9 @@ func Open() (*DB, error) {
 	}
 	d := OpenOver(h)
 	if err := d.MigrateStateIndexes(ctx); err != nil {
+		return nil, err
+	}
+	if err := secrets.MigrateBareSubs(ctx, d.Store); err != nil {
 		return nil, err
 	}
 	if err := acl.MigrateACLWildcard(ctx, d.Store); err != nil {

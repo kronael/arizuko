@@ -881,7 +881,7 @@ One capability ships today:
 person who signed in with `/login agy`.
 
 To add a service to `/login`, add one row to `secrets.Logins`
-(`store/secrets/logins.go`) with its secret key in `EnvProfileKeys`, one adapter
+(`store/secrets/logins.go`), one adapter
 in `ant/src/login-adapters.ts` and, when its CLI reads a login file, one row of
 `loginFiles` (`runed/logins.go`).
 

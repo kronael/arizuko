@@ -18,8 +18,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   the vendor's own CLI sign-in. The turns that this person starts use the login,
   and a token that a CLI refreshes is saved. `/dash/me/connections` lists the
   three services.
-- A person's own model key works from a linked chat. arizuko looked it up under
-  the chat id, so a key saved on the dashboard reached web chats only.
+- A key or an OAuth connection that a person saves at `/dash/me/` reaches their
+  turns, from the web and from a linked chat. dashd stored it under
+  `user:<account>` and a turn looked under `<account>` or the chat id, so none
+  arrived. routd moves the stored rows at its next start.
+- `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
 
 - Google sign-in verifies Google's signed ID token, bound to the sign-in by a

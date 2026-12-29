@@ -49,7 +49,7 @@ func loginRuned(t *testing.T, challenge runedv1.LoginEvent) *httptest.Server {
 func loginCall(mux http.Handler, method, path, sub string, form url.Values) (int, string) {
 	req := httptest.NewRequest(method, "/dash/me/logins/"+path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("X-User-Sub", sub)
+	req.Header.Set("X-User-Sub", "user:"+sub)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	return w.Code, w.Body.String()
@@ -82,11 +82,14 @@ func TestLoginWithAPastedCode(t *testing.T) {
 	if strings.Contains(body, "every 2s") {
 		t.Error("the page polls while the person has a code to paste, which clears the field")
 	}
-	if code, body := loginCall(mux, "POST", "agy/code", "github:operator", url.Values{"code": {" 4/xyz "}}); code != 200 || !strings.Contains(body, "every 2s") {
+	if code, body := loginCall(mux, "POST", "agy/code", "github:operator", url.Values{"code": {" 4/xyz "}}); code != 200 || strings.Contains(body, "<form") {
 		t.Fatalf("code = %d %s", code, body)
 	}
 	if body := waitForLogin(t, mux, "agy", "Signed in"); strings.Contains(body, "cred:") {
 		t.Error("the page shows the credential")
+	}
+	if state, _ := d.signIns.snapshot(loginKey("github:operator", "agy")); state.event.Credential != "" {
+		t.Error("the page's state keeps the credential")
 	}
 	if raw := rawSecretValue(t, db, secrets.ScopeUser, "github:operator", "AGY_AUTH_JSON"); raw == "" || strings.Contains(raw, "cred:") {
 		t.Errorf("stored value %q is missing or not sealed", raw)
@@ -136,5 +139,57 @@ func TestLoginIsOperatorOnly(t *testing.T) {
 	}
 	if code, _ := loginCall(mux, "GET", "gemini", "github:operator", nil); code != http.StatusNotFound {
 		t.Errorf("unknown service = %d, want 404", code)
+	}
+}
+
+// A sign-out while the vendor's CLI finishes is final.
+func TestSignOutBeatsALoginThatCompletes(t *testing.T) {
+	d, _ := meSecretsTestDB(t)
+	login, _ := secrets.LoginOf("agy")
+	key := loginKey("github:operator", "agy")
+	state := d.signIns.start(key, func() {})
+	d.signIns.remove(key)
+	err := d.signIns.finish(key, state, func() error {
+		return secrets.PutSecretRow(d.secretStore(), secrets.ScopeUser, "github:operator", login.Key, "late")
+	})
+	if err == nil {
+		t.Error("a removed sign-in still stored its login")
+	}
+	if _, err := secrets.GetSecret(d.secretStore(), secrets.ScopeUser, "github:operator", login.Key); err == nil {
+		t.Error("the login came back after the sign-out")
+	}
+}
+
+// A code sent before the CLI asks for one has no sign-in to reach.
+func TestCodeWithoutAChallengeIsRefused(t *testing.T) {
+	d, _ := meSecretsTestDB(t)
+	d.signIns.start(loginKey("github:operator", "agy"), func() {})
+	if code, _ := loginCall(newMux(d), "POST", "agy/code", "github:operator", url.Values{"code": {"x"}}); code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", code)
+	}
+}
+
+// Only an operator sees the model accounts, and nobody pastes a login file.
+func TestLoginFilesAreOnlyForTheSignInPage(t *testing.T) {
+	d, _ := connectionsDash(t, func(http.ResponseWriter, *http.Request) {})
+	mux := newMux(d)
+	page := func(sub string) string {
+		req := httptest.NewRequest("GET", "/dash/me/connections", nil)
+		req.Header.Set("X-User-Sub", sub)
+		req.Header.Set("Accept", "text/html")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		return w.Body.String()
+	}
+	if strings.Contains(page("github:alice"), "/dash/me/logins/") {
+		t.Error("a normal user sees the sign-in links")
+	}
+	if !strings.Contains(page("github:operator"), "/dash/me/logins/codex") {
+		t.Error("the operator does not see the sign-in links")
+	}
+	for _, path := range []string{"/dash/me/env", "/dash/me/secrets"} {
+		if w := envReq(t, mux, "POST", path, "github:alice", `{"key":"CODEX_AUTH_JSON","value":"{}"}`); w.Code != http.StatusBadRequest {
+			t.Errorf("POST %s CODEX_AUTH_JSON = %d, want 400", path, w.Code)
+		}
 	}
 }

@@ -66,3 +66,19 @@ test('a CLI that stays open ends when it has printed its token', async () => {
   const frames = await login('echo https://x.test/a; echo tok-1; sleep 60', { credential: { printed: /tok-\d+/ } });
   expect(frames.at(-1)).toEqual({ kind: 'done', credential: 'tok-1' });
 });
+
+test('output that arrives in pieces is never read short', () => {
+  const link = 'https://auth.openai.com/codex/device\r\n';
+  expect(findChallenge(codex, `${link}STMO-RNW6`)).toBeUndefined();
+  expect(findOutcome(claude, 'OAuth error: That co')).toBeUndefined();
+});
+
+test('a cursor move separates words', () => {
+  expect(plainText('sk-ant-oat01-ab\x1b[6;1HStore this token')).toBe('sk-ant-oat01-ab Store this token');
+  expect(plainText('\x1b[38:2::9:9:9mlink\x1b[0m')).toBe('link');
+});
+
+test('a token printed as the last bytes is stored, not shown as an error', async () => {
+  const frames = await login('echo https://x.test/a; printf tok-1', { credential: { printed: /tok-\d+/ } });
+  expect(frames.at(-1)).toEqual({ kind: 'done', credential: 'tok-1' });
+});

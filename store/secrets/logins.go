@@ -1,10 +1,13 @@
 package secrets
 
 import (
-	"errors"
+	"context"
 	"fmt"
+	"slices"
 
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // Login is a model service a person signs in to with the vendor's own CLI.
@@ -48,15 +51,49 @@ func LoginOf(service string) (Login, bool) {
 	return Login{}, false
 }
 
+// IsModelKey reports whether key is a model credential: a person's or the
+// operator's, never a folder's.
+func IsModelKey(key string) bool {
+	if _, ok := EnvProfileKeys[key]; ok {
+		return true
+	}
+	return slices.ContainsFunc(Logins, func(login Login) bool { return login.Key == key })
+}
+
 // RefreshLogin stores the credential a CLI refreshed during a turn. It writes
 // nothing when the user signed out or signed in again since the turn read `used`.
 func RefreshLogin(s *store.Store, userSub, key, used, refreshed string) error {
-	current, err := GetSecret(s, ScopeUser, userSub, key)
-	if errors.Is(err, ErrSecretNotFound) || (err == nil && current.Value != used) {
-		return nil
+	ctx := context.Background()
+	coordinate, err := secretKey(ScopeUser, userSub, key)
+	if err != nil {
+		return err
 	}
+	items, err := s.Obj().Query(ctx, objstore.Query{
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: coordinate.Sort},
+	})
 	if err != nil {
 		return fmt.Errorf("read the login %s of %s: %w", key, userSub, err)
 	}
-	return PutSecretRow(s, ScopeUser, userSub, key, refreshed)
+	if len(items) == 0 {
+		return nil
+	}
+	sealed := items[0].Attrs[attrSecValue]
+	current, err := s.Open(sealed)
+	if err != nil {
+		return fmt.Errorf("open the login %s of %s: %w", key, userSub, err)
+	}
+	if current != used {
+		return nil
+	}
+	owned, err := sealedAttrs(s, refreshed)
+	if err != nil {
+		return err
+	}
+	// refused: the row changed since the read above, and the newer login stays
+	_, err = s.TryWriteEntities(ctx, nil, objstore.Write{
+		Op: objstore.Update, Entity: schema.Secrets, Key: coordinate, Attrs: owned,
+		Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: attrSecValue, Op: objstore.Eq, Value: sealed}}},
+	})
+	return err
 }

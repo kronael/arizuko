@@ -316,7 +316,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	// The session id the renderer must resume is the claim's, not the
 	// request's: admit mints one for a fresh turn.
 	req.SessionID = sessionID
-	res := m.execute(runCtx, exec, req, kind, runID, ttl, run)
+	res, logins := m.execute(runCtx, exec, req, kind, runID, ttl, run)
 	timedOut := errors.Is(runCtx.Err(), context.DeadlineExceeded)
 
 	state := "exited"
@@ -329,7 +329,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	run.mu.Lock()
 	wasKilled := run.killed
 	if wasKilled {
-		killed.Logins = res.Logins
+		killed.Logins = logins
 		res = RunResult{}
 	} else {
 		m.endSpawn(cleanupCtx, runID, spawnEnd{kind, state, res.Outcome})
@@ -348,7 +348,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 		RunID: runID, Outcome: res.Outcome, Error: res.Error,
 		Terminal: res.Terminal,
 		TimedOut: timedOut,
-		Logins:   res.Logins,
+		Logins:   logins,
 	}
 }
 
@@ -356,13 +356,13 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 // One renderer, two consumers: a substrate reads the Turn and interprets none
 // of it (runed/README.md § "The port carries one rendered turn"). A kind that
 // starts nothing — a hold — gets the handle and the folder, which is all its
-// executor reads.
+// executor reads. logins are the staged logins the guest refreshed, by secret key.
 func (m *Manager) execute(
 	ctx context.Context, exec Runtime, req runedv1.RunRequest,
 	kind, runID string, ttl time.Duration, run *admittedRun,
-) (res RunResult) {
+) (_ RunResult, logins map[string]string) {
 	if err := ctx.Err(); err != nil {
-		return runFailure(ctx, err)
+		return runFailure(ctx, err), nil
 	}
 	turn := Turn{Handle: runID, Folder: string(req.Folder)}
 	if startsContainer(kind) {
@@ -374,7 +374,7 @@ func (m *Manager) execute(
 			return RunResult{
 				Outcome: runedv1.OutcomeError, Terminal: true,
 				Error: "runed: no turn renderer configured (ManagerConfig.Cfg + Folders)",
-			}
+			}, nil
 		}
 		// A gateway instance withholds the model credential from the guest
 		// (spawnSecrets), so a turn arriving with no minted key would reach no
@@ -385,31 +385,31 @@ func (m *Manager) execute(
 			return RunResult{
 				Outcome: runedv1.OutcomeError, Terminal: true,
 				Error: "model gateway configured but this run carries no virtual key; routd mints one per turn (runed/README.md)",
-			}
+			}, nil
 		}
 		if ipcDir, err := turnIpcDir(m.folders, req); err == nil {
 			defer endCodexStage(m.cfg, ipcDir)
-			defer func() { res.Logins = takeLogins(ipcDir, req.Secrets) }()
+			defer func() { logins = takeLogins(ipcDir, req.Secrets) }()
 		}
 		var err error
 		turn, err = renderTurn(m.cfg, m.folders, req, runID, ttl)
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return runFailure(ctx, ctxErr)
+			return runFailure(ctx, ctxErr), nil
 		}
 		if err != nil {
-			return runFailure(ctx, fmt.Errorf("render turn: %w", err))
+			return runFailure(ctx, fmt.Errorf("render turn: %w", err)), nil
 		}
 	}
 	run.mu.Lock()
 	if err := ctx.Err(); err != nil {
 		run.mu.Unlock()
-		return runFailure(ctx, err)
+		return runFailure(ctx, err), nil
 	}
 	runtimeDone := make(chan struct{})
 	run.runtimeDone = runtimeDone
 	run.mu.Unlock()
 	defer close(runtimeDone)
-	return exec.Run(ctx, turn)
+	return exec.Run(ctx, turn), nil
 }
 
 // Kill stops a run (DELETE /v1/runs/{id}) and frees its slot; the spawn's

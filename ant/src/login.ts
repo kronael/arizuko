@@ -20,7 +20,8 @@ const ENTER_DELAY_MS = 300;
 export function plainText(output: string) {
   return output
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-    .replace(/\x1b[[(][0-9;?>]*[ -/]*[@-~]/g, '')
+    .replace(/\x1b\[[0-9;]*[A-Hf]/g, ' ')
+    .replace(/\x1b[[(][0-9:;<=>?]*[ -/]*[@-~]/g, '')
     .replace(/\x1b[78=>]/g, '');
 }
 
@@ -29,7 +30,7 @@ export function findChallenge(adapter: LoginAdapter, text: string): LoginFrame |
   const url = new RegExp(`(${adapter.url.source})\\s`).exec(text)?.[1];
   if (!url) return undefined;
   if (!adapter.code) return { kind: 'challenge', url };
-  const code = adapter.code.exec(text)?.[0];
+  const code = new RegExp(`(${adapter.code.source})\\s`).exec(text)?.[1];
   return code ? { kind: 'challenge', url, code } : undefined;
 }
 
@@ -37,11 +38,13 @@ export function findChallenge(adapter: LoginAdapter, text: string): LoginFrame |
 export function findOutcome({ credential, refused }: LoginAdapter, text: string): LoginFrame | undefined {
   const printed = 'printed' in credential && new RegExp(`(${credential.printed.source})\\s`).exec(text)?.[1];
   if (printed) return { kind: 'done', credential: printed };
-  const error = refused?.exec(text)?.[0];
+  const error = refused && new RegExp(`(${refused.source})[\\r\\n]`).exec(text)?.[1];
   return error ? { kind: 'failed', error } : undefined;
 }
 
 function readOutcome(adapter: LoginAdapter, home: string, text: string, exit: number): LoginFrame {
+  const printed = findOutcome(adapter, `${text}\n`);
+  if (printed) return printed;
   const { credential } = adapter;
   const file = 'file' in credential && path.join(home, credential.file);
   if (exit === 0 && file && fs.existsSync(file)) return { kind: 'done', credential: fs.readFileSync(file, 'utf8') };
@@ -58,7 +61,8 @@ export async function runLogin(
   let isChallenged = false;
   let outcome: LoginFrame | undefined;
   const decoder = new TextDecoder();
-  fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
+  if ('file' in adapter.credential)
+    fs.mkdirSync(path.dirname(path.join(home, adapter.credential.file)), { recursive: true });
   const child = Bun.spawn(adapter.argv, {
     cwd: home,
     env: loginEnv(home, process.env),
@@ -83,6 +87,7 @@ export async function runLogin(
     setTimeout(() => child.terminal?.write('\r'), ENTER_DELAY_MS);
   });
   const exit = await child.exited;
+  output += decoder.decode();
   send(outcome ?? readOutcome(adapter, home, plainText(output), exit));
 }
 

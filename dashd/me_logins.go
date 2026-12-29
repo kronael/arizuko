@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,7 +12,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/dashd/dashstore"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/secrets"
@@ -73,13 +71,6 @@ func (l *loginStates) setCodeSent(state *loginState) {
 	state.isCodeSent = true
 }
 
-func (l *loginStates) get(key string) *loginState {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.m[key]
-}
-
-// snapshot copies a state for a reader outside the lock.
 func (l *loginStates) snapshot(key string) (loginState, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -88,6 +79,29 @@ func (l *loginStates) snapshot(key string) (loginState, bool) {
 		return loginState{}, false
 	}
 	return *state, true
+}
+
+// codeTarget returns the sign-in that waits for a pasted code and its id at
+// runed, or nil.
+func (l *loginStates) codeTarget(key string) (*loginState, string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	state := l.m[key]
+	if state == nil || state.event.Kind != runedv1.LoginChallenge {
+		return nil, ""
+	}
+	return state, state.id
+}
+
+// finish runs store for a sign-in that is still the current one, so a sign-out
+// or a newer sign-in cannot be undone by an older one that completes.
+func (l *loginStates) finish(key string, state *loginState, store func() error) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.m[key] != state {
+		return errors.New("this sign-in was replaced")
+	}
+	return store()
 }
 
 func (l *loginStates) remove(key string) {
@@ -113,7 +127,7 @@ func (d *dash) loginRequest(w http.ResponseWriter, r *http.Request) (sub string,
 		http.Error(w, "unknown service", http.StatusNotFound)
 		return "", secrets.Login{}, false
 	}
-	return auth.BareSub(r.Header.Get("X-User-Sub")), login, true
+	return reviewerSub(r), login, true
 }
 
 func (d *dash) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -161,14 +175,13 @@ func (d *dash) handleLoginCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.TrimSpace(r.FormValue("code"))
-	key := loginKey(sub, login.Service)
-	state := d.signIns.get(key)
+	state, id := d.signIns.codeTarget(loginKey(sub, login.Service))
 	if state == nil || code == "" {
 		http.Error(w, "no sign-in waits for this code", http.StatusBadRequest)
 		return
 	}
-	current, _ := d.signIns.snapshot(key)
-	if err := d.sendLoginCode(r.Context(), current.id, code); err != nil {
+	if err := d.sendLoginCode(r.Context(), id, code); err != nil {
+		state.cancel()
 		d.signIns.set(state, runedv1.LoginEvent{Kind: runedv1.LoginFailed, Error: err.Error()})
 	} else {
 		d.signIns.setCodeSent(state)
@@ -221,7 +234,10 @@ func (d *dash) runLogin(ctx context.Context, sub string, login secrets.Login, st
 			return fmt.Errorf("read runed's answer: %w", err)
 		}
 		if event.Kind == runedv1.LoginDone {
-			if err := secrets.PutSecretRow(d.secretStore(), secrets.ScopeUser, sub, login.Key, event.Credential); err != nil {
+			err := d.signIns.finish(loginKey(sub, login.Service), state, func() error {
+				return secrets.PutSecretRow(d.secretStore(), secrets.ScopeUser, sub, login.Key, event.Credential)
+			})
+			if err != nil {
 				return fmt.Errorf("store the login: %w", err)
 			}
 			emitSecretSet(sub, login.Key)
@@ -240,22 +256,7 @@ func (d *dash) runLogin(ctx context.Context, sub string, login secrets.Login, st
 
 // openLogin starts the sign-in; the caller closes the event stream.
 func (d *dash) openLogin(ctx context.Context, service string) (io.ReadCloser, error) {
-	body, err := json.Marshal(runedv1.LoginRequest{Service: service})
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.runedURL+"/v1/logins", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	if d.svc != nil {
-		token, err := d.svc(ctx)
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := d.openBearer(ctx, d.runedURL, http.MethodPost, "/v1/logins", runedv1.LoginRequest{Service: service}, "")
 	if err != nil {
 		return nil, fmt.Errorf("could not reach runed: %w", err)
 	}

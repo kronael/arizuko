@@ -6,7 +6,6 @@ import (
 	"html/template"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/resreg/resources"
@@ -165,7 +164,7 @@ func (d *dash) saveSetting(w http.ResponseWriter, r *http.Request, service, path
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	actor := strings.TrimPrefix(strings.TrimSpace(r.Header.Get("X-User-Sub")), "user:")
+	actor := reviewerSub(r)
 	_, status, err := d.bearerCallAs(ctx, d.authdURL, method, path+"/"+key, body, actor)
 	if err != nil || status != http.StatusNoContent {
 		message := "Settings are unavailable. Try again."

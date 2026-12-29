@@ -24,7 +24,7 @@ import (
 // A key absent here reaches the guest as an environment variable.
 var loginFiles = map[string]string{
 	"CODEX_AUTH_JSON": gvisorCodexDir + "/" + codexLoginFile,
-	"AGY_AUTH_JSON":   gvisorAgyHome + "/.gemini/antigravity-cli/antigravity-oauth-token-unified",
+	"AGY_AUTH_JSON":   gvisorRunDir + "/.gemini/antigravity-cli/antigravity-oauth-token-unified",
 }
 
 const (
@@ -33,7 +33,9 @@ const (
 	// challenge of the three CLIs.
 	loginTTL = 15 * time.Minute
 	// maxLoginLine bounds one event: a credential file is a few KiB.
-	maxLoginLine = 1 << 20
+	maxLoginLine      = 1 << 20
+	loginWriteTimeout = 5 * time.Second
+	loginExitGrace    = 5 * time.Second
 )
 
 // stageLogins writes the login files of one turn into its ipc dir and returns
@@ -57,8 +59,16 @@ func stageLogins(ipcDir string, values map[string]string) ([]core.Mount, error) 
 	return mounts, nil
 }
 
-// takeLogins removes the staged files and returns the ones the guest changed.
-// A killed CLI can leave a torn file; it is dropped.
+// isUsableLogin refuses what a killed CLI leaves behind: a torn or empty file.
+func isUsableLogin(key string, data []byte) bool {
+	if key == "CODEX_AUTH_JSON" {
+		return usableCodexLogin(data)
+	}
+	var fields map[string]json.RawMessage
+	return json.Unmarshal(data, &fields) == nil && len(fields) > 0
+}
+
+// takeLogins removes the staged files and returns the ones the guest refreshed.
 func takeLogins(ipcDir string, values map[string]string) map[string]string {
 	var refreshed map[string]string
 	for key := range loginFiles {
@@ -69,7 +79,7 @@ func takeLogins(ipcDir string, values map[string]string) map[string]string {
 		}
 		if err != nil {
 			slog.Error("staged login unreadable; a token refreshed in this turn is lost", "key", key, "err", err)
-		} else if string(data) != values[key] && json.Valid(data) {
+		} else if string(data) != values[key] && isUsableLogin(key, data) {
 			if refreshed == nil {
 				refreshed = map[string]string{}
 			}
@@ -88,7 +98,7 @@ type liveLogins struct {
 	conns map[string]net.Conn
 }
 
-func (l *liveLogins) set(id string, conn net.Conn) {
+func (l *liveLogins) add(id string, conn net.Conn) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.conns == nil {
@@ -103,10 +113,20 @@ func (l *liveLogins) remove(id string) {
 	delete(l.conns, id)
 }
 
-func (l *liveLogins) get(id string) net.Conn {
+var errLoginEnded = errors.New("this sign-in has ended")
+
+// sendCode writes under the lock, so two codes never mix on one connection.
+func (l *liveLogins) sendCode(id string, req runedv1.LoginCodeRequest) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.conns[id]
+	conn := l.conns[id]
+	if conn == nil {
+		return errLoginEnded
+	}
+	if err := conn.SetWriteDeadline(time.Now().Add(loginWriteTimeout)); err != nil {
+		return err
+	}
+	return json.NewEncoder(conn).Encode(req)
 }
 
 // handleLogin runs one vendor CLI's sign-in in a sandbox of its own and streams
@@ -134,9 +154,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer socket.Close() //nolint:errcheck // closed first when the guest ends
+	// the relay dials as the agent's uid
+	uid, _ := container.RunUID()
+	if err := os.Chown(groupfolder.IpcSocket(dir), uid, uid); err != nil {
+		writeErr(w, 500, "login_failed", err.Error())
+		return
+	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), loginTTL)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), loginTTL)
 	defer cancel()
+	stop := context.AfterFunc(r.Context(), cancel)
+	defer stop()
 	ended := make(chan RunResult, 1)
 	stdin, _ := json.Marshal(req)
 	go func() {
@@ -154,17 +182,21 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	send := func(event runedv1.LoginEvent) {
-		// a client that left cancels ctx, which ends the guest
+		// a caller that left cancels ctx, which ends the guest
 		_ = json.NewEncoder(w).Encode(event)
 		_ = http.NewResponseController(w).Flush()
 	}
 	send(runedv1.LoginEvent{Kind: runedv1.LoginStarted, ID: id})
 	last := s.relayLogin(ctx, socket, id, send)
-	cancel()
-	result := <-ended
 	if last == runedv1.LoginDone || last == runedv1.LoginFailed {
+		// the guest exits by itself now, whether or not the caller stays
+		stop()
+		time.AfterFunc(loginExitGrace, cancel)
+		<-ended
 		return
 	}
+	cancel()
+	result := <-ended
 	text := result.Error
 	if text == "" {
 		text = "the sign-in ended without a result"
@@ -173,16 +205,24 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 // relayLogin forwards the guest's events until one is final, the guest ends or
-// ctx does, and returns the kind of the last one.
+// ctx does, and returns the kind of the last one. The turn relay first opens and
+// drops a probe connection, so a connection without an event is not the guest.
 func (s *Server) relayLogin(ctx context.Context, socket net.Listener, id string, send func(runedv1.LoginEvent)) (last string) {
-	conn, err := socket.Accept()
-	if err != nil {
-		return ""
+	for last == "" {
+		conn, err := socket.Accept()
+		if err != nil {
+			return ""
+		}
+		last = s.relayLoginConn(ctx, conn, id, send)
 	}
+	return last
+}
+
+func (s *Server) relayLoginConn(ctx context.Context, conn net.Conn, id string, send func(runedv1.LoginEvent)) (last string) {
 	defer conn.Close() //nolint:errcheck // the guest is done with it
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	s.logins.set(id, conn)
+	s.logins.add(id, conn)
 	defer s.logins.remove(id)
 	lines := bufio.NewScanner(conn)
 	lines.Buffer(nil, maxLoginLine)
@@ -190,7 +230,7 @@ func (s *Server) relayLogin(ctx context.Context, socket net.Listener, id string,
 		var event runedv1.LoginEvent
 		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
 			slog.Error("login guest sent an unreadable event", "id", id)
-			return last
+			return runedv1.LoginStarted
 		}
 		send(event)
 		last = event.Kind
@@ -207,12 +247,12 @@ func (s *Server) handleLoginCode(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad_request", err.Error())
 		return
 	}
-	conn := s.logins.get(r.PathValue("id"))
-	if conn == nil {
-		writeErr(w, 404, "unknown_login", "this sign-in has ended")
+	err := s.logins.sendCode(r.PathValue("id"), req)
+	if errors.Is(err, errLoginEnded) {
+		writeErr(w, 404, "unknown_login", err.Error())
 		return
 	}
-	if err := json.NewEncoder(conn).Encode(req); err != nil {
+	if err != nil {
 		writeErr(w, 502, "login_failed", err.Error())
 		return
 	}

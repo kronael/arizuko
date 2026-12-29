@@ -44,15 +44,15 @@ func sortedEnvProfileKeys() []string {
 }
 
 func (p keyPage) refusal(key string) string {
-	_, model := secrets.EnvProfileKeys[key]
+	_, pasted := secrets.EnvProfileKeys[key]
 	switch {
-	case p == envPage && !model:
+	case p == envPage && !pasted:
 		return key + notEnvProfileKeySuffix
 	case p == envPage:
 		return ""
 	case !secrets.ValidSecretKey(key):
 		return "key: must match ^[A-Z][A-Z0-9_]*$"
-	case model:
+	case secrets.IsModelKey(key):
 		return key + ": model API key — use /dash/me/env"
 	}
 	return ""

@@ -60,8 +60,6 @@ type RunResult struct {
 	Error   string
 	// Terminal forbids automatic retry, including after a run timeout.
 	Terminal bool
-	// Logins are the staged logins the guest refreshed, by secret key.
-	Logins map[string]string
 }
 
 // runFailure marks a preparation or control failure terminal only for an ended

@@ -447,10 +447,9 @@ has its own spender.
 
 <!-- /twin -->
 
-- **Env-profile keys** are the model credentials in `secrets.EnvProfileKeys`:
-  the five model keys `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`,
-  `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY` and `CODEX_API_KEY`, and the two
-  login files `CODEX_AUTH_JSON` and `AGY_AUTH_JSON`. The harness subprocess spends them,
+- **Env-profile keys** are the five model keys in `secrets.EnvProfileKeys`:
+  `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`,
+  `OPENAI_API_KEY` and `CODEX_API_KEY`. The harness subprocess spends them,
   and no tool call exists to attach a broker to. They are therefore a credential
   that a table stores and the sandbox also receives. The store
   refuses one at folder scope.
@@ -463,7 +462,8 @@ has its own spender.
   vendor's CLI in a sandbox that holds no group files, and dashd seals the
   result as a user row of that account. The turns that this person starts carry
   it, from the web and from a chat linked to the account. The Claude token enters
-  the environment. A Codex or Antigravity login is mounted as a file: runed
+  the environment. A Codex or Antigravity login (`CODEX_AUTH_JSON`,
+  `AGY_AUTH_JSON`) is mounted as a file, and no page takes it pasted: runed
   stages a copy for the turn (`runed/logins.go`), and a copy the CLI refreshed
   replaces the row, unless the person signed out or signed in again meanwhile.
   The login replaces the operator keys its CLI would read first, and its hosts

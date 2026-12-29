@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/secrets"
@@ -58,11 +59,20 @@ func TestLinkedSenderUsesAndRefreshesTheAccountLogin(t *testing.T) {
 	loop.StopQueue()
 	run := func(sender string) {
 		t.Helper()
-		if _, err := loop.dispatchRun(t.Context(), "demo", "", "telegram:user/42", "turn", sender, "hi", false, false, ""); err != nil {
+		out, err := loop.dispatchRun(t.Context(), "demo", "", "telegram:user/42", "turn", sender, "hi", false, false, "")
+		if err != nil {
 			t.Fatal(err)
+		}
+		if out.Logins != nil {
+			t.Errorf("the credential left routd: %v", out.Logins)
 		}
 	}
 
+	put("first")
+	run("user:google:alice")
+	if got := runner.req.Secrets["CODEX_AUTH_JSON"]; got != "first" {
+		t.Errorf("a turn of the JWT subject carried %q", got)
+	}
 	put("first")
 	run("telegram:user/42")
 	if got := runner.req.Secrets["CODEX_AUTH_JSON"]; got != "first" {
@@ -73,6 +83,20 @@ func TestLinkedSenderUsesAndRefreshesTheAccountLogin(t *testing.T) {
 	}
 	if got := stored(); got != "refreshed" {
 		t.Errorf("stored = %q, want the refreshed login", got)
+	}
+
+	runner.during = func() {
+		if err := acl.RemoveMembership(db.Store, "telegram:user/42", "google:alice"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("before the unlink")
+	run("telegram:user/42")
+	if got := stored(); got != "refreshed" {
+		t.Errorf("an unlink during the turn lost the refreshed login: %q", got)
+	}
+	if err := onboarding.Pair(db.Store, "telegram:user/42", "google:alice"); err != nil {
+		t.Fatal(err)
 	}
 
 	runner.during = func() { put("signed in again") }

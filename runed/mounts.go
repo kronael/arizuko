@@ -28,9 +28,9 @@ const (
 	// because two readers need the same path: this renderer mounts it, and the
 	// gVisor runtime reads the turn socket from it.
 	ipcMount        = "/run/ipc"
-	gvisorClaudeDir = "/run/arizuko/.claude"
-	gvisorCodexDir  = "/run/arizuko/.codex"
-	gvisorAgyHome   = "/run/arizuko"
+	gvisorRunDir    = "/run/arizuko"
+	gvisorClaudeDir = gvisorRunDir + "/.claude"
+	gvisorCodexDir  = gvisorRunDir + "/.codex"
 )
 
 // buildMounts renders the mount table's right-hand side: the guest paths of

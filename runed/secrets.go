@@ -37,10 +37,10 @@ func readSecrets() map[string]string {
 // through unchanged; with no gateway the map is exactly the merge.
 func spawnSecrets(cfg *core.Config, override map[string]string) map[string]string {
 	s := mergeSecrets(readSecrets(), override)
+	for key := range loginFiles {
+		delete(s, key) // stageLogins mounts it
+	}
 	if cfg.ModelGatewayURL == "" {
-		for key := range loginFiles {
-			delete(s, key)
-		}
 		return s
 	}
 	var dropped []string

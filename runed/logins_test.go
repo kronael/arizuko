@@ -10,15 +10,20 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
-// loginGuest plays ant-login: it dials the turn socket and runs `talk` over it.
+// loginGuest plays the turn relay and ant-login: the relay drops a probe
+// connection first, then the guest dials and runs `talk`.
 func loginGuest(t *testing.T, talk func(conn net.Conn, service string)) FakeRuntime {
 	t.Helper()
 	return FakeRuntime{Fn: func(_ context.Context, turn Turn) RunResult {
@@ -29,7 +34,18 @@ func loginGuest(t *testing.T, talk func(conn net.Conn, service string)) FakeRunt
 		if err := json.Unmarshal(turn.Stdin, &req); err != nil {
 			t.Errorf("stdin: %v", err)
 		}
-		conn, err := net.Dial("unix", groupfolder.IpcSocket(turn.Mounts[0].Host))
+		socket := groupfolder.IpcSocket(turn.Mounts[0].Host)
+		uid, _ := container.RunUID()
+		if info, err := os.Stat(socket); err != nil || int(info.Sys().(*syscall.Stat_t).Uid) != uid {
+			t.Errorf("the relay's uid %d does not own the socket: %v", uid, err)
+		}
+		probe, err := net.Dial("unix", socket)
+		if err != nil {
+			t.Error(err)
+			return RunResult{Outcome: runedv1.OutcomeError}
+		}
+		_ = probe.Close()
+		conn, err := net.Dial("unix", socket)
 		if err != nil {
 			return RunResult{Outcome: runedv1.OutcomeError, Error: err.Error()}
 		}
@@ -147,19 +163,26 @@ func TestLoginRefusesAnUnknownService(t *testing.T) {
 // and comes back only when the CLI changed it.
 func TestTurnCarriesTheLoginFileAndReturnsTheRefreshedOne(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "operator")
+	const refreshed = `{"tokens":{"refresh_token":"new"}}`
+	mounted := map[string]string{}
 	rt := FakeRuntime{Fn: func(_ context.Context, turn Turn) RunResult {
 		if strings.Contains(string(turn.Stdin), "AUTH_JSON") || strings.Contains(string(turn.Stdin), "operator") {
 			t.Errorf("stdin carries a login file or the replaced operator key: %s", turn.Stdin)
 		}
+		if err := validateGVisorTargets(turn.Mounts); err != nil {
+			t.Error(err)
+		}
 		for _, m := range turn.Mounts {
-			switch m.Container {
-			case loginFiles["CODEX_AUTH_JSON"]:
-				if err := os.WriteFile(m.Host, []byte(`{"tokens":"new"}`), 0o600); err != nil {
-					t.Error(err)
+			for key, guest := range loginFiles {
+				if m.Container != guest {
+					continue
 				}
-			case loginFiles["AGY_AUTH_JSON"]:
-				if data, _ := os.ReadFile(m.Host); string(data) != `{"token":"same"}` {
-					t.Errorf("agy login = %s", data)
+				data, _ := os.ReadFile(m.Host)
+				mounted[key] = string(data)
+				if key == "CODEX_AUTH_JSON" {
+					if err := os.WriteFile(m.Host, []byte(refreshed), 0o600); err != nil {
+						t.Error(err)
+					}
 				}
 			}
 		}
@@ -171,14 +194,17 @@ func TestTurnCarriesTheLoginFileAndReturnsTheRefreshedOne(t *testing.T) {
 	if err := os.WriteFile(operator, []byte(`{"tokens":{"refresh_token":"operator"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	logins := map[string]string{"CODEX_AUTH_JSON": `{"tokens":{"refresh_token":"old"}}`, "AGY_AUTH_JSON": `{"token":"same"}`}
 	out, err := mgr.Run(t.Context(), runedv1.RunRequest{
-		Packages: []string{"core"}, Folder: "demo", MessageBatch: "m", TurnID: "t1",
-		Secrets: map[string]string{"CODEX_AUTH_JSON": `{"tokens":"old"}`, "AGY_AUTH_JSON": `{"token":"same"}`},
+		Packages: []string{"core"}, Folder: "demo", MessageBatch: "m", TurnID: "t1", Secrets: logins,
 	})
 	if err != nil || out.Outcome != runedv1.OutcomeOK {
 		t.Fatalf("run = %+v, %v", out, err)
 	}
-	if want := map[string]string{"CODEX_AUTH_JSON": `{"tokens":"new"}`}; !reflect.DeepEqual(out.Logins, want) {
+	if !reflect.DeepEqual(mounted, logins) {
+		t.Errorf("the guest read %v, want %v", mounted, logins)
+	}
+	if want := map[string]string{"CODEX_AUTH_JSON": refreshed}; !reflect.DeepEqual(out.Logins, want) {
 		t.Errorf("refreshed logins = %v, want %v", out.Logins, want)
 	}
 	if data, _ := os.ReadFile(operator); !strings.Contains(string(data), "operator") {
@@ -198,5 +224,39 @@ func TestClaudeLoginReplacesTheOperatorKey(t *testing.T) {
 	want := map[string]string{"OPENAI_API_KEY": "operator", "CLAUDE_CODE_OAUTH_TOKEN": "user"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("merged = %v, want %v", got, want)
+	}
+}
+
+// A CLI killed in mid-write leaves no login behind.
+func TestTornLoginFileIsDropped(t *testing.T) {
+	for key := range loginFiles {
+		for _, torn := range []string{"", "{", "{}", "null", "7"} {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, loginStagePrefix+key), []byte(torn), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := takeLogins(dir, map[string]string{key: "old"}); len(got) != 0 {
+				t.Errorf("%s: %q came back as %v", key, torn, got)
+			}
+		}
+	}
+}
+
+// Every service of the registry has its CLI in the guest, and the guest none
+// the registry lacks.
+func TestEveryLoginHasAGuestAdapter(t *testing.T) {
+	source, err := os.ReadFile("../ant/src/login-adapters.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var adapters, services []string
+	for _, match := range regexp.MustCompile(`(?m)^  (\w+): \{\n    argv:`).FindAllStringSubmatch(string(source), -1) {
+		adapters = append(adapters, match[1])
+	}
+	for _, login := range secrets.Logins {
+		services = append(services, login.Service)
+	}
+	if !reflect.DeepEqual(adapters, services) {
+		t.Errorf("guest adapters %v, registry %v", adapters, services)
 	}
 }

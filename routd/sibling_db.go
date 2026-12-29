@@ -29,6 +29,7 @@ func (d *DB) PaneContextJID(channelID string) (string, bool) {
 
 // AccountOf returns the account a sender is paired to, or the sender itself.
 func (d *DB) AccountOf(sender string) (string, error) {
+	sender = auth.BareSub(sender)
 	edges, err := acl.ParentEdges(d.Store, sender)
 	if err != nil {
 		return "", err
@@ -57,7 +58,7 @@ func (d *DB) EnvProfileSecrets(userSub string) (map[string]string, error) {
 		return nil, fmt.Errorf("read the model credentials of %s: %w", userSub, err)
 	}
 	for _, r := range rows {
-		if _, ok := secrets.EnvProfileKeys[r.Key]; ok {
+		if secrets.IsModelKey(r.Key) {
 			out[r.Key] = r.Value
 		}
 	}
@@ -90,7 +91,7 @@ func (d *DB) ShellEnvSecrets(policy auth.Policy, folder string) (map[string]stri
 	}
 	keys := make([]string, 0, len(vals))
 	for k := range vals {
-		if _, ok := secrets.EnvProfileKeys[k]; ok {
+		if secrets.IsModelKey(k) {
 			continue
 		}
 		keys = append(keys, k)

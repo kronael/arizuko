@@ -30,17 +30,28 @@ func (d *dash) bearerCall(ctx context.Context, base, method, path string, body a
 }
 
 func (d *dash) bearerCallAs(ctx context.Context, base, method, path string, body any, operator string) ([]byte, int, error) {
+	resp, err := d.openBearer(ctx, base, method, path, body, operator)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	buf, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return buf, resp.StatusCode, err
+}
+
+// openBearer is bearerCallAs with the answer unread; the caller closes its body.
+func (d *dash) openBearer(ctx context.Context, base, method, path string, body any, operator string) (*http.Response, error) {
 	var rdr io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		rdr = bytes.NewReader(buf)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, base+path, rdr)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -51,17 +62,11 @@ func (d *dash) bearerCallAs(ctx context.Context, base, method, path string, body
 	if d.svc != nil {
 		tok, terr := d.svc(ctx)
 		if terr != nil {
-			return nil, 0, terr
+			return nil, terr
 		}
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	buf, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	return buf, resp.StatusCode, err
+	return http.DefaultClient.Do(req)
 }
 
 func upstreamMessage(body []byte) string {

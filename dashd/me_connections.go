@@ -141,7 +141,7 @@ func (d *dash) renderConnectionsPage(w http.ResponseWriter, r *http.Request, ite
 	} else {
 		_, _ = fmt.Fprint(w, htmlTable([]string{"Provider", "Status", "Scopes", ""}, rows))
 	}
-	if _, operator := operatorFromCtx(r.Context()); operator {
+	if operator, _ := operatorFromCtx(r.Context()); operator {
 		_, _ = fmt.Fprint(w, renderLoginList())
 	}
 	_, _ = fmt.Fprint(w, `<p id="conn-err" class="banner-err" style="display:none"></p>`)
