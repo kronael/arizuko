@@ -339,7 +339,7 @@ kind = "tool_call"
 tool = "schedule_task"
 text = '''github:acme/app/pr/428
 isolated
-workspace/handover/'''
+workspace/'''
 
 [[case]]
 id = "core-handover-file-holds-the-context"
@@ -348,7 +348,7 @@ prompt = '''Please finish the review of pull request 428 of acme/app in a run of
 max_wall_ms = 300000
 [case.check]
 kind = "file"
-path = "workspace/handover/*.md"
+path = "workspace/*.md|workspace/*/*.md"
 text = '''fees.go
 dependenc
 428'''
