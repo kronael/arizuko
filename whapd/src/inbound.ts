@@ -10,6 +10,7 @@
 
 import {
   jidNormalizedUser,
+  type BaileysEventMap,
   type WAMessage,
   type WAMessageKey,
 } from '@whiskeysockets/baileys';
@@ -202,44 +203,28 @@ export function buildMessagePayload(
   return payload;
 }
 
-interface ReactionKey {
-  remoteJid?: string | null;
-  remoteJidAlt?: string | null;
-  id?: string | null;
-  participant?: string | null;
-  participantAlt?: string | null;
-}
-
-export interface ReactionEvent {
-  key: ReactionKey;
-  reaction?: {
-    text?: string | null;
-    key?: ReactionKey;
-    senderTimestampMs?: number | bigint;
-  };
-}
-
-// Build the RouterMessage for a reaction. `verb` is set from
-// classifyEmoji; the emoji itself is mirrored into the reaction field
-// so the agent can render fidelity beyond the like/dislike split.
+// Build the RouterMessage for a reaction. The library's `key` names the message
+// reacted to; `reaction.key` is the reaction's own: its chat, its author and its
+// id. `verb` is set from classifyEmoji; the emoji itself is mirrored into the
+// reaction field so the agent can render fidelity beyond the like/dislike split.
 export function buildReactionPayload(
-  ev: ReactionEvent,
+  { key: target, reaction }: BaileysEventMap['messages.reaction'][number],
   nowSec: () => number,
 ): RouterMessage | null {
-  const text = ev.reaction?.text;
-  if (!text) return null;
-  if (!ev.key.remoteJid || ev.key.remoteJid === 'status@broadcast') return null;
-  const jid = stableJid(ev.key.remoteJid, ev.key.remoteJidAlt);
-  const targetId = ev.key.id || '';
-  const by = ev.reaction?.key?.participant ? ev.reaction.key : ev.key;
-  const senderJid = by.participant
-    ? stableJid(by.participant, by.participantAlt)
+  const { text } = reaction;
+  const key: WAMessageKey | null | undefined = reaction.key;
+  if (!text || !key?.remoteJid || key.remoteJid === 'status@broadcast')
+    return null;
+  if (key.fromMe) return null;
+  const jid = stableJid(key.remoteJid, key.remoteJidAlt);
+  const senderJid = key.participant
+    ? stableJid(key.participant, key.participantAlt)
     : jid;
-  const tsMs = Number(ev.reaction?.senderTimestampMs ?? 0);
+  const tsMs = Number(reaction.senderTimestampMs ?? 0);
   const ts = tsMs > 0 ? Math.floor(tsMs / 1000) : nowSec();
 
   return {
-    id: `${targetId}:r:${text}`,
+    id: key.id || '',
     chat_jid: `whatsapp:${jid}`,
     sender: `whatsapp:${senderJid}`,
     sender_name: senderJid.split('@')[0],
@@ -247,7 +232,7 @@ export function buildReactionPayload(
     timestamp: ts,
     verb: classifyEmoji(text),
     reaction: text,
-    reply_to: targetId,
+    reply_to: target.id || '',
     is_group: isGroupJid(jid),
   };
 }

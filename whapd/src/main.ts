@@ -320,9 +320,12 @@ async function connect(): Promise<void> {
     }
   });
   s.ev.on('messages.reaction', async (events) => {
-    for (const ev of events) {
-      const payload = buildReactionPayload(ev as any, () =>
-        Math.floor(Date.now() / 1000),
+    for (const { key, reaction } of events) {
+      const own =
+        reaction.key && (await withPhoneNumbers(reaction.key, phoneOf));
+      const payload = buildReactionPayload(
+        { key, reaction: { ...reaction, key: own } },
+        () => Math.floor(Date.now() / 1000),
       );
       if (!payload) continue;
       const held = inbound.retain(payload);

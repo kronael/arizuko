@@ -87,7 +87,10 @@ it('retains a reaction after a router failure', async () => {
         [
           {
             key: { remoteJid: 'human@s.whatsapp.net', id: 'target-1' },
-            reaction: { text: '👍' },
+            reaction: {
+              text: '👍',
+              key: { remoteJid: 'human@s.whatsapp.net', id: 'reaction-1' },
+            },
           },
         ],
       ],
@@ -95,7 +98,7 @@ it('retains a reaction after a router failure', async () => {
     1,
     { status: 503 },
   );
-  expect(held.map((row) => row.id)).toContain('target-1:r:👍');
+  expect(held.map((row) => row.id)).toContain('reaction-1');
 }, 10000);
 
 /** A message named by private id alone joins the chat of the stored phone number, without the device part. */
