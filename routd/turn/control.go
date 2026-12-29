@@ -509,7 +509,7 @@ func (e *Engine) WakeRefused(folder string) {
 	}
 	e.mu.Unlock()
 	for _, jid := range refused {
-		e.EnqueueMessageCheck(jid)
+		e.Wake(jid)
 	}
 }
 
@@ -629,13 +629,15 @@ func (e *Engine) Recover(startup bool) error {
 var ErrDependencyDown = errors.New("execution plane unreachable")
 
 type groupState struct {
-	processFailures int
-	active          bool
-	again           bool
-	refused         bool
-	folder          string
-	candidate       bool
-	heldEpisode     string
+	// decision is the retry state of the key's last pass: zero after a success.
+	decision    retry.Decision
+	active      bool
+	again       bool
+	woken       bool
+	refused     bool
+	folder      string
+	candidate   bool
+	heldEpisode string
 }
 
 type turnReservation struct {
@@ -749,7 +751,15 @@ func (e *Engine) Release(jid string) {
 	e.drainWaitingLocked()
 }
 
-func (e *Engine) EnqueueMessageCheck(groupJid string) {
+// EnqueueMessageCheck runs the work key unless its last failure says not yet,
+// or never: a maintenance check.
+func (e *Engine) EnqueueMessageCheck(groupJid string) { e.enqueue(groupJid, false) }
+
+// Wake runs the work key whatever its last failure says: new input or a control
+// event can change the outcome.
+func (e *Engine) Wake(groupJid string) { e.enqueue(groupJid, true) }
+
+func (e *Engine) enqueue(groupJid string, wake bool) {
 	e.mu.Lock()
 	if e.shuttingDown {
 		e.mu.Unlock()
@@ -757,9 +767,18 @@ func (e *Engine) EnqueueMessageCheck(groupJid string) {
 	}
 
 	s := e.getGroup(groupJid)
+	if wake {
+		s.decision.NextAt, s.decision.Stop = time.Time{}, false
+	}
 
 	if s.active {
 		s.again = true
+		s.woken = s.woken || wake
+		e.mu.Unlock()
+		return
+	}
+
+	if !s.decision.IsDue(e.now()) {
 		e.mu.Unlock()
 		return
 	}
@@ -794,17 +813,10 @@ func (e *Engine) runForGroup(groupJid string) {
 	e.mu.Lock()
 	s := e.getGroup(groupJid)
 	s.active = false
-	again := s.again
-	s.again = false
-	var decision retry.Decision
-	if err == nil {
-		s.processFailures = 0
-	} else {
-		now := e.now()
-		failure := retry.FromError(err, now)
-		decision = retry.Next(s.processFailures, failure, now, time.Time{})
-		s.processFailures = decision.Failures
-	}
+	again, woken := s.again, s.woken
+	s.again, s.woken = false, false
+	s.decision.Record(err, e.now(), time.Time{})
+	decision := s.decision
 	e.releaseLocked(groupJid)
 	if err == nil && !again && !s.refused && strings.HasPrefix(groupJid, DeferredWorkPrefix) {
 		delete(e.groups, groupJid)
@@ -823,14 +835,30 @@ func (e *Engine) runForGroup(groupJid string) {
 	if shutdown {
 		return
 	}
-	if again {
-		e.EnqueueMessageCheck(groupJid)
-	} else if err != nil && !decision.Stop {
+	if err != nil && !decision.Stop {
 		e.mu.Lock()
 		if !e.shuttingDown {
-			time.AfterFunc(max(0, decision.NextAt.Sub(e.now())), func() { e.EnqueueMessageCheck(groupJid) })
+			time.AfterFunc(max(0, decision.NextAt.Sub(e.now())), func() { e.retryDue(groupJid, decision.NextAt) })
 		}
 		e.mu.Unlock()
+	}
+	switch {
+	case woken:
+		e.Wake(groupJid)
+	case again:
+		e.EnqueueMessageCheck(groupJid)
+	}
+}
+
+// retryDue is a retry timer's wake; a wake or a later pass since it was set
+// makes it obsolete.
+func (e *Engine) retryDue(groupJid string, at time.Time) {
+	e.mu.Lock()
+	s, ok := e.groups[groupJid]
+	current := ok && s.decision.NextAt.Equal(at)
+	e.mu.Unlock()
+	if current {
+		e.Wake(groupJid)
 	}
 }
 

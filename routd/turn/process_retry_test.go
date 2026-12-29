@@ -35,8 +35,8 @@ func TestProcessRetryPolicy(t *testing.T) {
 		}
 		time.Sleep(60 * time.Second)
 		synctest.Wait()
-		if calls.Load() != 3 || q.getGroup("chat").processFailures != 0 {
-			t.Fatalf("calls=%d failures=%d", calls.Load(), q.getGroup("chat").processFailures)
+		if calls.Load() != 3 || q.getGroup("chat").decision.Failures != 0 {
+			t.Fatalf("calls=%d failures=%d", calls.Load(), q.getGroup("chat").decision.Failures)
 		}
 		q.EnqueueMessageCheck("chat")
 		synctest.Wait()
@@ -50,7 +50,6 @@ func TestProcessRetryPolicy(t *testing.T) {
 }
 
 func TestProcessRetryMaintenanceCannotRearm(t *testing.T) {
-	t.Skip("L881: maintenance bypasses processing due time and Stop")
 	for _, transient := range []bool{false, true} {
 		t.Run(fmt.Sprint(transient), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -84,7 +83,7 @@ func TestProcessRetryAgainAndStop(t *testing.T) {
 		setProcess(q, func(string) error {
 			calls++
 			if calls == 1 {
-				q.EnqueueMessageCheck("chat")
+				q.Wake("chat")
 			}
 			return errors.New("unknown")
 		})
@@ -190,5 +189,53 @@ func TestFailedPassIsRetried(t *testing.T) {
 			t.Fatalf("passes = %d, want 2: the failed pass was not retried", got)
 		}
 		q.Shutdown()
+	})
+}
+
+// New input runs a key at once, however its last pass failed, and the retry
+// timer that pass set does not run it again.
+func TestProcessRetryNewInputBypassesBackoff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
+		defer q.Shutdown()
+		var calls atomic.Int32
+		setProcess(q, func(string) error {
+			if calls.Add(1) == 1 {
+				return &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}
+			}
+			return nil
+		})
+		q.EnqueueMessageCheck("chat")
+		synctest.Wait()
+		q.Wake("chat")
+		synctest.Wait()
+		if calls.Load() != 2 {
+			t.Fatalf("new input did not run the backed-off key: calls=%d", calls.Load())
+		}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if calls.Load() != 2 {
+			t.Fatalf("an obsolete retry timer ran the key: calls=%d", calls.Load())
+		}
+	})
+}
+
+// A maintenance check that lands during a failing pass waits for the backoff.
+func TestProcessRetryMaintenanceDuringAFailingPass(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
+		defer q.Shutdown()
+		var calls atomic.Int32
+		setProcess(q, func(string) error {
+			if calls.Add(1) == 1 {
+				q.EnqueueMessageCheck("chat")
+			}
+			return errors.New("permanent")
+		})
+		q.EnqueueMessageCheck("chat")
+		synctest.Wait()
+		if calls.Load() != 1 {
+			t.Fatalf("the check during the pass re-ran a stopped key: calls=%d", calls.Load())
+		}
 	})
 }

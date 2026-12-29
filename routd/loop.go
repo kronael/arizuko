@@ -209,7 +209,7 @@ func (l *Loop) Enqueue(chatJID string) {
 			}()
 		}
 	}
-	l.q.EnqueueMessageCheck(chatJID)
+	l.q.Wake(chatJID)
 }
 
 // StopQueue halts the per-folder queue; tests use it to drive

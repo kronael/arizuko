@@ -22,7 +22,7 @@ func TestRepeatedOutcomesReleaseAdmission(t *testing.T) {
 					if i == 5 {
 						jid = "next"
 					}
-					q.EnqueueMessageCheck(jid)
+					q.Wake(jid)
 					synctest.Wait()
 					if calls != i+1 || q.ActiveCount() != 0 {
 						t.Fatalf("attempt %d: calls=%d active=%d", i, calls, q.ActiveCount())

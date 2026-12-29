@@ -781,7 +781,7 @@ func (l *Loop) delegate(targetFolder, prompt, originJID string) {
 		l.ack(originJID, err.Error())
 		return
 	}
-	l.q.EnqueueMessageCheck(targetFolder)
+	l.q.Wake(targetFolder)
 }
 
 // cmdResolveHold records a human's verdict on a held tool call (template/web/pub/arizuko/reference/grants.html).
