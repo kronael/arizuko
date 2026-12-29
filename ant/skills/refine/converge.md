@@ -20,7 +20,8 @@ in the parent. See `brief.md`.
 ## Rounds
 
 Review the current head, run the gates and record the confirmed findings
-each round. After a fix, review the new SHA again. Convergence means a
+each round. Each round takes a new reviewer who has not seen the earlier
+findings: one who has read them only confirms them. After a fix, review the new SHA again. Convergence means a
 round applies no fixes and has no open finding. Stop at three rounds.
 On the third round, report confirmed findings as open and leave the
 audited SHA intact.

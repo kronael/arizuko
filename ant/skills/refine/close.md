@@ -14,8 +14,8 @@ its file and line. If submitting is in scope, ensure `headRefOid`
 matches the audited SHA, then use:
 
 ```bash
-gh api repos/<owner>/<repo>/pulls/<n>/reviews \
-  -f commit_id='<sha>' -f event='<event>' -f body='🤖 <short verdict>'
+gh api repos/{owner}/{repo}/pulls/<n>/reviews \
+  -f commit_id=<sha> -f event=<EVENT> -f body='🤖 <short verdict>'
 ```
 
 Include the details as inline comments when the verdict body cap would

@@ -12,7 +12,8 @@ user-invocable: true
 An assignment or review request addressed to you starts the routine.
 When a person names particular steps, run the steps they named.
 
-1. Read the repo's rules and refine the PR through `refine/converge.md`.
+1. Read the repo's rules and run `/refine` on the PR to convergence
+   (`refine/converge.md`).
    If a version or changelog entry is required, include it before the
    final audited SHA. Use `release` when the repo calls for a release.
 2. Push any fixes to the PR head. Submit the verdict described in

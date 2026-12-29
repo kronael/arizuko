@@ -27,3 +27,22 @@ user-invocable: true
    for fixes. Use `converge.md` § Rounds when convergence is requested.
 5. Apply `close.md` on a PR. Report from `report.md` and reconcile the
    requested outcomes before ending.
+
+## What makes a check a proof
+
+- Confirm a finding with a second query of another shape: by file where the
+  first counted lines, by the resolved target where it matched text. Read what
+  a count counted before you report the number.
+- An empty result proves nothing until the same query has returned a hit where
+  one belongs.
+- Name the result that would fail a check before you run it. A check that cannot
+  fail leaves the claim open.
+- Run the acceptance commands a document states as they are written, then check
+  that they cover every place they claim to cover.
+- A number corrected in one document is corrected in every document that repeats
+  it.
+- The same validation at several call sites, or a panic on a state the types
+  allow, says that the interface stands at the wrong layer. Ask that before you
+  polish the code around it.
+- A thread or comment the owner of the repository wrote is an instruction, also
+  when it is resolved.
