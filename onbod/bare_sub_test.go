@@ -1,13 +1,23 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/invites"
 )
+
+// migrateBareSubs is the two daemons' share of the rename, as their starts run it.
+func migrateBareSubs(ctx context.Context, routd, onbod *store.Store) error {
+	if err := acl.MigrateBareSubs(ctx, routd); err != nil {
+		return err
+	}
+	return invites.MigrateBareRedemptions(ctx, onbod)
+}
 
 // An older onbod wrote a world owner's rows, profile and invite redemption
 // under the JWT subject `user:<sub>`. The upgrade renames them to the bare sub
@@ -102,7 +112,7 @@ func TestMigrateBareSubsRenamesEveryWritersRows(t *testing.T) {
 
 // A restore that brings back a prefixed onbod row after the first start is
 // renamed at the next one, for both writers: a world owner's row and an
-// invitee's. Dropping either name from the rename's writer list leaves a row.
+// invitee's.
 func TestMigrateBareSubsHealsLaterRestore(t *testing.T) {
 	db := testDB(t)
 	if err := migrateBareSubs(t.Context(), db, db); err != nil {

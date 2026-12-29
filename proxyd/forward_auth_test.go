@@ -223,6 +223,7 @@ func TestForwardAuth_OperatorRouteNeedsAnOperator(t *testing.T) {
 	}{
 		{"user:google:op", "/dash/proxyd/?x=1", http.StatusOK},
 		{"user:google:guest", "/dash/proxyd/?x=1", http.StatusForbidden},
+		{"user:google:guest", "/dash/a/../proxyd/", http.StatusForbidden},
 		{"user:google:guest", "/dash/", http.StatusOK},
 	} {
 		req := httptest.NewRequest("GET", "/auth/forward", nil)

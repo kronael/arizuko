@@ -19,13 +19,19 @@ import (
 
 func newMCPTestServer(t *testing.T) (*server, *httptest.Server) {
 	t.Helper()
-	s, _, st := newTestServer(t)
+	s, srv, _ := newMCPTestServerWithRouter(t)
+	return s, srv
+}
+
+func newMCPTestServerWithRouter(t *testing.T) (*server, *httptest.Server, *mockRouter) {
+	t.Helper()
+	s, mr, st := newTestServer(t)
 	// Two groups; caller decides which are in the grant list.
 	seedGroup(t, st, "main", "Main")
 	seedGroup(t, st, "secret", "Secret")
 	srv := httptest.NewServer(s.handler())
 	t.Cleanup(srv.Close)
-	return s, srv
+	return s, srv, mr
 }
 
 func mcpDial(t *testing.T, url string, headers map[string]string) *mcpclient.Client {
@@ -109,7 +115,7 @@ func TestMCP_ListGroups_FiltersByGrants(t *testing.T) {
 // send with a valid grant: message hits router with authed sub. routd is the
 // sole message appender — webd sends to router, no local storage.
 func TestMCP_SendMessage_AllowedFolder(t *testing.T) {
-	s, srv := newMCPTestServer(t)
+	s, srv, router := newMCPTestServerWithRouter(t)
 	seedACL(t, s.stRoutd, "alice", "interact", "main", "allow")
 	groups, _ := json.Marshal([]string{"main"})
 	c := mcpDial(t, srv.URL+"/mcp", signUserHeaders(map[string]string{
@@ -140,6 +146,9 @@ func TestMCP_SendMessage_AllowedFolder(t *testing.T) {
 	}
 	if !strings.Contains(body, `"topic":"t1"`) {
 		t.Errorf("response missing topic: %s", body)
+	}
+	if sent := router.sent(); len(sent) != 1 || sent[0].Sender != "alice" {
+		t.Errorf("router got %+v, want one message of the bare sub alice", sent)
 	}
 }
 

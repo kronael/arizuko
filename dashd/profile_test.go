@@ -112,6 +112,9 @@ func TestProfile_LinkedAccounts(t *testing.T) {
 			t.Errorf("unlink %s = %d, want 404", id, w.Code)
 		}
 	}
+	if err := acl.PutACLRow(s, core.ACLRow{Principal: "google:alice", Action: "admin", Scope: "alice/**", Effect: "allow"}); err != nil {
+		t.Fatal(err)
+	}
 	limit := core.ACLRow{Principal: "google:alice", Action: "mcp:send", Scope: "hq", Effect: "deny"}
 	if err := acl.PutACLRow(s, limit); err != nil {
 		t.Fatal(err)

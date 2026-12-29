@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 
@@ -219,6 +218,9 @@ func withinSubtree(folder, scope string) bool {
 // HAS a mechanism — `/root`, gated on IsOperator and one-shot (routd.cmdRoot) — and
 // it is explicit on purpose. One mechanism, not a second implicit one.
 func identityCovers(rowAction, requested string) bool {
+	if isIsolated(requested) {
+		return actionCovers(rowAction, requested)
+	}
 	if rowAction == requested {
 		return true
 	}
@@ -477,40 +479,35 @@ func actionCovers(rowAction, requested string) bool {
 	return false
 }
 
-// predicateMatches: the paramsMatch grammar over the caller's claims, where an
-// empty claim is an absent one.
+// predicateMatches: every clause of the row's predicate holds for the caller's
+// claims. A bare key asks for a claim that is not empty.
 func predicateMatches(predicate string, claims map[string]string) bool {
-	present := maps.Clone(claims)
-	maps.DeleteFunc(present, func(_, claim string) bool { return claim == "" })
-	return paramsMatch(predicate, present)
+	return clausesMatch(predicate, claims, func(key string) bool { return claims[key] != "" })
 }
 
-// paramsMatch: empty params = no constraint. Non-empty has the form
-// `key=glob[,key=glob]`; every key must be present in passed params and
-// glob-match.
-func paramsMatch(paramSpec string, params map[string]string) bool {
-	if paramSpec == "" {
-		return true
-	}
-	for part := range strings.SplitSeq(paramSpec, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
+// paramsMatch: every clause of the row's params holds for the call's arguments.
+// A bare key asks for an argument that is passed.
+func paramsMatch(spec string, params map[string]string) bool {
+	return clausesMatch(spec, params, func(key string) bool { _, ok := params[key]; return ok })
+}
+
+// clausesMatch reads `key=glob` and `key` clauses, joined by commas and all
+// required. An empty spec asks for nothing.
+func clausesMatch(spec string, values map[string]string, hasKey func(string) bool) bool {
+	for clause := range strings.SplitSeq(spec, ",") {
+		clause = strings.TrimSpace(clause)
+		if clause == "" {
 			continue
 		}
-		before, after, hasEq := strings.Cut(part, "=")
-		if !hasEq {
-			if _, ok := params[part]; !ok {
+		key, glob, hasGlob := strings.Cut(clause, "=")
+		if !hasGlob {
+			if !hasKey(clause) {
 				return false
 			}
 			continue
 		}
-		k := strings.TrimSpace(before)
-		v := strings.TrimSpace(after)
-		got, ok := params[k]
-		if !ok {
-			return false
-		}
-		if !segGlob(v, got) {
+		value, ok := values[strings.TrimSpace(key)]
+		if !ok || !segGlob(strings.TrimSpace(glob), value) {
 			return false
 		}
 	}

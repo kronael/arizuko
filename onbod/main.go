@@ -104,8 +104,8 @@ func main() {
 	// The process is exiting.
 	defer xdb.Close() //nolint:errcheck
 	slog.Info("onbod cross-reads routd's tables", "store", dynstore.URL())
-	// Worlds, profiles and redemptions an older onbod wrote under `user:<sub>`.
-	if err := migrateBareSubs(context.Background(), xdb, obdb); err != nil {
+	// Redemptions an older onbod wrote under `user:<sub>`; routd renames its own rows.
+	if err := invites.MigrateBareRedemptions(context.Background(), obdb); err != nil {
 		slog.Error("rename user:-prefixed subjects", "err", err)
 		os.Exit(1)
 	}

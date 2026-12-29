@@ -104,3 +104,46 @@ func TestUserScopesListsAccessOnly(t *testing.T) {
 		t.Errorf("scopes = %v, %v; want %v", got, err, want)
 	}
 }
+
+// A turn's sender confers a capability no more than its folder's `*` does.
+func TestCapabilityIsNotLentByANamespaceOnATurn(t *testing.T) {
+	s := openMem(t)
+	addRow(t, s, "google:1", "web:*", "a", "allow")
+	if auth.Authorize(s, auth.Caller{Principal: "google:1", Route: "a"}, "web:publish", "a", nil) {
+		t.Error("`web:*` of the sender confers web:publish on the turn")
+	}
+}
+
+// A clause with a value reads an empty claim; a bare key does not count it.
+func TestPredicateReadsAnEmptyClaim(t *testing.T) {
+	for predicate, denied := range map[string]bool{"folder=*": true, "folder=": true, "folder": false, "other=*": false} {
+		s := openMem(t)
+		addRow(t, s, "google:1", "admin", "a", "allow")
+		if err := acl.PutACLRow(s, core.ACLRow{Principal: "google:1", Action: "admin", Scope: "a",
+			Effect: "deny", Predicate: predicate}); err != nil {
+			t.Fatal(err)
+		}
+		caller := auth.Caller{Principal: "google:1", Claims: map[string]string{"folder": ""}}
+		if got := auth.Authorize(s, caller, "admin", "a", nil); got == denied {
+			t.Errorf("deny under %q: allowed = %v, want %v", predicate, got, !denied)
+		}
+	}
+}
+
+// A person drops their own chat link whatever ordinary access they hold; a
+// limit on the account stays with the link.
+func TestOwnerDropsTheirOwnLink(t *testing.T) {
+	drop := auth.Mutation{Remove: true, Row: core.ACLRow{Principal: "telegram:user/1", Scope: "google:1"}, Parent: "google:1"}
+	s := openMem(t)
+	addRow(t, s, "google:1", "admin", "a/**", "allow")
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "google:1"}, auth.Ask{}, drop); err != nil {
+		t.Errorf("the owner of an ordinary account: %v", err)
+	}
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "google:2"}, auth.Ask{}, drop); err == nil {
+		t.Error("another person dropped the link")
+	}
+	addRow(t, s, "google:1", "mcp:send", "b", "deny")
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "google:1"}, auth.Ask{}, drop); err == nil {
+		t.Error("the owner shed a deny with the link")
+	}
+}

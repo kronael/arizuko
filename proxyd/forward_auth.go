@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
@@ -25,6 +26,9 @@ func (s *server) handleForwardAuth(w http.ResponseWriter, r *http.Request) {
 	}
 
 	routeAuth := s.forwardRouteAuth(orig)
+	if s.forwardRouteAuth(r.URL.Query().Get("route")) == "operator" {
+		routeAuth = "operator"
+	}
 	authed := s.decideForwardAuth(r)
 	if authed != nil && routeAuth == "operator" && !auth.IsOperator(authed) {
 		slog.Warn("forward auth denied", "reason", "not_an_operator", "route", orig, "remote", clientIP(r))
@@ -80,12 +84,17 @@ func (s *server) forwardRouteAuth(uri string) string {
 	if i := strings.IndexAny(uri, "?#"); i >= 0 {
 		uri = uri[:i]
 	}
+	// a proxy may route on the cleaned path and pass the raw one
+	clean := path.Clean(uri)
+	if strings.HasSuffix(uri, "/") && clean != "/" {
+		clean += "/"
+	}
 	routes, err := s.routes()
 	if err != nil {
 		slog.Error("forward auth: route read failed; requiring an operator", "err", err)
 		return "operator"
 	}
-	if rt := MatchRoute(routes, uri); rt != nil {
+	if rt := MatchRoute(routes, clean); rt != nil {
 		return rt.Auth
 	}
 	return ""

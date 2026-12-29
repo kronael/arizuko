@@ -53,6 +53,16 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 			if err != nil {
 				return err
 			}
+			// A person who drops their own link gives up the account's allows. Only
+			// a default of the child, which a local row hides, could widen then.
+			givesUp := false
+			if m.Remove && m.Parent == granter.Principal {
+				child, err := readPolicy(s, Caller{Principal: m.Row.Principal})
+				if err != nil {
+					return err
+				}
+				givesUp = len(child.defaults) == 0
+			}
 			for _, layer := range []struct {
 				rows  []core.ACLRow
 				local bool
@@ -61,7 +71,7 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 					if !m.Remove && row.Effect == acl.EffectDeny && !strings.HasPrefix(row.Action, HoldPrefix) {
 						continue
 					}
-					if m.Remove && row.Effect != acl.EffectDeny && !layer.local && !strings.HasPrefix(row.Action, HoldPrefix) {
+					if m.Remove && row.Effect != acl.EffectDeny && (!layer.local || givesUp) && !strings.HasPrefix(row.Action, HoldPrefix) {
 						continue
 					}
 					if err := p.checkRow(row, m.Remove, false); err != nil {

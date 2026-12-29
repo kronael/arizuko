@@ -30,10 +30,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - Grants name a person one way. routd compared the token's `user:<account>` with
   rows stored as `<account>`, so an operator's own token was refused on
   `/v1/acl`, `/v1/turn_control`, `/v1/turn_usage`, `/v1/installed_packages` and
-  `/v1/chats`. onbod renames every row stored as `user:<account>` at its next
-  start, so such a grant or deny now counts on every surface.
+  `/v1/chats`. routd renames every row stored as `user:<account>` at its next
+  start, so such a grant or deny now counts on every surface. A row for
+  `user:*` or `user:**` matches nobody; routd logs it, and an operator writes
+  one row per login provider, such as `google:*`.
 - A route marked `operator` answers 403 to everyone else behind an external
   proxy too. `/auth/forward` let any signed-in person through.
+- A deny that names call parameters no longer takes the operator role away; it
+  denies the calls it names.
 - A row scoped `*` no longer reaches the whole instance. It passed the
   installed-packages reads and the proxyd route API, which take `**`.
 - `/dash/groups/<folder>/grants` shows where each grant applies and revokes that
