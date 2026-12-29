@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -2412,7 +2413,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			}
 			oldest := ""
 			if len(h.Messages) > 0 {
-				oldest = h.Messages[0].Timestamp.Format(time.RFC3339)
+				// the platforms answer in either order
+				first := slices.MinFunc(h.Messages, func(a, b core.Message) int { return a.Timestamp.Compare(b.Timestamp) })
+				oldest = first.Timestamp.Format(time.RFC3339)
 			}
 			return toolJSON(map[string]any{
 				"messages": router.FormatMessages(h.Messages),

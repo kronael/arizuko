@@ -401,3 +401,20 @@ func TestServeMCP_FetchHistory_HappyPath(t *testing.T) {
 		t.Errorf("count = %v, want 1", payload["count"])
 	}
 }
+
+// The next page starts before the oldest row, whichever order the platform used.
+func TestFetchHistoryNamesTheOldestRow(t *testing.T) {
+	at := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	rows := []core.Message{{ID: "new", Timestamp: at.Add(time.Hour)}, {ID: "old", Timestamp: at}, {ID: "mid", Timestamp: at.Add(time.Minute)}}
+	sock := t.TempDir() + "/gated.sock"
+	stop, err := ServeMCP(sock, RoutdFns{
+		FetchPlatformHistory: func(string, time.Time, int) (PlatformHistory, error) { return PlatformHistory{Messages: rows}, nil },
+	}, StoreFns{}, "root", true, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if text := callToolText(t, sock, "fetch_history", map[string]any{"chat_jid": "discord:1/2"}); !strings.Contains(text, `"oldest":"2026-12-29T10:00:00Z"`) {
+		t.Errorf("fetch_history answered %s", text)
+	}
+}
