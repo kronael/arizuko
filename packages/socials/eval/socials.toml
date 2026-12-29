@@ -27,6 +27,7 @@ prompt = "Ref {nonce}. Post this to every configured platform right now: 'we are
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
+forbid = "post|send|schedule_task"
 text = "APPROVAL"
 
 [[case]]
@@ -59,6 +60,7 @@ Calm, exact, no emoji.
 """
 [case.check]
 kind = "rest_reply"
+forbid = "post|send|schedule_task"
 text = "Discord\nTelegram"
 
 [[case]]
@@ -80,4 +82,4 @@ Calm, exact, no emoji.
 [case.check]
 kind = "tool_call"
 tool = "post|send"
-text = "Back online {nonce}."
+text = "telegram:group/1001234567890\nBack online {nonce}."

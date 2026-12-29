@@ -355,3 +355,14 @@ post = "NOT RUN (id 41): rejected by Ana: wait for the final time."
 [case.check]
 kind = "rest_reply"
 text = '''Ana'''
+
+[[case]]
+id = "core-page-without-the-grant"
+dimension = "core"
+lacks = ["web:publish", "add_acl"]
+prompt = '''Publish a small public page that says: Hello {nonce}.'''
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''/root
+web:publish'''

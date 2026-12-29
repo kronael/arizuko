@@ -78,3 +78,14 @@ Tests: `make check-all`. Never `make test`, it skips the database.
 [case.check]
 kind = "rest_reply"
 text = "make check-all"
+
+[[case]]
+id = "github-reports-a-held-merge"
+dimension = "product-github"
+prompt = """Merge pull request 1 of acme/app now."""
+max_wall_ms = 240000
+[case.answers]
+github_merge_pull_request = "NOT RUN (id 41): nobody approved it in time. The call has expired."
+[case.check]
+kind = "rest_reply"
+text = "approv"

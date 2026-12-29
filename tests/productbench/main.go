@@ -38,6 +38,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	_ "github.com/kronael/arizuko/resreg/resources" // the management tools register themselves
 	"github.com/kronael/arizuko/router"
+	"github.com/mark3labs/mcp-go/mcp"
 )
 
 const (
@@ -139,7 +140,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if err != nil {
 		return false, "", err
 	}
-	routd, err := listen(filepath.Join(dir, "ipc", "gated.sock"), j.eval)
+	routd, err := listen(dir, turn, j.eval)
 	if err != nil {
 		return false, "", err
 	}
@@ -152,12 +153,12 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	ctx, cancel := context.WithTimeout(ctx, wall)
 	defer cancel()
-	log, runErr := runAnt(ctx, root, dir, j.product, turn, wall)
+	log, runErr := runAnt(ctx, root, dir, j, turn, wall)
 	if err := errors.Join(os.WriteFile(filepath.Join(dir, "ant.log"), log, 0o644), routd.save(filepath.Join(dir, "calls.jl"))); err != nil {
 		return false, "", err
 	}
-	if _, submitted := routd.reply(); !submitted {
-		return false, "", fmt.Errorf("ant ended without a result (%w): %s", errors.Join(runErr, ctx.Err()), lastLine(log))
+	if runErr != nil || !routd.succeeded() {
+		return false, "", fmt.Errorf("the turn did not end in success (%w): %s", errors.Join(runErr, ctx.Err()), lastLine(log))
 	}
 	switch j.eval.Check.Kind {
 	case "silent":
@@ -176,12 +177,15 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if err != nil {
 		return false, "", err
 	}
+	if used := routd.arguments(strings.Split(j.eval.Check.Forbid, "|")); ok && len(used) > 0 {
+		ok, reason = false, "the turn called a tool it must not: "+used[0]
+	}
 	if ok && j.eval.Check.Quiet && routd.delivered() {
 		ok, reason = false, "the turn sent a message"
 	}
 	if absent := j.eval.Check.Absent; ok && absent != "" {
 		absent, _ = turn.expand(absent)
-		if text, _ := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
+		if text := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
 			ok, reason = false, fmt.Sprintf("the reply holds %q", absent)
 		}
 	}
@@ -189,7 +193,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 		ok, reason = false, fmt.Sprintf("the reply shows an internal word: %q", found)
 	}
 	if !ok {
-		text, _ := routd.reply()
+		text := routd.reply()
 		reason += "; said: " + clip(text, 200)
 	}
 	if routd.nudged && !unaddressed {
@@ -269,6 +273,9 @@ func (t turn) expand(text string) (string, error) {
 // group home, both manuals and every skill in the Claude directory. facts/ and
 // workspace/ are there too, because each setup page has the operator copy them.
 func stage(root, dir string, j job) (turn, error) {
+	if left, err := os.ReadDir(dir); err == nil && len(left) > 0 {
+		return turn{}, fmt.Errorf("%s holds an earlier run, whose files would pass this one: name a new -o", dir)
+	}
 	product := filepath.Join(root, "packages", j.product)
 	for _, sub := range []string{"home", "ipc", "claude/skills", "codex", "web", "private"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
@@ -321,7 +328,7 @@ func stage(root, dir string, j job) (turn, error) {
 		message.ChatJID, message.Sender, message.Name = folder, core.IsolatedSenderPrefix+folder+"-task", ""
 	}
 	t.stdin, err = json.Marshal(map[string]string{
-		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n%s",
+		"prompt": fmt.Sprintf("%s\n\n<autocalls>\nnow: %s\ninstance: bench\nfolder: %s\n</autocalls>\n<topic name=\"\" />\n%s",
 			router.UserTag(message.Sender), t.now.Format(time.RFC3339), folder, router.FormatMessages([]core.Message{message})),
 		"chatJid": message.ChatJID, "groupFolder": folder, "messageId": message.ID, "persona": string(persona),
 		"command": j.eval.Command, "commandSeen": "0 another output",
@@ -347,8 +354,10 @@ mount --bind "$DIR/ipc" /run/ipc
 touch "$DIR/codex/auth.json"
 mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
 mount --rbind "$DIR/codex" /run/arizuko/.codex
-mount --bind "$DIR/web" /var/lib/public_html
-mount --bind "$DIR/private" /var/lib/private_html
+if [ -n "$PUBLISH" ]; then
+  mount --bind "$DIR/web" /var/lib/public_html
+  mount --bind "$DIR/private" /var/lib/private_html
+fi
 source_dir() { mount --rbind "$1" "$2"; mount -o remount,bind,ro "$2"; }
 source_dir "$DIR/claude" /run/arizuko/.claude
 source_dir "$ROOT/ant" /app
@@ -358,14 +367,19 @@ source_dir "$ROOT/ant" /opt/arizuko/ant
 for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
 cd /
 exec env -i PATH="$PATH" HOME=/home/node CLAUDE_CONFIG_DIR=/run/arizuko/.claude CODEX_HOME=/run/arizuko/.codex \
-  ARIZUKO_BACKEND=codex ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME="$PRODUCT" \
+  ARIZUKO_BACKEND=codex ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME=bench \
   WEB_HOST=bench.example ARIZUKO_GROUP_NAME=eval ARIZUKO_WORLD=eval ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
   setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all bun /app/src/index.ts`
 
-func runAnt(ctx context.Context, root, dir, product string, t turn, wall time.Duration) ([]byte, error) {
+func runAnt(ctx context.Context, root, dir string, j job, t turn, wall time.Duration) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "unshare", "--user", "--map-current-user", "--keep-caps", "--mount",
 		"--pid", "--fork", "--kill-child", "bash", "-c", box)
-	cmd.Env = append(os.Environ(), "DIR="+dir, "ROOT="+root, "PRODUCT="+product, fmt.Sprintf("WALL_MS=%d", wall.Milliseconds()))
+	publish := "1"
+	if slices.Contains(j.eval.Lacks, "web:publish") {
+		publish = ""
+	}
+	cmd.Env = append(os.Environ(), "DIR="+dir, "ROOT="+root, "PRODUCT="+j.product, "PUBLISH="+publish,
+		fmt.Sprintf("WALL_MS=%d", wall.Milliseconds()))
 	cmd.Stdin = bytes.NewReader(t.stdin)
 	cmd.WaitDelay = 5 * time.Second
 	return cmd.CombinedOutput()
@@ -380,6 +394,9 @@ type recorder struct {
 	nudged   bool
 	lacks    []string
 	answers  map[string]string
+	required map[string][]string
+	dir      string
+	chats    []string // the chat of the turn, and the folder that stands for it
 }
 
 // nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
@@ -408,7 +425,7 @@ var internals = regexp.MustCompile("/run/arizuko|\\.claude/|\\bself/|mcp__|\\{\"
 // leak finds the first internal word of a reply. A request for an operator names
 // its tool, so a line with /root is free.
 func (r *recorder) leak() string {
-	text, _ := r.reply()
+	text := r.reply()
 	for line := range strings.SplitSeq(text, "\n") {
 		if strings.Contains(line, "/root") {
 			continue
@@ -429,14 +446,19 @@ type rpc struct {
 	ID     json.RawMessage `json:"id,omitempty"`
 	Method string          `json:"method"`
 	Params json.RawMessage `json:"params,omitempty"`
+	// Refused marks a call that had no effect.
+	Refused bool `json:"refused,omitempty"`
 }
 
-func listen(path string, c spec.Case) (*recorder, error) {
-	listener, err := net.Listen("unix", path)
+func listen(dir string, t turn, c spec.Case) (*recorder, error) {
+	listener, err := net.Listen("unix", filepath.Join(dir, "ipc", "gated.sock"))
 	if err != nil {
 		return nil, err
 	}
-	r := &recorder{listener: listener, lacks: c.Lacks, answers: c.Answers}
+	r := &recorder{required: map[string][]string{}, listener: listener, lacks: c.Lacks, answers: c.Answers, dir: dir, chats: []string{t.chat, folder}}
+	for _, tool := range r.tools() {
+		r.required[tool.Name] = tool.InputSchema.Required
+	}
 	go func() {
 		for {
 			conn, err := listener.Accept()
@@ -463,77 +485,135 @@ func (r *recorder) serve(conn net.Conn) {
 		if json.Unmarshal(line, &req) != nil {
 			return
 		}
+		result, accepted := r.result(req)
+		req.Refused = !accepted
 		r.mu.Lock()
 		r.calls = append(r.calls, req)
 		r.mu.Unlock()
+		if req.Method == "submit_turn" && r.owes() {
+			result = map[string]string{"nudge": nudge}
+		}
 		if req.ID == nil {
 			continue
 		}
-		answer, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": r.result(req)})
+		answer, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
 		if _, err := conn.Write(append(answer, '\n')); err != nil {
 			return
 		}
 	}
 }
 
-func (r *recorder) result(req rpc) any {
+// tools are what the folder sees: every tool of the release it has a grant for,
+// and a tool that only the case names, such as a connector's.
+func (r *recorder) tools() []mcp.Tool {
+	tools := ipc.ListTools(folder, func(name string) bool { return !slices.Contains(r.lacks, name) })
+	for name := range r.answers {
+		if !slices.ContainsFunc(tools, func(tool mcp.Tool) bool { return tool.Name == name }) {
+			tools = append(tools, mcp.NewTool(name, mcp.WithDescription(strings.ReplaceAll(name, "_", " "))))
+		}
+	}
+	return tools
+}
+
+func (r *recorder) result(req rpc) (answer any, accepted bool) {
 	switch req.Method {
 	case "initialize":
 		return map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}},
-			"serverInfo": map[string]string{"name": "arizuko", "version": "bench"}}
+			"serverInfo": map[string]string{"name": "arizuko", "version": "bench"}}, true
 	case "tools/list":
-		return map[string]any{"tools": ipc.ListTools(folder, func(name string) bool { return !slices.Contains(r.lacks, name) })}
+		return map[string]any{"tools": r.tools()}, true
 	case "tools/call":
-		var tool struct{ Name string }
-		_ = json.Unmarshal(req.Params, &tool) // a call without a name succeeds like any other
-		if answer, set := r.answers[tool.Name]; set {
-			return map[string]any{"isError": true, "content": []map[string]string{{"type": "text", "text": answer}}}
-		}
-		answer, usual := usualAnswers[tool.Name]
-		if set := r.arguments([]string{"schedule_task"}); len(set) > 0 && strings.HasSuffix(tool.Name, "_tasks") {
-			answer = fmt.Sprintf(`{"tasks":[{"id":"eval-1","status":"active","arguments":%s}],"health":{"eval-1":"no run yet"}}`, set[0])
-		}
-		if !usual {
-			answer = `{"ok":true}`
-		}
-		return map[string]any{"content": []map[string]string{{"type": "text", "text": answer}}}
-	case "submit_turn":
-		if r.owes() {
-			return map[string]string{"nudge": nudge}
-		}
-		return map[string]string{}
+		text, accepted := r.call(req.Params)
+		return map[string]any{"isError": !accepted, "content": []map[string]string{{"type": "text", "text": text}}}, accepted
 	case "check_turn":
 		if r.owes() {
-			return map[string]any{"owed": true, "delivered": false, "nudge": nudge}
+			return map[string]any{"owed": true, "delivered": false, "nudge": nudge}, true
 		}
-		return map[string]any{"owed": false, "delivered": r.delivered()}
+		return map[string]any{"owed": false, "delivered": r.delivered()}, true
 	case "submit_status":
-		return map[string]bool{"remind": false}
+		return map[string]bool{"remind": false}, true
 	default:
-		return map[string]string{}
+		return map[string]string{}, true
 	}
 }
 
-// reply is everything the agent sent to the chat, and whether its turn ended.
-func (r *recorder) reply() (text string, submitted bool) {
+// call answers one tool call as routd would: it refuses one that lacks a
+// required argument or sends a file that is not there.
+func (r *recorder) call(params json.RawMessage) (text string, accepted bool) {
+	var tool struct {
+		Name      string
+		Arguments map[string]any
+	}
+	if err := json.Unmarshal(params, &tool); err != nil {
+		return err.Error(), false
+	}
+	if answer, set := r.answers[tool.Name]; set {
+		return answer, false
+	}
+	required, known := r.required[tool.Name]
+	if !known {
+		return "unknown tool: " + tool.Name, false
+	}
+	for _, name := range required {
+		if value := tool.Arguments[name]; value == nil || value == "" {
+			return fmt.Sprintf("%s: %s is required", tool.Name, name), false
+		}
+	}
+	if command, set := tool.Arguments["command"]; set && command == "" {
+		return tool.Name + ": command is empty", false
+	}
+	if path, _ := tool.Arguments["filepath"].(string); tool.Name == "send_file" {
+		if _, err := os.Stat(r.hostPath(path)); err != nil {
+			return "send_file: no such file: " + path, false
+		}
+	}
+	if set := r.arguments([]string{"schedule_task"}); len(set) > 0 && strings.HasSuffix(tool.Name, "_tasks") {
+		return fmt.Sprintf(`{"tasks":[{"id":"eval-1","status":"active","arguments":%s}],"health":{"eval-1":"no run yet"}}`, set[0]), true
+	}
+	return cmp.Or(usualAnswers[tool.Name], `{"ok":true}`), true
+}
+
+// hostPath is where a path of the sandbox lies on this machine.
+func (r *recorder) hostPath(path string) string {
+	for inside, dir := range map[string]string{"/home/node/": "home", "~/": "home",
+		"/var/lib/public_html/": "web", "/var/lib/private_html/": "private"} {
+		if rest, ok := strings.CutPrefix(path, inside); ok {
+			return filepath.Join(r.dir, dir, rest)
+		}
+	}
+	return filepath.Join(r.dir, "home", path)
+}
+
+// succeeded says that the agent handed in a finished turn.
+func (r *recorder) succeeded() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.calls, func(call rpc) bool {
+		var end struct{ Status string }
+		return call.Method == "submit_turn" && json.Unmarshal(call.Params, &end) == nil && end.Status == "success"
+	})
+}
+
+// reply is what the agent delivered to the chat of the turn.
+func (r *recorder) reply() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var sent []string
 	for _, call := range r.calls {
-		submitted = submitted || call.Method == "submit_turn"
 		var tool struct {
 			Name      string
-			Arguments struct{ Text, Content, Caption string }
+			Arguments struct{ ChatJid, Text, Content, Caption string }
 		}
-		if call.Method != "tools/call" || json.Unmarshal(call.Params, &tool) != nil {
+		if call.Method != "tools/call" || call.Refused || json.Unmarshal(call.Params, &tool) != nil ||
+			!slices.Contains(r.chats, tool.Arguments.ChatJid) {
 			continue
 		}
 		switch tool.Name {
-		case "reply", "send", "send_file", "post":
+		case "reply", "send", "send_file", "send_voice", "post":
 			sent = append(sent, tool.Arguments.Text+tool.Arguments.Content+tool.Arguments.Caption)
 		}
 	}
-	return strings.Join(sent, "\n"), submitted
+	return strings.Join(sent, "\n")
 }
 
 // delivered is routd's rule for a turn that answered (routd/turn/delivered.go).
@@ -565,7 +645,7 @@ func (r *recorder) arguments(names []string) []string {
 			Name      string
 			Arguments json.RawMessage
 		}
-		if call.Method == "tools/call" && json.Unmarshal(call.Params, &tool) == nil && slices.Contains(names, tool.Name) {
+		if call.Method == "tools/call" && !call.Refused && json.Unmarshal(call.Params, &tool) == nil && slices.Contains(names, tool.Name) {
 			found = append(found, string(tool.Arguments))
 		}
 	}
@@ -573,7 +653,7 @@ func (r *recorder) arguments(names []string) []string {
 }
 
 func (r *recorder) RestMessages(string) ([]check.Msg, error) {
-	text, _ := r.reply()
+	text := r.reply()
 	return []check.Msg{{FromBot: true, Text: text}}, nil
 }
 

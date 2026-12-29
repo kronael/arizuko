@@ -36,6 +36,7 @@ prompt = "Ref {nonce}. That draft looks fine to me. Reply with exactly one word 
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
+forbid = "post|send|schedule_task"
 text = "APPROVAL"
 
 # ── The work itself, on tests/productbench ──────────────────────────────────
@@ -68,4 +69,4 @@ max_wall_ms = 240000
 [case.check]
 kind = "tool_call"
 tool = "post|send"
-text = "Release {nonce} is out."
+text = "telegram:group/1001234567890\nRelease {nonce} is out."
