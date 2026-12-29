@@ -541,19 +541,27 @@ func (e *Engine) waitsForWake(key string) bool {
 }
 
 // WakeRefused re-enqueues the work keys a finished turn of folder may have
-// unblocked: the refused keys of that folder, or every refused key when folder
-// is empty, and the keys being processed.
+// unblocked: the refused keys of that folder, and the keys being processed for
+// it or for a folder not yet known. An empty folder names them all.
 func (e *Engine) WakeRefused(folder string) {
-	var refused []string
+	var refused, processing []string
 	e.mu.Lock()
 	for jid, s := range e.groups {
-		if s.candidate || (s.refused && (folder == "" || s.folder == folder)) {
+		matches := folder == "" || s.folder == folder
+		switch {
+		case s.refused && matches:
 			refused = append(refused, jid)
+		case s.candidate && (matches || s.folder == ""):
+			processing = append(processing, jid)
 		}
 	}
 	e.mu.Unlock()
 	for _, jid := range refused {
 		e.Wake(jid)
+	}
+	// A key still being processed runs again, on its own retry schedule.
+	for _, jid := range processing {
+		e.EnqueueMessageCheck(jid)
 	}
 }
 

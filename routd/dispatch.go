@@ -442,6 +442,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if saved != nil {
 		workKey = turn.DeferredWorkPrefix + turnID
 	}
+	l.q.SetFolder(workKey, folder)
 	oldest, err := l.oldestModelInput(folder, workKey, topic, trigger[0])
 	if err != nil {
 		return err

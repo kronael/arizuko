@@ -127,15 +127,23 @@ func (e *Engine) GroupActive(jid string) bool {
 }
 
 // SetCandidate marks the work key as the one being processed; on clears its
-// refused mark.
+// refused mark and its folder.
 func (e *Engine) SetCandidate(jid string, on bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	s := e.getGroup(jid)
 	if on {
-		s.refused = false
+		s.refused, s.folder = false, ""
 	}
 	s.candidate = on
+}
+
+// SetFolder records the folder of the work key being processed, before its turn
+// reads what can refuse it.
+func (e *Engine) SetFolder(jid, folder string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.getGroup(jid).folder = folder
 }
 
 // MarkRefused marks the work key refused, so the next breaker wake retries it.

@@ -3,6 +3,7 @@ package turn
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -404,4 +405,33 @@ func TestWakeRefusedStaysInFolder(t *testing.T) {
 	if !got["held"] {
 		t.Fatalf("an empty folder wakes every refused key, woke %v", got)
 	}
+}
+
+// A finished turn gives no rerun to a key being processed for another folder.
+func TestWakeRefusedSkipsAKeyInFlightElsewhere(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := New(Config{MaxConcurrent: 5}, nil, nil)
+		defer q.Shutdown()
+		hold := make(chan struct{})
+		setProcess(q, func(key string) error {
+			q.SetCandidate(key, true)
+			defer q.SetCandidate(key, false)
+			if folder, known := strings.CutPrefix(key, "in-"); known {
+				q.SetFolder(key, folder)
+			}
+			<-hold
+			return nil
+		})
+		for _, key := range []string{"in-held", "in-free", "unresolved"} {
+			q.EnqueueMessageCheck(key)
+		}
+		synctest.Wait()
+		q.WakeRefused("free")
+		for key, again := range map[string]bool{"in-held": false, "in-free": true, "unresolved": true} {
+			if got := q.Group(key).Again; got != again {
+				t.Errorf("%s: runs again = %v, want %v", key, got, again)
+			}
+		}
+		close(hold)
+	})
 }
