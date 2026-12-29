@@ -10,6 +10,10 @@ argument-hint: "<lens> <level> [period]"
 
 # Compact memories
 
+Nobody waits for this job. NEVER send a message or print a `<status>`, also
+after a skip or a failure: the file and the log line are the whole result. Only
+a person who asked for it in the chat gets one line.
+
 | Lens | Read for a day | Write |
 | --- | --- | --- |
 | diary | Daily files written by `diary` | `~/diary/<period>.md` |
@@ -42,5 +46,3 @@ Do the step after the compaction, also after a skip.
   `summary:` gets that frontmatter above its first line. Keep its entries
   unchanged and log the write under diary.
 - `episodes week`: run `/users sweep`, then `/find stale`.
-
-A scheduled run writes its files and sends no chat message.
