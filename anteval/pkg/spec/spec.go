@@ -149,8 +149,11 @@ func Validate(c Case) error {
 	if c.Check.Kind == "http_status" && (c.Check.URL == "" || c.Check.Want == 0) {
 		return fmt.Errorf("case %s: http_status needs url+want", c.ID)
 	}
-	if (c.Check.Kind == "tool_call") != (c.Check.Tool != "") || (c.Check.Kind == "file") != (c.Check.Path != "") {
-		return fmt.Errorf("case %s: tool goes with tool_call and path goes with file", c.ID)
+	if (c.Check.Kind == "tool_call") != (c.Check.Tool != "") || c.Check.Kind == "file" && c.Check.Path == "" {
+		return fmt.Errorf("case %s: tool goes with tool_call, and file needs path", c.ID)
+	}
+	if c.Check.Path != "" && c.Check.Kind != "file" && (c.Check.Kind != "tool_call" || c.Check.Holds == "") {
+		return fmt.Errorf("case %s: path goes with file, or with tool_call and holds", c.ID)
 	}
 	for _, need := range c.Requires {
 		if !strings.HasPrefix(need, "mcp:") && !strings.HasPrefix(need, "egress:") && !strings.HasPrefix(need, "web:publish") {
