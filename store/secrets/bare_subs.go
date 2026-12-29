@@ -26,6 +26,7 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 		if err != nil {
 			return err
 		}
+		// refused: the bare sub already has this secret, so the old one is deleted below
 		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 			Op: objstore.Put, Entity: schema.Secrets, Key: key, Attrs: it.Attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
