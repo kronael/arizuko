@@ -3,6 +3,7 @@ package runed
 import (
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -89,8 +90,7 @@ func renderTurn(
 }
 
 func turnEnv(cfg *core.Config, req runedv1.RunRequest, queryTimeout int64) map[string]string {
-	env := identityEnv(cfg, req)
-	env["TZ"] = cfg.Timezone
+	env := map[string]string{"TZ": cfg.Timezone}
 	if len(req.Harness) > 0 {
 		env["ARIZUKO_HARNESS"] = string(req.Harness)
 	}
@@ -114,6 +114,7 @@ func turnEnv(cfg *core.Config, req runedv1.RunRequest, queryTimeout int64) map[s
 	}
 	// Always emitted, "1" or "", so each gate reads present-and-false rather
 	// than absent-and-ambiguous.
+	maps.Copy(env, identityEnv(cfg, req))
 	env["ARIZUKO_GH_WRITE"] = flag(req.GHWrite)
 	env["ARIZUKO_PROGRESS"] = flag(req.Progress)
 	return env

@@ -35,7 +35,8 @@ memory overlay of the sandbox. **Measured:** the session log of
 `go run ./tests/productbench pm`, before and after; `ant/src/codex.test.ts` pins the flags.
 
 - **Severity:** high, security. Reached every group that runs on Codex with a ChatGPT login.
-- **Fix:** `--disable apps --disable plugins` in `codexFlags`; Claude has `strictMcpConfig` and pi `--no-extensions`.
+- **Fix:** `--disable apps --disable plugins` in `codexFlags`, and both off in the sandbox's
+  `/etc/codex/config.toml` for a codex that the agent starts (`/oracle`); Claude has `strictMcpConfig` and pi `--no-extensions`.
 - **Status:** fixed
 
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)

@@ -93,6 +93,15 @@ func TestSelectedPackageHooksAndTools(t *testing.T) {
 	if err != nil || strings.Contains(string(data), "hook-fired") {
 		t.Fatalf("removed package hook remains: %s %v", data, err)
 	}
+	config, err := os.ReadFile(findMount(turn.Mounts, "/etc/codex/config.toml").Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, off := range []string{"apps = false", "plugins = false"} {
+		if !strings.Contains(string(config), off) {
+			t.Errorf("/etc/codex/config.toml lacks %q, so a nested codex offers the account's tools: %s", off, config)
+		}
+	}
 	data, err = os.ReadFile(findMount(turn.Mounts, "/etc/codex/hooks.json").Host)
 	if err != nil || strings.Contains(string(data), "hook-fired") {
 		t.Fatalf("removed native system hook remains: %s %v", data, err)

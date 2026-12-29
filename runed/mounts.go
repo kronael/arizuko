@@ -117,7 +117,10 @@ func buildMounts(
 		name string
 		data []byte
 	}{
-		{"config.toml", []byte("[features]\nhooks = true\n")},
+		// apps and plugins would add tools of the ChatGPT account that no grant
+		// covers (BUGS L1128). ant switches them off for its own turn, this for
+		// a codex that the agent starts.
+		{"config.toml", []byte("[features]\nhooks = true\napps = false\nplugins = false\n")},
 		{"hooks.json", hookData},
 	} {
 		source := filepath.Join(ipcDir, "codex-"+file.name)
