@@ -29,7 +29,7 @@ export function nudgeProgress(): void {
 }
 
 export const DEADLINE_TEXT =
-  '[checkpoint] Use reply to post a short progress summary to the source chat: what is done and what remains. ' +
+  '[checkpoint] If a person waits for this, use reply to post a short progress summary to the source chat: what is done and what remains. ' +
   'Save your work notes, then end the turn. The platform will continue the work in this same session. ' +
   'Stop background tasks you no longer need with TaskStop.';
 
