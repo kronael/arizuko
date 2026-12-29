@@ -10,9 +10,10 @@ argument-hint: "<lens> <level> [period]"
 
 # Compact memories
 
-Nobody waits for this job. NEVER send a message or print a `<status>`, also
-after a skip or a failure: the file and the log line are the whole result. Only
-a person who asked for it in the chat gets one line.
+With `sender="timed…"` this is a nightly job that nobody waits for: end it
+without `reply` and without a `<status>`, also after a skip or a failure. The
+file and the log line are the whole result. Only a person who asked for it in
+the chat gets one line.
 
 | Lens | Read for a day | Write |
 | --- | --- | --- |
