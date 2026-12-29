@@ -150,6 +150,12 @@ describe('WhapdBot.requestPair', () => {
     queueMicrotask(() => h2.resolveCode('C2'));
     const r = await p2;
     expect(r.code).toBe('C2');
+    // The first code is accepted after all: the second flow stands.
+    events = [];
+    h.resolvePaired();
+    await new Promise((r) => setImmediate(r));
+    expect(events).toEqual([]);
+    expect(bot.getStatus().state).toBe('pending');
   });
 
   it('requesting -> failed when Baileys throws on requestPairingCode', async () => {

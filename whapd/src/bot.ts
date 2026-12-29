@@ -62,6 +62,7 @@ export class WhapdBot {
   sock: WASocket | null = null;
   suspended = false; // connect() reconnect loop checks this
   private pairing: PairStatus = { state: 'idle' };
+  private attempt = 0; // the running or the last pair flow
   private starts: number[] = []; // unix-ms timestamps of recent starts
   private deadline: ReturnType<typeof setTimeout> | null = null;
   private build: SocketBuilder;
@@ -117,6 +118,7 @@ export class WhapdBot {
       throw new PairError(429, 'too many attempts');
     }
     this.starts.push(Date.now());
+    const attempt = ++this.attempt;
 
     this.pairing = { state: 'requesting', since: nowSec() };
     this.suspended = true;
@@ -169,9 +171,7 @@ export class WhapdBot {
     // Background: the phone took the code, so the new link replaces the old.
     built.pairedPromise.then(
       () => {
-        // end() finishes later, and a save it does then would put the old
-        // credentials back over the adopted ones.
-        this.sock?.ev.removeAllListeners('creds.update');
+        if (!this.isPending(attempt)) return; // expired: a newer flow may run
         endSock(this.sock);
         this.sock = null;
         try {
@@ -183,13 +183,17 @@ export class WhapdBot {
         this.resume();
       },
       (err) => {
-        if (this.pairing.state !== 'pending') return; // expired already
+        if (!this.isPending(attempt)) return;
         log('error', 'pair failed', { err: String(err) });
         this.resume();
       },
     );
 
     return { code, expires_at: expiresAt };
+  }
+
+  private isPending(attempt: number): boolean {
+    return this.pairing.state === 'pending' && this.attempt === attempt;
   }
 
   private expirePending(builtSock: WASocket): void {
@@ -224,7 +228,10 @@ export class WhapdBot {
   }
 }
 
+// end() finishes later, and a save the socket does then would overwrite the
+// credentials that took the place of its own.
 function endSock(sock: WASocket | null): void {
+  sock?.ev.removeAllListeners('creds.update');
   try {
     sock?.end(undefined);
   } catch {}
