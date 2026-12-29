@@ -49,6 +49,16 @@ Only Discord and e-mail give more than what arizuko stored.
 - When a task fires, its prompt reaches you from the sender `timed…`, and `reply` goes to the task's chat. Send that one message, with no report that you sent it. A `<task-command>` block means that the output has changed already: do what the task asks, do not look for the old value.
 - `list_tasks` before you add one, so that you never make a second. `inspect_tasks` says whether each task works and why not.
 
+## Start another turn
+
+"Do that in the pull request", "continue there", "start another run for it": hand the work over. A new turn knows nothing of this one, so the context goes into a file.
+
+1. Write `~/workspace/handover/<name>.md`: the goal in the person's words, what is done, what is open, the decisions, and the files, branch and commit to start from.
+2. `schedule_task` with `targetJid` = the chat where the work belongs (`github:acme/app/pr/428`), `cron` = a time one minute from now, `contextMode` = `isolated`, and the prompt "Read ~/workspace/handover/<name>.md and do what it says." The turn runs in the group that holds that chat, and its `reply` goes there.
+3. Say here where the work continues.
+
+Without `schedule_task`, `send` to your own folder starts a turn of this group at once: name the file, and the chat for the answer, in the text. Your own comment, `engage` and `inject_message` start no turn.
+
 ## Groups, access, people
 
 - `register_group(folder, jid)` makes a child group with its own files, memory and grants, and sends a chat to it.
