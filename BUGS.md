@@ -1387,30 +1387,6 @@ test to follow with the fix.
 **Fix:** dynstore marks the throttle error codes transient (plan-09: a
 provider decoder translates published provider facts).
 
-## L857 — the full router gate loses its test database control plane (2026-11-14)
-
-At candidate `66e8e2f4b7ebf9a6bc41a5fd9a027ecdc0249f7b`, the single full
-`./routd -short -timeout 45m` run returned 31 failed test/subtest headers.
-Every listed failure is fixture `CreateTable`: HTTP 500 `InternalServerError`
-after three attempts. Failures start at `TestApprovalCloseCancelsWorkRead`;
-the preceding log includes canceled approval-work transactions. That sequence
-is evidence, not proof that cancellation caused the backend failure.
-The test process used eight CPU seconds over nineteen minutes. SIGQUIT stopped
-only test PID 2852476 and showed `PrepareOwner → CreateEntity → CreateTable`
-in retry/HTTP waits. Package result: FAIL 1153.155s. Its isolated ExtendDB
-container has a logging driver that cannot supply `docker logs`.
-**Status:** open, cause unmeasured; do not change transition guards to hide a
-server error. No live instance was inspected or changed. The full router gate
-was interrupted once and was not repeated. Evidence: `tmp/state-final-routd.log`.
-
-**Reproduced 2026-11-26:** in `cut2`, based on
-`955e5ccc5156b79b22b29f9d68f3fc97f18ef867`, the serial `Test[A-H]` slice
-returned fixture `CreateTable` HTTP 500 failures from
-`TestApprovalRegistrationPrecedesRead`. SIGQUIT stopped only test PID 3251790
-at 321.319s. A fresh `TestApproval` slice passed in 16.678s. Evidence:
-`/tmp/cut2-routd-A-H.log` and `/tmp/cut2-routd-approval.log`.
-
-
 ## What needs you
 
 - `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
@@ -1598,7 +1574,7 @@ reads those words now.
 - `L490` — only GitHub's surrogate OAuth client reaches routd and dashd; the
   other providers' keys in `.env` are dropped.
 - `L496` — a small fix, bounded in its entry: extra mounts with no blocklist.
-- `L488` — the standalone mcpfw image has no container build gate.
+- `L488` — the standalone mcpfw image has no container build gate; the CI step is written, and its push needs the `workflow` scope.
 **Found by the anteval-leak investigation (2026-10-21).**
 - `L72` — the disposable anteval lifecycle is built and measured; the operator
   cleanup of the eval leftovers on sloth remains (ten groups, 20 tokens).
@@ -3134,19 +3110,6 @@ gap), "make it simpler; if the agent can do it, don't do it through runed".
 - **Fix:** the core package ships a UserPromptSubmit hook that nudges /solve on
   a session's first prompt and after an idle gap; runed stops writing `[solve]`.
 
-## L644 — krons answers nothing since 2026-11-01: its OAuth token hit the monthly spend limit (2026-11-02, ✅ RESOLVED 2026-11-07 — operator)
-
-MEASURED 2026-11-02. `journalctl -u arizuko_krons` since 00:00: 28 runs, 28
-`Guest exited with code 78`; the eval read "You've hit your org's monthly
-spend limit" in the group logs. Last successful krons run 2026-11-01T07:38
-(`runed.spawns`). krons runs on the `# konik` `CLAUDE_CODE_OAUTH_TOKEN`
-(sha256 a815dcfa668f). A rhias group message (11-01 22:07) got no answer.
-
-- **Severity:** high (krons serves no turn)
-- **Scope:** `/srv/data/arizuko_krons/.env`
-- **Status:** ✅ RESOLVED 2026-11-07: krons `.env` now carries the sloth token (sha256 d81e2c8c); a Fable turn on `rhias/trip` exited 0 at 12:39.
-- **Fix:** set a token with budget, restart `arizuko_krons`
-
 ## ✅ FIXED 2026-11-02 599f7f0ed L596 — scheduled prompts are routed to observation and never execute (2026-10-27)
 
 The last24h audit finds twelve scheduled prompts with the expected `routed_to`
@@ -3223,6 +3186,8 @@ Neither `Makefile` nor `.github` builds this standalone image. Compiling the
 command alone does not verify its Docker context, module download or runtime image.
 
 - **Measured:** container-build gate census, 2026-10-26; no test — ops.
+- **Ready:** `docker build -f mcpfw/Dockerfile .` as a step of `.github/workflows/ci.yml`; the push needs a token
+  with the `workflow` scope.
 - **Fix:** add the standalone image to the existing build gate and resolve any
   failures that an actual container build measures.
 - **Status:** toolchain pin fixed in `51c934515362efb8d16cd8276a67cb4d62d3667e`;
@@ -3872,22 +3837,6 @@ it.
 Making the mark idempotent hides the retries; making the retry stop needs to
 know why the first four did not count as done. Both change dispatch lifecycle,
 so neither is a fix to make uninvited.
-
-## L444 — gitd posted no progress comment on a live turn: ruled NOT a defect (2026-10-18, closed)
-
-FOUND and CLOSED 2026-10-18 in the same pass. On PR 293 the only comment
-sloth-goth wrote is `6252670123`, `created_at == updated_at`. No `/u23f3` comment
-appeared although gitd advertises `edit`.
-
-The measurement that settles it: the turn's transcript
-`groups/sloth/morha/.claude/projects/-home-node/1107fda3-a67b-4258-bdc1-452c1dd25211.jsonl`
-holds ZERO `submit_status` calls. A turn that streams no status frame has
-nothing to render, so `specs/6/46` producing no comment is correct.
-
-Kept as a closed entry because the absence reads exactly like the defect would,
-and the next person to see it should not have to re-measure. The open question
-`6/46` still owes is whether a turn SHOULD emit a status frame on a channel
-that can edit; that is a product question, not this bug.
 
 ## L442 — the observed window is keyed on the folder, so repository CI events crowd out the conversation the turn is answering (2026-10-18, open — needs sign-off)
 
