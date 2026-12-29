@@ -17,8 +17,9 @@ sudo systemctl is-active arizuko_${INSTANCE}
 sudo docker ps --filter "name=_${INSTANCE}" --format "{{.Names}} {{.Status}}"
 ```
 
-**Pass**: systemd active + all containers Up.
-**Fail**: any container Exited or missing.
+**Pass**: systemd active + all containers Up, none `(unhealthy)`.
+**Fail**: any container Exited, missing or `Up … (unhealthy)`: an unhealthy
+container keeps `Up` and `RestartCount=0` while it does nothing.
 
 ---
 
@@ -115,8 +116,11 @@ ls -lt /srv/data/arizuko_${INSTANCE}/groups/${FOLDER}/logs/ | head -3
 tail -30 /srv/data/arizuko_${INSTANCE}/groups/${FOLDER}/logs/$(ls -t /srv/data/arizuko_${INSTANCE}/groups/${FOLDER}/logs/ | head -1)
 ```
 
-**Pass**: last log ends with `{"status":"success",...}`.
-**Fail**: log ends with error JSON, timeout marker, or empty content.
+**Pass**: the header reads `Exit Code: 0` with nothing after it, and no
+`(TIMEOUT)`.
+**Fail**: another exit code, a reason in parentheses after it, or `(TIMEOUT)`.
+Such a log carries `=== Stderr ===`; read it. A clean turn has that section only
+under `LOG_LEVEL=debug`.
 
 ---
 
@@ -196,15 +200,17 @@ sudo journalctl -u arizuko_${INSTANCE} --since "1 hour ago" --no-pager \
 sudo docker exec arizuko_runed_${INSTANCE} sh -c \
   'env | grep -qE "^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|OPENAI_API_KEY|CODEX_API_KEY)="'
 
-LOGIN_ERRORS=$(sudo journalctl -u arizuko_${INSTANCE} --since "1 hour ago" --no-pager \
-  | grep -cF "Not logged in · Please run /login" || true)
+# Agent stderr reaches the turn logs, never the journal.
+LOGIN_ERRORS=$(sudo find /srv/data/arizuko_${INSTANCE}/groups -path '*/logs/container-*.log' \
+  -mmin -60 -exec grep -hF "Not logged in · Please run /login" {} + | wc -l)
 echo "agent login errors: $LOGIN_ERRORS"
 ```
 
 **Pass**: `runed` has at least one model credential and `LOGIN_ERRORS=0`.
 **Fail**: no credential means generated `env/runed.env` dropped the operator
 model credential; any login error means agent calls are failing before user
-work begins.
+work begins. A spend-limit refusal shows in the same place: read the Stderr of
+every failed turn log (check 16).
 
 ---
 
@@ -215,18 +221,17 @@ daemon asks for at boot, so the check is whether every declared entity is THERE.
 A store that answers nothing looks healthy.
 
 ```bash
-# Every table the server holds, by owner.
-sudo docker exec -e PGUSER=arizuko_${INSTANCE} arizuko_extenddb_db_${INSTANCE} \
-  psql -d extenddb_catalog -At -c \
-  "select split_part(table_name,'.',1) as owner, count(*) from tables group by 1 order by 1;"
-
-# What routd declares, to compare against: store/entities.go EntitiesByOwner,
-# plus audit_log and resreg_scopes, which every owner carries.
-grep -c '^\t\t[A-Z]' /home/onvos/app/arizuko/store/entities.go
+# Every table the server holds for this instance, by owner. `PG`, `ACCOUNT`:
+# SKILL.md § "Reaching the store".
+psql "$PG/dynamo_catalog" -At -c \
+  "select split_part(table_name,'.',1) as owner, count(*) from tables
+   where account_id='${ACCOUNT}' group by 1 order by 1;"
 ```
 
-**Pass**: every owner a daemon runs for has its set — routd 33, onbod 6,
-authd 7, runed 4, and one prefix per adapter that keeps tables.
+**Pass**: each owner a daemon runs for has at least its set, `audit_log` and
+`resreg_scopes` included — routd 37, onbod 8, authd 8, runed 4 — and each
+adapter that keeps tables has its own prefix. routd's and onbod's entities are
+declared in `store/schema/entities.go` `EntitiesByOwner`.
 **Fail**: a missing entity means that owner never booted against this endpoint;
 its daemon answers `ResourceNotFoundException` on the first read that needs it.
 
@@ -353,44 +358,53 @@ done
 ### 16. Errors summary (last hour)
 
 ```bash
+# -i: whapd writes its level in lower case.
 sudo journalctl -u arizuko_${INSTANCE} --since "1 hour ago" --no-pager \
-  | grep -E '"level":"ERROR"' | tail -20
+  | grep -iE '"level":"ERROR"' | tail -20
+
+# Failed turns: the agent's own errors are only here.
+sudo find /srv/data/arizuko_${INSTANCE}/groups -path '*/logs/container-*.log' \
+  -mmin -60 -exec grep -l '^=== Stderr ===' {} +
 ```
 
-**Pass**: no ERROR lines, or only expected transient errors.
+**Pass**: no ERROR lines and no failed turn, or only expected transient errors.
 **Fail**: repeated same error → systematic issue needing investigation.
 
 ---
 
-### 17. Skill seeding (per group)
+### 17. Skill mounts (per group, last turn)
+
+Skills are not copied into a group: each turn mounts them from the selected
+packages' `packages/<name>/skills/`, and
+`groups/<g>/.claude/skills/<skill>/.disabled` leaves one out. The turn log lists
+the mounts.
 
 ```bash
-SOURCE_COUNT=$(ls /home/onvos/app/arizuko/ant/skills/ | wc -l)
-# Only check groups registered in DB (skip orphan filesystem dirs like share/)
 # The folder IS the sort key; a row's existence is the group being active.
+last_log() {
+  sudo find /srv/data/arizuko_${INSTANCE}/groups/$1/logs -maxdepth 1 -name 'container-*.log' \
+    -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-
+}
 for g in $(sq routd.groups "select sk_s from e"); do
-  gdir=$(echo "$g" | tr '/' '-')  # atlas/content → atlas-content (folder path)
-  n=$(sudo ls /srv/data/arizuko_${INSTANCE}/groups/$g/.claude/skills/ 2>/dev/null | wc -l)
-  echo "$g: $n skills (expected >= $SOURCE_COUNT)"
+  log=$(last_log $g)
+  [ -n "$log" ] || continue
+  echo "$g: $(sudo grep -c '/run/arizuko/.claude/skills/' "$log") skills mounted"
 done
 ```
 
-**Pass**: every active group has >= source skill count (currently 37).
-**Fail**: group has fewer skills → `migrate` hasn't run, or `SetupGroup` missed it.
-Extra skills (> source) are fine — groups may have custom skills.
+**Pass**: every group with a turn mounts skills.
+**Fail**: 0 → the turn's package selection or the install is broken.
 
 ---
 
 ### 18. Dispatch discovery (skill descriptions)
 
 ```bash
-# Run against a group's skills dir — every skill must produce a description
-FOLDER=main
-for d in /srv/data/arizuko_${INSTANCE}/groups/${FOLDER}/.claude/skills/*/; do
-  name=$(basename "$d")
+# Every installed skill must produce a description
+for d in $(sudo find /srv/data/arizuko_${INSTANCE}/packages -mindepth 3 -maxdepth 3 -path '*/skills/*'); do
   desc=$(sudo awk '/^description:/{f=1; sub(/^description:[[:space:]]*/,""); print; next} f && /^[^ ]/{exit} f{print}' "$d/SKILL.md" 2>/dev/null | tr '\n' ' ' | sed 's/^[>[:space:]]*//')
   if [ -z "$desc" ]; then
-    echo "BROKEN $name — no parseable description"
+    echo "BROKEN $d — no parseable description"
   fi
 done
 echo "done"
@@ -402,52 +416,52 @@ Fix: check the skill's SKILL.md frontmatter `description:` field.
 
 ---
 
-### 19. Skill consistency (group vs source)
+### 19. Skill consistency (last turn vs core package)
 
 ```bash
-SOURCE_DIR=/home/onvos/app/arizuko/ant/skills
-# The folder IS the sort key; a row's existence is the group being active.
+# `last_log` is in check 17.
 for g in $(sq routd.groups "select sk_s from e"); do
+  log=$(last_log $g)
+  [ -n "$log" ] || continue
   missing=""
-  for s in $(ls $SOURCE_DIR); do
-    if ! sudo test -d /srv/data/arizuko_${INSTANCE}/groups/$g/.claude/skills/$s; then
-      missing="$missing $s"
-    fi
+  for s in $(sudo ls /srv/data/arizuko_${INSTANCE}/packages/core/skills); do
+    sudo test -f /srv/data/arizuko_${INSTANCE}/groups/$g/.claude/skills/$s/.disabled && continue
+    sudo grep -q "/run/arizuko/.claude/skills/$s (ro)" "$log" || missing="$missing $s"
   done
   [ -n "$missing" ] && echo "$g: MISSING$missing"
 done
 echo "done"
 ```
 
-**Pass**: no MISSING lines — all source skills present in every group.
-**Fail**: skills missing → `/migrate` hasn't synced them, or `SetupGroup` incomplete.
-Fix: trigger `/migrate` in the affected group (each group self-migrates), or manually run `SetupGroup` for it.
+**Pass**: no MISSING lines — every core skill is mounted or disabled.
+**Fail**: a skill is missing → the group's last turn predates the installed
+package, or the install is incomplete.
 
 ---
 
 ### 20. Solve wiring
 
+A turn reads the installed packages' manuals (rendered to
+`ipc/<folder>/t-*/package-CLAUDE.md`, removed when the turn ends) and the hooks
+that runed writes into the group's `.claude/settings.json`. The group's own
+`.claude/CLAUDE.md` need not name solve.
+
 ```bash
-# Check that group CLAUDE.md has the solve instruction (seeded from ant/CLAUDE.md)
-# The folder IS the sort key; a row's existence is the group being active.
+core=/srv/data/arizuko_${INSTANCE}/packages/core
+sudo grep -q "/solve" $core/CLAUDE.md || echo "core: manual does not name /solve"
+sudo test -f $core/hooks/solve_nudge.py || echo "core: solve_nudge hook MISSING"
+
+# A group with no turn yet has no settings.json.
 for g in $(sq routd.groups "select sk_s from e"); do
-  has=$(sudo grep -c "solve" /srv/data/arizuko_${INSTANCE}/groups/$g/.claude/CLAUDE.md 2>/dev/null)
-  if [ "$has" -lt 1 ]; then
-    echo "$g: MISSING solve instruction in CLAUDE.md"
-  fi
+  f=/srv/data/arizuko_${INSTANCE}/groups/$g/.claude/settings.json
+  sudo test -f $f || continue
+  sudo grep -q solve_nudge.py $f || echo "$g: solve_nudge hook not wired"
 done
 echo "done"
-
-# Also verify the installed core package ships the /solve nudge hook
-pkg=/srv/data/arizuko_${INSTANCE}/packages/core
-[ -f "$pkg/hooks/solve_nudge.py" ] && grep -q UserPromptSubmit "$pkg/.claude/settings.json" && \
-  echo "core: solve_nudge hook present" || \
-  echo "core: solve_nudge hook MISSING"
 ```
 
-**Pass**: all groups have solve in CLAUDE.md + the core package ships the nudge hook.
-**Fail**: CLAUDE.md missing solve → `ant/CLAUDE.md` not seeded (seedGroupDir broken).
-Hook missing → solve nudge never fires → no skill matching → agent runs blind.
+**Pass**: no line but `done`.
+**Fail**: the manual or the hook is missing → no skill matching → agent runs blind.
 
 ---
 
@@ -461,17 +475,19 @@ This check asks about the OUTCOME instead — the newest human message against
 the newest reply.
 
 ```bash
+# A person waits: not a bot, not a synthetic sender, and not a message that was
+# only observed — an observed MENTION still counts.
+PERSON="not attrs ? 'is_bot_message'
+  and attrs->'sender'->>'S' not like 'arizuko%'
+  and attrs->'sender'->>'S' not like 'timed%'
+  and attrs->'sender'->>'S' not in ('system', 'escalate', 'delegate')
+  and (not attrs ? 'is_observed' or attrs->'verb'->>'S' = 'mention')"
 sq routd.messages "select pk as chat,
-    max(substr(sk_s,1,30)) filter (where not attrs ? 'is_bot_message'
-      and attrs->'sender'->>'S' not like 'arizuko%'
-      and attrs->'sender'->>'S' not like 'timed%'
-      and attrs->'sender'->>'S' <> 'system') as newest_human,
+    max(substr(sk_s,1,30)) filter (where $PERSON) as newest_human,
     max(substr(sk_s,1,30)) filter (where attrs->'is_bot_message'->>'S' = '1') as newest_reply
   from e group by pk
-  having max(substr(sk_s,1,30)) filter (where not attrs ? 'is_bot_message'
-      and attrs->'sender'->>'S' not like 'arizuko%'
-      and attrs->'sender'->>'S' not like 'timed%'
-      and attrs->'sender'->>'S' <> 'system') > '$(date -u -d '7 days ago' +%Y-%m-%d)'
+  having max(substr(sk_s,1,30)) filter (where $PERSON)
+    > '$(date -u -d '7 days ago' +%Y-%m-%d)'
   order by 2 desc"
 ```
 
@@ -524,11 +540,14 @@ from p a join p b on a.sk_s < b.sk_s
 where a.observe and not b.observe
   and a.room is not null and b.room is not null
   and (a.room = b.room
-       or (b.room like '%/*' and a.room like rtrim(b.room,'*')||'%'))"
+       or (b.room like '%/*' and a.room like rtrim(b.room,'*')||'%'))
+  and not exists (select 1 from p c where c.sk_s < a.sk_s and not c.observe
+    and c.room = a.room and c.sk_s not like '%sender=%')"
 ```
 
 **Pass**: no rows. **Fail**: every row is a channel that reads as
-configured-to-answer and answers nothing.
+configured-to-answer and answers nothing. A room whose own answering route sorts
+before its observe row is not listed.
 
 `router.Describe`'s own `shadowed_by` does NOT report this. It builds a
 synthetic message for each route and tests it against the earlier ones, and a
@@ -556,7 +575,7 @@ below it. And a chat that DOES answer is not proof the routes are right:
 engagement wakes an already-active thread whatever the table says, which is
 exactly what hid this on the busier channel.
 
-### 23. An adapter stuck in `health: starting` forever
+### 23. A container that never passes its healthcheck
 
 A crash loop is loud: `RestartCount` climbs and `docker ps` says `Restarting`.
 An adapter that never passes its healthcheck is **equally down and quieter** —
@@ -569,11 +588,11 @@ Measured on marinade (BUGS `O2`): `emaid` sat at `health: starting` with
 `docker ps` looked alarming.
 
 ```bash
-sudo docker ps --format '{{.Names}}\t{{.Status}}' | grep -i 'starting'
+sudo docker ps --format '{{.Names}}\t{{.Status}}' | grep -iE 'starting|unhealthy'
 ```
 
-Any row is a finding. A container that has been `starting` for more than a few
-minutes is not starting — it is failing its healthcheck on a loop, and the
+Any `unhealthy` row is a finding. A container that has been `starting` for more
+than a few minutes is not starting — it is failing its healthcheck on a loop, and the
 cause is usually a credential the platform rejects rather than a code fault.
 
 Cross-check it against the channel registry: an adapter that keeps being
@@ -648,7 +667,7 @@ be judged by whether it drives the class to zero.
 | Errored messages on a chat | Container timed out with no output, or stack crashed mid-run | Clear with `DELETE FROM messages WHERE part = '...' AND json_extract(attrs,'$.errored') = '1'` then restart |
 | Migration version mismatch | New migration not applied to instance | Run migration manually or `arizuko run` to regenerate compose + restart |
 | routd "connecting channels: count=0" | Adapters not yet registered | Wait 10s; if still 0, restart adapters |
-| Agent ignores skills, responds generically | Solve not firing: CLAUDE.md not seeded, or the core package lacks `hooks/solve-nudge.sh` | Re-seed group via `SetupGroup`; verify the installed core package carries the hook (check 20) |
+| Agent ignores skills, responds generically | Solve not firing: CLAUDE.md not seeded, or the core package lacks `hooks/solve_nudge.py` | Re-seed group via `SetupGroup`; verify the installed core package carries the hook (check 20) |
 | Skill exists but never matched by dispatch | Broken `description:` in SKILL.md frontmatter — awk can't parse it | Fix the YAML frontmatter: `description: >` followed by indented text on next line |
 | Every agent says `Not logged in · Please run /login` | Generated `env/runed.env` omitted the operator model credential | Regenerate compose and recreate `runed`; verify check 9a before retrying turns |
 
