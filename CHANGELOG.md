@@ -24,6 +24,12 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- The agent can react to a person's message, edit and pin by the ids it sees. The
+  tools asked for an id that a received message does not carry (BUGS L1147).
+- The first turn of a topic on Codex or pi reads the diary. routd names the
+  session in advance, so ant took it for a continued one (BUGS L1142).
+- A retried turn is told to check what the first attempt did before it repeats
+  a step.
 - The digest posts a new message again. Its script sent no `output_type`, so
   only edits of older messages passed (BUGS L1146).
 - A nightly memory job that is retried a day late keeps the day it was for.

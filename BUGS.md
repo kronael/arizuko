@@ -13,6 +13,18 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2026-12-29 34e632f5099bf1131e207c03ade98e5b8943a5a3 L1147 — the agent could not react to a person's message (2026-12-29)
+
+`like`, `dislike`, `edit`, `delete`, `pin_message` and `unpin_message` told the agent to pass
+`platform_id=` and never `id=`. A received message has no `platform_id=`. On Telegram and Slack its
+`id=` is `<chat>/<number>`, which the connector refused.
+**Measured:** `core-reacts-to-a-message-for-another` in `tests/productbench`: "the message lacked a
+Telegram ID".
+
+- **Severity:** medium, correctness. Every chat; Telegram and Slack also with a correct id.
+- **Fix:** the tools name `id=` for a person's message, and `ipc` drops the chat in front of it.
+- **Status:** fixed
+
 ## ✅ FIXED 2026-12-29 4292a0a8778b1862ef81a36f9575a3a84f0956b6 L1146 — the digest could not post a new message (2026-12-29)
 
 `post_blocks.py` called `send` without `output_type`, which routd requires since c49c95d5d
