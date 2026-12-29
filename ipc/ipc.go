@@ -1590,6 +1590,11 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				for _, a := range s.args {
 					vals[a] = req.GetString(a, "")
 				}
+				// teled and slakd store a received message as "<chat>/<id>", and
+				// the platform takes the id alone.
+				if target, set := vals["targetId"]; set {
+					vals["targetId"] = strings.TrimPrefix(target, vals["chatJid"]+"/")
+				}
 				jid := vals[jidArg]
 				if err := gateJID(s.name, jid); err != nil {
 					return toolErr(err.Error())
@@ -1616,7 +1621,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "like",
-		desc: "Add a reaction to an existing message (unicode emoji on discord/slack/telegram). `targetId` MUST be the platform-native id: the `platform_id=` attribute of the message XML, never `id=` (an internal DB id no platform accepts). Prefer a reaction over a limp text 'ok'/'done' when its meaning is unambiguous (👍 ack, ✅ done, 👀 seen, ❤️ warmth); when nuance or a question is present, react AND `reply` — a reaction alone reads as dismissal. Mirror the user's own emoji register and never inject enthusiasm they haven't shown; in DMs react sparingly, never to your own messages, never 👍 on something that deserves a word. Not for new posts (`post`). Platform decides what reaction strings are valid; unsupported platforms return an error — do not retry.",
+		desc: "Add a reaction to an existing message (unicode emoji on discord/slack/telegram). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Prefer a reaction over a limp text 'ok'/'done' when its meaning is unambiguous (👍 ack, ✅ done, 👀 seen, ❤️ warmth); when nuance or a question is present, react AND `reply` — a reaction alone reads as dismissal. Mirror the user's own emoji register and never inject enthusiasm they haven't shown; in DMs react sparingly, never to your own messages, never 👍 on something that deserves a word. Not for new posts (`post`). Platform decides what reaction strings are valid; unsupported platforms return an error — do not retry.",
 		args: []string{"chatJid", "targetId", "reaction"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Like == nil {
@@ -1628,7 +1633,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "delete",
-		desc: "Delete a post/message previously created by this agent (platform enforces authorship; a user's message errors — do not retry). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to retract an incorrect or superseded post. Not for changing text (`edit`) or for hiding inbound messages.",
+		desc: "Delete a post/message previously created by this agent (platform enforces authorship; a user's message errors — do not retry). `targetId` is the `platform_id=` of your message. Use to retract an incorrect or superseded post. Not for changing text (`edit`) or for hiding inbound messages.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Delete == nil {
@@ -1640,7 +1645,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:     "forward",
-		desc:     "Redeliver an existing message to a different chat with its origin shown. Only Telegram can; for any other target, WhatsApp too, quote the text and name its author in `send`. Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
+		desc:     "Redeliver an existing message to a different chat with its origin shown. Only Telegram can; for any other target, WhatsApp too, quote the text and name its author in `send`. `sourceMsgId` is `<chat_id>|<number>`, the number being the last part of the message's `id=`. Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
 		args:     []string{"sourceMsgId", "targetJid", "comment"},
 		jidArg:   "targetJid",
 		optional: map[string]bool{"comment": true},
@@ -1669,7 +1674,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "dislike",
-		desc: "Put a thumbs-down reaction on a message (Slack). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Every other platform returns unsupported with a hint.",
+		desc: "Put a thumbs-down reaction on a message (Slack). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Every other platform returns unsupported with a hint.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Dislike == nil {
@@ -1681,7 +1686,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "edit",
-		desc: "Modify a message previously sent by this agent in-place (Discord, Slack, Telegram own bot messages) — corrections, a live status. `targetId` is the `platform_id=` attribute of the message XML or the `id` that `reply`/`send` returned, never the XML `id=`. Preserves the platform message id. Platform windows apply (Telegram ≤48h, WhatsApp ~15m); past the window the adapter returns unsupported — do not retry. Not for retract-and-resend (use `delete` then `post`/`send`). Email is unsupported.",
+		desc: "Modify a message previously sent by this agent in-place (Discord, Slack, Telegram own bot messages) — corrections, a live status. `targetId` is the `platform_id=` of your message, or the `id` that `reply`/`send` returned. Preserves the platform message id. Platform windows apply (Telegram ≤48h, WhatsApp ~15m); past the window the adapter returns unsupported — do not retry. Not for retract-and-resend (use `delete` then `post`/`send`). Email is unsupported.",
 		args: []string{"chatJid", "targetId", "content"},
 		call: func(a map[string]string) (string, error) {
 			if err := refuseText(a["content"], false); err != nil {
@@ -1696,7 +1701,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "pin_message",
-		desc: "Pin a message to a chat/channel (Slack pins.add, Discord channel pin, Telegram pinned message). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to mark a live status surface (deploy progress, standup link) or anchor a reference. Not for editing content (`edit`) or quoting on a feed (`quote`). Email/WhatsApp return unsupported.",
+		desc: "Pin a message to a chat/channel (Slack pins.add, Discord channel pin, Telegram pinned message). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Use to mark a live status surface (deploy progress, standup link) or anchor a reference. Not for editing content (`edit`) or quoting on a feed (`quote`). Email/WhatsApp return unsupported.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Pin == nil {
@@ -1708,7 +1713,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "unpin_message",
-		desc: "Remove the pin on a specific message (Slack pins.remove, Discord channel unpin, Telegram unpinChatMessage). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to retire a status surface or rotate the pinned reference. Not for clearing every pin (use `unpin_all` on Slack/Telegram) or deleting the message itself (`delete`).",
+		desc: "Remove the pin on a specific message (Slack pins.remove, Discord channel unpin, Telegram unpinChatMessage). `targetId` is the `id=` of a person's message, and the `platform_id=` of your own. Use to retire a status surface or rotate the pinned reference. Not for clearing every pin (use `unpin_all` on Slack/Telegram) or deleting the message itself (`delete`).",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Unpin == nil {
