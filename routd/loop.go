@@ -199,6 +199,12 @@ func (l *Loop) Enqueue(chatJID string) {
 	if l == nil || l.q == nil {
 		return
 	}
+	l.passCommands(chatJID)
+	l.q.Wake(chatJID)
+}
+
+// passCommands runs the commands of a chat whose turn holds its queue slot.
+func (l *Loop) passCommands(chatJID string) {
 	active := l.q.GroupActive(chatJID)
 	if active && !strings.HasPrefix(chatJID, turn.DeferredWorkPrefix) {
 		if _, queued := l.commandPasses.LoadOrStore(chatJID, struct{}{}); !queued {
@@ -209,7 +215,6 @@ func (l *Loop) Enqueue(chatJID string) {
 			}()
 		}
 	}
-	l.q.Wake(chatJID)
 }
 
 // StopQueue halts the per-folder queue; tests use it to drive
@@ -361,7 +366,12 @@ func (l *Loop) retryOutbound(now time.Time, p feeds.PendingMessage) {
 		}
 		if m.Topic != "" && tc.Topic == "" &&
 			(m.ChatJID == tc.ChatJID || m.ChatJID == turn.ReturnTarget(tc, tc.ChatJID)) {
-			place.ThreadID, place.ThreadRoot = "", m.Topic
+			placed, err := turn.PlaceDelivery(l.db.Store, tc, m.ChatJID, m.Topic, true)
+			if err != nil {
+				slog.Error("retry outbound: place", "id", m.ID, "err", err)
+				return
+			}
+			place.ThreadID, place.ThreadRoot = placed.ThreadID, placed.ThreadRoot
 		}
 	}
 	pid, derr := l.q.SendOutbound(m.RoutedTo, func() (string, error) {
@@ -451,7 +461,8 @@ func (l *Loop) wakeAccepted(ctx context.Context) {
 		return
 	}
 	for _, chatJID := range chats {
-		l.Enqueue(chatJID)
+		l.passCommands(chatJID)
+		l.q.EnqueueMessageCheck(chatJID)
 	}
 }
 

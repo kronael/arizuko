@@ -284,10 +284,11 @@ const (
 	RootMsgPrefix  = "root"
 	NewMsgPrefix   = "cmd-new"
 	TopicMsgPrefix = "topic"
+	GroupMsgPrefix = "send" // a message to a group folder
 	schedMsgPrefix = "sched-"
 )
 
-var routdMsgID = regexp.MustCompile(`^(?:` + schedMsgPrefix + `.+@|(?:` + RootMsgPrefix + `-.+|` + NewMsgPrefix + `|` + TopicMsgPrefix + `)-\d{19}$)`)
+var routdMsgID = regexp.MustCompile(`^(?:` + schedMsgPrefix + `.+@|(?:` + RootMsgPrefix + `-.+|` + NewMsgPrefix + `|` + TopicMsgPrefix + `|` + GroupMsgPrefix + `)-\d{19}$)`)
 
 // PlatformMsgID answers id when a chat platform can hold it, and "" for the id
 // of a row routd wrote itself: no platform can quote that row or root a thread

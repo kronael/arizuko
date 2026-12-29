@@ -239,3 +239,53 @@ func TestProcessRetryMaintenanceDuringAFailingPass(t *testing.T) {
 		}
 	})
 }
+
+// The operator asks for a retry while a pass is failing: the work runs again.
+func TestProcessRetryOperatorAsksDuringAFailingPass(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
+		defer q.Shutdown()
+		calls := 0
+		setProcess(q, func(string) error {
+			if calls++; calls == 1 {
+				q.ForgetFailure("chat")
+			}
+			return errors.New("permanent")
+		})
+		q.EnqueueMessageCheck("chat")
+		synctest.Wait()
+		if calls != 2 {
+			t.Fatalf("calls = %d, want 2", calls)
+		}
+	})
+}
+
+// A maintenance check and the retry timer that meet at the due time run the
+// work once.
+func TestProcessRetryRunsOnceWhenACheckMeetsTheTimer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
+		defer q.Shutdown()
+		calls := 0
+		setProcess(q, func(string) error {
+			if calls++; calls == 2 {
+				time.Sleep(time.Second)
+				return errors.New("permanent")
+			}
+			return &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}
+		})
+		q.EnqueueMessageCheck("chat")
+		synctest.Wait()
+		due := q.getGroup("chat").decision.NextAt
+		time.Sleep(time.Until(due) - time.Millisecond)
+		q.mu.Lock()
+		q.now = func() time.Time { return due }
+		q.mu.Unlock()
+		q.EnqueueMessageCheck("chat")
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if calls != 2 {
+			t.Fatalf("calls = %d, want 2", calls)
+		}
+	})
+}

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/chanlib"
@@ -129,7 +130,7 @@ func (h *HTTPChannel) SendOptionsCtx(ctx context.Context, jid, text string, opti
 	if replyTo != "" {
 		body["reply_to"] = replyTo
 	}
-	if threadID != "" {
+	if threadID = platformThread(jid, threadID); threadID != "" {
 		body["thread_id"] = threadID
 	}
 	if threadRoot != "" {
@@ -159,6 +160,15 @@ func foldOptions(text string, options []chanlib.Option) string {
 		text += "\n" + o.Send() + "   — " + o.Label
 	}
 	return text
+}
+
+// platformThread is threadID as the platform knows it. A `#name` topic is
+// routd's own; only the web chat shows one.
+func platformThread(jid, threadID string) string {
+	if strings.HasPrefix(threadID, "#") && !strings.HasPrefix(jid, "web:") {
+		return ""
+	}
+	return threadID
 }
 
 func (h *HTTPChannel) SendFile(jid, path, name, caption, replyTo, threadID, idempotencyKey, threadRoot, title string) (string, error) {
@@ -226,7 +236,7 @@ func (h *HTTPChannel) uploadMultipart(ctx context.Context, endpoint, jid, path, 
 	fields := [][2]string{{"chat_jid", jid}, {"filename", name}}
 	for _, kv := range [][2]string{
 		{"idempotency_key", idempotencyKey}, {"caption", caption},
-		{"reply_to", replyTo}, {"thread_id", threadID}, {"thread_root", threadRoot},
+		{"reply_to", replyTo}, {"thread_id", platformThread(jid, threadID)}, {"thread_root", threadRoot},
 		{"title", title},
 	} {
 		if kv[1] != "" {
@@ -401,7 +411,7 @@ func (h *HTTPChannel) Delete(ctx context.Context, jid, targetID, threadID string
 		return chanlib.Unsupported("delete", h.entry.Name, "adapter does not advertise capability")
 	}
 	body := map[string]string{"chat_jid": jid, "target_id": targetID}
-	if threadID != "" {
+	if threadID = platformThread(jid, threadID); threadID != "" {
 		body["thread_id"] = threadID
 	}
 	_, err := h.postVerb(ctx, "delete", "/delete", makeBody(body))
@@ -462,7 +472,7 @@ func (h *HTTPChannel) Edit(ctx context.Context, jid, targetID, content, threadID
 		return chanlib.Unsupported("edit", h.entry.Name, "adapter does not advertise capability")
 	}
 	body := map[string]string{"chat_jid": jid, "target_id": targetID, "content": content}
-	if threadID != "" {
+	if threadID = platformThread(jid, threadID); threadID != "" {
 		body["thread_id"] = threadID
 	}
 	_, err := h.postVerb(ctx, "edit", "/edit", makeBody(body))

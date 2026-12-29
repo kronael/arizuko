@@ -840,3 +840,15 @@ func TestSendFileOmitsTheOptionalPartsItHasNoValueFor(t *testing.T) {
 		t.Errorf("filename = %q, want the empty value the caller passed", filename)
 	}
 }
+
+// A `#name` topic is routd's own: no platform has such a thread, and the web
+// chat shows it.
+func TestATopicNameIsNoPlatformThread(t *testing.T) {
+	for _, test := range []struct{ jid, thread, want string }{
+		{"discord:1/2", "#notes", ""}, {"discord:1/2", "9876", "9876"}, {"web:demo", "#notes", "#notes"},
+	} {
+		if got := platformThread(test.jid, test.thread); got != test.want {
+			t.Errorf("%s %s: thread %q, want %q", test.jid, test.thread, got, test.want)
+		}
+	}
+}

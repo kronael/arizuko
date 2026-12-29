@@ -12,6 +12,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -68,17 +70,19 @@ func (e *Engine) SavePending(tc turns.TurnContext, input, ambient []core.Message
 // after it sees them.
 func (e *Engine) refusedSave(ctx context.Context, tc turns.TurnContext, cursor string) error {
 	var seen []string
-	if !groupExists(e.st, tc.Folder) {
-		seen = append(seen, fmt.Sprintf("group %q is not registered", tc.Folder))
-	}
+	_, registered, groupErr := groups.GroupByFolderChecked(e.st, tc.Folder)
+	now, cursorErr := chats.AgentCursor(e.st, tc.ChatJID)
 	stored, exists, err := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
-	if err != nil {
+	if err := errors.Join(groupErr, cursorErr, err); err != nil {
 		return fmt.Errorf("save pending turn %s refused, and its guards do not read: %w", tc.TurnID, err)
+	}
+	if !registered {
+		seen = append(seen, fmt.Sprintf("group %q is not registered", tc.Folder))
 	}
 	if exists {
 		seen = append(seen, fmt.Sprintf("a turn with this id is stored in state %q", stored.State))
 	}
-	if now := agentCursor(e.st, tc.ChatJID); now != cursor {
+	if now != cursor {
 		seen = append(seen, fmt.Sprintf("the agent cursor of chat %s moved from %q to %q", tc.ChatJID, cursor, now))
 	}
 	if len(seen) == 0 {
@@ -204,15 +208,14 @@ func (e *Engine) Admit(tc turns.TurnContext, admission *turns.TurnAdmission, sav
 	var ok bool
 	if saved != nil {
 		ok, err = turns.ClaimControlledTurn(ctx, e.st, *saved, admission, e.now())
-		switch {
-		case err != nil || ok:
-		case !groupExists(e.st, tc.Folder):
-			err = fmt.Errorf("claim saved turn %s: %w", tc.TurnID, turns.ErrGroupMissing)
-		default:
+		if err == nil && !ok {
+			_, registered, groupErr := groups.GroupByFolderChecked(e.st, tc.Folder)
 			current, exists, readErr := turns.ReadTurnContext(ctx, e.st, tc.TurnID)
 			switch {
-			case readErr != nil:
-				err = readErr
+			case groupErr != nil || readErr != nil:
+				err = errors.Join(groupErr, readErr)
+			case !registered:
+				err = fmt.Errorf("claim saved turn %s: %w", tc.TurnID, turns.ErrGroupMissing)
 			// A turn another pass, a stop or a retry moved is theirs to run.
 			case exists && current.Revision == saved.Revision:
 				err = &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: fmt.Errorf(
@@ -756,7 +759,10 @@ func (e *Engine) TopicHeldByOther(workKey, folder, topic string) bool {
 }
 
 func (e *Engine) activateLocked(jid string) {
-	e.getGroup(jid).active = true
+	s := e.getGroup(jid)
+	s.active = true
+	// The pass answers the retry that was due, so its timer has nothing left to do.
+	s.decision.NextAt = time.Time{}
 }
 
 func (e *Engine) canReserve(r turnReservation) bool {
@@ -828,8 +834,12 @@ func (e *Engine) Wake(groupJid string) { e.enqueue(groupJid, true) }
 
 func (e *Engine) enqueue(groupJid string, wake bool) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.enqueueLocked(groupJid, wake)
+}
+
+func (e *Engine) enqueueLocked(groupJid string, wake bool) {
 	if e.shuttingDown {
-		e.mu.Unlock()
 		return
 	}
 
@@ -841,18 +851,14 @@ func (e *Engine) enqueue(groupJid string, wake bool) {
 	if s.active {
 		s.again = true
 		s.woken = s.woken || wake
-		e.mu.Unlock()
 		return
 	}
 
 	if !s.decision.IsDue(e.now()) {
-		e.mu.Unlock()
 		return
 	}
 
 	e.activateLocked(groupJid)
-	e.mu.Unlock()
-
 	go e.runForGroup(groupJid)
 }
 
@@ -922,8 +928,14 @@ func (e *Engine) runForGroup(groupJid string) {
 func (e *Engine) ForgetFailure(groupJid string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if s, ok := e.groups[groupJid]; ok {
-		s.decision = retry.Decision{}
+	s, ok := e.groups[groupJid]
+	if !ok {
+		return
+	}
+	s.decision = retry.Decision{}
+	if s.active {
+		// The pass in progress records its own failure when it ends.
+		s.again, s.woken = true, true
 	}
 }
 
@@ -931,11 +943,9 @@ func (e *Engine) ForgetFailure(groupJid string) {
 // makes it obsolete.
 func (e *Engine) retryDue(groupJid string, at time.Time) {
 	e.mu.Lock()
-	s, ok := e.groups[groupJid]
-	current := ok && s.decision.NextAt.Equal(at)
-	e.mu.Unlock()
-	if current {
-		e.Wake(groupJid)
+	defer e.mu.Unlock()
+	if s, ok := e.groups[groupJid]; ok && s.decision.NextAt.Equal(at) {
+		e.enqueueLocked(groupJid, true)
 	}
 }
 
