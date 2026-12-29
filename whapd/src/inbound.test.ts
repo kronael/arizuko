@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'bun:test';
-import type { WAMessage } from '@whiskeysockets/baileys';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  cleanMessage,
+  normalizeMessageContent,
+  type BaileysEventMap,
+  type WAMessage,
+  type WAMessageKey,
+} from '@whiskeysockets/baileys';
+import processMessage from '@whiskeysockets/baileys/lib/Utils/process-message.js';
+import pino from 'pino';
 import {
   buildMessagePayload,
   buildReactionPayload,
   classifyEmoji,
   extractContent,
   isGroupJid,
-  type ReactionEvent,
 } from './inbound';
+import { InboundLedger } from './retain';
 
 // Helper: build a WAMessage-shaped object with sensible defaults.
 function wa(opts: {
@@ -189,7 +200,7 @@ describe('extractContent', () => {
   it('captioned document keeps caption, filename and MIME', () => {
     const r = extractContent(
       wa({
-        message: {
+        message: normalizeMessageContent({
           documentWithCaptionMessage: {
             message: {
               documentMessage: {
@@ -199,7 +210,7 @@ describe('extractContent', () => {
               },
             },
           },
-        },
+        }),
       }),
     );
     expect(r.content).toBe('Here is the invoice');
@@ -413,39 +424,39 @@ describe('buildMessagePayload', () => {
 
 describe('buildReactionPayload', () => {
   function reactEv(
-    opts: Partial<ReactionEvent['reaction']> & {
+    opts: {
+      text?: string;
+      senderTimestampMs?: number;
       remoteJid?: string;
       id?: string;
-      keyParticipant?: string;
-      reactionParticipant?: string;
+      participant?: string;
     } = {},
-  ): ReactionEvent {
+  ) {
+    const remoteJid = opts.remoteJid ?? '12345@s.whatsapp.net';
     return {
-      key: {
-        remoteJid: opts.remoteJid ?? '12345@s.whatsapp.net',
-        id: opts.id ?? 'TARGET1',
-        ...(opts.keyParticipant ? { participant: opts.keyParticipant } : {}),
-      },
+      key: { remoteJid, id: opts.id ?? 'TARGET1' },
       reaction: {
         text: opts.text ?? '👍',
         senderTimestampMs: opts.senderTimestampMs,
-        ...(opts.reactionParticipant
-          ? { key: { participant: opts.reactionParticipant } }
-          : {}),
+        key: {
+          remoteJid,
+          id: 'REACTION1',
+          ...(opts.participant ? { participant: opts.participant } : {}),
+        },
       },
-    };
+    } as BaileysEventMap['messages.reaction'][number];
   }
 
   it('returns null when reaction text is empty (removal)', () => {
     expect(buildReactionPayload(reactEv({ text: '' }), nowSec)).toBeNull();
     const ev = reactEv();
-    ev.reaction = { text: null };
+    ev.reaction.text = null;
     expect(buildReactionPayload(ev, nowSec)).toBeNull();
   });
 
   it('returns null when remoteJid missing', () => {
     const ev = reactEv();
-    ev.key.remoteJid = null;
+    ev.reaction.key!.remoteJid = null;
     expect(buildReactionPayload(ev, nowSec)).toBeNull();
   });
 
@@ -464,7 +475,7 @@ describe('buildReactionPayload', () => {
     expect(out.reaction).toBe('🎉');
     expect(out.content).toBe('🎉');
     expect(out.reply_to).toBe('TGT99');
-    expect(out.id).toBe('TGT99:r:🎉');
+    expect(out.id).toBe('REACTION1');
   });
 
   it('negative emoji → verb=dislike', () => {
@@ -483,28 +494,16 @@ describe('buildReactionPayload', () => {
     expect(out.is_group).toBe(false);
   });
 
-  it('group: prefers reaction.key.participant, then key.participant, then remoteJid', () => {
+  it('group: the sender is the participant who reacted', () => {
     const out = buildReactionPayload(
       reactEv({
         remoteJid: '120363@g.us',
-        keyParticipant: '111@s.whatsapp.net',
-        reactionParticipant: '222@s.whatsapp.net',
+        participant: '222@s.whatsapp.net',
       }),
       nowSec,
     )!;
     expect(out.sender).toBe('whatsapp:222@s.whatsapp.net');
     expect(out.is_group).toBe(true);
-  });
-
-  it('group fallback when reaction.key.participant missing', () => {
-    const out = buildReactionPayload(
-      reactEv({
-        remoteJid: '120363@g.us',
-        keyParticipant: '111@s.whatsapp.net',
-      }),
-      nowSec,
-    )!;
-    expect(out.sender).toBe('whatsapp:111@s.whatsapp.net');
   });
 
   it('timestamp: uses reaction.senderTimestampMs when > 0', () => {
@@ -531,5 +530,140 @@ describe('buildReactionPayload', () => {
   it('chat_jid prefixed with whatsapp:', () => {
     const out = buildReactionPayload(reactEv({}), nowSec)!;
     expect(out.chat_jid).toBe('whatsapp:12345@s.whatsapp.net');
+  });
+});
+
+describe('a person with a private id', () => {
+  const pn = '420123456789@s.whatsapp.net';
+  const lid = '123456789012345@lid';
+  const text = { content: 'hi', isVoiceNote: false };
+  const build = (key: WAMessage['key']) =>
+    buildMessagePayload(
+      {
+        key: { id: 'm1', ...key },
+        message: { conversation: 'hi' },
+      } as WAMessage,
+      text,
+      null,
+      () => 1,
+    );
+
+  it('goes by the phone number when the message carries both', () => {
+    const direct = build({ remoteJid: lid, remoteJidAlt: pn });
+    expect([direct?.chat_jid, direct?.sender]).toEqual([
+      `whatsapp:${pn}`,
+      `whatsapp:${pn}`,
+    ]);
+    const group = build({
+      remoteJid: '1-2@g.us',
+      participant: lid,
+      participantAlt: pn,
+    });
+    expect([group?.chat_jid, group?.sender]).toEqual([
+      'whatsapp:1-2@g.us',
+      `whatsapp:${pn}`,
+    ]);
+    const reaction = buildReactionPayload(
+      {
+        key: { remoteJid: '1-2@g.us', id: 'm1' },
+        reaction: {
+          text: '👍',
+          key: {
+            remoteJid: '1-2@g.us',
+            participant: lid,
+            participantAlt: pn,
+          } as WAMessageKey,
+        },
+      },
+      () => 1,
+    );
+    expect(reaction?.sender).toBe(`whatsapp:${pn}`);
+  });
+
+  it('goes by the private id when WhatsApp hides the number', () => {
+    expect(build({ remoteJid: lid })?.chat_jid).toBe(`whatsapp:${lid}`);
+  });
+});
+
+// What the library emits for reactions that arrive as messages.
+async function fromLibrary(...messages: { key: WAMessageKey; on: string }[]) {
+  const me = { id: '9:1@s.whatsapp.net', lid: '8@lid' };
+  const emitted: BaileysEventMap['messages.reaction'] = [];
+  for (const { key, on } of messages) {
+    const message = {
+      key,
+      messageTimestamp: 1,
+      message: {
+        reactionMessage: {
+          text: '👍',
+          key: { remoteJid: me.id, fromMe: false, id: on },
+        },
+      },
+    };
+    cleanMessage(message, me.id, me.lid);
+    await processMessage(message, {
+      ev: {
+        emit: (name: string, data: BaileysEventMap['messages.reaction']) => {
+          if (name === 'messages.reaction') emitted.push(...data);
+        },
+      },
+      creds: { me },
+      signalRepository: { lidMapping: { getLIDForPN: async () => null } },
+      logger: pino({ level: 'silent' }),
+      options: {},
+    } as never);
+  }
+  return emitted.map((ev) => buildReactionPayload(ev, () => 1));
+}
+
+describe('a reaction as the library reports it', () => {
+  const pn = '420123456789@s.whatsapp.net';
+  const lid = '123456789012345@lid';
+
+  /** Chat and sender go by the number the reaction carries; reply_to names the message reacted to. */
+  it('takes chat and sender from the reaction, not from its target', async () => {
+    const [out] = await fromLibrary({
+      key: { remoteJid: lid, remoteJidAlt: pn, id: 'R1', fromMe: false },
+      on: 'TARGET',
+    });
+    expect([out?.chat_jid, out?.sender, out?.reply_to]).toEqual([
+      `whatsapp:${pn}`,
+      `whatsapp:${pn}`,
+      'TARGET',
+    ]);
+  });
+
+  /** A reaction of the linked account is not input. */
+  it('drops the own reaction', async () => {
+    const out = await fromLibrary({
+      key: { remoteJid: pn, id: 'R1', fromMe: true },
+      on: 'TARGET',
+    });
+    expect(out).toEqual([null]);
+  });
+
+  /** Two people who react alike to one message are both kept until routd takes them. */
+  it('keeps one record for each person who reacts with the same emoji', async () => {
+    const out = await fromLibrary(
+      ...['1', '2'].map((person) => ({
+        key: {
+          remoteJid: '1-2@g.us',
+          participant: `${person}@s.whatsapp.net`,
+          id: `R${person}`,
+          fromMe: false,
+        },
+        on: 'TARGET',
+      })),
+    );
+    const ledger = new InboundLedger(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'whapd-reactions-')),
+    );
+    for (const payload of out) ledger.retain(payload!);
+    expect(
+      ledger
+        .pending()
+        .map((row) => row.sender)
+        .sort(),
+    ).toEqual(['whatsapp:1@s.whatsapp.net', 'whatsapp:2@s.whatsapp.net']);
   });
 });

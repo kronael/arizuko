@@ -36,8 +36,12 @@ let lastInboundAt = Math.floor(Date.now() / 1000);
 let signKey: CryptoKey;
 let routdToken = '';
 
-async function signToken(sub: string, typ: string): Promise<string> {
-  return new SignJWT({ typ })
+async function signToken(
+  sub: string,
+  typ: string,
+  claims: { aud?: string } = {},
+): Promise<string> {
+  return new SignJWT({ typ, ...claims })
     .setProtectedHeader({ alg: 'ES256' })
     .setSubject(sub)
     .setIssuer('authd')
@@ -175,6 +179,21 @@ describe('auth gate', () => {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${wrongTyp}`,
+      },
+    });
+    expect(r.status).toBe(401);
+  });
+
+  it('/send refuses a token made for another service', async () => {
+    const otherService = await signToken('service:routd', 'service', {
+      aud: 'webd',
+    });
+    const r = await fetch(`${BASE}/send`, {
+      method: 'POST',
+      body: '{}',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${otherService}`,
       },
     });
     expect(r.status).toBe(401);

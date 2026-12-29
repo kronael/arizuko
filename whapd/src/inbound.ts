@@ -8,7 +8,12 @@
 // Both produce the same shape (RouterMessage), keeping the gateway's
 // inbound contract identical for text/media and reactions.
 
-import type { WAMessage } from '@whiskeysockets/baileys';
+import {
+  jidNormalizedUser,
+  type BaileysEventMap,
+  type WAMessage,
+  type WAMessageKey,
+} from '@whiskeysockets/baileys';
 import { extractReplyMeta } from './reply.js';
 
 // Mirror chanlib.ClassifyEmoji: only negatives are listed; everything
@@ -64,8 +69,7 @@ export function extractContent(msg: WAMessage): ExtractedContent {
   const img = m.imageMessage;
   const vid = m.videoMessage;
   const aud = m.audioMessage;
-  const doc =
-    m.documentMessage ?? m.documentWithCaptionMessage?.message?.documentMessage;
+  const doc = m.documentMessage;
   const sticker = m.stickerMessage;
   if (!img && !vid && !aud && !doc && !sticker)
     return { content: '', isVoiceNote: false };
@@ -123,6 +127,32 @@ export function isGroupJid(jid: string): boolean {
   return jid.endsWith('@g.us');
 }
 
+// WhatsApp names a person twice: by phone number (`@s.whatsapp.net`) and by a
+// private id (`@lid`). Routes, links and stored chats hold the number, so a
+// message that carries both goes by the number.
+export function stableJid(jid: string, alt?: string | null): string {
+  return jid.endsWith('@lid') && alt?.endsWith('@s.whatsapp.net')
+    ? jidNormalizedUser(alt)
+    : jid;
+}
+
+// A message can name a person by private id alone although the library has
+// stored their number from an earlier one; phoneOf reads that store.
+export async function withPhoneNumbers(
+  key: WAMessageKey,
+  phoneOf: (lid: string) => Promise<string | null>,
+) {
+  async function alternate(jid?: string | null, alt?: string) {
+    if (alt || !jid?.endsWith('@lid')) return alt;
+    return (await phoneOf(jid)) ?? undefined;
+  }
+  return {
+    ...key,
+    remoteJidAlt: await alternate(key.remoteJid, key.remoteJidAlt),
+    participantAlt: await alternate(key.participant, key.participantAlt),
+  };
+}
+
 // Build the RouterMessage for a regular (non-reaction) inbound message.
 // mediaBuffer is passed in from the caller (main.ts) so the pure
 // function stays free of Baileys socket plumbing.
@@ -132,17 +162,20 @@ export function buildMessagePayload(
   mediaBuffer: Buffer | null,
   nowSec: () => number,
 ): RouterMessage | null {
-  const jid = msg.key.remoteJid;
-  if (!jid || jid === 'status@broadcast') return null;
-  if (msg.key.fromMe) return null;
+  const { key } = msg;
+  if (!key.remoteJid || key.remoteJid === 'status@broadcast') return null;
+  if (key.fromMe) return null;
   if (!extracted.content && !mediaBuffer) return null;
 
-  const rawSender = msg.key.participant || jid;
+  const jid = stableJid(key.remoteJid, key.remoteJidAlt);
+  const rawSender = key.participant
+    ? stableJid(key.participant, key.participantAlt)
+    : jid;
   const senderName = msg.pushName || rawSender.split('@')[0];
   const ts = Number(msg.messageTimestamp) || nowSec();
 
   const payload: RouterMessage = {
-    id: msg.key.id || '',
+    id: key.id || '',
     chat_jid: `whatsapp:${jid}`,
     sender: `whatsapp:${rawSender}`,
     sender_name: senderName,
@@ -169,33 +202,28 @@ export function buildMessagePayload(
   return payload;
 }
 
-export interface ReactionEvent {
-  key: { remoteJid?: string | null; id?: string | null; participant?: string };
-  reaction?: {
-    text?: string | null;
-    key?: { participant?: string };
-    senderTimestampMs?: number | bigint;
-  };
-}
-
-// Build the RouterMessage for a reaction. `verb` is set from
-// classifyEmoji; the emoji itself is mirrored into the reaction field
-// so the agent can render fidelity beyond the like/dislike split.
+// Build the RouterMessage for a reaction. The library's `key` names the message
+// reacted to; `reaction.key` is the reaction's own: its chat, its author and its
+// id. `verb` is set from classifyEmoji; the emoji itself is mirrored into the
+// reaction field so the agent can render fidelity beyond the like/dislike split.
 export function buildReactionPayload(
-  ev: ReactionEvent,
+  { key: target, reaction }: BaileysEventMap['messages.reaction'][number],
   nowSec: () => number,
 ): RouterMessage | null {
-  const text = ev.reaction?.text;
-  if (!text) return null;
-  const jid = ev.key.remoteJid;
-  if (!jid || jid === 'status@broadcast') return null;
-  const targetId = ev.key.id || '';
-  const senderJid = ev.reaction?.key?.participant || ev.key.participant || jid;
-  const tsMs = Number(ev.reaction?.senderTimestampMs ?? 0);
+  const { text } = reaction;
+  const key: WAMessageKey | null | undefined = reaction.key;
+  if (!text || !key?.remoteJid || key.remoteJid === 'status@broadcast')
+    return null;
+  if (key.fromMe) return null;
+  const jid = stableJid(key.remoteJid, key.remoteJidAlt);
+  const senderJid = key.participant
+    ? stableJid(key.participant, key.participantAlt)
+    : jid;
+  const tsMs = Number(reaction.senderTimestampMs ?? 0);
   const ts = tsMs > 0 ? Math.floor(tsMs / 1000) : nowSec();
 
   return {
-    id: `${targetId}:r:${text}`,
+    id: key.id || '',
     chat_jid: `whatsapp:${jid}`,
     sender: `whatsapp:${senderJid}`,
     sender_name: senderJid.split('@')[0],
@@ -203,7 +231,7 @@ export function buildReactionPayload(
     timestamp: ts,
     verb: classifyEmoji(text),
     reaction: text,
-    reply_to: targetId,
+    reply_to: target.id || '',
     is_group: isGroupJid(jid),
   };
 }

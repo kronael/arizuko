@@ -288,7 +288,7 @@ Opening routd's store fails boot; an unavailable optional onbod owner produces a
 Grep `open routd's store`, `dashd started`, `store unavailable`, and request errors for the failing /v1 path.
 `GET /metrics` reports HTTP request count and duration when enabled; `/health` tests only process liveness.
 
-Known limits include the grant form's delegation checks ([BUGS L540](../BUGS.md)) and the pairing proxy's service identity ([BUGS L492](../BUGS.md)).
+Known limits include the grant form's delegation checks ([BUGS L540](../BUGS.md)).
 Tests exercise gates and stubbed API reads; local documentation checks do not render a live operator session.
 
 Sources: [boot and routes](main.go), [service probes](services.go), [WhatsApp proxy](channels.go),

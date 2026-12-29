@@ -13,8 +13,12 @@ until scanned.
 
 - Pair via QR, maintain Baileys websocket.
 - Post inbound as `whatsapp:<jid>` to router; download media.
+- Name a person by phone number. WhatsApp also uses a private id (`@lid`); when
+  a message carries the number, or the library has stored it from an earlier one,
+  whapd posts the number (`stableJid`, `withPhoneNumbers`, `src/inbound.ts`). A
+  chat that began under the private id stays under it: messages after the number
+  is known open a second chat.
 - Handle social-action HTTP surface (see Verb support).
-- Back up `creds.json`; recover from `.bak` on crash.
 - Hold no outbound queue of its own: `/send` returns 502 when the socket is
   down or the send throws, and routd's durable retry sweep owns the retry.
 
@@ -102,9 +106,9 @@ link.
 ## Staying registered
 
 whapd never exits on a failed registration: it retries. A restart loop would
-race Baileys' non-atomic writes of `creds.json` and corrupt the session.
-whapd copies `creds.json` to `creds.json.bak` and restores the copy when a
-crash left the live file empty. After more than 10 failed reconnects in a row it exits,
+cut off Baileys' writes of the session files. Baileys keeps the previous version
+of each file as `<name>.bak` and reads it when a crash left the live one
+unreadable. After more than 10 failed reconnects in a row it exits,
 and the container restart takes over.
 
 ## Re-pairing without the log
@@ -121,9 +125,14 @@ code instead of a QR scan. `GET /v1/pair/status` reports the state: `idle`,
   restart. A refused or expired code changes nothing.
 - **The code is returned once**, by `start`. `status` never carries it,
   because anyone who can read `status` could then link a device.
-- **One flow at a time.** A mutex guards the flow; a second `start` while one
-  is `requesting` or `pending` gets 429. The code is valid for 60 s, and the
-  reconnect loop is suspended while a flow runs.
+- **One flow at a time.** A second `start` while one is `requesting` or
+  `pending` gets 429 at once. The code is valid for 60 s, and the reconnect loop
+  is suspended while a flow runs.
+- **A start answers within 12 s**, before the dashboard stops waiting at 15 s.
+  A code that has not come by then is an error, the attempt's socket ends, and a
+  new `start` works.
+- **A refusal is an error, not a code.** `start` waits for WhatsApp to accept
+  the request, so a code that it returns can link.
 - **The number is digits only.** `start` drops a plus sign and spaces.
 - **At most 5 starts per rolling hour** per process, then 429 "too many
   attempts". WhatsApp bans a number that makes too many link attempts.
@@ -133,7 +142,7 @@ The dashboard shows the pair-flow state as its own section (`src/dash.ts`).
 
 ## Files
 
-- `src/main.ts` — Baileys socket, creds backup, listen wiring
+- `src/main.ts` — Baileys socket, listen wiring
 - `src/server.ts` — HTTP adapter surface
 - `src/inbound.ts` — pure inbound-dispatch helpers (unit-testable, sink in main.ts)
 - `src/bot.ts` — pair-flow state machine
@@ -194,7 +203,6 @@ Grep `session invalidated`, `router registration failed, retrying`, `inbound swe
 `retaining an inbound message failed`, and `the inbound ledger is unreadable`.
 Application logs use the local JSON logger; Baileys logs through pino at warn level.
 The health probe does not verify ledger readability or routd delivery.
-The dashboard pairing proxy presents a caller whapd refuses ([BUGS L492](../BUGS.md)).
 A live invalidated pairing needs the operator's phone ([BUGS L63 and L42](../BUGS.md)).
 
 Sources: [runtime and env](src/main.ts), [HTTP and health](src/server.ts), [router client](src/client.ts),

@@ -5,8 +5,11 @@ import makeWASocket, {
   downloadMediaMessage,
   fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
+  normalizeMessageContent,
   useMultiFileAuthState,
+  type BaileysEventMap,
   type WAMessage,
+  type WAMessageKey,
   type WASocket,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
@@ -30,6 +33,7 @@ import {
   buildMessagePayload,
   buildReactionPayload,
   extractContent as extractContentPure,
+  withPhoneNumbers,
 } from './inbound.js';
 import type { RouterMessage } from './inbound.js';
 import { log } from './log.js';
@@ -63,38 +67,12 @@ const ledger = new DedupLedger(`${stateDir}/outbound-dedup`);
 // the message survives a routd restart (BUGS L39).
 const inbound = new InboundLedger(`${stateDir}/inbound-pending`);
 const INBOUND_SWEEP_MS = 30000;
-function recoverCredsIfEmpty(dir: string): void {
-  const creds = `${dir}/creds.json`;
-  const backup = `${dir}/creds.json.bak`;
-  try {
-    const missing = !fs.existsSync(creds) || fs.statSync(creds).size === 0;
-    if (!missing) return;
-    if (!fs.existsSync(backup)) return;
-    const bs = fs.statSync(backup);
-    if (bs.size > 0) {
-      fs.copyFileSync(backup, creds);
-      log('warn', 'restored creds.json from backup', { size: bs.size });
-    }
-  } catch {}
-}
-function backupCreds(dir: string): void {
-  const creds = `${dir}/creds.json`;
-  try {
-    if (fs.statSync(creds).size > 0)
-      fs.copyFileSync(creds, `${dir}/creds.json.bak`);
-  } catch {}
-}
 async function makeSocket(dir = authDir): Promise<{
   s: WASocket;
   saveCreds: () => Promise<void>;
 }> {
   fs.mkdirSync(dir, { recursive: true });
-  recoverCredsIfEmpty(dir);
-  const { state, saveCreds: rawSave } = await useMultiFileAuthState(dir);
-  const saveCreds = async () => {
-    await rawSave();
-    backupCreds(dir);
-  };
+  const { state, saveCreds } = await useMultiFileAuthState(dir);
   const { version } = await fetchLatestWaWebVersion({}).catch(() => ({
     version: undefined,
   }));
@@ -107,7 +85,8 @@ async function makeSocket(dir = authDir): Promise<{
     printQRInTerminal: false,
     logger,
     browser: Browsers.macOS('Chrome'),
-    shouldSyncHistoryMessage: () => false,
+    // The short first sync carries the pairs of private id and phone number.
+    syncFullHistory: false,
   });
   s.ev.on('creds.update', saveCreds);
   return { s, saveCreds };
@@ -221,7 +200,6 @@ async function extractWithMedia(msg: WAMessage): Promise<{
     m?.videoMessage ||
     m?.audioMessage ||
     m?.documentMessage ||
-    m?.documentWithCaptionMessage?.message?.documentMessage ||
     m?.stickerMessage
   );
   if (!hasMedia) return { extracted, mediaBuffer: null };
@@ -244,9 +222,25 @@ async function connect(): Promise<void> {
     return;
   }
   clearTimeout(reconnectTimer);
-  ({ s: sock } = await makeSocket());
-  bot.sock = sock;
-  sock.ev.on('connection.update', (update) => {
+  connected = false;
+  const { s } = await makeSocket();
+  sock = s;
+  bot.sock = s;
+  const phoneOf = async (lid: string) => {
+    try {
+      return await s.signalRepository.lidMapping.getPNForLID(lid);
+    } catch (e) {
+      log('error', 'phone number not read; using the private id', {
+        lid,
+        err: String(e),
+      });
+      return null;
+    }
+  };
+  s.ev.on('connection.update', (update) => {
+    // end() awaits its shutdown before it emits `close`, so a replaced socket
+    // closes when the flow has already opened the next one.
+    if (bot.sock !== s) return;
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
       log('info', 'scan QR code to authenticate');
@@ -265,8 +259,12 @@ async function connect(): Promise<void> {
       //
       // Suspended stops the reconnect loop; /health answers 503 disconnected and
       // /v1/pair/status answers `unauthenticated`, which is where an operator
-      // looks.
-      if (code === DisconnectReason.loggedOut || code === 405) {
+      // looks. A pair flow in progress keeps its state, and opens the link again
+      // when it ends.
+      if (
+        !bot.suspended &&
+        (code === DisconnectReason.loggedOut || code === 405)
+      ) {
         log(
           'error',
           'session invalidated; staying up unpaired — re-pair through /v1/pair',
@@ -305,63 +303,92 @@ async function connect(): Promise<void> {
     if (connection === 'open') {
       reconnectAttempts = 0;
       connected = true;
-      bot.markIdle();
+      if (!bot.suspended) bot.markIdle();
       log('info', 'connected to whatsapp');
-      sock!.sendPresenceUpdate('unavailable').catch(() => {});
+      s.sendPresenceUpdate('unavailable').catch(() => {});
     }
   });
-  sock.ev.on('messages.reaction', async (events) => {
-    for (const ev of events) {
-      const payload = buildReactionPayload(ev as any, () =>
-        Math.floor(Date.now() / 1000),
-      );
-      if (!payload) continue;
-      const held = inbound.retain(payload);
-      try {
-        if (held) await inbound.sweep(sendInbound);
-        else await inbound.deliver(payload, sendInbound);
-      } catch (e) {
-        log('error', 'deliver reaction failed', {
+  async function deliverReaction({
+    key,
+    reaction,
+  }: BaileysEventMap['messages.reaction'][number]): Promise<void> {
+    const own = reaction.key && (await withPhoneNumbers(reaction.key, phoneOf));
+    const payload = buildReactionPayload(
+      { key, reaction: { ...reaction, key: own } },
+      () => Math.floor(Date.now() / 1000),
+    );
+    if (!payload) return;
+    const held = inbound.retain(payload);
+    try {
+      if (held) await inbound.sweep(sendInbound);
+      else await inbound.deliver(payload, sendInbound);
+    } catch (e) {
+      log('error', 'deliver reaction failed', {
+        jid: payload.chat_jid,
+        retained: held,
+        err: String(e),
+      });
+    }
+  }
+  s.ev.on('messages.reaction', async (events) => {
+    for (const event of events) await deliverReaction(event);
+  });
+  async function deliverMessage(received: WAMessage): Promise<void> {
+    if (!received.message) return;
+    const jid = received.key.remoteJid;
+    if (!jid || jid === 'status@broadcast') return;
+    if (received.key.fromMe) return;
+    // Disappearing, view-once and captioned-file messages wrap their content.
+    const msg = {
+      ...received,
+      message: normalizeMessageContent(received.message),
+    };
+    const { extracted, mediaBuffer } = await extractWithMedia(msg);
+    const payload = buildMessagePayload(
+      { ...msg, key: await withPhoneNumbers(msg.key, phoneOf) },
+      extracted,
+      mediaBuffer,
+      () => Math.floor(Date.now() / 1000),
+    );
+    if (!payload) return;
+    // Retain BEFORE the read receipt. readMessages tells WhatsApp the
+    // message is handled and Baileys never offers it again, so sending it
+    // first meant a routd that was restarting lost the message outright
+    // (BUGS L39). A retain that fails withholds the receipt instead.
+    const held = inbound.retain(payload);
+    if (held) sock!.readMessages([msg.key]).catch(() => {});
+    try {
+      if (held) await inbound.sweep(sendInbound);
+      else await inbound.deliver(payload, sendInbound);
+    } catch (e) {
+      log(
+        'error',
+        held
+          ? 'deliver failed; the sweep holds the message'
+          : 'deliver failed and NOTHING holds the message; it is lost',
+        {
           jid: payload.chat_jid,
+          id: payload.id,
           retained: held,
           err: String(e),
-        });
-      }
-    }
-  });
-  sock.ev.on('messages.upsert', async ({ messages }) => {
-    for (const msg of messages) {
-      if (!msg.message) continue;
-      const jid = msg.key.remoteJid;
-      if (!jid || jid === 'status@broadcast') continue;
-      if (msg.key.fromMe) continue;
-      const { extracted, mediaBuffer } = await extractWithMedia(msg);
-      const payload = buildMessagePayload(msg, extracted, mediaBuffer, () =>
-        Math.floor(Date.now() / 1000),
+        },
       );
-      if (!payload) continue;
-      // Retain BEFORE the read receipt. readMessages tells WhatsApp the
-      // message is handled and Baileys never offers it again, so sending it
-      // first meant a routd that was restarting lost the message outright
-      // (BUGS L39). A retain that fails withholds the receipt instead.
-      const held = inbound.retain(payload);
-      if (held) sock!.readMessages([msg.key]).catch(() => {});
-      try {
-        if (held) await inbound.sweep(sendInbound);
-        else await inbound.deliver(payload, sendInbound);
-      } catch (e) {
-        log(
-          'error',
-          held
-            ? 'deliver failed; the sweep holds the message'
-            : 'deliver failed and NOTHING holds the message; it is lost',
-          {
-            jid: payload.chat_jid,
-            id: payload.id,
-            retained: held,
-            err: String(e),
-          },
-        );
+    }
+  }
+  s.ev.on('messages.upsert', async ({ messages }) => {
+    for (const received of messages) {
+      await deliverMessage(received);
+      // The library folds a reaction into the message when both arrive together,
+      // and then emits no reaction event.
+      for (const reaction of received.reactions ?? []) {
+        const key: WAMessageKey = { ...reaction.key };
+        // Both are in one chat, and the message can carry its number alone.
+        if (key.remoteJid === received.key.remoteJid)
+          key.remoteJidAlt ??= received.key.remoteJidAlt;
+        await deliverReaction({
+          key: received.key,
+          reaction: { ...reaction, key },
+        });
       }
     }
   });
