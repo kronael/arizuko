@@ -599,7 +599,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		defer func() {
 			stop()
 			// runed removed its files when the run returned; a dir it left
-			// non-empty stays for the operator
+			// non-empty stays for its hourly sweep
 			_ = os.Remove(turnDir)
 		}()
 	}
