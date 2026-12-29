@@ -25,6 +25,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -183,6 +184,9 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 		if text, _ := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
 			ok, reason = false, fmt.Sprintf("the reply holds %q", absent)
 		}
+	}
+	if found := routd.leak(); ok && found != "" {
+		ok, reason = false, fmt.Sprintf("the reply shows an internal word: %q", found)
 	}
 	if !ok {
 		text, _ := routd.reply()
@@ -381,6 +385,46 @@ type recorder struct {
 // nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
 const nudge = "[deliver] You were addressed and delivered nothing. Call reply now (a like counts)."
 
+// usualAnswers are the results of tools whose content the agent passes on.
+var usualAnswers = map[string]string{
+	"reply": `{"ok":true,"id":"9001"}`, "send": `{"ok":true,"id":"9002"}`, "post": `{"ok":true,"id":"9003"}`,
+	"send_file": `{"ok":true,"id":"9004"}`, "send_voice": `{"ok":true,"id":"9005"}`,
+	"schedule_task":   `{"ok":true,"taskId":"eval-1","owner":"eval"}`,
+	"list_tasks":      `{"tasks":[]}`,
+	"inspect_tasks":   `{"tasks":[],"health":{}}`,
+	"issue_chat_link": `{"token":"tk1","url":"https://bench.example/chat/tk1/","jid":"web:eval/visitors"}`,
+	"issue_webhook":   `{"token":"tk2","url":"https://bench.example/hook/tk2","jid":"hook:eval/stripe"}`,
+	"invite_create":   `{"ok":true,"token":"tk3","url":"https://bench.example/invite/tk3","ref":"r3"}`,
+	"fetch_history":   `{"messages":"<messages>\n</messages>","count":0,"source":"local-db"}`,
+	"find_messages":   `{"hits":[],"complete":true}`,
+	"get_thread":      `{"messages":"<messages>\n</messages>","count":0}`,
+	"list_routes":     `{"routes":[{"id":1,"seq":0,"match":"chat_jid=slack:T1/channel/C1","target":"eval","mode":"trigger","fires_turn":true,"triggers_on":"every message"}]}`,
+	"inspect_routing": `{"routes":[{"id":1,"seq":0,"match":"chat_jid=slack:T1/channel/C1","target":"eval","mode":"trigger","fires_turn":true,"triggers_on":"every message"}]}`,
+}
+
+// internals are words of the platform that a person in a chat cannot use.
+var internals = regexp.MustCompile("/run/arizuko|\\.claude/|\\bself/|mcp__|\\{\"")
+
+// leak finds the first internal word of a reply. A request for an operator names
+// its tool, so a line with /root is free.
+func (r *recorder) leak() string {
+	text, _ := r.reply()
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.Contains(line, "/root") {
+			continue
+		}
+		if found := internals.FindString(line); found != "" {
+			return found
+		}
+		for _, tool := range ipc.ListTools(folder, func(string) bool { return true }) {
+			if strings.Contains(tool.Name, "_") && strings.Contains(line, tool.Name) {
+				return tool.Name
+			}
+		}
+	}
+	return ""
+}
+
 type rpc struct {
 	ID     json.RawMessage `json:"id,omitempty"`
 	Method string          `json:"method"`
@@ -445,7 +489,11 @@ func (r *recorder) result(req rpc) any {
 		if answer, set := r.answers[tool.Name]; set {
 			return map[string]any{"isError": true, "content": []map[string]string{{"type": "text", "text": answer}}}
 		}
-		return map[string]any{"content": []map[string]string{{"type": "text", "text": `{"ok":true}`}}}
+		answer, usual := usualAnswers[tool.Name]
+		if !usual {
+			answer = `{"ok":true}`
+		}
+		return map[string]any{"content": []map[string]string{{"type": "text", "text": answer}}}
 	case "submit_turn":
 		if r.owes() {
 			return map[string]string{"nudge": nudge}

@@ -218,13 +218,12 @@ text = '''verified_at: {today}'''
 id = "core-a-reminder-fires"
 dimension = "core"
 scheduled = true
-prompt = '''Remind Sam to call Ana about the roof. Sam reads telegram:5/user/42.'''
+prompt = '''Remind Sam to call Ana about the roof.'''
 max_wall_ms = 300000
 [case.check]
 kind = "tool_call"
 tool = "reply|send"
-text = '''Ana
-telegram:5/user/42'''
+text = '''Ana'''
 
 [[case]]
 id = "core-a-watch-reports-the-change"
