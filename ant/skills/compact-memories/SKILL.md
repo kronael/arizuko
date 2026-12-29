@@ -33,7 +33,14 @@ argument-hint: "<lens> <level> [period]"
    Use `WRITE`, `SKIP_NO_SOURCES`, `SKIP_EXISTS` or
    `SKIP_VALIDATION_FAIL`. Record the failed rule for a validation error.
 
-Even on a skip, for `episodes day` add missing `summary:` frontmatter
-to the newest past diary day that lacks it. Preserve its entries and
-log the write under diary. For `episodes week`, run `/users sweep` and
-`/find stale`. Scheduled runs deliver files without a chat message.
+## Upkeep
+
+The two scheduled `episodes` runs also keep the memory that no other task keeps.
+Do the step after the compaction, also after a skip.
+
+- `episodes day`: the newest `~/diary/YYYYMMDD.md` before today without
+  `summary:` gets that frontmatter above its first line. Keep its entries
+  unchanged and log the write under diary.
+- `episodes week`: run `/users sweep`, then `/find stale`.
+
+A scheduled run writes its files and sends no chat message.
