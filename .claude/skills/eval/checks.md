@@ -484,7 +484,8 @@ PERSON="not attrs ? 'is_bot_message'
   and (not attrs ? 'is_observed' or attrs->'verb'->>'S' = 'mention')"
 sq routd.messages "select pk as chat,
     max(substr(sk_s,1,30)) filter (where $PERSON) as newest_human,
-    max(substr(sk_s,1,30)) filter (where attrs->'is_bot_message'->>'S' = '1') as newest_reply
+    max(substr(sk_s,1,30)) filter (where attrs->'is_bot_message'->>'S' = '1'
+      and attrs->'verb'->>'S' is distinct from 'status') as newest_reply
   from e group by pk
   having max(substr(sk_s,1,30)) filter (where $PERSON)
     > '$(date -u -d '7 days ago' +%Y-%m-%d)'
