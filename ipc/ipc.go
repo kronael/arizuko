@@ -2482,8 +2482,8 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 // ListTools builds the MCP tool registry for folder and returns the tool schemas.
 // visible is the tool-visibility view (a tool shows iff the folder holds it;
-// reads are unconditional). Safe to call without a running container — RoutdFns
-// and StoreFns are zero-valued.
+// reads are unconditional). Safe to call without a running container: every
+// function of RoutdFns and StoreFns is a stub that never runs.
 //
 // The result is hot-tier tools PLUS the visible cold-tier facade tools, which the
 // live agent socket mounts via routd's resreg postBuild seam, not here.
@@ -2511,7 +2511,7 @@ func everyFunc[T any]() T {
 	fields := reflect.ValueOf(&fns).Elem()
 	for i := range fields.NumField() {
 		field := fields.Field(i)
-		if field.Kind() != reflect.Func {
+		if field.Kind() != reflect.Func || !field.CanSet() {
 			continue
 		}
 		field.Set(reflect.MakeFunc(field.Type(), func([]reflect.Value) []reflect.Value {

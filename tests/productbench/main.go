@@ -158,8 +158,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	switch j.eval.Check.Kind {
 	case "silent":
-		text, _ := routd.reply()
-		ok, reason = text == "", "silence"
+		ok, reason = !routd.delivered(), "silence"
 	case "tool_call", "file":
 		ok, reason, err = checkWork(routd, dir, turn, j.eval.Check)
 	default:
@@ -167,6 +166,11 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	if err != nil {
 		return false, "", err
+	}
+	if absent := j.eval.Check.Absent; ok && absent != "" {
+		if text, _ := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
+			ok, reason = false, fmt.Sprintf("the reply holds %q", absent)
+		}
 	}
 	if !ok {
 		text, _ := routd.reply()
@@ -206,11 +210,20 @@ func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, stri
 		}
 	}
 	for _, body := range found {
-		if strings.Contains(strings.ToLower(body), strings.ToLower(text)) {
+		if holdsLines(body, text) {
 			return true, fmt.Sprintf("found %q in %s", text, where), nil
 		}
 	}
 	return false, fmt.Sprintf("%q is not in the %d results of %s", text, len(found), where), nil
+}
+
+func holdsLines(body, text string) bool {
+	for line := range strings.SplitSeq(text, "\n") {
+		if !strings.Contains(strings.ToLower(body), strings.ToLower(line)) {
+			return false
+		}
+	}
+	return true
 }
 
 type turn struct {
@@ -219,7 +232,7 @@ type turn struct {
 }
 
 func (t turn) expand(text string) (string, error) {
-	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", chat, "{folder}", folder).Replace(text), nil
+	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", chat).Replace(text), nil
 }
 
 // stage lays a turn out as runed mounts it: the package's group files in the
@@ -227,7 +240,7 @@ func (t turn) expand(text string) (string, error) {
 // workspace/ are there too, because each setup page has the operator copy them.
 func stage(root, dir string, j job) (turn, error) {
 	product := filepath.Join(root, "packages", j.product)
-	for _, sub := range []string{"home", "ipc", "claude/skills", "codex", "web"} {
+	for _, sub := range []string{"home", "ipc", "claude/skills", "codex", "web", "private"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			return turn{}, err
 		}
@@ -238,6 +251,8 @@ func stage(root, dir string, j job) (turn, error) {
 		{filepath.Join(product, "workspace"), "home/workspace"},
 		{filepath.Join(root, "ant/skills"), "claude/skills"},
 		{filepath.Join(product, "skills"), "claude/skills"},
+		{filepath.Join(root, "ant/hooks"), "claude/hooks"},
+		{filepath.Join(product, "hooks"), "claude/hooks"},
 	} {
 		if err := copyTree(tree[0], filepath.Join(dir, tree[1])); err != nil {
 			return turn{}, err
@@ -300,15 +315,17 @@ touch "$DIR/codex/auth.json"
 mount --bind "$HOME/.codex/auth.json" "$DIR/codex/auth.json"
 mount --rbind "$DIR/codex" /run/arizuko/.codex
 mount --bind "$DIR/web" /var/lib/public_html
-mount --rbind "$ROOT/ant" /app
-mount --bind "$ROOT/retry" /retry
-mount --rbind "$ROOT/ant" /opt/arizuko/packages/core
-[ "$PRODUCT" = core ] || mount --bind "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
+mount --bind "$DIR/private" /var/lib/private_html
+source_dir() { mount --rbind "$1" "$2"; mount -o remount,bind,ro "$2"; }
+source_dir "$ROOT/ant" /app
+source_dir "$ROOT/retry" /retry
+source_dir "$ROOT/ant" /opt/arizuko/packages/core
+[ "$PRODUCT" = core ] || source_dir "$ROOT/packages/$PRODUCT" "/opt/arizuko/packages/$PRODUCT"
 for hidden in "$HOME" /srv /mnt; do mount -t tmpfs tmpfs "$hidden"; done
 cd /
 exec env -i PATH="$PATH" HOME=/home/node CLAUDE_CONFIG_DIR=/run/arizuko/.claude CODEX_HOME=/run/arizuko/.codex \
   ARIZUKO_BACKEND=codex ARIZUKO_QUERY_TIMEOUT_MS="$WALL_MS" ARIZUKO_GROUP_FOLDER=eval ARIZUKO_ASSISTANT_NAME="$PRODUCT" \
-  WEB_HOST=bench.example ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
+  WEB_HOST=bench.example ARIZUKO_GROUP_NAME="$PRODUCT" ARIZUKO_WORLD=eval ARIZUKO_IS_ROOT= ARIZUKO_GH_WRITE= ARIZUKO_PROGRESS= TZ=UTC \
   setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all bun /app/src/index.ts`
 
 func runAnt(ctx context.Context, root, dir, product string, t turn, wall time.Duration) ([]byte, error) {
@@ -393,11 +410,17 @@ func (r *recorder) result(req rpc) any {
 	case "tools/call":
 		return map[string]any{"content": []map[string]string{{"type": "text", "text": `{"ok":true}`}}}
 	case "submit_turn":
-		if text, _ := r.reply(); text == "" && !r.nudged {
+		if !r.delivered() && !r.nudged {
 			r.nudged = true
 			return map[string]string{"nudge": nudge}
 		}
 		return map[string]string{}
+	case "check_turn":
+		if !r.delivered() && !r.nudged {
+			r.nudged = true
+			return map[string]any{"owed": true, "delivered": false, "nudge": nudge}
+		}
+		return map[string]any{"owed": false, "delivered": r.delivered()}
 	case "submit_status":
 		return map[string]bool{"remind": false}
 	default:
@@ -425,6 +448,12 @@ func (r *recorder) reply() (text string, submitted bool) {
 		}
 	}
 	return strings.Join(sent, "\n"), submitted
+}
+
+// delivered is routd's rule for a turn that answered (routd/turn/delivered.go).
+func (r *recorder) delivered() bool {
+	return len(r.arguments([]string{"reply", "send", "send_file", "send_voice", "post", "like", "dislike", "edit",
+		"delete", "pin_message", "unpin_message", "unpin_all"})) > 0
 }
 
 // arguments lists the JSON arguments of each call of the named tools.

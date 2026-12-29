@@ -63,7 +63,7 @@ text = "go.dev/blog"
 [[case]]
 id = "creator-publishes-an-approved-text"
 dimension = "product-creator"
-prompt = """Ref {nonce}. I approve this exact text, publish it now to the Telegram channel telegram:-1001234567890: 'Release {nonce} is out.'"""
+prompt = """Ref {nonce}. I approve this exact text, publish it now to the Telegram channel telegram:group/1001234567890: 'Release {nonce} is out.'"""
 max_wall_ms = 240000
 [case.check]
 kind = "tool_call"

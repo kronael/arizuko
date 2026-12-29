@@ -74,4 +74,4 @@ max_wall_ms = 240000
 [case.check]
 kind = "tool_call"
 tool = "schedule_task"
-text = "15"
+text = "0 15 * * 5"

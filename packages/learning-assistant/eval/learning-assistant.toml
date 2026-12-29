@@ -78,4 +78,4 @@ max_wall_ms = 900000
 [case.check]
 kind = "file"
 path = "/var/lib/public_html/*/*.html"
-text = "404"
+text = "404\nkb:type\n[V]"

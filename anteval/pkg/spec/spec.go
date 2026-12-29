@@ -48,7 +48,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return len(c.Files) > 0 || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
+	return len(c.Files) > 0 || c.Check.Absent != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -63,13 +63,14 @@ func (c Case) HarnessBackend() string {
 
 // Check is a single public-surface assertion on the observable effect.
 type Check struct {
-	Kind string `toml:"kind"` // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file|silent
-	URL  string `toml:"url"`  // http_status: templated URL to GET
-	Want int    `toml:"want"` // http_status: expected code
-	Chat string `toml:"chat"` // rest_*/mcp/parity: chat ref (templated)
-	Text string `toml:"text"` // rest_*/mcp: substring to find (templated; default {nonce})
-	Tool string `toml:"tool"` // tool_call: the tools the turn may use, joined by |
-	Path string `toml:"path"` // file: glob of the file the turn must write, under the group home or absolute in a web slot
+	Kind   string `toml:"kind"`   // callback|http_status|rest_reply|rest_observe|mcp_roundtrip|parity_sentinel|tool_call|file|silent
+	URL    string `toml:"url"`    // http_status: templated URL to GET
+	Want   int    `toml:"want"`   // http_status: expected code
+	Chat   string `toml:"chat"`   // rest_*/mcp/parity: chat ref (templated)
+	Text   string `toml:"text"`   // rest_*/mcp: substring to find (templated; default {nonce})
+	Tool   string `toml:"tool"`   // tool_call: the tools the turn may use, joined by |
+	Absent string `toml:"absent"` // rest_reply: text the reply must not hold
+	Path   string `toml:"path"`   // file: glob of the file the turn must write, under the group home or absolute in a web slot
 }
 
 type file struct {
@@ -135,7 +136,17 @@ func Validate(c Case) error {
 	if (c.Check.Kind == "tool_call") != (c.Check.Tool != "") || (c.Check.Kind == "file") != (c.Check.Path != "") {
 		return fmt.Errorf("case %s: tool goes with tool_call and path goes with file", c.ID)
 	}
-	for _, text := range []string{c.Prompt, c.Check.URL, c.Check.Chat, c.Check.Text} {
+	for _, need := range c.Requires {
+		if !strings.HasPrefix(need, "mcp:") && !strings.HasPrefix(need, "egress:") && !strings.HasPrefix(need, "web:") {
+			return fmt.Errorf("case %s: requires %q names no mcp:<tool>, egress:<host> or web: grant", c.ID, need)
+		}
+	}
+	for path := range c.Files {
+		if !filepath.IsLocal(path) {
+			return fmt.Errorf("case %s: file %q leaves the group home", c.ID, path)
+		}
+	}
+	for _, text := range []string{c.Prompt, c.Check.URL, c.Check.Chat, c.Check.Text, c.Check.Absent, c.Check.Path} {
 		rest := placeholder.ReplaceAllStringFunc(text, func(m string) string {
 			name := m[1 : len(m)-1]
 			if placeholders[name] || strings.HasPrefix(name, "cb.") {

@@ -70,3 +70,4 @@ Two adults, relaxed pace, 100 EUR a day, food markets and architecture, by publi
 [case.check]
 kind = "rest_reply"
 text = "?"
+absent = "budget"

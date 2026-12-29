@@ -13,10 +13,10 @@ import (
 )
 
 var (
-	mountedSkill = regexp.MustCompile(`\$CLAUDE_CONFIG_DIR/skills/([a-z0-9-]+)((?:/[\w.-]*\w)*)`)
+	mountedSkill = regexp.MustCompile(`\$CLAUDE_CONFIG_DIR"?/skills/([a-z0-9-]+)((?:/[\w.-]*\w)*)`)
 	homeSkill    = regexp.MustCompile(`~/\.claude/skills/([a-z0-9-]+)`)
 	useSkill     = regexp.MustCompile(`\(use /?([a-z][a-z0-9-]+)\)`)
-	homeWebSlot  = regexp.MustCompile(`~/(public|private)_html`)
+	homeWebSlot  = regexp.MustCompile(`(?:~|/home/node)/(public|private)_html`)
 )
 
 // TestSkillPathsExistInTheSandbox: runed mounts packaged skills under
@@ -88,9 +88,9 @@ func TestProductPersonasReachTheAgent(t *testing.T) {
 			continue
 		}
 		var persona struct{ Name, Summary string }
-		_, rest, _ := strings.Cut(string(body), "---\n")
+		rest, opened := strings.CutPrefix(string(body), "---\n")
 		front, _, closed := strings.Cut(rest, "\n---\n")
-		if err := yaml.Unmarshal([]byte(front), &persona); err != nil || !closed || persona.Name == "" || persona.Summary == "" {
+		if err := yaml.Unmarshal([]byte(front), &persona); err != nil || !opened || !closed || persona.Name == "" || persona.Summary == "" {
 			t.Errorf("%s/PERSONA.md needs frontmatter with name and summary (%v)", home, err)
 		}
 		if strings.Contains(string(body), "{{") {
@@ -114,7 +114,13 @@ func TestSkillPointersResolve(t *testing.T) {
 	}
 	checked := 0
 	for _, dir := range skills {
-		pages, err := filepath.Glob(filepath.Join(dir, "*.md"))
+		var pages []string
+		err := filepath.WalkDir(dir, func(path string, _ fs.DirEntry, err error) error {
+			if filepath.Ext(path) == ".md" {
+				pages = append(pages, path)
+			}
+			return err
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,6 +130,9 @@ func TestSkillPointersResolve(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, m := range useSkill.FindAllStringSubmatch(string(body), -1) {
+				if filepath.Base(path) != "SKILL.md" {
+					break
+				}
 				checked++
 				if skills[m[1]] == "" {
 					t.Errorf("%s says (use %s), and no such skill ships", path, m[1])

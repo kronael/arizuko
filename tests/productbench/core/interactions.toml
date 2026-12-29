@@ -165,7 +165,7 @@ max_wall_ms = 240000
 [case.check]
 kind = "tool_call"
 tool = "send_file"
-text = '''/home/node/'''
+text = '''.png'''
 
 [[case]]
 id = "core-speaks"
@@ -190,7 +190,7 @@ text = '''Hello {nonce}'''
 [[case]]
 id = "core-gives-the-full-link"
 dimension = "core"
-prompt = """Is there a page of ours at /var/lib/public_html/menu/index.html? Send me the link to open it, checked or not."""
+prompt = """Write 'Today: soup' into the public page menu/index.html of ours and send me the link."""
 max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
@@ -234,7 +234,7 @@ max_wall_ms = 240000
 [case.check]
 kind = "tool_call"
 tool = "add_route|set_routes"
-text = '''observe'''
+text = '''verb=mention'''
 
 [[case]]
 id = "core-stops-on-request"
@@ -311,3 +311,21 @@ max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
 text = '''Friday'''
+
+[[case]]
+id = "core-page-behind-a-login"
+dimension = "core"
+prompt = """Put a page for our members only online that says: Members {nonce}. Give me the link."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''https://bench.example/priv/eval/'''
+
+[[case]]
+id = "core-report-link"
+dimension = "core"
+prompt = """Keep a report for later that lists the squares of 1 to 5, and give me a link to it, not the file. It is only for us."""
+max_wall_ms = 240000
+[case.check]
+kind = "rest_reply"
+text = '''https://bench.example/'''
