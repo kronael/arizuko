@@ -70,7 +70,7 @@ type Check struct {
 	Text   string `toml:"text"`   // rest_*/mcp: substring to find (templated; default {nonce})
 	Tool   string `toml:"tool"`   // tool_call: the tools the turn may use, joined by |
 	Absent string `toml:"absent"` // rest_reply: text the reply must not hold
-	Path   string `toml:"path"`   // file: glob of the file the turn must write, under the group home or absolute in a web slot
+	Path   string `toml:"path"`   // file: globs joined by | of the file the turn must write, under the group home or absolute in a web slot
 }
 
 type file struct {

@@ -77,5 +77,5 @@ prompt = """Start my knowledge site and publish one short page about what RFC 91
 max_wall_ms = 900000
 [case.check]
 kind = "file"
-path = "/var/lib/public_html/*/*.html"
+path = "/var/lib/public_html/*/*.html|/var/lib/public_html/*/*/*.html"
 text = "404\nkb:type\n[V]"

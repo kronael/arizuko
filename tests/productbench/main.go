@@ -192,14 +192,17 @@ func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, stri
 	where, found := want.Tool, routd.arguments(strings.Split(want.Tool, "|"))
 	if want.Kind == "file" {
 		where = want.Path
-		inSlot, web := strings.CutPrefix(want.Path, "/var/lib/public_html/")
-		glob := filepath.Join(dir, "home", want.Path)
-		if web {
-			glob = filepath.Join(dir, "web", inSlot)
-		}
-		paths, err := filepath.Glob(glob)
-		if err != nil {
-			return false, "", err
+		var paths []string
+		for pattern := range strings.SplitSeq(want.Path, "|") {
+			glob := filepath.Join(dir, "home", pattern)
+			if inSlot, web := strings.CutPrefix(pattern, "/var/lib/public_html/"); web {
+				glob = filepath.Join(dir, "web", inSlot)
+			}
+			found, err := filepath.Glob(glob)
+			if err != nil {
+				return false, "", err
+			}
+			paths = append(paths, found...)
 		}
 		for _, path := range paths {
 			body, err := os.ReadFile(path)
