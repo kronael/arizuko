@@ -30,6 +30,7 @@ const (
 	ipcMount        = "/run/ipc"
 	gvisorClaudeDir = "/run/arizuko/.claude"
 	gvisorCodexDir  = "/run/arizuko/.codex"
+	gvisorAgyHome   = "/run/arizuko"
 )
 
 // buildMounts renders the mount table's right-hand side: the guest paths of
@@ -174,7 +175,14 @@ func buildMounts(
 		return nil, err
 	}
 	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
-		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir, codexDir, req.Interactive)...)
+		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir, codexDir, req)...)
+	}
+	if cfg.ModelGatewayURL == "" {
+		logins, err := stageLogins(ipcDir, req.Secrets)
+		if err != nil {
+			return nil, err
+		}
+		m = append(m, logins...)
 	}
 
 	if len(gc.Mounts) > 0 {
@@ -322,12 +330,16 @@ const codexConfigFile = "config.toml"
 // cannot open them, and widening them would touch the operator's home. A file
 // that is absent is skipped (codex reads what exists); one that cannot be staged
 // is named in the log and left out, because a mount the uid cannot read reads as
-// "not logged in". An interactive run gets no config.toml.
-func stageCodexCreds(hostCodexDir, ipcDir, codexDir string, interactive bool) []core.Mount {
+// "not logged in". An interactive run gets no config.toml, and a turn that
+// carries the user's own Codex login (stageLogins) no auth.json.
+func stageCodexCreds(hostCodexDir, ipcDir, codexDir string, req runedv1.RunRequest) []core.Mount {
 	uid, _ := container.RunUID()
 	var out []core.Mount
 	for _, name := range container.CodexCredMounts {
-		if interactive && name == codexConfigFile {
+		if req.Interactive && name == codexConfigFile {
+			continue
+		}
+		if name == codexLoginFile && req.Secrets["CODEX_AUTH_JSON"] != "" {
 			continue
 		}
 		src := filepath.Join(hostCodexDir, name)

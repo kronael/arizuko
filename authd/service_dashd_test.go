@@ -65,6 +65,9 @@ func TestServiceDashdIsScopedToWhatItProxiesAndReads(t *testing.T) {
 		// grants form name a sub that is not canonical. Read-only.
 		"identity:read",
 		"daemon_settings:read", "daemon_settings:write",
+		// logins:run starts a vendor CLI's sign-in at runed. It is not runs:run:
+		// the sandbox runs no agent, prompt or folder.
+		"logins:run",
 	}
 	for _, needed := range want {
 		if !slices.Contains(g, needed) {

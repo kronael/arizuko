@@ -59,6 +59,7 @@ var serviceGrants = map[string][]string{
 		"turn_control:read", "turn_control:write",
 		"tasks:read", "messages:read", "acl:read", "identity:read",
 		"daemon_settings:read", "daemon_settings:write",
+		"logins:run",
 	},
 }
 

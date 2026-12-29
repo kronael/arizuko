@@ -40,7 +40,7 @@ type Turn struct {
 	// Handle is what the substrate starts and kills by.
 	Handle string
 	// Folder is the one path the substrate resolves: the logs/ dir of the turn
-	// log, the name of the egress network.
+	// log, the name of the egress network. A sign-in has none and keeps no log.
 	Folder string
 	// Mounts is the mount table's right-hand side; Container is the guest path.
 	Mounts []core.Mount
@@ -60,6 +60,8 @@ type RunResult struct {
 	Error   string
 	// Terminal forbids automatic retry, including after a run timeout.
 	Terminal bool
+	// Logins are the staged logins the guest refreshed, by secret key.
+	Logins map[string]string
 }
 
 // runFailure marks a preparation or control failure terminal only for an ended

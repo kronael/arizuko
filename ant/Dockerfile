@@ -183,6 +183,14 @@ RUN npm install -g bun@1.4.5 agent-browser @anthropic-ai/claude-code @apify/mcpc
     && bun install -g @biomejs/biome prettier svgo \
        @marp-team/marp-cli htmlhint
 
+# agy keeps its login below HOME, and the group home cannot carry a mount of
+# one file; the wrapper gives it a home of its own, as CODEX_HOME does for codex.
+RUN curl --fail -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh \
+    && bash /tmp/agy-install.sh --dir /opt/agy \
+    && rm /tmp/agy-install.sh \
+    && printf '#!/bin/sh\nHOME="${AGY_HOME:-/run/arizuko}" exec /opt/agy/agy "$@"\n' > /usr/local/bin/agy \
+    && chmod 755 /usr/local/bin/agy
+
 RUN uv pip install --system --break-system-packages \
     ruff pyright \
     pandas matplotlib plotly numpy scipy \
@@ -203,10 +211,15 @@ COPY retry/ /retry/
 # leaves files the node user cannot read (BUGS L1034).
 RUN find /app /retry -path /app/node_modules -prune -o -exec chmod a+rX {} +
 RUN npm run build
-RUN mkdir -p /mnt /run/ipc /run/arizuko/.claude /run/arizuko/.codex /var/lib/share /var/lib/www /var/lib/groups /opt/arizuko
+RUN mkdir -p /mnt /run/ipc /run/arizuko/.claude /run/arizuko/.codex \
+      /run/arizuko/.gemini/antigravity-cli /var/lib/share /var/lib/www /var/lib/groups /opt/arizuko
 
 COPY --from=launcher /turn-init /usr/local/libexec/turn-init
-RUN ln -s /app/src/index.ts /usr/local/bin/ant
+RUN ln -s /app/src/index.ts /usr/local/bin/ant \
+    && ln -s /app/src/login.ts /usr/local/bin/ant-login
+
+# agy reads its token only beside this empty marker of the unified login.
+RUN touch /run/arizuko/.gemini/antigravity-cli/antigravity-oauth-token-unified-session
 
 # Toolchain root-owned at 755 (was world-writable — agent code could swap cargo).
 # /home/node is 755 (was 777). FHS mount points node-owned for runtime writes

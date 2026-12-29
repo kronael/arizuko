@@ -9,6 +9,8 @@ reaches you instead.
 - `/chatid` — show chat JID
 - `/link` — in a direct message: a page that links this chat account to the
   person's web account (`/dash/profile/` lists and drops them)
+- `/login claude|codex|agy` — a page where an operator signs in with their own
+  model account; the turns they start then use it (operator `**` only)
 - `/root <message>` — run this turn root-privileged (operator `**` only)
 
 When asked for help, mention these.

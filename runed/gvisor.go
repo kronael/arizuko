@@ -513,6 +513,9 @@ func (g *gvisorRuntime) logGVisor(t Turn, elapsed time.Duration, exit gvisorExit
 	} else {
 		slog.Info("guest exited", attrs...)
 	}
+	if t.Folder == "" {
+		return
+	}
 	group, err := g.folders.GroupPath(t.Folder)
 	if err != nil {
 		slog.Warn("turn log folder", "folder", t.Folder, "err", err)

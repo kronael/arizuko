@@ -3,6 +3,7 @@ package runed
 import (
 	"context"
 	"maps"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -77,7 +78,7 @@ func TestKillBeforeRuntimeStart(t *testing.T) {
 	<-store.started
 	err = manager.Kill(t.Context(), claim.runID)
 	close(store.resume)
-	if out, want := <-done, (runedv1.RunOutcome{RunID: claim.runID}); out != want {
+	if out, want := <-done, (runedv1.RunOutcome{RunID: claim.runID}); !reflect.DeepEqual(out, want) {
 		t.Errorf("killed run outcome = %+v, want %+v", out, want)
 	}
 	if err != nil {

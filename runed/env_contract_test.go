@@ -164,8 +164,12 @@ func TestSpawnSecretsCredentialContract(t *testing.T) {
 	}
 	direct := spawnSecrets(&core.Config{}, override)
 	for k := range secrets.EnvProfileKeys {
-		if direct[k] != "user" {
-			t.Errorf("%s: user credential was not forwarded", k)
+		want := "user"
+		if loginFiles[k] != "" {
+			want = "" // stageLogins mounts it as a file
+		}
+		if direct[k] != want {
+			t.Errorf("%s = %q, want %q", k, direct[k], want)
 		}
 	}
 	gateway := spawnSecrets(&core.Config{ModelGatewayURL: "http://gateway"}, override)

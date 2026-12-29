@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
@@ -905,14 +906,38 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	req.SessionID = sessionID
 	req.MessageBatch = batch
 	req.ModelGatewayKey = gatewayKey
-	return l.runner.Run(ctx, req)
+	return l.runGuest(ctx, req)
+}
+
+// runGuest runs one guest and keeps the logins it refreshed.
+func (l *Loop) runGuest(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+	out, err := l.runner.Run(ctx, req)
+	if len(out.Logins) == 0 {
+		return out, err
+	}
+	account, accountErr := l.db.AccountOf(turnCallerSub(req.TriggerSender))
+	if accountErr != nil {
+		slog.Error("refreshed logins not saved; the next turn presents the old token",
+			"sender", req.TriggerSender, "err", accountErr)
+		return out, err
+	}
+	for key, refreshed := range out.Logins {
+		if saveErr := secrets.RefreshLogin(l.db.Store, account, key, req.Secrets[key], refreshed); saveErr != nil {
+			slog.Error("refreshed login not saved; the next turn presents the old token",
+				"account", account, "key", key, "err", saveErr)
+		}
+	}
+	return out, err
 }
 
 // groupAgentError is ParseGroupAgent's refusal, told apart from a config read failure.
 type groupAgentError struct{ error }
 
 func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevated, progress bool) (runedv1.RunRequest, error) {
-	caller := types.UserSub(turnCallerSub(trigger))
+	account, err := l.db.AccountOf(turnCallerSub(trigger))
+	if err != nil {
+		return runedv1.RunRequest{}, err
+	}
 
 	harness, agentValue, mounts, err := groups.GroupConfig(l.db.Store, folder)
 	if err != nil {
@@ -925,9 +950,14 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 
 	allowlist, _ := groups.ResolveAllowlist(l.db.Store, folder)
 
-	secrets, err := l.db.EnvProfileSecrets(string(caller))
+	modelKeys, err := l.db.EnvProfileSecrets(account)
 	if err != nil {
 		return runedv1.RunRequest{}, err
+	}
+	for _, login := range secrets.Logins {
+		if modelKeys[login.Key] != "" {
+			allowlist = append(allowlist, login.Hosts...)
+		}
 	}
 
 	policy := l.db.FolderPolicy(folder)
@@ -935,7 +965,7 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 	if err != nil {
 		return runedv1.RunRequest{}, err
 	}
-	maps.Copy(secrets, shellEnv)
+	maps.Copy(modelKeys, shellEnv)
 
 	egress := elevated || policy.Capability("egress", folder)
 	if egress {
@@ -979,7 +1009,7 @@ func (l *Loop) runRequest(folder, topic, chatJID, turnID, trigger string, elevat
 		WebPublish:      webPublish,
 		GHWrite:         ghWrite,
 		EgressAllowlist: allowlist,
-		Secrets:         secrets,
+		Secrets:         modelKeys,
 	}, nil
 }
 

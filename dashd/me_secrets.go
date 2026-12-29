@@ -265,10 +265,14 @@ func (d *dash) createUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 
 // emitSecretSet records a user-secret write in audit_log WITHOUT the plaintext
 // value (audit_log is at rest; the value must never land there).
-func emitSecretSet(sub, key string) {
+func emitSecretSet(sub, key string) { emitSecret("secret.set", sub, key) }
+
+func emitSecretDelete(sub, key string) { emitSecret("secret.delete", sub, key) }
+
+func emitSecret(action, sub, key string) {
 	audit.Emit(context.Background(), audit.Event{
 		Category: audit.CategorySecret,
-		Action:   "secret.set",
+		Action:   action,
 		Actor:    "user:" + sub,
 		ActorSub: sub,
 		Surface:  audit.SurfaceREST,
@@ -340,16 +344,7 @@ func (d *dash) deleteUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 		http.Error(w, "delete failed", http.StatusInternalServerError)
 		return
 	}
-	audit.Emit(context.Background(), audit.Event{
-		Category: audit.CategorySecret,
-		Action:   "secret.delete",
-		Actor:    "user:" + sub,
-		ActorSub: sub,
-		Surface:  audit.SurfaceREST,
-		Resource: "secrets/user/" + sub + "/" + key,
-		Scope:    "user",
-		Outcome:  audit.OutcomeOK,
-	})
+	emitSecretDelete(sub, key)
 	slog.Info(p.label()+" delete", "sub", sub, "key", key)
 	w.WriteHeader(http.StatusNoContent)
 }

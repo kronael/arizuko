@@ -168,6 +168,8 @@ var EnvProfileKeys = map[string]struct{}{
 	"ANTHROPIC_OAUTH_TOKEN":   {},
 	"OPENAI_API_KEY":          {},
 	"CODEX_API_KEY":           {},
+	"CODEX_AUTH_JSON":         {},
+	"AGY_AUTH_JSON":           {},
 }
 
 // SharedShellKeys are `.env` credentials a channel daemon uses that a

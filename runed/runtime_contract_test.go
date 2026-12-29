@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -729,7 +730,7 @@ func checkContractManagerKill(t *testing.T, f contractFixture, adapter contractA
 		}
 		err = mgr.Kill(t.Context(), c.runID)
 		close(store.resume)
-		if out := <-done; err != nil || out != (runedv1.RunOutcome{RunID: c.runID}) || rt.starts.Load() != 0 {
+		if out := <-done; err != nil || !reflect.DeepEqual(out, runedv1.RunOutcome{RunID: c.runID}) || rt.starts.Load() != 0 {
 			t.Fatalf("kill=%v, outcome=%+v, runtime starts=%d", err, out, rt.starts.Load())
 		}
 		row, err := mgr.db.SpawnByRunID(t.Context(), c.runID)
@@ -758,7 +759,7 @@ func checkContractManagerKill(t *testing.T, f contractFixture, adapter contractA
 				t.Fatal(err)
 			}
 		}
-		if out := <-done; out != (runedv1.RunOutcome{RunID: c.runID}) || rt.starts.Load() != 1 {
+		if out := <-done; !reflect.DeepEqual(out, runedv1.RunOutcome{RunID: c.runID}) || rt.starts.Load() != 1 {
 			t.Errorf("killed run outcome=%+v starts=%d", out, rt.starts.Load())
 		}
 		row, err := db.SpawnByRunID(t.Context(), c.runID)

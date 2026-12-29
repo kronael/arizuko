@@ -88,7 +88,7 @@ func (s *Server) runInteractive(w http.ResponseWriter, r *http.Request, body api
 	defer s.loop.revokeTurnKey(body.Folder, body.TurnID, key)
 	req.ModelGatewayKey = key.Key
 
-	out, err := s.loop.runner.Run(r.Context(), req)
+	out, err := s.loop.runGuest(r.Context(), req)
 	var apiErr *runedv1.APIError
 	if errors.As(err, &apiErr) {
 		writeErr(w, apiErr.Status, apiErr.Code, apiErr.Msg)

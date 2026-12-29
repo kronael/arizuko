@@ -38,10 +38,13 @@ persistence (default is fine for one-shots).
 
 ## Auth
 
-Two paths, codex picks up whichever is present:
+Three paths, codex picks up whichever is present:
 
 - **Path A — host login**: works when the operator set `HOST_CODEX_DIR` and the instance has no model gateway; runed mounts a copy of the login into `/home/node/.codex`. ChatGPT-OAuth, no env vars needed. Needs egress to `chatgpt.com` and `auth.openai.com`; a folder without a wildcard needs an operator to run `arizuko network allow <folder> chatgpt.com` (and `auth.openai.com`).
 - **Path B — env-profile key**: `CODEX_API_KEY`/`OPENAI_API_KEY` either in the platform host `.env` (global — reaches every container via `readSecrets`) or as a user's own key via `/dash/me/env` (BYOC). Model keys scope the same way as Anthropic's: platform-or-user, NEVER folder — the store rejects folder scope. Restart the group container after inserting.
+- **Path C — the person's own login**: an operator signs in with `/login codex`; the turns they start carry it, and its hosts are allowed.
+
+`agy -p "<prompt>"` asks a Gemini model the same way, in the turns of an operator who signed in with `/login agy`.
 
 ## Missing-auth fallback
 

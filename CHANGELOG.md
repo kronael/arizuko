@@ -13,6 +13,15 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- An operator signs in to Claude, Codex or Antigravity from any chat:
+  `/login claude`, `/login codex` or `/login agy` answers with a page that runs
+  the vendor's own CLI sign-in. The turns that this person starts use the login,
+  and a token that a CLI refreshes is saved. `/dash/me/connections` lists the
+  three services.
+- A person's own model key works from a linked chat. arizuko looked it up under
+  the chat id, so a key saved on the dashboard reached web chats only.
+- The agent image carries the Antigravity CLI, `agy`.
+
 - Google sign-in verifies Google's signed ID token, bound to the sign-in by a
   nonce, on the same code as Dex. It no longer calls the userinfo endpoint,
   and accounts, settings and routes are unchanged.

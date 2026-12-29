@@ -877,7 +877,15 @@ One capability ships today:
 | ---------- | ------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `oracle`   | `codex` | `ant/skills/oracle/SKILL.md` | `HOST_CODEX_DIR` login in direct mode, or `CODEX_API_KEY` / `OPENAI_API_KEY` from the host `.env` or the user's `/dash/me/env` |
 
-To add one:
+`agy`, the Antigravity CLI, is in the image too. It works in the turns of a
+person who signed in with `/login agy`.
+
+To add a service to `/login`, add one row to `secrets.Logins`
+(`store/secrets/logins.go`) with its secret key in `EnvProfileKeys`, one adapter
+in `ant/src/login-adapters.ts` and, when its CLI reads a login file, one row of
+`loginFiles` (`runed/logins.go`).
+
+To add a host tool:
 
 1. Install the binary in `ant/Dockerfile`. Pin the version where upstream
    supports it.

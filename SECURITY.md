@@ -447,9 +447,10 @@ has its own spender.
 
 <!-- /twin -->
 
-- **Env-profile keys** are the five model keys in `secrets.EnvProfileKeys`:
-  `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`,
-  `OPENAI_API_KEY` and `CODEX_API_KEY`. The harness subprocess spends them,
+- **Env-profile keys** are the model credentials in `secrets.EnvProfileKeys`:
+  the five model keys `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`,
+  `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY` and `CODEX_API_KEY`, and the two
+  login files `CODEX_AUTH_JSON` and `AGY_AUTH_JSON`. The harness subprocess spends them,
   and no tool call exists to attach a broker to. They are therefore a credential
   that a table stores and the sandbox also receives. The store
   refuses one at folder scope.
@@ -457,9 +458,20 @@ has its own spender.
   `GITHUB_TOKEN`. They live encrypted in routd-owned `secrets` rows at folder
   scope or user scope. They enter the environment of the sandbox only through a
   `shell:env:<KEY>` grant.
+- **A model login** is an operator's own account at Claude, Codex or Antigravity
+  (`secrets.Logins`), made at `/dash/me/logins/{service}`. runed runs the
+  vendor's CLI in a sandbox that holds no group files, and dashd seals the
+  result as a user row of that account. The turns that this person starts carry
+  it, from the web and from a chat linked to the account. The Claude token enters
+  the environment. A Codex or Antigravity login is mounted as a file: runed
+  stages a copy for the turn (`runed/logins.go`), and a copy the CLI refreshed
+  replaces the row, unless the person signed out or signed in again meanwhile.
+  The login replaces the operator keys its CLI would read first, and its hosts
+  join the turn's egress allowlist. A model gateway drops it, as every model key.
 - **The host Codex login** is the operator's own `HOST_CODEX_DIR/auth.json`
   and `config.toml`, a credential of the host user and not of any folder. A
-  turn receives it when no model gateway is configured.
+  turn receives it when no model gateway is configured and the person who starts
+  the turn has no Codex login of their own.
   runed copies the two files per turn into the ipc dir, owned by the agent's
   uid, and deletes the copies when the turn ends. `config.toml` is mode 0400
   and mounted read-only. `auth.json` is mode 0600 and mounted read-write,

@@ -329,6 +329,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	run.mu.Lock()
 	wasKilled := run.killed
 	if wasKilled {
+		killed.Logins = res.Logins
 		res = RunResult{}
 	} else {
 		m.endSpawn(cleanupCtx, runID, spawnEnd{kind, state, res.Outcome})
@@ -347,6 +348,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 		RunID: runID, Outcome: res.Outcome, Error: res.Error,
 		Terminal: res.Terminal,
 		TimedOut: timedOut,
+		Logins:   res.Logins,
 	}
 }
 
@@ -358,7 +360,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 func (m *Manager) execute(
 	ctx context.Context, exec Runtime, req runedv1.RunRequest,
 	kind, runID string, ttl time.Duration, run *admittedRun,
-) RunResult {
+) (res RunResult) {
 	if err := ctx.Err(); err != nil {
 		return runFailure(ctx, err)
 	}
@@ -387,6 +389,7 @@ func (m *Manager) execute(
 		}
 		if ipcDir, err := turnIpcDir(m.folders, req); err == nil {
 			defer endCodexStage(m.cfg, ipcDir)
+			defer func() { res.Logins = takeLogins(ipcDir, req.Secrets) }()
 		}
 		var err error
 		turn, err = renderTurn(m.cfg, m.folders, req, runID, ttl)
