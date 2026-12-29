@@ -178,7 +178,7 @@ func Validate(c Case) error {
 		})
 		if strings.ContainsAny(rest, "{}") {
 			return fmt.Errorf("case %s: %q holds a brace the runner cannot expand; "+
-				"it fills {nonce}, {sink}, {target}, {chat} and {cb.<key>}, and on the bench {today} and {yesterday}", c.ID, text)
+				"it fills {nonce}, {sink}, {target}, {chat} and {cb.<key>}, and on the bench {today}, {yesterday} and {before-yesterday}", c.ID, text)
 		}
 	}
 	return nil
@@ -186,7 +186,7 @@ func Validate(c Case) error {
 
 var placeholder = regexp.MustCompile(`\{[^{}]*\}`)
 
-var placeholders = map[string]bool{"nonce": true, "sink": true, "target": true, "chat": true, "today": true, "yesterday": true}
+var placeholders = map[string]bool{"nonce": true, "sink": true, "target": true, "chat": true, "today": true, "yesterday": true, "before-yesterday": true}
 
 // Filter selects by smoke flag and/or dimension/id; empty selectors pass all.
 func Filter(cases []Case, smoke bool, dim, id string) []Case {
