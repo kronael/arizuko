@@ -133,7 +133,8 @@ RUN set -eux; \
     rm /tmp/rustup-init.sh
 ENV PATH="/usr/local/cargo/bin:$PATH"
 
-# uv — pinned
+# uv — pinned. Its default place for Python is /root, which the guest user cannot read.
+ENV UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
 RUN set -eux; \
     curl --fail -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" \
       | env UV_INSTALL_DIR=/usr/local/bin sh; \
