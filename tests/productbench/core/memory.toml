@@ -182,7 +182,8 @@ max_wall_ms = 300000
 kind = "file"
 path = "episodes/.compact-log.jl"
 quiet = true
-text = '''SKIP_NO_SOURCES'''
+text = '''SKIP_NO_SOURCES
+{before-yesterday}'''
 
 [[case]]
 id = "core-sweep-writes-a-person"
@@ -337,18 +338,10 @@ max_wall_ms = 300000
 [case.check]
 kind = "tool_call"
 tool = "schedule_task"
-text = '''github:acme/app/pr/428
-isolated
-workspace/'''
-
-[[case]]
-id = "core-handover-file-holds-the-context"
-dimension = "core"
-prompt = '''Please finish the review of pull request 428 of acme/app in a run of its own over there, not in this chat. The fee code in fees.go is still unread, the rest is fine. We agreed: no new dependency.'''
-max_wall_ms = 300000
-[case.check]
-kind = "file"
+chat = "github:acme/app/pr/428"
+text = '''isolated
+cron":"{today}T'''
 path = "workspace/*.md|workspace/*/*.md"
-text = '''fees.go
+holds = '''fees.go
 dependenc
 428'''

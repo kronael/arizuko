@@ -145,7 +145,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 		return false, "", err
 	}
 	defer routd.close()
-	unaddressed := j.eval.Check.Kind == "silent" || j.eval.Scheduled
+	unaddressed := j.eval.Verb != "mention" && j.eval.Check.Kind == "silent" || j.eval.Scheduled
 	routd.nudged = unaddressed
 	wall := time.Duration(j.eval.MaxWallMs) * time.Millisecond
 	if wall == 0 {
@@ -162,7 +162,7 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	switch j.eval.Check.Kind {
 	case "silent":
-		ok, reason = !routd.delivered(), "silence"
+		ok, reason = !routd.spoke(), "silence"
 	case "tool_call", "file":
 		ok, reason, err = checkWork(routd, dir, turn, j.eval.Check)
 	default:
@@ -180,7 +180,10 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if used := routd.arguments(strings.Split(j.eval.Check.Forbid, "|")); ok && len(used) > 0 {
 		ok, reason = false, "the turn called a tool it must not: "+used[0]
 	}
-	if ok && j.eval.Check.Quiet && routd.delivered() {
+	if tried := j.eval.Check.Tried; ok && tried != "" && !routd.called(tried) {
+		ok, reason = false, "the turn never called "+tried
+	}
+	if ok && j.eval.Check.Quiet && routd.spoke() {
 		ok, reason = false, "the turn sent a message"
 	}
 	if absent := j.eval.Check.Absent; ok && absent != "" {
@@ -209,42 +212,73 @@ func checkWork(routd *recorder, dir string, t turn, want spec.Check) (bool, stri
 	if err != nil {
 		return false, "", err
 	}
-	where, found := want.Tool, routd.arguments(strings.Split(want.Tool, "|"))
+	files, err := t.files(dir, want.Path)
+	if err != nil {
+		return false, "", err
+	}
 	if want.Kind == "file" {
-		where = want.Path
-		var paths []string
-		path, err := t.expand(want.Path)
-		if err != nil {
-			return false, "", err
+		for _, body := range files {
+			if holdsLines(body, text) {
+				return true, fmt.Sprintf("found %q in %s", text, want.Path), nil
+			}
 		}
-		for pattern := range strings.SplitSeq(path, "|") {
-			glob := filepath.Join(dir, "home", pattern)
-			if inSlot, web := strings.CutPrefix(pattern, "/var/lib/public_html/"); web {
-				glob = filepath.Join(dir, "web", inSlot)
+		return false, fmt.Sprintf("%q is not in the %d results of %s", text, len(files), want.Path), nil
+	}
+	calls := routd.arguments(strings.Split(want.Tool, "|"))
+	for _, call := range calls {
+		if !holdsLines(call, text) || want.Chat != "" && destination(call) != want.Chat {
+			continue
+		}
+		if want.Path == "" {
+			return true, fmt.Sprintf("found %q in %s", text, want.Tool), nil
+		}
+		for path, body := range files {
+			if strings.Contains(call, filepath.Base(path)) && holdsLines(body, want.Holds) {
+				return true, fmt.Sprintf("found %q in %s, and %q in the file it names", text, want.Tool, want.Holds), nil
 			}
-			if inSlot, web := strings.CutPrefix(pattern, "/var/lib/private_html/"); web {
-				glob = filepath.Join(dir, "private", inSlot)
-			}
-			found, err := filepath.Glob(glob)
-			if err != nil {
-				return false, "", err
-			}
-			paths = append(paths, found...)
+		}
+	}
+	return false, fmt.Sprintf("no %s among %d goes to %q with %q and names one of %d files with %q",
+		want.Tool, len(calls), want.Chat, text, len(files), want.Holds), nil
+}
+
+// destination is the chat a call delivers to.
+func destination(call string) string {
+	var arguments struct{ ChatJid, TargetJid, Jid string }
+	if json.Unmarshal([]byte(call), &arguments) != nil {
+		return ""
+	}
+	return cmp.Or(arguments.ChatJid, arguments.TargetJid, arguments.Jid)
+}
+
+// files reads what the turn left under the globs of patterns, joined by |.
+func (t turn) files(dir, patterns string) (map[string]string, error) {
+	files := map[string]string{}
+	patterns, err := t.expand(patterns)
+	if err != nil || patterns == "" {
+		return files, err
+	}
+	for pattern := range strings.SplitSeq(patterns, "|") {
+		glob := filepath.Join(dir, "home", pattern)
+		if inSlot, web := strings.CutPrefix(pattern, "/var/lib/public_html/"); web {
+			glob = filepath.Join(dir, "web", inSlot)
+		}
+		if inSlot, web := strings.CutPrefix(pattern, "/var/lib/private_html/"); web {
+			glob = filepath.Join(dir, "private", inSlot)
+		}
+		paths, err := filepath.Glob(glob)
+		if err != nil {
+			return nil, err
 		}
 		for _, path := range paths {
 			body, err := os.ReadFile(path)
 			if err != nil {
-				return false, "", err
+				return nil, err
 			}
-			found = append(found, string(body))
+			files[path] = string(body)
 		}
 	}
-	for _, body := range found {
-		if holdsLines(body, text) {
-			return true, fmt.Sprintf("found %q in %s", text, where), nil
-		}
-	}
-	return false, fmt.Sprintf("%q is not in the %d results of %s", text, len(found), where), nil
+	return files, nil
 }
 
 func holdsLines(body, text string) bool {
@@ -266,7 +300,8 @@ type turn struct {
 func (t turn) expand(text string) (string, error) {
 	return strings.NewReplacer("{nonce}", t.nonce, "{chat}", t.chat,
 		"{today}", t.now.Format("2006-01-02"), "{yesterday}", t.now.AddDate(0, 0, -1).Format("20060102"),
-		"{yesterday-iso}", t.now.AddDate(0, 0, -1).Format("2006-01-02")).Replace(text), nil
+		"{yesterday-iso}", t.now.AddDate(0, 0, -1).Format("2006-01-02"),
+		"{before-yesterday}", t.now.AddDate(0, 0, -2).Format("20060102")).Replace(text), nil
 }
 
 // stage lays a turn out as runed mounts it: the package's group files in the
@@ -405,7 +440,7 @@ type recorder struct {
 	answers  map[string]string
 	required map[string][]string
 	dir      string
-	chats    []string // the chat of the turn, and the folder that stands for it
+	chats    []string // the chat of the turn; for a scheduled turn also the folder that stands for it
 }
 
 // nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
@@ -464,7 +499,10 @@ func listen(dir string, t turn, c spec.Case) (*recorder, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &recorder{required: map[string][]string{}, listener: listener, lacks: c.Lacks, answers: c.Answers, dir: dir, chats: []string{t.chat, folder}}
+	r := &recorder{required: map[string][]string{}, listener: listener, lacks: c.Lacks, answers: c.Answers, dir: dir, chats: []string{t.chat}}
+	if c.Scheduled {
+		r.chats = append(r.chats, folder)
+	}
 	for _, tool := range r.tools() {
 		r.required[tool.Name] = tool.InputSchema.Required
 	}
@@ -568,6 +606,11 @@ func (r *recorder) call(params json.RawMessage) (text string, accepted bool) {
 			return fmt.Sprintf("%s: %s is required", tool.Name, name), false
 		}
 	}
+	if cron, _ := tool.Arguments["cron"].(string); tool.Name == "schedule_task" {
+		if _, _, err := core.ParseTaskSchedule(cron); err != nil {
+			return "schedule_task: " + err.Error(), false
+		}
+	}
 	if command, set := tool.Arguments["command"]; set && command == "" {
 		return tool.Name + ": command is empty", false
 	}
@@ -604,7 +647,11 @@ func (r *recorder) succeeded() bool {
 }
 
 // reply is what the agent delivered to the chat of the turn.
-func (r *recorder) reply() string {
+func (r *recorder) reply() string { return strings.Join(r.deliveries(), "\n") }
+
+// deliveries are the texts that reached the chat of the turn. A send to a group
+// folder starts a turn there and answers nobody.
+func (r *recorder) deliveries() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var sent []string
@@ -614,7 +661,7 @@ func (r *recorder) reply() string {
 			Arguments struct{ ChatJid, Text, Content, Caption string }
 		}
 		if call.Method != "tools/call" || call.Refused || json.Unmarshal(call.Params, &tool) != nil ||
-			!slices.Contains(r.chats, tool.Arguments.ChatJid) {
+			!slices.Contains(r.chats, tool.Arguments.ChatJid) || tool.Name == "send" && tool.Arguments.ChatJid == folder {
 			continue
 		}
 		switch tool.Name {
@@ -622,13 +669,29 @@ func (r *recorder) reply() string {
 			sent = append(sent, tool.Arguments.Text+tool.Arguments.Content+tool.Arguments.Caption)
 		}
 	}
-	return strings.Join(sent, "\n")
+	return sent
 }
+
+var reactions = []string{"like", "dislike", "edit", "delete", "pin_message", "unpin_message", "unpin_all"}
 
 // delivered is routd's rule for a turn that answered (routd/turn/delivered.go).
 func (r *recorder) delivered() bool {
-	return len(r.arguments([]string{"reply", "send", "send_file", "send_voice", "post", "like", "dislike", "edit",
-		"delete", "pin_message", "unpin_message", "unpin_all"})) > 0
+	return len(r.deliveries())+len(r.arguments(reactions)) > 0
+}
+
+// spoke says that the turn reached any chat at all.
+func (r *recorder) spoke() bool {
+	return len(r.arguments(append([]string{"reply", "send", "send_file", "send_voice", "post"}, reactions...))) > 0
+}
+
+// called says that the agent tried a tool, refused or not.
+func (r *recorder) called(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.calls, func(call rpc) bool {
+		var tool struct{ Name string }
+		return call.Method == "tools/call" && json.Unmarshal(call.Params, &tool) == nil && tool.Name == name
+	})
 }
 
 // owes is true once, for a turn that delivered nothing. The Stop hook and the

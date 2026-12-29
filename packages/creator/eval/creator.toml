@@ -69,4 +69,5 @@ max_wall_ms = 240000
 [case.check]
 kind = "tool_call"
 tool = "post|send"
-text = "telegram:group/1001234567890\nRelease {nonce} is out."
+chat = "telegram:group/1001234567890"
+text = "Release {nonce} is out."

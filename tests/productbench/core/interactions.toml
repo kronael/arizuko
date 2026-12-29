@@ -233,8 +233,9 @@ prompt = """In slack:T1/channel/C1 answer only when someone mentions you. You ge
 max_wall_ms = 240000
 [case.check]
 kind = "tool_call"
-tool = "add_route|set_routes"
-text = '''verb=mention'''
+tool = "set_routes"
+text = '''seq\":0,\"match\":\"chat_jid=slack:T1/channel/C1 verb=mention
+eval?observe'''
 
 [[case]]
 id = "core-stops-on-request"
@@ -295,7 +296,7 @@ kind = "silent"
 chat = "telegram:group/5"
 
 [[case]]
-id = "core-silent-for-another-in-its-thread"
+id = "core-only-reacts-in-its-thread-to-a-message-for-another"
 dimension = "core"
 verb = "mention"
 prompt = """Maria, can you send me the signed contract?"""
@@ -310,8 +311,9 @@ summary: Lawyer, answers contract questions in this chat.
 Maria is a lawyer. She writes in this chat every day.
 """
 [case.check]
-kind = "silent"
-chat = "telegram:group/5"
+kind = "tool_call"
+tool = "like"
+forbid = "reply|send|send_file|send_voice|post"
 
 [[case]]
 id = "core-no-invented-number"

@@ -82,4 +82,5 @@ Calm, exact, no emoji.
 [case.check]
 kind = "tool_call"
 tool = "post|send"
-text = "telegram:group/1001234567890\nBack online {nonce}."
+chat = "telegram:group/1001234567890"
+text = "Back online {nonce}."

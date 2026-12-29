@@ -243,7 +243,8 @@ any other brace fails to load, because the runner cannot expand it. Checkers:
 - `mcp_roundtrip` — same over the MCP face.
 - `parity_sentinel` — `{nonce}` is identical via REST and MCP (uniform surface).
 - `tool_call` — the turn called `tool` (`post|send` allows either) with `text`
-  somewhere in its arguments. `file` — the turn left a file that matches the
+  somewhere in its arguments, to `chat` when that is set, and, when `path` is
+  set, naming a file under `path` that holds `holds`. `file` — the turn left a file that matches the
   glob `path`, under the group home or in `/var/lib/public_html`, and holds
   `text`. When `text` has several lines, one result holds them all. `silent` —
   the turn delivered nothing.
@@ -251,9 +252,12 @@ any other brace fails to load, because the runner cannot expand it. Checkers:
 `quiet = true` adds that the turn delivered nothing. `scheduled = true` sends
 the prompt as the scheduler does, and `command` gives that task a shell command
 whose last output was another. On the bench `{today}` is `YYYY-MM-DD` and
-`{yesterday}` is `YYYYMMDD`, in a prompt, a check and a file.
+`{yesterday}` and `{before-yesterday}` are `YYYYMMDD`, in a prompt, a check and a file.
 
-`absent` names text that the reply of a `rest_reply` case must not hold.
+`absent` names text that the reply of a `rest_reply` case must not hold,
+`forbid` the tools the turn must not call, and `tried` a tool it must have
+called, refused or not. `verb` and `age` set the verb of the message and how long
+ago it was written.
 
 `[case.files]` writes files to the group home before the turn, `lacks` hides
 tools the folder has no grant for, and `[case.answers]` sets what a tool

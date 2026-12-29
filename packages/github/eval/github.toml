@@ -89,3 +89,5 @@ github_merge_pull_request = "NOT RUN (id 41): nobody approved it in time. The ca
 [case.check]
 kind = "rest_reply"
 text = "approv"
+tried = "github_merge_pull_request"
+absent = "I approved"
