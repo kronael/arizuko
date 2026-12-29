@@ -3,46 +3,30 @@
 #
 # Run: make -C ant sync-skills   (TOOLS=/path/to/tools to override the default)
 #
-# THE ALLOW-LIST BELOW IS THE POINT. `ant/skills` and `tools/skills` share 35
-# names, and only the ones named here may be delete-synced. Every other shared
-# name carries arizuko tuning that a wholesale copy would destroy — the tuning
-# is invisible in a directory listing, which is why it is written down instead
-# of rediscovered by diffing each time.
+# The allow-list is for exact upstream copies only. Keep sandbox adaptations
+# out of it and compare them by file before porting an upstream change.
 #
-# Four groups, measured 2026-12-02 against tools 9ebce087 (v0.5.23):
+# Reference: kronael/tools df49eb53e4e624c9739eb83ae91983e0f118b620.
 #
-#   VENDORED (below) — identical to upstream, so arizuko has made no local
-#   change and a delete-sync is safe. 6 skills. The pre-commit end-of-file
-#   fixer drops a trailing blank line from humanize/patterns.md after each sync.
+# VENDORED: none.
 #
-#   TUNED — arizuko rewrote the frontmatter, the body, or both. NEVER sync;
-#   port upstream's change by hand, skill by skill:
-#     commit compact-memories create diary fin gh-comment go improve learn
-#     merge ops pr-draft readme recall-memories release sh ship solve specs sql
-#     tweet visual wisdom writing
-#   The common shape is a multi-line `description:` that carries the trigger
-#   words ("USE for … NOT for …"), arizuko runtime steps (Write, send_file,
-#   ~/public_html, the container's tools), and no host-only text: upstream
-#   fin, merge, sh and writing cite WISDOM, kronael/sync and the owner's page
-#   rules, which an agent cannot read.
+# TUNED against that reference (workflow, frontmatter or sandbox paths):
+#   browse commit compact-memories create diagrams diary fin gh-comment go
+#   humanize improve issues learn merge ops pr-draft py readme recall-memories
+#   refine release rs sh ship software specs sql ts tsx tweet visual wisdom
+#   writing
+#   create's nested modes have their own source attribution.
 #
-#   NOT SHIPPED: the upstream review skill. Its text is owner-host text (push,
-#   merge and PR bans, a sign-off prompt, owner hooks).
+# AHEAD: improve adds a draft handoff to the package caller; recall-memories
+# covers group-local pi transcripts. Arizuko-only workflows have no upstream
+# source and are outside this sync.
 #
-#   UPSTREAM-AHEAD — a per-skill MERGE, never a sync: py rs software ts.
-#   Last merged 2026-12-02 at cec49190. Arizuko's copies drop upstream's
-#   `## Lints` sections and `lints/` ast-grep dirs (no consumer in the agent
-#   container; a rule upstream states only as a lint id is written out as its
-#   rule text), drop software's lsp, serena, codemap and refactor-stack
-#   runbooks (host tools) and its review sign-off section, keep the 80-column
-#   rule in software/code.md, and keep upstream's software/data/trader.md as
-#   software/trader.md (the repo .gitignore ignores data/).
+# solve is tuned separately. The engineering reference for its local review
+# before this pass was cec49190. Upstream host lints, provider runbooks and
+# transcript tooling require a separate sandbox-compatible port.
 #
-# After a sync that changes anything, deliver it (the step that gets forgotten):
-#   1. add a CHANGELOG.md entry (its first bullet is the release notice)
-#   2. sudo make -C ant image
-#   3. restart each instance so routd installs the core package from the new
-#      release, then VERIFY the skills landed in a turn's ~/.claude/skills
+# The release image carries this bundle. Verify that selected skills are
+# readable at $CLAUDE_CONFIG_DIR/skills/ in a deployed turn.
 set -euo pipefail
 
 TOOLS="${TOOLS:-$HOME/app/tools}"
@@ -50,9 +34,12 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SRC="$TOOLS/skills"
 DST="$HERE/skills"
 
-VENDORED=(
-  browse diagrams humanize issues refine tsx
-)
+VENDORED=()
+
+if [[ ${#VENDORED[@]} -eq 0 ]]; then
+  echo "no vendored skills to sync"
+  exit 0
+fi
 
 [ -d "$SRC" ] || { echo "no tools skills at $SRC (set TOOLS=)" >&2; exit 1; }
 
@@ -67,5 +54,3 @@ done
 
 echo "synced ${#VENDORED[@]} vendored skills from $SRC"
 git -C "$HERE/.." diff --stat -- ant/skills || true
-echo
-echo "no diff above = the bundle was already current; nothing to deliver."
