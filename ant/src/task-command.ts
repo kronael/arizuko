@@ -11,6 +11,7 @@ export interface TaskCommand {
   exit: number;
   changed: boolean;
   output: string;
+  first: boolean;
   // seen is the exit code and output digest; routd keeps it on the task once the
   // agent has dealt with the change, and the next run is compared with it.
   seen: string;
@@ -63,9 +64,13 @@ export async function runTaskCommand(
   await runRows(policy, 'PostToolUse', { ...call, hook_event_name: 'PostToolUse', tool_response: { exit: run.exit } } satisfies ToolEvent);
 
   const seen = `${run.exit} ${run.digest}`;
-  return { exit: run.exit, changed: seen !== lastSeen, output: run.output, seen };
+  return { exit: run.exit, changed: seen !== lastSeen, first: lastSeen === '', output: run.output, seen };
 }
 
 export function renderTaskCommand(command: string, run: TaskCommand): string {
-  return `<task-command exit="${run.exit}">\n<command>${command}</command>\n<output>\n${run.output}\n</output>\n</task-command>`;
+  // The agent cannot see the last output, so without this it looks for one.
+  const why = run.first
+    ? 'This is the first run of the task\'s command. There is no earlier output to compare with.'
+    : 'The output or the exit code of the task\'s command has CHANGED since its last run. Do now what the task asks for on a change.';
+  return `<task-command exit="${run.exit}">\n${why}\n<command>${command}</command>\n<output>\n${run.output}\n</output>\n</task-command>`;
 }

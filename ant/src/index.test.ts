@@ -1,7 +1,7 @@
 // The chassis <status> pipeline: statusBlocks is THE one extraction site, so a
 // harness only has to put its assistant text on the frame.
 
-import { beforeEach, describe, test, expect } from 'bun:test';
+import { afterEach, beforeEach, describe, test, expect } from 'bun:test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -683,7 +683,12 @@ describe('withMemory', () => {
     return dir;
   };
   const prompt = '<user id="tg-42" />\n\nhello';
+  const configured = process.env.CLAUDE_CONFIG_DIR;
   beforeEach(() => { process.env.CLAUDE_CONFIG_DIR = path.join(import.meta.dir, '..'); });
+  afterEach(() => {
+    if (configured === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = configured;
+  });
 
   test('a new task gets work, the person and the diary before the prompt', async () => {
     const text = await withMemory({ manual: 'rendered' }, prompt, undefined, home());

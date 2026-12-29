@@ -30,7 +30,7 @@ export const AGENTS: Record<string, AgentDefinition> = {
   haiku: tier('haiku', 'low',
     'Haiku — fast, cheap model for mechanical tasks (renaming, single-file edits, simple lookups).'),
 
-  distill: role('distill', 'Extract essence through recursive summarization using 5/3 approach',
+  distill: role('distill', 'Cut a long text to its core in rounds and keep its numbers, names and dates.',
     ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'TodoWrite', 'Task', 'WebSearch', 'WebFetch']),
   improve: role('improve', 'Improve, enhance, fix, cleanup, refactor, optimize, polish code quality.',
     ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebSearch', 'WebFetch']),

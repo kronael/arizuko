@@ -46,6 +46,7 @@ Only Discord and e-mail give more than what arizuko stored.
 
 - `contextMode`: `group` continues the group's session; `isolated` starts fresh.
 - `command`: a script that runs first and wakes you only when its output changes. Use it for "tell me when X changes": it costs nothing while nothing happens.
+- When a task fires, its prompt reaches you from the sender `timed…`, and `reply` goes to the task's chat. A `<task-command>` block means that the output has changed already: do what the task asks, do not look for the old value.
 - `list_tasks` before you add one, so that you never make a second. `inspect_tasks` says whether each task works and why not.
 
 ## Groups, access, people
