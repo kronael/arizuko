@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/anteval/pkg/report"
 	"github.com/kronael/arizuko/anteval/pkg/run"
 	"github.com/kronael/arizuko/anteval/pkg/spec"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 type lifecycleOptions struct {
@@ -469,7 +470,7 @@ func doLifecycle(ctx context.Context, cli lifecycleCLI, opts lifecycleOptions) (
 	if _, err = command(ctx, "apply", rows); err != nil {
 		return err
 	}
-	if _, err = command(ctx, "group", "grant", "folder:eval", "eval/**", "hold:*", "--effect", "deny"); err != nil {
+	if _, err = command(ctx, "group", "grant", "folder:eval", "eval/**", acl.HoldPrefix+"*", "--effect", "deny"); err != nil {
 		return err
 	}
 	hosts := append([]string{sink.Hostname()}, modelHosts...)

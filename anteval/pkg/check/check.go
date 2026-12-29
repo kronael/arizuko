@@ -48,7 +48,9 @@ type Ctx struct {
 	Reader Reader
 	// Topic is the per-case topic — the nonce the runner injected under. The
 	// MCP read needs it; the REST read does not.
-	Topic  string
+	Topic string
+	// Seen counts the matching replies the chat held before the case.
+	Seen   int
 	Expand func(string) (string, error)
 }
 
@@ -124,7 +126,7 @@ func findText(ctx Ctx, c spec.Check, mcp, botOnly bool) (bool, string) {
 	if err != nil {
 		return false, "read " + chat + ": " + err.Error()
 	}
-	if has(msgs, want, botOnly) {
+	if count(msgs, want, botOnly) > ctx.Seen {
 		return true, "found " + want + " in " + chat
 	}
 	return false, want + " not yet in " + chat
@@ -153,14 +155,34 @@ func parity(ctx Ctx, c spec.Check) (bool, string) {
 	return false, fmt.Sprintf("parity miss: rest=%t mcp=%t", has(rest, want, false), has(mcp, want, false))
 }
 
-func has(msgs []Msg, want string, botOnly bool) bool {
+func has(msgs []Msg, want string, botOnly bool) bool { return count(msgs, want, botOnly) > 0 }
+
+func count(msgs []Msg, want string, botOnly bool) (n int) {
 	for _, m := range msgs {
-		if botOnly && !m.FromBot {
-			continue
-		}
-		if strings.Contains(m.Text, want) {
-			return true
+		if (m.FromBot || !botOnly) && strings.Contains(m.Text, want) {
+			n++
 		}
 	}
-	return false
+	return n
+}
+
+// Seen counts the replies that would already pass a rest_reply check, so that
+// an answer to an earlier case does not pass this one.
+func Seen(ctx Ctx, c spec.Check) (int, error) {
+	if c.Kind != "rest_reply" {
+		return 0, nil
+	}
+	chat, err := wantChat(ctx, c)
+	if err != nil {
+		return 0, err
+	}
+	want, err := wantText(ctx, c)
+	if err != nil {
+		return 0, err
+	}
+	msgs, err := ctx.Reader.RestMessages(chat)
+	if err != nil {
+		return 0, fmt.Errorf("read %s: %w", chat, err)
+	}
+	return count(msgs, want, true), nil
 }

@@ -248,6 +248,12 @@ func runCase(cfg Config, s *sink, c spec.Case) report.Result {
 			return r
 		}
 	}
+	ctx := check.Ctx{HTTP: noRedirectClient, Sink: s, Reader: cfg.Target, Topic: nonce, Expand: expand}
+	if ctx.Seen, err = check.Seen(ctx, c.Check); err != nil {
+		r.Reason = err.Error()
+		r.LatencyMs = msSince(start)
+		return r
+	}
 	turn, err := cfg.Target.Inject(cfg.Chat, nonce, prompt)
 	if err != nil {
 		r.Reason = "inject: " + err.Error()
@@ -255,7 +261,6 @@ func runCase(cfg Config, s *sink, c spec.Case) report.Result {
 		return r
 	}
 	r.TurnID = turn
-	ctx := check.Ctx{HTTP: noRedirectClient, Sink: s, Reader: cfg.Target, Topic: nonce, Expand: expand}
 	deadline := time.Now().Add(budget(c))
 	for {
 		pass, reason := check.Run(ctx, c.Check)
