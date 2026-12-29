@@ -248,7 +248,10 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case wantSSE:
-		serveSSE(w, r, ch, nil)
+		serveSSE(w, r, ch, s.keepalive, nil, func() bool {
+			_, ok := s.routeTokenRow(r, r.PathValue("token"))
+			return ok
+		})
 	default:
 		resp := map[string]any{
 			"user":    userFrame,
@@ -447,7 +450,10 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
-	s.serveTopicStream(w, r, row.JID, topic)
+	s.serveTopicStream(w, r, row.JID, topic, func() bool {
+		_, ok := s.routeTokenRow(r, r.URL.Query().Get("token"))
+		return ok
+	})
 }
 
 func waitForAssistant(ctx context.Context, ch <-chan string, turnID string) (map[string]any, bool) {

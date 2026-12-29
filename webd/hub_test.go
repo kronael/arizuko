@@ -14,6 +14,9 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // subscribe wires a channel that receives publishes for folder/topic.
@@ -326,5 +329,64 @@ func TestHubSeparatesChatAndTopicCoordinates(t *testing.T) {
 	case frame := <-ch:
 		t.Fatalf("received another chat's frame: %s", frame)
 	default:
+	}
+}
+
+// A grant deleted or a link switched off while its stream is open ends the
+// stream at the next keepalive, on every surface that opens one.
+func TestOpenStreamClosesWhenItsAccessIsRevoked(t *testing.T) {
+	s, _, st := newTestServer(t)
+	s.keepalive = 20 * time.Millisecond
+	seedGroup(t, st, "main", "Main")
+	seedACL(t, st, "alice", "interact", "main", "allow")
+	if err := messages.PutMessage(st, core.Message{ID: "turn", ChatJID: "web:main",
+		Content: "q", Timestamp: time.Now(), Topic: "tt", TurnID: "turn"}); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(s.handler())
+	t.Cleanup(srv.Close)
+	open := func(method, path, user, body string) *bufio.Reader {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		t.Cleanup(cancel)
+		req, err := http.NewRequestWithContext(ctx, method, srv.URL+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-User-Sub", user)
+		req.Header.Set("Accept", "text/event-stream")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s %s: status %d", method, path, resp.StatusCode)
+		}
+		r := bufio.NewReader(resp.Body)
+		for line := ""; line != ": ping\n"; {
+			if line, err = r.ReadString('\n'); err != nil {
+				t.Fatalf("%s %s: no keepalive: %v", method, path, err)
+			}
+		}
+		return r
+	}
+
+	token := seedChatToken(t, st, "main")
+	streams := map[string]*bufio.Reader{
+		"signed-in": open("GET", "/me/chats/main/tt/sse", "user:alice", ""),
+		"guest":     open("GET", "/chat/stream?token="+token+"&topic=tt", "", ""),
+		"turn":      open("GET", "/chat/"+token+"/turn/sse", "", ""),
+		"post":      open("POST", "/chat/"+token, "", "content=hi&topic=other"),
+	}
+	seedACL(t, st, "alice", "interact", "main", "deny")
+	if revoked, err := routes.RevokeRouteToken(st, "web:main", "main"); err != nil || !revoked {
+		t.Fatalf("revoke: %v %v", revoked, err)
+	}
+	for name, r := range streams {
+		if _, err := io.Copy(io.Discard, r); err != nil {
+			t.Errorf("%s stream stayed open after the revocation: %v", name, err)
+		}
 	}
 }

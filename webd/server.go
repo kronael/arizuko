@@ -34,6 +34,7 @@ type server struct {
 	limiter     *rateLimiter
 	anonDOS     *anonShield // anon DoS shield for /chat/ + /hook/, client-IP keyed
 	uploads     *uploads
+	keepalive   time.Duration // between SSE pings, and between access rechecks
 }
 
 const (
@@ -45,11 +46,12 @@ const (
 func newServer(cfg config, stRoutd *store.Store, h *hub, rc *chanlib.RouterClient, ks *auth.KeySet, svc *auth.TokenSource) *server {
 	s := &server{
 		cfg: cfg, stRoutd: stRoutd, hub: h, rc: rc,
-		proxyd:  newProxydClient(cfg.proxydURL, svc),
-		ks:      ks,
-		limiter: newRateLimiter(hookRequestsPerMinute, webRequestsPerMinute),
-		anonDOS: newAnonShield(anonymousRequestsPerMinute, time.Minute),
-		uploads: newUploads(),
+		proxyd:    newProxydClient(cfg.proxydURL, svc),
+		ks:        ks,
+		limiter:   newRateLimiter(hookRequestsPerMinute, webRequestsPerMinute),
+		anonDOS:   newAnonShield(anonymousRequestsPerMinute, time.Minute),
+		uploads:   newUploads(),
+		keepalive: sseKeepalive,
 	}
 	s.requireUser = s.requireIdentified
 	return s

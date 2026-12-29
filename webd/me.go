@@ -19,7 +19,8 @@ func (s *server) handleMeSSE(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
-	s.serveTopicStream(w, r, groupfolder.WebJID(folder), topic)
+	s.serveTopicStream(w, r, groupfolder.WebJID(folder), topic,
+		func() bool { return s.mayFolder(r, folder) })
 }
 
 // meFolderTopic extracts folder and topic from a path like

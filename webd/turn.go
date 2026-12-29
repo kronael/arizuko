@@ -184,7 +184,8 @@ func (s *server) activeProgressEvent(chatJID, topic, msg string) bool {
 
 // serveTopicStream is the live stream of one (chat, topic): the active progress rows, then the hub's frames through the
 // progress filter. Both the route-token and the signed-in streams run it.
-func (s *server) serveTopicStream(w http.ResponseWriter, r *http.Request, chatJID, topic string) {
+func (s *server) serveTopicStream(w http.ResponseWriter, r *http.Request, chatJID, topic string,
+	mayRead func() bool) {
 	if !s.hub.canSubscribe() {
 		http.Error(w, "too many subscriptions", http.StatusServiceUnavailable)
 		return
@@ -211,7 +212,8 @@ func (s *server) serveTopicStream(w http.ResponseWriter, r *http.Request, chatJI
 			return
 		}
 	}
-	serveSSE(w, r, ch, func(msg string) bool { return s.activeProgressEvent(chatJID, topic, msg) })
+	serveSSE(w, r, ch, s.keepalive,
+		func(msg string) bool { return s.activeProgressEvent(chatJID, topic, msg) }, mayRead)
 }
 
 func (s *server) authorizeTurn(w http.ResponseWriter, r *http.Request) (folder, chatJID, turnID string) {
@@ -384,7 +386,7 @@ func (s *server) handleTurnSSE(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	tick := time.NewTicker(15 * time.Second)
+	tick := time.NewTicker(s.keepalive)
 	defer tick.Stop()
 
 	for {
@@ -405,6 +407,9 @@ func (s *server) handleTurnSSE(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-tick.C:
+			if _, ok := routes.LookupRouteToken(s.stRoutd, r.PathValue("token")); !ok {
+				return
+			}
 			if writeSSE(w, flusher, ": ping\n\n") != nil {
 				return
 			}
