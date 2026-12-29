@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -406,5 +407,32 @@ func TestRevoke_RefusalIsAnError(t *testing.T) {
 			t.Errorf("status %d: err = %v", status, err)
 		}
 		srv.Close()
+	}
+}
+
+// GitHub revokes on DELETE from the OAuth app itself; a POST there only checks
+// the token and leaves it live.
+func TestRevoke_GitHubDeletesTheTokenAsTheApp(t *testing.T) {
+	providers, _, err := loadRegistry("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var method, id, secret, body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+		id, secret, _ = r.BasicAuth()
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	github := providers["github"]
+	github.RevokeURL = srv.URL + "/applications/{client_id}/token"
+	e := NewEngineWith(map[string]Provider{"github": github}, map[string]ClientCreds{"github": {ID: "cid", Secret: "csecret"}})
+	if err := e.Revoke(t.Context(), "github", "gho_x"); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodDelete || id != "cid" || secret != "csecret" || body != `{"access_token":"gho_x"}` {
+		t.Errorf("%s as %s:%s with %s", method, id, secret, body)
 	}
 }

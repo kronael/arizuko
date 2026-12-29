@@ -721,7 +721,8 @@ config. You write no Go and rebuild nothing.
 
    `allowed_domain` is documentation only. No code enforces it, so it bounds
    nothing. The API host of the provider still needs its own `network_rules`
-   row for any agent shell that calls it.
+   row for any agent shell that calls it. A provider that revokes by a `DELETE`
+   from the client itself, as GitHub does, also takes `revoke_method = "DELETE"`.
 
    `auth_url`, `token_url` and `secret_key` are required. A missing field is a
    hard boot error that names the file. Two providers that share one

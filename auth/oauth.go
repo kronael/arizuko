@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -33,6 +34,23 @@ func PostForm(ctx context.Context, endpoint string, data url.Values) (*http.Resp
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	return httpClient.Do(req)
+}
+
+// DeleteToken revokes token at a provider that takes a DELETE from the client
+// itself.
+func DeleteToken(ctx context.Context, endpoint, clientID, clientSecret, token string) (*http.Response, error) {
+	body, err := json.Marshal(map[string]string{"access_token": token})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(clientID, clientSecret)
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	return httpClient.Do(req)
 }

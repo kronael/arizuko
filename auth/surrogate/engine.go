@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"sort"
@@ -258,8 +259,12 @@ func (e *Engine) Revoke(ctx context.Context, provider, token string) error {
 	if err != nil {
 		return err
 	}
-	form := url.Values{"access_token": {token}, "token": {token}}
-	resp, err := auth.PostForm(ctx, endpoint, form)
+	var resp *http.Response
+	if p.RevokeMethod == http.MethodDelete {
+		resp, err = auth.DeleteToken(ctx, endpoint, c.ID, c.Secret, token)
+	} else {
+		resp, err = auth.PostForm(ctx, endpoint, url.Values{"access_token": {token}, "token": {token}})
+	}
 	if err != nil {
 		return err
 	}

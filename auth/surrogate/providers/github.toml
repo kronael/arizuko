@@ -5,6 +5,8 @@
 auth_url       = "https://github.com/login/oauth/authorize"
 token_url      = "https://github.com/login/oauth/access_token"
 revoke_url     = "https://api.github.com/applications/{client_id}/token"
+# A POST to this address only checks the token.
+revoke_method  = "DELETE"
 scopes         = ["repo", "read:user"]
 secret_key     = "GITHUB_TOKEN"
 # Documentation only — nothing reads this. Egress is bounded by the folder's
