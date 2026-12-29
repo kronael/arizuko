@@ -236,8 +236,9 @@ func TestBroker_ReconnectDuringRefreshKeepsTheNewCredential(t *testing.T) {
 			})
 			seedOAuthRow(t, db, "old-access", "refresh-1", time.Now().Add(30*time.Second))
 
-			if _, _, err := db.ConnectorSecrets("main", "github:alice", []string{"GITHUB_TOKEN"}); err != nil {
-				t.Fatal(err)
+			got, _, err := db.ConnectorSecrets("main", "github:alice", []string{"GITHUB_TOKEN"})
+			if err != nil || got["GITHUB_TOKEN"] != "reconnected" {
+				t.Fatalf("the call got %q, %v; want the new credential", got["GITHUB_TOKEN"], err)
 			}
 			reader := store.NewOver(db.Obj())
 			reader.SetSecretKeys([]byte("k"))
