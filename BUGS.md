@@ -127,28 +127,23 @@ The chat's cursor, which was the measure before `L1081`, had the same fault. Rea
 - **Fix:** measure the last turn of the folder and topic. No index answers that today.
 - **Status:** open
 
-## L1151 — a GitHub turn that answered through `gh` ends with "Agent could not produce a reply" (2026-12-30, open)
+## ✅ FIXED 2026-12-30 4bc09cdcc883da463e8841c4e17ef9ca7ca51eea L1151 — a turn that ends in silence on purpose posts "Agent could not produce a reply" (2026-12-30)
 
-`turn.Delivered` (`routd/turn/delivered.go`) counts a bot row of the turn in its chat and the
-`message.*` actions. A review or comment that the agent posts with `gh` leaves neither, and gitd
-drops its echo as the bot's own. The assignment owes an answer, so routd nudges once and then posts
-the notice below the answer. The nudge does not say that a `gh` post does not count, and it offers
-`like`, which gitd does not support (`chanlib.NoSocial`). `ant/skills/pr-assigned/SKILL.md` step 4 says "Send" and does not name `reply`.
+An addressed turn that delivered nothing got one nudge, and a second silent end posted the notice
+(`routd/turns.go`). Every message on a trigger route counts as addressed, so the notice also followed
+turns in which the agent was right to stay silent, as `ant/CLAUDE.md` § When to respond tells it to.
 
-Seen on `vumilan/morha`, times in UTC. That the agent used `gh` is inferred: a `reply` would have
-counted.
-
-- PR 671, 2026-12-19: comment 15:22:27, notice 15:23:08.
-- PR 670, 2026-12-19: comment edited 15:55:07, notice 15:55:16.
-- PR 714, 2026-12-26: review 16:04:58, comment 16:05:03, notice 16:05:32.
-- PR 606, 2026-12-03: answer 08:19:25, the status line edited into the notice 08:19:35.
-
-- **Severity:** medium, correctness. A person reads a failure under a finished review.
-- **Measured:** no test — the fault is what the agent does with the instruction.
-- **Fix:** instruction first. The nudge says that only `reply` counts, not a post through `gh`, and
-  step 4 of `pr-assigned` names `reply` for the closing summary.
-- **Not the fix:** hiding the notice on GitHub. It would also hide a turn that posted nothing.
-- **Status:** open
+- **Seen:** in a channel where a person had asked for answers to mentions only, 8 notices in 4 minutes
+  (2026-12, sloth's issue list, `gw-silent-turn-posts-failure`).
+- **Seen:** on `vumilan/morha` PR 606, 670, 671 and 714 (2026-12-03 to 2026-12-26), 9 to 41 s after
+  the agent's own comment or review. A post through `gh` leaves no bot row, so it does not count as
+  delivered; that the agent used `gh` is inferred.
+- **Severity:** medium, correctness. A person reads a failure where nothing failed.
+- **Fix:** a silent end after the nudge is the agent's decision and posts nothing. The nudge says
+  that the turn may end. A crash, a timeout and a run without a result keep their notices.
+- **Measured:** `TestSubmitTurnCompletionOutcomes`, `TestCompletionProgressRetryPreservesOutcome`. On
+  Claude with a manual that hides `reply`, 6 of 6 answers arrived after the nudge.
+- **Status:** fixed
 
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
