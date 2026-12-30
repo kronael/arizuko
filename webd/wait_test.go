@@ -14,9 +14,9 @@ func TestWaitForAssistant_GetsFrame(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	m, ok := waitForAssistant(ctx, ch, "t1")
-	if !ok {
-		t.Fatal("waitForAssistant returned false, want true")
+	m, _ := waitForAssistant(ctx, ch, "t1")
+	if m == nil {
+		t.Fatal("no answer, want the assistant frame")
 	}
 	if m["role"] != "assistant" {
 		t.Errorf("role = %v, want assistant", m["role"])
@@ -37,8 +37,8 @@ func TestWaitForAssistant_SkipsNonAssistant(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	m, ok := waitForAssistant(ctx, ch, "t1")
-	if !ok {
+	m, _ := waitForAssistant(ctx, ch, "t1")
+	if m == nil {
 		t.Fatal("expected assistant frame")
 	}
 	if m["id"] != "a1" {
@@ -46,27 +46,27 @@ func TestWaitForAssistant_SkipsNonAssistant(t *testing.T) {
 	}
 }
 
-// waitForAssistant returns false when context is cancelled.
+// waitForAssistant returns nothing when context is cancelled.
 func TestWaitForAssistant_ContextCancel(t *testing.T) {
 	ch := make(chan string) // no frames
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // already cancelled
-	_, ok := waitForAssistant(ctx, ch, "t1")
-	if ok {
-		t.Error("want false on cancelled context")
+	m, ended := waitForAssistant(ctx, ch, "t1")
+	if m != nil || ended != "" {
+		t.Error("want nothing on cancelled context")
 	}
 }
 
-// waitForAssistant returns false when channel is closed with no assistant frame.
+// waitForAssistant returns nothing when channel is closed with no assistant frame.
 func TestWaitForAssistant_ChannelClose(t *testing.T) {
 	ch := make(chan string, 1)
 	ch <- "event: message\ndata: {\"role\":\"user\"}\n\n"
 	close(ch)
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	_, ok := waitForAssistant(ctx, ch, "t1")
-	if ok {
-		t.Error("want false when channel closed without assistant frame")
+	m, ended := waitForAssistant(ctx, ch, "t1")
+	if m != nil || ended != "" {
+		t.Error("want nothing when channel closed without assistant frame")
 	}
 }
 
@@ -80,8 +80,24 @@ func TestWaitForAssistant_SkipsProgressAndOtherTurns(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	m, ok := waitForAssistant(ctx, ch, "t1")
-	if !ok || m["id"] != "failed" {
-		t.Fatalf("got %v, %v; want the final notice of t1", m, ok)
+	m, _ := waitForAssistant(ctx, ch, "t1")
+	if m["id"] != "failed" {
+		t.Fatalf("got %v; want the final notice of t1", m)
+	}
+}
+
+// A turn that ends in silence ends the wait with its status. Another turn's end
+// and a checkpoint do not.
+func TestWaitForAssistant_EndsWithASilentTurn(t *testing.T) {
+	ch := make(chan string, 4)
+	ch <- "event: round_done\ndata: {\"turn_id\":\"t0\",\"status\":\"error\"}\n\n"
+	ch <- "event: round_done\ndata: {\"turn_id\":\"t1\",\"status\":\"checkpoint\"}\n\n"
+	ch <- "event: round_done\ndata: {\"turn_id\":\"t1\",\"status\":\"success\"}\n\n"
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	m, ended := waitForAssistant(ctx, ch, "t1")
+	if m != nil || ended != "success" {
+		t.Fatalf("got %v, %q; want no answer and success", m, ended)
 	}
 }

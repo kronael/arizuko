@@ -231,7 +231,7 @@ func CallbackClosed(tc turns.TurnContext) bool {
 	return tc.State == schema.TurnPendingRetry || tc.RunReturned || (tc.AttemptID != "" && tc.ProviderFailureAttempt == tc.AttemptID)
 }
 
-// turnLocks serializes progress, completion and nudge decisions per turn.
+// turnLocks serializes progress and completion per turn.
 var turnLocks = struct {
 	sync.Mutex
 	entries map[string]*turnLock

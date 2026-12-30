@@ -148,7 +148,7 @@ Metrics are declared once in `metrics.go`:
 | metric                                                                                             | what it counts                                               |
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `arizuko_turn_duration_seconds`, `arizuko_turns_total`, `arizuko_silent_turns_total`               | the turn: how long, how many, how many answered nothing      |
-| `arizuko_nudged_turns_total`                                                                       | nudged turns completed as `delivered` or `silent`, by folder |
+| `arizuko_unanswered_turns_total`                                                                   | addressed turns that ended without an answer, by folder      |
 | `arizuko_model_tokens_total`                                                                       | token usage                                                  |
 | `arizuko_container_spawns_total`, `arizuko_container_active`, `arizuko_container_duration_seconds` | the spawn                                                    |
 | `arizuko_requests_total`, `arizuko_request_duration_seconds`                                       | HTTP, per daemon — every daemon emits these two              |

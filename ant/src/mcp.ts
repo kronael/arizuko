@@ -112,23 +112,8 @@ export function rpc(method: string, params: unknown, socketPath = MCP_SOCK): Pro
   });
 }
 
-export interface TurnAck {
-  nudge: string;
-}
-
-function nudgeFrom(result: unknown) {
-  if (result == null || typeof result !== 'object') throw new Error('invalid turn response');
-  const nudge = 'nudge' in result ? result.nudge : '';
-  if (typeof nudge !== 'string') throw new Error('invalid turn nudge');
-  return nudge;
-}
-
-export async function submitTurn(p: SubmitTurnPayload, socketPath = MCP_SOCK) {
-  return { nudge: nudgeFrom(await rpc('submit_turn', p, socketPath)) };
-}
-
-export async function checkTurn(turnID: string, socketPath = MCP_SOCK) {
-  return { nudge: nudgeFrom(await rpc('check_turn', { turn_id: turnID }, socketPath)) };
+export async function submitTurn(p: SubmitTurnPayload, socketPath = MCP_SOCK): Promise<void> {
+  await rpc('submit_turn', p, socketPath);
 }
 
 export async function submitStatus(p: SubmitStatusPayload): Promise<TurnStatusAck> {

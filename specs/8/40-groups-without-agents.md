@@ -128,6 +128,5 @@ none of them to run:
   that selects one (`ARIZUKO_HARNESS`);
 - session resume from `sessionId`, the skills listing, the core manual and the
   assembly of `PERSONA.md` into the system prompt;
-- the `nudge` and `check_turn` loop, `submit_status` progress, the `<status>`
-  block and the model usage report;
+- `submit_status` progress, the `<status>` block and the model usage report;
 - the mapping of a gateway budget refusal to `submit_turn` status `budget`.

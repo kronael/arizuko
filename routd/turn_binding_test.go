@@ -51,7 +51,7 @@ func callTurnMethod(t *testing.T, sock, method, turnID string) string {
 // L459: all hidden methods must honor the socket's exact turn binding even
 // when a supplied foreign ID names an existing context in another folder.
 func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
-	for _, method := range []string{"check_turn", "submit_status", "submit_turn"} {
+	for _, method := range []string{"submit_status", "submit_turn"} {
 		t.Run(method, func(t *testing.T) {
 			db := memDB(t)
 			for _, folder := range []string{"demo", "other"} {
@@ -85,15 +85,11 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "foreign")
 			_, status := messages.LastStatusRow(db.Store, "tg:2", "foreign")
-			if tc.State != "running" || tc.Nudged != 0 || status || db.TurnResultRecorded("other", "foreign") || db.SessionID("other", "") != "" || len(dl.sends) != 0 {
+			if tc.State != "running" || status || db.TurnResultRecorded("other", "foreign") || db.SessionID("other", "") != "" || len(dl.sends) != 0 {
 				t.Errorf("foreign context mutated: context=%+v status=%v sends=%+v", tc, status, dl.sends)
 			}
 			if msg := callTurnMethod(t, sock, method, "bound"); msg != "" {
 				t.Errorf("bound turn refused: %s", msg)
-			}
-			tc, _ = turns.TurnContextOf(db.Store, "bound")
-			if method == "check_turn" && tc.Nudged != 1 {
-				t.Error("valid nudge lost")
 			}
 			if method == "submit_status" {
 				if _, ok := messages.LastStatusRow(db.Store, "tg:1", "bound"); !ok {

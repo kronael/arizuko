@@ -39,10 +39,10 @@ var (
 		Help: "Clean runs that delivered neither a turn result nor a bot reply.",
 	}, []string{"folder"})
 
-	nudgedTurns = prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "arizuko_nudged_turns_total",
-		Help: "Completed turns that received a delivery nudge.",
-	}, []string{"folder", "outcome"})
+	unansweredTurns = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "arizuko_unanswered_turns_total",
+		Help: "Addressed turns that the agent ended without an answer.",
+	}, []string{"folder"})
 
 	modelTokens = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "arizuko_model_tokens_total",
@@ -97,7 +97,7 @@ func reg() *prometheus.Registry {
 	registryOnce.Do(func() {
 		registry = prometheus.NewRegistry()
 		registry.MustRegister(
-			turnDuration, turnsTotal, silentTurns, nudgedTurns,
+			turnDuration, turnsTotal, silentTurns, unansweredTurns,
 			modelTokens,
 			containerSpawns, containerActive, containerDuration,
 			requestsTotal, requestDuration,
@@ -136,9 +136,10 @@ func RecordSilentTurn(folder string) {
 	silentTurns.WithLabelValues(folder).Inc()
 }
 
-// RecordNudgedTurn counts whether a nudged turn eventually delivered.
-func RecordNudgedTurn(folder, outcome string) {
-	nudgedTurns.WithLabelValues(folder, outcome).Inc()
+// RecordUnansweredTurn counts an addressed turn that the agent ended without an
+// answer. Silence is the agent's decision, so the chat hears nothing.
+func RecordUnansweredTurn(folder string) {
+	unansweredTurns.WithLabelValues(folder).Inc()
 }
 
 // RecordModelTokens adds n tokens for (model, folder, direction). direction is

@@ -9,7 +9,6 @@ import { bashSkillRescan, ghWriteGate } from './guards.js';
 import { skillGuard } from './skillguard.js';
 import { toolLogPost, toolLogPre } from './tool-log.js';
 import { submitStatus } from './mcp.js';
-import { replyOwed } from './reply-owed.js';
 import { STEER_SPOOL, drainLines, nudgeProgress } from './spool.js';
 import { spawn } from 'child_process';
 import { claudeConfigDir } from './harness-paths.js';
@@ -26,14 +25,11 @@ export interface ToolEvent {
   session_id: string;
   cwd?: string;
   tool_response?: unknown;
-  stop_hook_active?: boolean;
-  // claude's Stop input lists the tasks still running; codex and pi never send it.
-  background_tasks?: { type?: string }[];
   // claude fires its hooks for a subagent's tool calls too and names the subagent here.
   agent_id?: string;
 }
 
-export type PolicyEvent = 'PreToolUse' | 'PostToolUse' | 'PostToolUseFailure' | 'Stop';
+export type PolicyEvent = 'PreToolUse' | 'PostToolUse' | 'PostToolUseFailure';
 
 // Verdict is what a policy may answer.
 export type Verdict =
@@ -51,7 +47,6 @@ export function hookOutput(verdict: Verdict, event: PolicyEvent): Record<string,
     case 'allow':
       return {};
     case 'deny':
-      if (event === 'Stop') return { decision: 'block', reason: verdict.reason };
       return {
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
@@ -95,7 +90,6 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
     return steering(ev);
   };
   return [
-    { id: 'reply-owed', event: 'Stop', run: replyOwed(ctx.turnID) },
     { id: 'reply-length', event: 'PreToolUse', matcher: 'mcp__arizuko__reply|mcp__arizuko__send', run: (ev) => runPython(ctx.home, 'reply_lint.py', ev) },
     // A skill the agent writes today runs in its NEXT session. Scans the file the
     // write would PRODUCE, not the fragment it carries (BUGS J9).

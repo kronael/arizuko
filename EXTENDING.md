@@ -936,10 +936,7 @@ code changes, and any language works.
 That process must do three things. It reads the JSON turn input on stdin: `prompt`, `groupFolder`, `chatJid` (the chat a `reply` goes to), and optional `sessionId`, `messageId`, `secrets`, `persona` and `systemMd`. It
 runs the turn against the socket. It delivers through an explicit delivery tool
 (`reply`, `send`, `send_file` or `send_voice`) and calls `submit_turn`. Prose is
-never a reply. A nonempty `nudge` in the `submit_turn` response continues the
-same turn ID and session, and the harness then submits again. The hidden
-`check_turn` method lets a Stop hook ask the same decision early. The broker
-hands out one nudge across both readers. A message that arrives during a turn
+never a reply, and a turn that delivers nothing ends in silence. A message that arrives during a turn
 waits for the next turn; the platform writes nothing into a running guest.
 
 A full replacement is not the only option. ant ships a harness chassis. The

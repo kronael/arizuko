@@ -353,7 +353,7 @@ POST returns RunOutcome; the bridge drains to the relay's EOF for up to 3 s, the
 - It drops the relay's empty start-up dial (`runed/gvisorrelay.go:162-165`).
 - It accepts the next connection only from the run uid (`SO_PEERCRED`,
   `container.RunUID`) and closes every later one. Every hook call to the
-  socket, `submit_status` and `check_turn` alike, then fails, and the policy
+  socket (`submit_status`) then fails, and the policy
   allows the tool call (`ant/src/policy.ts:160-166`).
 
 ant starts the TUI after the first size frame, so the TUI never draws at 0×0.

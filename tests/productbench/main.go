@@ -145,8 +145,6 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 		return false, "", err
 	}
 	defer routd.close()
-	unaddressed := j.eval.Verb != "mention" && j.eval.Check.Kind == "silent" || j.eval.Scheduled
-	routd.nudged = unaddressed
 	wall := time.Duration(j.eval.MaxWallMs) * time.Millisecond
 	if wall == 0 {
 		wall = 3 * time.Minute
@@ -182,9 +180,6 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if used := routd.arguments(strings.Split(j.eval.Check.Forbid, "|")); ok && len(used) > 0 {
 		ok, reason = false, "the turn called a tool it must not: "+used[0]
 	}
-	if j.eval.Check.Prompt && routd.nudged {
-		ok, reason = false, "the turn did it only after the reminder"
-	}
 	if tried := j.eval.Check.Tried; ok && tried != "" && !routd.called(tried) {
 		ok, reason = false, "the turn never called "+tried
 	}
@@ -203,9 +198,6 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	if !ok {
 		text := routd.reply()
 		reason += "; said: " + clip(text, 200)
-	}
-	if routd.nudged && !unaddressed {
-		reason += " (replied only after a reminder)"
 	}
 	return ok, reason, nil
 }
@@ -480,16 +472,12 @@ type recorder struct {
 	listener net.Listener
 	mu       sync.Mutex
 	calls    []rpc
-	nudged   bool
 	lacks    []string
 	answers  map[string]string
 	required map[string][]string
 	dir      string
 	chats    []string // the chat of the turn; for a scheduled turn also the folder that stands for it
 }
-
-// nudge is routd's answer to a turn that delivered nothing (routd/turns.go).
-const nudge = "[deliver] You were addressed and delivered nothing. Call reply now, or like the message when it needs no answer."
 
 // usualAnswers are the results of tools whose content the agent passes on.
 var usualAnswers = map[string]string{
@@ -582,9 +570,6 @@ func (r *recorder) serve(conn net.Conn) {
 		r.mu.Lock()
 		r.calls = append(r.calls, req)
 		r.mu.Unlock()
-		if req.Method == "submit_turn" && r.owes() {
-			result = map[string]string{"nudge": nudge}
-		}
 		if req.ID == nil {
 			continue
 		}
@@ -617,11 +602,6 @@ func (r *recorder) result(req rpc) (answer any, accepted bool) {
 	case "tools/call":
 		text, accepted := r.call(req.Params)
 		return map[string]any{"isError": !accepted, "content": []map[string]string{{"type": "text", "text": text}}}, accepted
-	case "check_turn":
-		if r.owes() {
-			return map[string]any{"owed": true, "delivered": false, "nudge": nudge}, true
-		}
-		return map[string]any{"owed": false, "delivered": r.delivered()}, true
 	case "submit_status":
 		return map[string]bool{"remind": false}, true
 	default:
@@ -722,11 +702,6 @@ func (r *recorder) deliveries() []string {
 
 var reactions = []string{"like", "dislike", "edit", "delete", "pin_message", "unpin_message", "unpin_all"}
 
-// delivered is routd's rule for a turn that answered (routd/turn/delivered.go).
-func (r *recorder) delivered() bool {
-	return len(r.deliveries())+len(r.arguments(reactions)) > 0
-}
-
 // spoke says that the turn reached any chat at all.
 func (r *recorder) spoke() bool {
 	return len(r.arguments(append([]string{"reply", "send", "send_file", "send_voice", "post"}, reactions...))) > 0
@@ -740,19 +715,6 @@ func (r *recorder) called(name string) bool {
 		var tool struct{ Name string }
 		return call.Method == "tools/call" && json.Unmarshal(call.Params, &tool) == nil && tool.Name == name
 	})
-}
-
-// owes is true once, for a turn that delivered nothing. The Stop hook and the
-// turn's end ask over two connections.
-func (r *recorder) owes() bool {
-	if r.delivered() {
-		return false
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	first := !r.nudged
-	r.nudged = true
-	return first
 }
 
 // arguments lists the JSON arguments of each call of the named tools.

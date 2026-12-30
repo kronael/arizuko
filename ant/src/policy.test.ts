@@ -14,7 +14,6 @@ const ctx = { home: '/home/node', turnID: 'turn-1' };
 describe('the binding table is the whole capability surface', () => {
   test('every row is named, placed and bounded', () => {
     expect(bindings(ctx).map((b) => [b.id, b.event, b.matcher ?? '*'])).toEqual([
-      ['reply-owed', 'Stop', '*'],
       ['reply-length', 'PreToolUse', 'mcp__arizuko__reply|mcp__arizuko__send'],
       ['skill-guard', 'PreToolUse', 'Write|Edit|MultiEdit'],
       ['gh-write-gate', 'PreToolUse', 'Bash'],
@@ -74,7 +73,7 @@ describe('the codex renderer selects supported events', () => {
     // codex rejects any top-level field but description/hooks — a `version` key
     // failed the whole file to parse when this was first measured.
     expect(Object.keys(cfg).sort()).toEqual(['description', 'hooks']);
-    expect(Object.keys(cfg.hooks).sort()).toEqual(['PostToolUse', 'PreToolUse', 'Stop']);
+    expect(Object.keys(cfg.hooks).sort()).toEqual(['PostToolUse', 'PreToolUse']);
     // One entry per event, not per row: a row-per-command spawns a node process
     // per row per tool call, four where two do the same work.
     expect(cfg.hooks.PreToolUse).toHaveLength(1);

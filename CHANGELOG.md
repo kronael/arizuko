@@ -28,6 +28,16 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   tools asked for an id that a received message does not carry (BUGS L1147).
 - The first turn of a topic on Codex or pi reads the diary. routd names the
   session in advance, so ant took it for a continued one (BUGS L1142).
+- The agent decides whether a message is for it. It answers what is for it, and
+  sends nothing to talk between people or to a question to the room that anyone
+  can answer. It speaks unasked only when its files alone hold the answer or
+  someone is about to act on a wrong figure.
+- A turn that the agent ends in silence posts nothing. The chat got "Agent could
+  not produce a reply" although nothing had failed (BUGS L1151). The reminder to
+  answer is gone, and with it the socket method `check_turn` and the `nudge` of
+  `submit_turn`.
+- `arizuko_unanswered_turns_total{folder}` counts addressed turns that ended
+  without an answer. It replaces `arizuko_nudged_turns_total`.
 - A retried turn is told to check what the first attempt did before it repeats
   a step.
 - The digest posts a new message again. Its script sent no `output_type`, so

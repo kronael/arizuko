@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
@@ -84,7 +85,8 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if !strings.Contains(errText, "message to be replied not found") {
 				t.Fatal("MCP lost Telegram's reason", errText)
 			}
-			check, err := srv.mcpCheckTurn("turn")
+			tc, _ := turns.TurnContextOf(db.Store, "turn")
+			delivered, err := turn.Delivered(db.Store, tc)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,13 +96,13 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			}
 			pending := len(owed)
 			if recovery == "queued transient" {
-				if !strings.Contains(errText, "Retry scheduled") || !strings.Contains(errText, "do not send it again") || !check.Delivered || pending != 1 || len(sent()) != 1 {
-					t.Fatalf("router-owned retry lost: error=%q check=%+v pending=%d requests=%+v", errText, check, pending, sent())
+				if !strings.Contains(errText, "Retry scheduled") || !strings.Contains(errText, "do not send it again") || !delivered || pending != 1 || len(sent()) != 1 {
+					t.Fatalf("router-owned retry lost: error=%q delivered=%v pending=%d requests=%+v", errText, delivered, pending, sent())
 				}
 				return
 			}
-			if !strings.Contains(errText, "Automatic retries stopped") || check.Delivered || !check.Owed || check.Nudge == "" || pending != 0 {
-				t.Fatalf("failed reply falsely satisfied turn: error=%q check=%+v pending=%d", errText, check, pending)
+			if !strings.Contains(errText, "Automatic retries stopped") || delivered || pending != 0 {
+				t.Fatalf("failed reply falsely satisfied turn: error=%q delivered=%v pending=%d", errText, delivered, pending)
 			}
 			tool := "reply"
 			args := map[string]any{"chatJid": jid, "text": "answer", "replyToId": "55"}
@@ -111,9 +113,9 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if _, msg := callToolOverSock(t, groupfolder.IpcSocket(dir), tool, args); msg != "" {
 				t.Fatal(msg)
 			}
-			check, err = srv.mcpCheckTurn("turn")
-			if err != nil || !check.Delivered || len(sent()) != 2 {
-				t.Fatalf("recovery did not complete once: check=%+v requests=%+v err=%v", check, sent(), err)
+			delivered, err = turn.Delivered(db.Store, tc)
+			if err != nil || !delivered || len(sent()) != 2 {
+				t.Fatalf("recovery did not complete once: delivered=%v requests=%+v err=%v", delivered, sent(), err)
 			}
 			wantReply := "55"
 			if tool == "send" {

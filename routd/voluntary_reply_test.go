@@ -2,13 +2,15 @@ package routd
 
 import (
 	"context"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/obs"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/groups"
@@ -17,105 +19,9 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-// A Stop check nudges an owed reply once; silence and explicit delivery remain
-// distinct. Social delivery is checked through its real audit path below.
-func TestCheckTurnDeliveryDecision(t *testing.T) {
-	for _, tt := range []struct {
-		name, verb, sentence       string
-		addressed, owed, delivered bool
-	}{
-		{name: "addressed", addressed: true, owed: true, sentence: "You were addressed"},
-		{name: "ambient"},
-		{name: "reply", addressed: true, verb: "reply", owed: true, delivered: true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			db := memDB(t)
-			srv := NewServer(db, nil, nil, nil, 0, "")
-			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
-				t.Fatal(err)
-			}
-			if err := turns.SetTurnAddressed(db.Store, "t1", tt.addressed); err != nil {
-				t.Fatal(err)
-			}
-			if tt.verb != "" {
-				if err := db.PutMessage(core.Message{ID: "out", ChatJID: "tg:1", TurnID: "t1", Verb: tt.verb,
-					BotMsg: true, Timestamp: time.Now(), Content: "working"}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			first, err := srv.mcpCheckTurn("t1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if first.Owed != tt.owed || first.Delivered != tt.delivered || (first.Nudge != "") != (tt.sentence != "") || !strings.Contains(first.Nudge, tt.sentence) {
-				t.Fatalf("first check=%+v", first)
-			}
-			second, err := srv.mcpCheckTurn("t1")
-			if err != nil || second.Nudge != "" {
-				t.Fatalf("second check=%+v err=%v", second, err)
-			}
-			tc, _ := turns.TurnContextOf(db.Store, "t1")
-			want := 0
-			if tt.sentence != "" {
-				want = 1
-			}
-			if tc.Nudged != want {
-				t.Fatalf("nudged=%d want=%d", tc.Nudged, want)
-			}
-		})
-	}
-}
-
-// Concurrent Stop readers must spend one shared nudge, rather than each
-// receiving its own continuation while their store reads are in flight.
-func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
-	db := memDB(t)
-	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
-		t.Fatal(err)
-	}
-	start := make(chan struct{})
-	type result struct {
-		nudge string
-		err   error
-	}
-	results := make(chan result, 8)
-	for range cap(results) {
-		go func() {
-			<-start
-			check, err := srv.mcpCheckTurn("t1")
-			results <- result{nudge: check.Nudge, err: err}
-		}()
-	}
-	close(start)
-	nudges := 0
-	for range cap(results) {
-		got := <-results
-		if got.err != nil {
-			t.Fatal(got.err)
-		}
-		if got.nudge != "" {
-			nudges++
-		}
-	}
-	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	if nudges != 1 || tc.Nudged != 1 {
-		t.Fatalf("nudges=%d context=%+v", nudges, tc)
-	}
-}
-
 // A real successful reaction already owns an audit row, not a chat message.
 // Its failure or an action on a foreign turn cannot satisfy this turn.
-func TestCheckTurnReadsSocialDelivery(t *testing.T) {
+func TestDeliveredReadsSocialAction(t *testing.T) {
 	for _, kind := range []string{"like", "failed", "foreign"} {
 		t.Run(kind, func(t *testing.T) {
 			db, dl, srv := socialSrv(t)
@@ -137,41 +43,25 @@ func TestCheckTurnReadsSocialDelivery(t *testing.T) {
 					t.Fatal("reaction changed the chat-message model")
 				}
 			} else {
-				turn, outcome := "t1", audit.OutcomeError
+				id, outcome := "t1", audit.OutcomeError
 				if kind == "foreign" {
-					turn, outcome = "other", audit.OutcomeOK
+					id, outcome = "other", audit.OutcomeOK
 				}
-				if _, err := audit.EmitTo(context.Background(), db.Obj(), audit.Event{Category: audit.CategoryAgent, Action: "message.like", Actor: "folder:demo", Folder: "demo", TurnID: turn, Outcome: outcome}); err != nil {
+				if _, err := audit.EmitTo(context.Background(), db.Obj(), audit.Event{Category: audit.CategoryAgent, Action: "message.like", Actor: "folder:demo", Folder: "demo", TurnID: id, Outcome: outcome}); err != nil {
 					t.Fatal(err)
 				}
 			}
-			check, err := srv.mcpCheckTurn("t1")
-			if err != nil || check.Delivered != (kind == "like") || (check.Nudge != "") != (kind != "like") {
-				t.Fatalf("check=%+v err=%v", check, err)
+			tc, _ := turns.TurnContextOf(db.Store, "t1")
+			delivered, err := turn.Delivered(db.Store, tc)
+			if err != nil || delivered != (kind == "like") {
+				t.Fatalf("delivered=%v err=%v", delivered, err)
 			}
 		})
 	}
 }
 
-// The hidden turn check cannot name another turn through a bound MCP socket.
-func TestCheckTurnSocketBinding(t *testing.T) {
-	db := memDB(t)
-	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := turns.OpenTurnContext(db.Store, "other", "demo", "", "tg:1", "u1", "", nil); err != nil {
-		t.Fatal(err)
-	}
-	fns := srv.buildRoutdFns(turnMCP{turnID: "bound"})
-	if _, err := fns.CheckTurn("demo", "other"); err == nil {
-		t.Fatal("foreign turn accepted")
-	}
-}
-
-// An owed success is held before recording. A reply on the resumed transcript
-// closes the same turn, and a duplicate submission sends nothing again.
-func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
+// A submission closes the answered turn, and a duplicate sends nothing again.
+func TestSubmitTurnRecordsOnce(t *testing.T) {
 	db := memDB(t)
 	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
@@ -185,38 +75,26 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := apiv1.TurnResult{TurnID: "t1", SessionID: "s1", Status: "success"}
-	ack, err := srv.recordTurnResult("t1", req)
-	if err != nil || ack.Nudge == "" {
-		t.Fatalf("ack=%+v err=%v", ack, err)
-	}
-	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	if db.TurnResultRecorded("demo", "t1") || tc.State != schema.TurnRunning || tc.Nudged != 1 {
-		t.Fatalf("held turn was recorded or closed: %+v", tc)
-	}
-	if len(dl.sends) != 0 {
-		t.Fatalf("premature delivery=%+v", dl.sends)
-	}
 	srv.replyForTest(t, "t1", "tg:1", "the answer")
 	for range 2 {
-		ack, err = srv.recordTurnResult("t1", req)
-		if err != nil || ack.Nudge != "" {
+		if ack, err := srv.recordTurnResult("t1", req); err != nil || !ack.OK {
 			t.Fatalf("ack=%+v err=%v", ack, err)
 		}
 	}
-	tc, _ = turns.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	if !db.TurnResultRecorded("demo", "t1") || tc.State != schema.TurnDone || len(dl.sends) != 1 || db.SessionID("demo", "") != "s1" {
 		t.Fatalf("completion tc=%+v sends=%+v", tc, dl.sends)
 	}
 }
 
-// Stop and submission spend the same nudge. Error and timeout outcomes do not
-// ask the model for an unbounded summary; ambient and isolated silence stay quiet.
+// Silence is the agent's decision and posts nothing, addressed or not. A failure
+// and a timeout reach the chat.
 func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 	for _, tt := range []struct {
-		name, status, trigger, notice            string
-		addressed, progress, stopCheck, timedOut bool
+		name, status, trigger, notice string
+		addressed, progress, timedOut bool
 	}{
-		{name: "addressed silent", status: "success", addressed: true, stopCheck: true, notice: turn.RenderStatus(turn.Status{Phase: "silent"})},
+		{name: "addressed silent", status: "success", addressed: true},
 		{name: "ambient", status: "success"},
 		{name: "isolated", status: "success", trigger: "timed-isolated:cron"},
 		{name: "error", status: "error", addressed: true, progress: true},
@@ -240,16 +118,11 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if tt.stopCheck {
-				check, err := srv.mcpCheckTurn("t1")
-				if err != nil || check.Nudge == "" {
-					t.Fatalf("check=%+v err=%v", check, err)
-				}
-			}
+			before := unansweredTurns(t)
 			req := apiv1.TurnResult{TurnID: "t1", SessionID: "s1", Status: tt.status, TimedOut: tt.timedOut}
 			for range 2 {
 				ack, err := srv.recordTurnResult("t1", req)
-				if err != nil || ack.Nudge != "" {
+				if err != nil || !ack.OK {
 					t.Fatalf("ack=%+v err=%v", ack, err)
 				}
 			}
@@ -263,8 +136,14 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			if tt.notice != "" {
 				want = 1
 			}
+			if tt.notice == "" && !tt.progress && len(dl.sends) != 0 {
+				t.Fatalf("a silent turn reached the chat: %+v", dl.sends)
+			}
 			if notices != want {
 				t.Fatalf("notices=%d want=%d sends=%+v", notices, want, dl.sends)
+			}
+			if got := unansweredTurns(t) - before; (got == 1) != (tt.name == "addressed silent") || got > 1 {
+				t.Fatalf("unanswered turns counted = %v", got)
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "t1")
 			if !db.TurnResultRecorded("demo", "t1") || tc.State != schema.TurnDone {
@@ -281,4 +160,22 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// unansweredTurns reads arizuko_unanswered_turns_total of folder demo.
+func unansweredTurns(t *testing.T) float64 {
+	t.Helper()
+	t.Setenv("METRICS_ENABLED", "true")
+	rec := httptest.NewRecorder()
+	obs.MetricsHandler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	_, rest, found := strings.Cut(rec.Body.String(), `arizuko_unanswered_turns_total{folder="demo"} `)
+	if !found {
+		return 0
+	}
+	line, _, _ := strings.Cut(rest, "\n")
+	n, err := strconv.ParseFloat(line, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

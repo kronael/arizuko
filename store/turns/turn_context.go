@@ -50,7 +50,6 @@ const (
 	attrTurnRetryCount = "retry_count"
 	attrTurnGatewayKey = "gateway_key_hash"
 	attrTurnAddressed  = "addressed"
-	attrTurnNudged     = "nudged"
 	attrTurnPrior      = "prior_cursor"
 )
 
@@ -86,7 +85,6 @@ type TurnContext struct {
 	// Addressed: a person put a question to the folder and is owed an answer.
 	// False for a turn bound before the attribute existed.
 	Addressed     bool
-	Nudged        int
 	InputKeys     []objstore.Key
 	AmbientKeys   []objstore.Key
 	NextAttemptAt time.Time
@@ -123,7 +121,6 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 	}
 	tc.StartedAt, _ = time.Parse(time.RFC3339Nano, it.Attrs[schema.AttrTurnStartedAt])
 	tc.RetryCount, _ = strconv.Atoi(it.Attrs[attrTurnRetryCount])
-	tc.Nudged, _ = strconv.Atoi(it.Attrs[attrTurnNudged])
 	_ = json.Unmarshal([]byte(it.Attrs["input_keys"]), &tc.InputKeys)
 	_ = json.Unmarshal([]byte(it.Attrs["ambient_keys"]), &tc.AmbientKeys)
 	tc.NextAttemptAt, _ = time.Parse(time.RFC3339Nano, it.Attrs["next_attempt_at"])
@@ -421,16 +418,6 @@ func SetTurnState(s *store.Store, turnID, state string) error {
 		return fmt.Errorf("update turn %s: %w", turnID, err)
 	}
 	return nil
-}
-
-// IncrementNudged records a handed-out delivery nudge. The caller serializes
-// the turn's decision and this write under its turn lock.
-func IncrementNudged(s *store.Store, turnID string) error {
-	tc, ok := TurnContextOf(s, turnID)
-	if !ok {
-		return fmt.Errorf("no turn context for turn_id")
-	}
-	return setTurnAttrs(s, turnID, map[string]string{attrTurnNudged: strconv.Itoa(tc.Nudged + 1)})
 }
 
 // SetTurnAddressed records whether a person put a question to the turn's folder

@@ -21,4 +21,4 @@ When a person names particular steps, run the steps they named.
 3. If the verdict is `APPROVE` and the instruction or repo allows merge,
    merge using the repo's method. Check the resulting PR state. Otherwise
    report the open finding, platform refusal or ready state.
-4. Send the PR link, audited SHA, verdict, rounds and checks that ran.
+4. `reply` with the PR link, audited SHA, verdict, rounds and checks that ran.

@@ -433,7 +433,7 @@ func TestProgress_EndDeletesTheLine(t *testing.T) {
 	platformID := statusRows(t, db, progressJID)[0].PlatformID
 	srv.replyForTest(t, "t1", progressJID, "done")
 	ack, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", SessionID: "s", Status: "success"})
-	if err != nil || !ack.OK || ack.Nudge != "" {
+	if err != nil || !ack.OK {
 		t.Fatalf("delivered completion: ack=%+v err=%v", ack, err)
 	}
 	if len(dl.deletes) != 1 || dl.deletes[0] != (sentEdit{jid: progressJID, platformID: platformID}) || len(dl.edits) != 0 {
@@ -650,7 +650,7 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 	srv := NewServer(db, loop, after, nil, 0, "")
 	srv.replyForTest(t, "t1", progressJID, "done")
 	ack, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", SessionID: "s", Status: "success"})
-	if err != nil || !ack.OK || ack.Nudge != "" {
+	if err != nil || !ack.OK {
 		t.Fatalf("delivered completion after restart: ack=%+v err=%v", ack, err)
 	}
 	if len(after.deletes) != 1 || len(after.edits) != 0 {

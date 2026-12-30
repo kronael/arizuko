@@ -159,8 +159,8 @@ func TestMaintainerFileCarriesTheSkillReadSections(t *testing.T) {
 func TestUnknownAddresseeHasOneRule(t *testing.T) {
 	manual := read(t, "ant/CLAUDE.md")
 	for _, must := range []string{
-		"addressed to another person you know",
-		"An `@name` you do not know names no such person: answer that message as written.",
+		"For another person or for the room: send nothing.",
+		"An `@name` you do not know names no such person: read that message as written.",
 	} {
 		if !strings.Contains(manual, must) {
 			t.Errorf("ant/CLAUDE.md does not carry %q", must)

@@ -77,7 +77,7 @@ peer credential).
 
 ## submit_turn ends the turn
 
-`submit_turn`, `check_turn` and `submit_status` are JSON-RPC methods on the
+`submit_turn` and `submit_status` are JSON-RPC methods on the
 same socket. `tools/list` does not show them, they have no REST twin, and they
 are not resreg resources. They use the same bound socket and peer checks as
 tool calls. The guest's stdout is discarded.
@@ -89,11 +89,6 @@ tool calls. The guest's stdout is discarded.
 - **Prose is never delivered.** `submit_turn` carries the outcome and the
   session id, not assistant prose. Only the delivery tools (`reply`, `send`,
   `send_file`, `send_voice`) send an answer to the user.
-- **One nudge.** The response is `{ok:true,nudge?:string}`. A turn that owes a
-  delivery and made none gets a `nudge` once, and the turn continues. The
-  hidden `check_turn` method takes `turn_id` and returns
-  `{delivered,owed,nudge}` to a Stop hook. Both readers share the same
-  persisted nudge count.
 - **What the user never sees.** The turn's final text is not delivered. Only
   `reply`, `send` and `send_file` put text in a chat, and none of them rewrites
   that text. ant lifts `<status>` blocks (`statusBlocks`, `ant/src/index.ts`)

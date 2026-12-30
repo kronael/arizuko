@@ -77,7 +77,7 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recChannel, []string, string) 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bun, "--preload", preload, filepath.Join(source, "index.ts"))
-	cmd.Env = append(os.Environ(), "VOLUNTARY_FIXTURE_ROOT="+root, "VOLUNTARY_FIXTURE_SOURCE="+source, "VOLUNTARY_FIXTURE_MODE=submit-nudge")
+	cmd.Env = append(os.Environ(), "VOLUNTARY_FIXTURE_ROOT="+root, "VOLUNTARY_FIXTURE_SOURCE="+source, "VOLUNTARY_FIXTURE_MODE=silent")
 	cmd.Env = append(cmd.Env, "ARIZUKO_QUERY_TIMEOUT_MS="+strconv.FormatInt(core.RunTimeout().Milliseconds(), 10))
 	cmd.Stdin = strings.NewReader(`{"prompt":"first request","messageId":"first","groupFolder":"demo","chatJid":"tg:1"}`)
 	output, err := cmd.CombinedOutput()
@@ -89,16 +89,16 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recChannel, []string, string) 
 	return db, dl, submitted, string(output)
 }
 
-// A successful empty submission must resume the real entrypoint with the same
-// broker binding, deliver explicitly, and record exactly one final completion.
-func TestVoluntaryReplyMainContinuesSubmissionNudge(t *testing.T) {
+// The real entrypoint ends an addressed turn in silence: one submission, one
+// recorded completion, and nothing in the chat.
+func TestVoluntaryReplyMainEndsInSilence(t *testing.T) {
 	db, dl, submitted, output := runVoluntaryMainFixture(t)
 	tc, _ := turns.TurnContextOf(db.Store, "first")
-	if len(submitted) != 2 || submitted[0] != "first" || submitted[1] != "first" || tc.Nudged != 1 || tc.State != "done" || !db.TurnResultRecorded("demo", "first") {
-		t.Fatalf("submission nudge lost its binding: submissions=%q context=%+v\n%s", submitted, tc, output)
+	if len(submitted) != 1 || submitted[0] != "first" || tc.State != "done" || !db.TurnResultRecorded("demo", "first") {
+		t.Fatalf("silent turn did not close once: submissions=%q context=%+v\n%s", submitted, tc, output)
 	}
-	if len(dl.sends) != 1 || dl.sends[0].text != "first answer" {
-		t.Fatalf("deliveries=%+v\n%s", dl.sends, output)
+	if len(dl.sends) != 0 {
+		t.Fatalf("silent turn reached the chat: %+v\n%s", dl.sends, output)
 	}
 }
 
@@ -245,7 +245,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	}
 	for _, id := range []string{"first", "second"} {
 		turn, ok := turns.TurnContextOf(db.Store, id)
-		if !ok || turn.State != "done" || turn.Nudged != 1 || !db.TurnResultRecorded("demo", id) {
+		if !ok || turn.State != "done" || !db.TurnResultRecorded("demo", id) {
 			t.Fatalf("turn %s did not close under its own binding: %+v\n%s", id, turn, outputs)
 		}
 	}

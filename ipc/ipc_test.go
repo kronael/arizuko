@@ -248,7 +248,7 @@ func TestServeMCP_SubmitTurn(t *testing.T) {
 				return TurnAck{}, errors.New("wrong folder: " + folder)
 			}
 			got = append(got, t)
-			return TurnAck{OK: true, Nudge: "deliver"}, nil
+			return TurnAck{OK: true}, nil
 		},
 	}
 
@@ -295,7 +295,7 @@ func TestServeMCP_SubmitTurn(t *testing.T) {
 	if parsed.Error != nil {
 		t.Fatalf("submit_turn returned error: %s", parsed.Error.Message)
 	}
-	if parsed.Result["ok"] != true || parsed.Result["nudge"] != "deliver" {
+	if parsed.Result["ok"] != true {
 		t.Errorf("expected result.ok=true, got %+v", parsed.Result)
 	}
 

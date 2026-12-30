@@ -3,7 +3,7 @@ import net from 'net';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { checkTurn, submitTurn, rpc, parseStatusAck } from './mcp.js';
+import { submitTurn, rpc, parseStatusAck } from './mcp.js';
 
 /** Malformed acknowledgements cannot create a timer or a reminder. */
 test('rejects malformed status acknowledgements', () => {
@@ -13,8 +13,8 @@ test('rejects malformed status acknowledgements', () => {
   expect(parseStatusAck({ remind: false, reminder_after_ms: 1000 })).toEqual({ remind: false, reminder_after_ms: 1000 });
 });
 
-/** The real client reads daemon decisions and leaves assistant prose off the submission wire. */
-test('turn client returns the nudge over the actual socket implementation', async () => {
+/** The real client leaves assistant prose off the submission wire. */
+test('turn client submits over the actual socket implementation', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arizuko-mcp-'));
   const sock = path.join(dir, 'gated.sock');
   const requests: Array<{ method: string; params: Record<string, unknown> }> = [];
@@ -25,17 +25,15 @@ test('turn client returns the nudge over the actual socket implementation', asyn
       if (!buffer.includes('\n')) return;
       const req = JSON.parse(buffer.slice(0, buffer.indexOf('\n')));
       requests.push(req);
-      client.end(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { ok: true, nudge: 'deliver', owed: true, delivered: false } }) + '\n');
+      client.end(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { ok: true } }) + '\n');
     });
   });
   await new Promise<void>(resolve => server.listen(sock, resolve));
   try {
-    expect(await submitTurn({ turn_id: 't1', session_id: 's1', status: 'success' }, sock)).toEqual({ nudge: 'deliver' });
-    expect(await checkTurn('t1', sock)).toEqual({ nudge: 'deliver' });
-    expect(requests.map(req => req.method)).toEqual(['submit_turn', 'check_turn']);
+    await submitTurn({ turn_id: 't1', session_id: 's1', status: 'success' }, sock);
+    expect(requests.map(req => req.method)).toEqual(['submit_turn']);
     expect(requests[0].params).toEqual({ turn_id: 't1', session_id: 's1', status: 'success' });
     expect(requests[0].params).not.toHaveProperty('result');
-    expect(requests[1].params).toEqual({ turn_id: 't1' });
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
     if (fs.existsSync(sock)) fs.unlinkSync(sock);
@@ -43,7 +41,7 @@ test('turn client returns the nudge over the actual socket implementation', asyn
   }
 });
 
-/** An RPC error rejects rather than silently accepting a missing completion decision. */
+/** An RPC error rejects: a lost submission must not pass as a recorded one. */
 test('turn client rejects an RPC error', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arizuko-mcp-'));
   const sock = path.join(dir, 'gated.sock');
@@ -53,7 +51,7 @@ test('turn client rejects an RPC error', async () => {
   }));
   await new Promise<void>(resolve => server.listen(sock, resolve));
   try {
-    await expect(rpc('check_turn', { turn_id: 't1' }, sock)).rejects.toThrow('unavailable');
+    await expect(rpc('submit_turn', { turn_id: 't1' }, sock)).rejects.toThrow('unavailable');
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
     if (fs.existsSync(sock)) fs.unlinkSync(sock);

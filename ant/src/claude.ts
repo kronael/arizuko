@@ -311,7 +311,7 @@ export function claudeHooks(rows: Binding[]): Record<PolicyEvent, Array<{ matche
     rows
       .filter((b) => b.event === event)
       .map((b) => ({ ...(b.matcher ? { matcher: b.matcher } : {}), hooks: [asHookCallback(b)] }));
-  return { PreToolUse: forEvent('PreToolUse'), PostToolUse: forEvent('PostToolUse'), PostToolUseFailure: forEvent('PostToolUseFailure'), Stop: forEvent('Stop') };
+  return { PreToolUse: forEvent('PreToolUse'), PostToolUse: forEvent('PostToolUse'), PostToolUseFailure: forEvent('PostToolUseFailure') };
 }
 
 function asHookCallback(b: Binding): HookCallback {

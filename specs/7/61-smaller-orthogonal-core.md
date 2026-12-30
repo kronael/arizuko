@@ -110,7 +110,7 @@ The harness translations are:
 | MCP configuration  | Claude SDK `mcpServers` and `strictMcpConfig`, `ant/src/claude.ts:559`; Codex `mcp_servers.*` argv, `ant/src/codex.ts:58`; pi `mcp.json`, `ant/src/pi.ts:199` | Remove these renderers if each pinned harness consumes one trusted environment declaration.                             |
 | Tool policies      | One `bindings` table, `ant/src/policy.ts:67`; Claude SDK hooks plus native settings hooks; Codex `hooks.json` through `policy-cli.js`; pi `pi-extension.ts`   | Remove format and event translations when a shared hook contract preserves the required effects. Keep the policies.     |
 | Status and results | Each harness reduces its events to `Frame`, `ant/src/backend.ts:44`; one status extractor, `ant/src/index.ts:157`                                             | Keep reduction until the environment also supplies equivalent lifecycle events. MCP discovery alone removes none of it. |
-| Turn submission    | `ant/src/mcp.ts` sends `submit_status` and `submit_turn`; `ant/src/index.ts:410` handles submission nudges and continuity                                     | Keep completion acknowledgement, usage, failures, and the nudge continuation. Final prose is not message delivery.      |
+| Turn submission    | `ant/src/mcp.ts` sends `submit_status` and `submit_turn`; `ant/src/index.ts` keeps the continuity token                                                      | Keep completion acknowledgement, usage and failures. Final prose is not message delivery.                               |
 
 `mcp-servers.ts` is 45 lines. `policy.ts` is 178 lines, `policy-cli.ts` 40,
 and `pi-extension.ts` 156. These are whole-file counts, not additive savings.

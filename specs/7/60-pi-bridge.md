@@ -31,8 +31,7 @@ It checks ten cases:
 
 - Reply over `gated.sock`: the model is offered `mcp__arizuko__reply`, one wire
   `tools/call` carries `reply` with `pong`, and final prose never reaches the
-  socket. A `submit_turn` nudge continues the same turn and session, the
-  nudged run resumes the session, and usage sums both model calls.
+  socket. One `submit_turn` ends the turn, and usage sums both model calls.
 - Native provider configuration: every call reaches `/v1/chat/completions`
   with model `model:1b` and the key from `$OPENAI_API_KEY`.
 - Bounded provider failure: a provider that answers 502 gets four calls, then
@@ -58,7 +57,7 @@ including a CRLF and a BOM `SKILL.md`) and
 URL and credential the installed pi puts on the wire for an OpenAI and an
 Anthropic model, with and without a gateway key. `ant/src/index.test.ts` has
 `runTurn with the pi harness and a fake pi executable`: split status tags,
-tool-only completion, the nudge that resumes the session, a provider failure and
+tool-only completion, a provider failure and
 a pi that exits non-zero without an assistant message. `ant/src/pi.test.ts` covers
 the `models.json` gateway rule and the login write-back
 (§"Borrowed-login ownership").
@@ -66,9 +65,8 @@ the `models.json` gateway rule and the login write-back
 On 2026-11-12 `make agent` could not run: the build host had 178 MB free disk.
 The three-case smoke ran in the release rootfs `rootfs-5aa0ae1f225b` instead, whose
 `/app/src` matches this tree, through a read-only overlay with only loopback.
-All 14 checks passed. Removing `builtin:mcp` failed the two reply checks,
-`maxRetries: 5` failed the retry bound with six calls, and dropping the nudge
-failed the two continuation checks. The ten-case smoke ran once outside the
+All 14 checks passed. Removing `builtin:mcp` failed the two reply checks and
+`maxRetries: 5` failed the retry bound with six calls. The ten-case smoke ran once outside the
 image, in a sandbox, with 38 checks ok.
 
 On 2026-11-29 the smoke's command ran in the v0.75.32 release rootfs
@@ -283,7 +281,6 @@ steps:
         job: verify pi frames through the shared delivery and progress loop
         names:
           [
-            'pi nudge resumes same turn',
             'split status arrives before message_end',
             'tool-only completion',
           ]
@@ -564,7 +561,7 @@ Current, `ant/src/pi.ts:194-205`, writes a prompt file and calls `driveCli` with
 Proposed: `runPi` creates a mode-0700 temporary agent directory and writes `mcp.json` at mode 0600.
 Pass `PI_CODING_AGENT_DIR` only in the pi child's environment, alongside `turn.env`.
 Keep persistent sessions under `sessionDir(turn.cwd)`.
-Remove temporary files on success, failure, abort, and nudge completion. Never remove persistent sessions.
+Remove temporary files on success, failure and abort. Never remove persistent sessions.
 
 `--no-approve` excludes trust-gated project configuration.
 `--no-extensions` excludes discovered, configured, and built-in extensions; explicit `-e builtin:mcp` restores MCP.
@@ -670,15 +667,12 @@ pi events (changed) ──► PiTurn (changed) ──► shared status and resul
                                                   │
                                                   ▼
 reply ──► gated.sock                     submit_turn ──► routd
-                                                  ▲          │
-                                                  └─ nudge ──┘
 ```
 
 | Capability                   | Claude and codex on this base                                                                                          | Required pi behavior                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | MCP tools and gate           | Both render `Turn.tools`; `ant/src/claude.ts:565`, `ant/src/codex.ts:59`.                                              | Adapted in `pi.ts`: native MCP, direct tools, same socket, hold, grant, and audit path.                                                                                                                                                                                                                                                |
 | Delivery and `submit_turn`   | Tools deliver. The chassis submits completion through `ant/src/mcp.ts:94`.                                             | Same chassis. Successful tool-only completion must not require terminal prose. `submit_turn` stays hidden from model tools.                                                                                                                                                                                                            |
-| `[deliver]` Stop nudge       | `reply-owed` binds Stop at `ant/src/policy.ts:69`; submission is the shared backstop.                                  | Adapted in `pi.ts`: keep the owner's no-Stop choice. `runTurn` at `ant/src/index.ts:397` resumes the same turn, latest session, and deadline. One nudge and the silent-turn notice still apply.                                                                                                                                        |
 | `<status>` progress          | Frames pass through `statusBlocks` at `ant/src/index.ts:157`.                                                          | Adapted in `PiTurn.push`: accumulate text deltas by content part and emit each completed `<status>` block once, before `message_end`. The chassis keeps no memory of what it submitted.                                                                                                                                                |
 | Steering                     | Shared spool and PostToolUse injection at `ant/src/policy.ts:89`; Claude also accepts prompts while active.            | Same post-tool injection through `registerWith`, preserving text and image blocks. Queued input without a later tool becomes the next turn. Keep `between-turn`, matching codex. Immediate external prompt injection is impossible with the current one-way print invocation; a bidirectional pi mode would need extra ant adaptation. |
 | Skills and guard             | One scan and policy table, with native loading or an index.                                                            | Adapted in `pi.ts` and `pi-extension.ts`: scanned explicit skill paths, native edit/write shapes, and the shared post-tool rescan.                                                                                                                                                                                                     |
@@ -687,14 +681,11 @@ reply ──► gated.sock                     submit_turn ──► routd
 | Model/effort                 | Both fields reach `Turn`. Claude forwards effort at `ant/src/claude.ts:545`; this codex driver has no effort override. | Adapted in `piArgs`: pass the chosen model and `--thinking` effort. Pi clamps effort to model capabilities. No generic model-name translation.                                                                                                                                                                                         |
 | Usage                        | Result usage reaches submission; the gateway remains the ledger.                                                       | Same `ModelUsage` fields, summed once per completed assistant response and rounded once per model. Do not sum cumulative delta usage. Preserve declared local zero cost.                                                                                                                                                               |
 | Bash scrub                   | Claude renders the shared rewrite. Codex cannot render it and relies on its shell environment behavior.                | Adapted in `registerWith`: mutate Bash input with the existing policy prefix. Keep the credential partition. This protects against accidental echo.                                                                                                                                                                                    |
-| Timeouts/abort               | `driveCli` at `ant/src/backend.ts:159` uses the process deadline and signal.                                           | Same deadline for the first run, nudge, and resume. No pi timeout port or reset timeout.                                                                                                                                                                                                                                               |
+| Timeouts/abort               | `driveCli` at `ant/src/backend.ts:159` uses the process deadline and signal.                                           | Same deadline for the run and a resume.      No pi timeout port or reset timeout.                                                                                                                                                                                                                                               |
 | Unreachable host, L717 class | Codex bounds repeated network-wait errors at `ant/src/codex.ts:116`.                                                   | Adapted in `runPi`: native finite retries, no nested provider retries, and the shared deadline. Test denied 403, unreachable 502, connect failure, and a stalled stream. Report the actual error without guessing a grant failure.                                                                                                     |
 | Provider entitlement         | `INSTALL.md:884` records Anthropic rejecting pi plan-quota access.                                                     | Impossible for ant to grant vendor entitlement. Use an accepted API key or gateway credential. Re-measure subscription support; token compatibility does not prove entitlement.                                                                                                                                                        |
 
-The no-Stop choice preserves delivery and the one-nudge rule. Pi pays a subprocess resume for the nudge.
-Pi exposes `agent_before_settle`; the owner chose submission as the nudge source for this spec.
-Keep that decision settled. Do not claim Claude's exact Stop timing or immediate steering.
-Change the omitted-row diagnostic to say delivery uses submission; do not claim pi lacks a settle event.
+Do not claim immediate steering.
 
 Current, `ant/src/pi.ts:110-112`:
 
@@ -771,8 +762,8 @@ It starts a scripted OpenAI-compatible server at fixture port 23456 and a unix s
 The read-only fixture declares `smoke/model:1b` using native pi syntax and `$OPENAI_API_KEY` for a synthetic key.
 The first model response calls `mcp__arizuko__reply` with `{"text":"pong"}`. A later response completes the run.
 The socket handles initialize, notifications, tools/list, and tools/call.
-Run through the chassis loop to capture `submit_turn` and one forced nudge continuation.
-Assert the wire call uses `reply`, the nudge keeps the turn and continuity, and final prose never becomes delivery.
+Run through the chassis to capture `submit_turn`.
+Assert the wire call uses `reply` and final prose never becomes delivery.
 
 Also exercise split status tags, multi-response usage, tool-only completion, hostile project config, and native resume.
 The provider fixture checks the outgoing header value and endpoint, including gateway mode.
@@ -827,7 +818,7 @@ host login, or the next turn presents an invalidated one. It is built at three p
   read-only or read-write (`readMountedFile`); in gateway mode ant neither reads nor
   writes it.
 
-Settled: keep pi's default context window; omit pi Stop while submission supplies the nudge.
+Settled: keep pi's default context window.
 Settled (owner, 2026-11-08: "pi local is just a way to use it … we dont need to do anything special"): a local model is one of pi's native providers and gets no arizuko mechanism. The operator declares it like any provider and adds its host to `network_rules`; a model reachable only on host loopback is outside this spec.
 The pin is 1.4.0 from the supplied package, not a claim about the latest npm version.
 

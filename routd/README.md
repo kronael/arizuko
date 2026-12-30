@@ -53,7 +53,7 @@ the local `acl` rows.
 - Complete progress text stays below 2,000 UTF-8 bytes. The current task survives overflow with an omitted count. The loop ticker publishes the latest pending update at most once per five seconds; End cancels it.
 - Without a checklist, eight completed parent calls or 180 seconds produce one reminder through ant's steering spool. Checklist activation and explicit clearing suppress it. Internal reminders also work on silent turns and channels without progress display.
 
-A progress row confers a reply obligation. Final delivery and last-answer tracking skip it, because a progress row must never count as the agent's reply.
+A progress row is no answer. Final delivery and last-answer tracking skip it, because a progress row must never count as the agent's reply.
 
 Every bound turn logs `dispatch run` at its start and `turn finished` at its end, with `outcome` (`success`, `error`, or `blocked` when admission holds the turn) and `duration_ms`. The line reads no store item.
 
@@ -144,7 +144,7 @@ in `schedule_test.go` cover firing and retry behavior.
 - **One turn per folder and topic.** A new inbound message for a busy topic waits, and two topics of one folder can run at the same time. A `web:` chat saves each topic batch as a pending turn and queues it under its own work key (`dispatch.go`), so its conversations run at once; other channels run a chat's batches one after the other. `/stop` stops the turns that reply in its chat and ran in its effective topic (the row's topic, the chat's sticky topic unless the route pins one, or the thread rooted on a turn's trigger) and leaves the folder's other topics and chats running; a runed spawn with no turn on record is runed's to reap at its run timeout. On a `web:` chat the sticky `#topic` and `@group` pin moves every conversation of the folder, so only a sender whose policy allows `interact` on the folder (and on the target of `@name`) sets it; any other sender is told so and nothing is pinned. A saved turn carries the chat's cursor from before the hand-off, so its first attempt resets an idle session and posts `new_day` as a direct turn does. The reset comes before admission: when it fails nothing runs, the input stays where it was and the next pass resets again. A saved turn whose folder is gone ends with one setup notice; a failed read of the group leaves the turn pending. A finished turn wakes only the refused keys of its own folder, and a saved turn's work key leaves the scheduler's table when its run ends with nothing to repeat. The tick leaves a saved turn alone while a reservation or the breaker holds it; their own wake runs it. A local admission refusal leaves input unread. A runed `busy` result saves the batch as `pending_retry`. New messages form the next turn and do not change the saved batch or its deadline. A hold takes the whole folder. The observed cursor is at-least-once and advances on success.
 - **Outbound.** The pending bot row is the outbox. `chanreg` holds no outbound queue; the adapter stores deduplication claims. A check every 30 s selects at most 200 due delivery keys. Each failed attempt writes its next deadline atomically. The gap starts at 30 s and doubles per failure up to a cap of 1 h. A flat 30 s gap would spend ten attempts in five minutes, and a routine adapter restart lasts longer. A permanent refusal dead-letters the row at once. A transient failure spends one attempt, up to ten. An age rule would discard rows that the sweep never tried, so routd uses no age bound.
 - **A failed send writes its row.** The MCP tools `send`, `reply` and `send_file` return the error to the agent and record the undelivered row. The row is `pending` after a transient failure and `failed` after a permanent one. A failed `send_file` always dead-letters (`recordOutboundFailure` in `ipc/ipc.go`).
-- **A message action can satisfy delivery.** A turn counts as delivered when it has a bot row or one successful `message.like`, `message.dislike`, `message.edit`, `message.delete`, `message.pin` or `message.unpin` audit row (`turn.Delivered`). A turn that only reacts therefore gets no delivery nudge, and a failed run that already delivered does not run again. A reply in the turn's Discord thread counts.
+- **A message action can satisfy delivery.** A turn counts as delivered when it has a bot row or one successful `message.like`, `message.dislike`, `message.edit`, `message.delete`, `message.pin` or `message.unpin` audit row (`turn.Delivered`). A failed run that already delivered does not run again. A reply in the turn's Discord thread counts.
 - **Delivery dedup belongs to the adapter.** `chanlib/README.md` section "Delivery is claimed before the platform call" describes it.
 - **A row names its source and its writer.** `messages.source` holds the adapter of record that ingest carries. An outbound reply reads it with `LatestSource(jid)`, so a reply leaves through the bot that received the message. A turn's status row takes `status-<sha256(turn id, chat)>` (`turn/status.go`), one row per turn and chat. An operator `POST /v1/outbound` row takes `out-<hex>`. An MCP send takes `mcp-<unix nanos>` (`core.MsgID`). Inbound polling filters bot rows.
 
@@ -158,33 +158,26 @@ engagement alone, scheduled senders, system senders and any verb other than
 obligation. `TestResolve_Addressed` in [loop_test.go](loop_test.go) covers
 these distinctions.
 
-`turns.go` checks delivery for that exact turn and return destination. Status
-rows do not count as answers. The hidden `check_turn` and `submit_turn`
-methods share a persisted nudge count under the turn lock. A successful
-addressed turn without delivery continues once; another missing delivery
-ends with a notice. A successful unaddressed turn may end silently.
-[ipc lifecycle](../ipc/README.md#submit_turn-ends-the-turn) owns the wire form;
-[ant](../ant/README.md#the-harness) owns harness continuation and Stop hooks.
-A fresh follow-up waits for its own run and bound MCP socket.
+The agent decides whether a message needs an answer. A turn that reports success
+and delivered nothing succeeds, and the chat gets no notice; an addressed one
+adds to `arizuko_unanswered_turns_total{folder}` and to the log. `turns.go`
+checks delivery for that exact turn and return destination, and status rows do
+not count as answers. A failure, a timeout and a run without a result reach the
+chat. `Addressed` also decides whether a turn shows progress (`turn/status.go`).
+[ipc lifecycle](../ipc/README.md#submit_turn-ends-the-turn) owns the wire form
+and [ant](../ant/README.md#the-harness) the harness. A fresh follow-up waits for
+its own run and bound MCP socket.
 
 ### Decided, and why
 
-Keep explicit delivery tools and one check over stored turn facts. A prose
-parser or a second hook counter would duplicate the delivery decision.
-Printed prose stays private. The mechanism provides no success-rate guarantee.
+routd knows that a message reached the folder, not whom it speaks to. In a chat
+where every message starts a turn, a reminder to answer and a notice after a
+silent end were both wrong for talk between people. The manual tells the agent
+whom to answer (`ant/CLAUDE.md` § When to respond). Printed prose stays private.
 
-`voluntary_reply_test.go` covers delivery evidence, the shared concurrent
-nudge, socket binding, holds and completion outcomes. `voluntary_main_test.go`
-uses the real ant entry point and MCP client with a controlled harness.
-These checks call no live model.
-
-Live acceptance still needs an unaddressed GitHub comment that stays silent,
-an addressed comment that gets a reply, and a print-only instruction that
-gets one correction. A disposable Codex turn must reach `reply` through MCP.
-A week of `arizuko_nudged_turns_total{folder,outcome}` must establish delivered
-and silent outcomes; local tests establish no weekly rate. Packaged instruction
-changes reach installations through the release image; source tests prove no
-fleet rollout.
+`voluntary_reply_test.go` covers delivery evidence and completion outcomes.
+`voluntary_main_test.go` uses the real ant entry point and MCP client with a
+controlled harness. These checks call no live model.
 
 ## One renderer owns approval text and standing rules
 
@@ -538,7 +531,7 @@ The audit source of truth is the `audit_log` entity in the tables of routd. Ever
 - `loop.go` is the orchestration loop: poll, claim and dispatch.
 - `dispatch.go` dispatches the turn to runed, enriches it and reconciles the gateway's caps before
   the key mint.
-- `turns.go` handles the end of a turn: the check for an explicit delivery, the one shared nudge decision and `submit_turn` recording.
+- `turns.go` handles the end of a turn: the check for an explicit delivery and `submit_turn` recording.
 - `turn/` is the turn engine, `turn.New(cfg, store, host)`: the per-folder scheduler, the turn state machine and the status surface. dispatch drives it; it reaches back into routd only through `turn.Host` (`loopHost` in `loop.go`). `turn/control.go` owns admission, agent limits, retry deferral, the instance breaker and provider refusals. `turn/status.go` owns the turn's summary, progress message and `FinishTurn`. `turn/progress.go` merges harness checklists. `turn/checkpoint.go` continues a turn from its checkpoint. `turn/placement.go` places each delivery of the turn. `turn/channels.go` is `turn.Channels`, the egress seam that answers the channel for a JID.
 - `input_order.go` holds oldest-input selection and restart recovery. `turn_control_resource.go` serves the operator REST/MCP resource.
 - `deliver.go` is the production `turn.Channels` over the `chanreg` registry.

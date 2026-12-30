@@ -75,7 +75,6 @@ type RoutdFns struct {
 	ListInvites          func(issuedBy string) ([]InviteInfo, error)
 	RevokeInvite         func(ref string) error
 	SubmitTurn           func(folder string, t TurnResult) (TurnAck, error)
-	CheckTurn            func(folder, turnID string) (TurnCheck, error)
 	// SubmitStatus updates the turn's progress line without ending the turn.
 	// Nil = method unconfigured.
 	SubmitStatus func(folder string, status TurnStatus) (TurnStatusAck, error)
@@ -146,17 +145,9 @@ type TurnResult struct {
 	Models map[string]routv1.ModelUsage `json:"models,omitempty"`
 }
 
-// TurnAck acknowledges a submission, optionally holding the turn open for a nudge.
+// TurnAck acknowledges a submission.
 type TurnAck struct {
-	OK    bool   `json:"ok"`
-	Nudge string `json:"nudge,omitempty"`
-}
-
-// TurnCheck is the shared delivery decision returned to a harness Stop hook.
-type TurnCheck struct {
-	Delivered bool   `json:"delivered"`
-	Owed      bool   `json:"owed"`
-	Nudge     string `json:"nudge"`
+	OK bool `json:"ok"`
 }
 
 // InviteInfo mirrors invites.Invite for the ipc layer (ipc must not import store).
@@ -514,10 +505,6 @@ func serveConn(ctx context.Context, c net.Conn, srv *server.MCPServer, routd Rou
 			handleSubmitStatus(raw, head.ID, routd, folder, reply)
 			continue
 		}
-		if head.Method == "check_turn" {
-			handleCheckTurn(raw, head.ID, routd, folder, reply)
-			continue
-		}
 
 		// mcp_tool span (obs/README.md): every tools/call funnels through
 		// HandleMessage. Parse the tool name for the span attr; non-tool methods
@@ -551,28 +538,6 @@ func serveConn(ctx context.Context, c net.Conn, srv *server.MCPServer, routd Rou
 			reply(resp)
 		}
 	}
-}
-
-func handleCheckTurn(raw []byte, id any, routd RoutdFns, folder string, write func(any)) {
-	var req struct {
-		Params struct {
-			TurnID string `json:"turn_id"`
-		} `json:"params"`
-	}
-	if err := json.Unmarshal(raw, &req); err != nil || req.Params.TurnID == "" {
-		write(rpcError(id, -32602, "turn_id required"))
-		return
-	}
-	if routd.CheckTurn == nil {
-		write(rpcError(id, -32603, "check_turn not configured"))
-		return
-	}
-	check, err := routd.CheckTurn(folder, req.Params.TurnID)
-	if err != nil {
-		write(rpcError(id, -32603, err.Error()))
-		return
-	}
-	write(rpcResult(id, check))
 }
 
 func handleSubmitTurn(raw []byte, id any, routd RoutdFns, folder string, write func(any)) {

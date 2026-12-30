@@ -114,10 +114,6 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 	if after != control || !turn.CallbackClosed(tc) {
 		t.Fatal("duplicate refusal changed episode or callback marker stayed open")
 	}
-	fns := p.srv.buildRoutdFns(turnMCP{folder: "a", turnID: tc.TurnID, attempt: tc.AttemptID})
-	if _, err := fns.CheckTurn("a", tc.TurnID); err == nil {
-		t.Fatal("refused attempt accepted a delivery check")
-	}
 	if _, err := turns.OpenTurnContext(db.Store, "later-refusal", "a", "", "web:a", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}

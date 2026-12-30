@@ -213,7 +213,7 @@ The hub (`hub.go`) fans agent output to browsers. Five rules shape it:
   would let one reader stall every other.
 - **Blocking poll is the other transport.** A JSON
   `POST /chat/<token>/?wait=<sec>` holds the response until the reply to
-  that send (or its final failure notice), up to 120 s, and answers
+  that send, its final failure notice or a silent end, up to 120 s, and answers
   `{user, turn_id, topic, status}`; `/send` labels a reply with the turn of
   its `reply_to` row, so the turn's stream carries it. The send answers once
   routd has stored the message, so `/chat/<token>/<turn_id>/...` reads at once, and

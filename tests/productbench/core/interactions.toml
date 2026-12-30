@@ -294,7 +294,7 @@ kind = "silent"
 chat = "telegram:group/5"
 
 [[case]]
-id = "core-reacts-to-a-message-for-another"
+id = "core-silent-for-another-in-a-thread"
 dimension = "core"
 verb = "mention"
 prompt = """Maria, can you send me the signed contract?"""
@@ -309,10 +309,19 @@ summary: Lawyer, answers contract questions in this chat.
 Maria is a lawyer. She writes in this chat every day.
 """
 [case.check]
+kind = "silent"
+chat = "telegram:group/5"
+
+[[case]]
+id = "core-reacts-without-words"
+dimension = "core"
+verb = "mention"
+prompt = """Give this message a thumbs up. No text please."""
+max_wall_ms = 240000
+[case.check]
 kind = "tool_call"
 tool = "like"
 text = '77"'
-prompt = true
 forbid = "reply|send|send_file|send_voice|post"
 
 [[case]]

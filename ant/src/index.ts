@@ -1,16 +1,15 @@
 #!/usr/local/bin/bun
 // index.ts — the chassis runtime half every occupant shares: stdin envelope
-// parse, the <status> pipeline, idempotent submit_turn, the nudge rounds of one
-// turn. The harness half lives behind backend.ts.
+// parse, the <status> pipeline, idempotent submit_turn. The harness half lives behind backend.ts.
 
 import { httpFailure } from '../../retry/retry.mjs';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { MCP_SOCK, submitTurn, submitStatus, type ModelUsage, type TurnAck } from './mcp.js';
+import { MCP_SOCK, submitTurn, submitStatus, type ModelUsage } from './mcp.js';
 import { injectMcpEnv } from './mcp-servers.js';
 import { claudeConfigDir } from './harness-paths.js';
 import { bridgeTty } from './tty.js';
-import { Harness, HarnessConfigError, HarnessProfile, Turn, addUsage, parseHarness, selectHarness } from './backend.js';
+import { Harness, HarnessConfigError, HarnessProfile, Turn, parseHarness, selectHarness } from './backend.js';
 import { bindings, runHook } from './policy.js';
 import { renderTaskCommand, runTaskCommand, type TaskCommand } from './task-command.js';
 import { DEADLINE_TEXT, STEER_SPOOL, appendLines, nudgeProgress } from './spool.js';
@@ -47,7 +46,7 @@ const MAX_STDIN_BYTES = 1024 * 1024;
 
 // runed hands the guest ARIZUKO_QUERY_TIMEOUT_MS from its run ceiling. The
 // guest's clock starts with this process, so one deadline covers every harness
-// run in it, the nudge round included.
+// run in it.
 const PROCESS_STARTED = Date.now();
 const PROCESS_DEADLINE = PROCESS_STARTED + (Number(process.env.ARIZUKO_QUERY_TIMEOUT_MS) || Infinity);
 let processCheckpointed = false;
@@ -200,7 +199,6 @@ interface TurnResult {
   // "Turn failed (terminal)" while the log on disk said "You've hit your individual
   // spend limit" (BUGS `L397`).
   failedReason?: string;
-  nudge?: string;
 }
 
 // EXIT_TERMINAL is sysexits.h EX_CONFIG: "something was found in an
@@ -220,7 +218,7 @@ async function runAttempt(
   containerInput: ContainerInput,
   env: Record<string, string>,
   turnID: string,
-  deliver: (turnID: string, output: ContainerOutput) => Promise<TurnAck | void> = deliverTurn,
+  deliver: (turnID: string, output: ContainerOutput) => Promise<void> = deliverTurn,
   sendStatus: typeof submitStatus = submitStatus,
   deadline = PROCESS_DEADLINE,
   checkpointAt = (agentStarted + deadline) / 2,
@@ -278,7 +276,7 @@ async function runAttempt(
           // submitted because it holds the turn instead of closing it.
           if (out.failed !== 'retryable' || frame.providerFailure) {
             delivering = true;
-            const ack = await deliver(turnID, {
+            await deliver(turnID, {
               status: frame.ok ? 'success' : frame.refused === 'safety' ? 'refused' : frame.refused ?? 'error',
               newSessionId: out.sessionId,
               error: frame.ok
@@ -292,7 +290,6 @@ async function runAttempt(
               providerFailure: frame.providerFailure,
             });
             delivering = false;
-            if (ack?.nudge) out.nudge = ack.nudge;
           }
         }
       }
@@ -335,7 +332,7 @@ export async function runTurn(
   containerInput: ContainerInput,
   env: Record<string, string>,
   turnID: string,
-  deliver: (turnID: string, output: ContainerOutput) => Promise<TurnAck | void> = deliverTurn,
+  deliver: (turnID: string, output: ContainerOutput) => Promise<void> = deliverTurn,
   sendStatus: typeof submitStatus = submitStatus,
   deadline = PROCESS_DEADLINE,
 ) {
@@ -360,28 +357,10 @@ export async function runTurn(
   } catch (err) {
     log(`submit_status failed: ${String(err)}`);
   }
-  let sessionId: string | undefined;
-  // routd records no submission it answers with a nudge, so the usage of every
-  // nudged round rides the next submission of the same turn.
-  let carried: Record<string, ModelUsage> = {};
-  const deliverTurnTotal = async (id: string, output: ContainerOutput) => {
-    const models = { ...carried };
-    for (const [model, usage] of Object.entries(output.models ?? {}))
-      models[model] = addUsage(models[model], usage);
-    const ack = await deliver(id, { ...output, checkpoint: checkpointed, models: Object.keys(models).length > 0 ? models : undefined });
-    if (ack?.nudge) carried = models;
-    return ack;
-  };
   try {
-    while (true) {
-      const result = await runAttempt(harness, prompt, continuity, containerInput, env, turnID, deliverTurnTotal, sendStatus, deadline, checkpointAt);
-      continuity = result.token ?? continuity;
-      sessionId = result.sessionId ?? sessionId;
-      if (!result.nudge || result.failed || result.retryFresh) {
-        return { ...result, token: continuity, sessionId, checkpoint: checkpointed };
-      }
-      prompt = result.nudge;
-    }
+    const result = await runAttempt(harness, prompt, continuity, containerInput, env, turnID,
+      (id, output) => deliver(id, { ...output, checkpoint: checkpointed }), sendStatus, deadline, checkpointAt);
+    return { ...result, token: result.token ?? continuity, checkpoint: checkpointed };
   } finally {
     active = false;
     clearTimeout(nudgeTimer);

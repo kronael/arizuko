@@ -221,12 +221,6 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			}
 			return s.mcpSubmitTurnAttempt(result, t.attempt)
 		},
-		CheckTurn: func(_ string, turnID string) (ipc.TurnCheck, error) {
-			if err := requireTurn(turnID); err != nil {
-				return ipc.TurnCheck{}, err
-			}
-			return s.mcpCheckTurn(turnID)
-		},
 		SubmitStatus: func(_ string, status ipc.TurnStatus) (ipc.TurnStatusAck, error) {
 			if err := requireTurn(status.TurnID); err != nil {
 				return ipc.TurnStatusAck{}, err
@@ -436,36 +430,6 @@ func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title 
 		slog.Warn("mcp send voice failed", "turn_id", turnID, "jid", jid, "err", err)
 	}
 	return pid, place.Topic(), err
-}
-
-// mcpCheckTurn hands out at most one delivery nudge across all turn-end readers.
-func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
-	unlock := turn.Lock(turnID)
-	defer unlock()
-	tc, ok := turns.TurnContextOf(s.db.Store, turnID)
-	if !ok {
-		return ipc.TurnCheck{}, fmt.Errorf("no turn context for turn_id")
-	}
-	return s.checkTurn(tc)
-}
-
-// checkTurn's caller holds turn.Lock until it has acted on the decision.
-func (s *Server) checkTurn(tc turns.TurnContext) (ipc.TurnCheck, error) {
-	delivered, err := turn.Delivered(s.db.Store, tc)
-	if err != nil {
-		return ipc.TurnCheck{}, err
-	}
-	check := ipc.TurnCheck{
-		Delivered: delivered,
-		Owed:      tc.Addressed,
-	}
-	if !check.Delivered && check.Owed && tc.Nudged == 0 && tc.State == "running" && !turn.CallbackClosed(tc) {
-		check.Nudge = deliverNudge
-		if err := turns.IncrementNudged(s.db.Store, tc.TurnID); err != nil {
-			return ipc.TurnCheck{}, err
-		}
-	}
-	return check, nil
 }
 
 func (s *Server) mcpSubmitTurnAttempt(t ipc.TurnResult, attempt string) (ipc.TurnAck, error) {

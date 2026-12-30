@@ -1132,8 +1132,7 @@ func TestRunedSeesTheOperatorsHostPaths(t *testing.T) {
 
 // TestMetricsEnabledReachesTheDaemons pins BUGS L380. Eight daemons mount
 // `/metrics` behind obs.MetricsEnabled, and compose emitted the variable to none of
-// them — so an operator who set it got nothing, and spec `6/44`'s gate sat armed
-// over a counter no scrape could ever read.
+// them — so an operator who set it got nothing.
 //
 // The guard is the same one every env key needs: a var a daemon READS and compose
 // never EMITS is silently dead (BUGS reference `ant_env_delivery`).

@@ -54,9 +54,7 @@ ant does not implement an agent loop; it wraps one. `src/claude.ts`
 drives Claude Code via `@anthropic-ai/claude-agent-sdk` — spawn the
 harness, reduce its message stream to frames (`ClaudeTurn`), report the
 turn over `submit_turn`. Only delivery tools send an answer; printed prose
-stays in the transcript. A nonempty `nudge` response resumes the same turn ID
-and continuity token before completion. Claude and Codex Stop hooks ask the
-same `check_turn` decision. Pi uses the submission nudge through `submit_turn`.
+stays in the transcript, and a turn that sent nothing ends in silence.
 Model calls, tool execution, retries and
 session state are all the harness's, never ant's.
 
@@ -82,9 +80,7 @@ sends none ends the session at its first result. ant holds each `result`
 frame and delivers the last one, so `submit_turn` runs once per run, at the
 end of the session. While the session waits on a task, ant moves the steer
 spool into the prompt stream as `<user-steering>`, because no tool hook runs
-then. A Stop that lists a running background Agent skips `check_turn`, because
-the session stays open and a later Stop runs it; every other Stop runs the
-reply-owed check, a Stop with only a shell or Monitor running included.
+then.
 
 Harness independence lives at the **process boundary**: the agent tool
 surface + `submit_turn` on the unix socket routd serves is a wire
@@ -161,7 +157,7 @@ doc that owns it. A commit that adds a section names the test it passes.
 The sections that stay are the ones that fail with no error and no user
 phrase to load a skill: the envelope tags, the delivery contract (answers use
 delivery tools, printed prose stays private, a `<status>` reports progress and
-owes an answer, a mention must produce visible output), authority (a folder
+promises an answer, a silent end shows the person nothing), authority (a folder
 isolates and confers nothing; the tool list is the grant set), the register
 floor, the map of `/self`, the memory stores and storage, and rigor.
 
@@ -222,8 +218,7 @@ A usage record covers one turn and never the session. Claude: the result `modelU
 `cost-state` entry of the transcript that the turn resumes, and `costUSD` the same way. Codex:
 `turn.completed` less the last `total_token_usage` of the rollout before the turn, with no cost, and
 `credits_spent` is the balance drop. pi: the sum of the `message_end` usages of the run, with the
-`cost.total` of each message. A round that routd answers with a nudge records no usage, so ant
-carries the usage into the next submission of the same turn.
+`cost.total` of each message.
 
 ## The turn deadline
 
@@ -371,7 +366,7 @@ runed stdin payload ──► ant ──► Claude Code or Codex harness
 
 ant is a per-turn process, not an HTTP daemon. It owns no store entities, resreg resources, metrics route, or health listener.
 The process reads its one JSON input from stdin and exits when the turn ends.
-MCP uses JSON-RPC over the routd Unix socket. `submit_turn`, `submit_status`, and `check_turn` are lifecycle calls, not delivery tools.
+MCP uses JSON-RPC over the routd Unix socket. `submit_turn` and `submit_status` are lifecycle calls, not delivery tools.
 Only explicit delivery tools publish a reply. Standard output and harness text do not establish successful delivery.
 runed supplies credentials and configuration; ant calls the model provider through the selected harness or gateway.
 

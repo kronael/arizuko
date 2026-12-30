@@ -185,12 +185,12 @@ test.describe('failure and recovery', () => {
     await expect(composer(p)).toHaveValue('keep me too');
   });
 
-  test('PT-chat-9 a turn with no reply ends visibly, with Retry', async ({ as }) => {
+  test('PT-chat-9 a turn with no reply ends visibly, without a failure notice', async ({ as }) => {
     const p = await as('op');
     await openChat(p, 'atlas');
     await say(p, 'silent');
-    await expect(notices(p).first()).toContainText('could not produce a reply', { timeout: REPLY_TIMEOUT });
-    await expect(notices(p).first().getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(thread(p)).toContainText('The agent finished without a reply.', { timeout: REPLY_TIMEOUT });
+    await expect(notices(p)).toHaveCount(0);
     await expect(progressLines(p)).toHaveCount(0);
     await expect(stopBtn(p)).toBeHidden();
   });

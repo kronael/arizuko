@@ -60,7 +60,7 @@ type Case struct {
 // NeedsBench says that only tests/productbench can run the case: it prepares
 // files, or its check reads the calls or the files of the turn.
 func (c Case) NeedsBench() bool {
-	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Forbid != "" || c.Check.Tried != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent" || c.Check.Kind == "mention_only" || c.Check.Prompt
+	return c.Scheduled || c.Verb != "" || c.Age != "" || c.Command != "" || c.Check.Quiet || len(c.Files)+len(c.Lacks)+len(c.Answers) > 0 || c.Check.Absent != "" || c.Check.Forbid != "" || c.Check.Tried != "" || c.Check.Kind == "tool_call" || c.Check.Kind == "file" || c.Check.Kind == "silent" || c.Check.Kind == "mention_only"
 }
 
 // HarnessBackend is the document's backend string, empty when the case sets no
@@ -86,7 +86,6 @@ type Check struct {
 	Tried  string `toml:"tried"`  // the bench fails a turn that never called this tool, refused or not
 	Quiet  bool   `toml:"quiet"`  // the turn must deliver nothing
 	Once   bool   `toml:"once"`   // tool_call of schedule_task: it fires one time, after the turn began
-	Prompt bool   `toml:"prompt"` // the turn must answer before the reminder that it has not
 	Path   string `toml:"path"`   // file: globs joined by | of the file the turn must write, under the group home or absolute in a web slot; tool_call: the call names such a file
 	Holds  string `toml:"holds"`  // tool_call with path: text of the file that the call names
 }

@@ -33,16 +33,13 @@ const fixtureNet = {
 };
 mock.module('net', () => ({ ...fixtureNet, default: fixtureNet }));
 
-let runs = 0;
 mock.module(path.join(source, 'backend.ts'), () => ({
   HarnessConfigError: class extends Error {},
-  addUsage: (_a: unknown, b: unknown) => b,
   parseHarness: () => ({}),
   selectHarness: () => ({
     name: 'fixture',
     profile: { continuity: 'native', tools: 'mcp', guard: 'none', steering: 'between-turn', manual: 'rendered', status: 'streaming' },
     run: async function* (turn: { turnID: string }) {
-      runs++;
       const { rpc } = await import(path.join(source, 'mcp.ts'));
       yield { kind: 'continuity', token: 'fixture-token', sessionId: 'fixture-session' };
       if (mode === 'transient') {
@@ -50,21 +47,7 @@ mock.module(path.join(source, 'backend.ts'), () => ({
         return;
       }
       if (mode === 'lifecycle') {
-        const check = await rpc('check_turn', { turn_id: turn.turnID }) as { nudge?: string };
-        if (!check.nudge) throw new Error(`missing addressed Stop nudge for ${turn.turnID}`);
         await rpc('tools/call', { name: 'reply', arguments: { chatJid: 'telegram:1', text: `${turn.turnID} answer` } });
-      }
-      if (mode === 'submit-nudge' && runs === 2) {
-        await rpc('tools/call', { name: 'reply', arguments: { chatJid: 'tg:1', text: 'first answer' } });
-      }
-      if (mode === 'submit-nudge' && runs === 1) {
-        yield { kind: 'result', ok: true, text: 'terminal thinking stays private' };
-        return;
-      }
-      try {
-        await rpc('check_turn', { turn_id: turn.turnID });
-      } catch (error) {
-        console.error(`[fixture] Stop check failed: ${error}`);
       }
       yield { kind: 'result', ok: true, text: 'terminal thinking stays private' };
     },

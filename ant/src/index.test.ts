@@ -335,21 +335,6 @@ test('runTurn: a failure with no text leaves failedReason unset', async () => {
   expect(r.failedReason).toBeUndefined();
 });
 
-/** The nudge round is a second harness run: it gets the SAME deadline as the first, not a fresh timeout. */
-test('runTurn hands one deadline to the first run and the nudge round', async () => {
-  const deadlines: number[] = [];
-  const harness: Harness = {
-    ...scripted([]),
-    run: async function* (turn) {
-      deadlines.push(turn.deadline);
-      yield { kind: 'result', ok: true, text: 'done' };
-    },
-  };
-  let delivered = 0;
-  await runTurn(harness, 'p', undefined, INPUT, {}, 't1', async () => ({ nudge: ++delivered === 1 ? 'deliver' : '' }), statusSpy().send, 12345);
-  expect(deadlines).toEqual([12345, 12345]);
-});
-
 // lasting is a harness whose one run takes `ms` before its result.
 function lasting(ms: number): Harness {
   return {
@@ -385,61 +370,6 @@ test('runTurn: completion before halfway queues no note', async () => {
   expect(drainLines(STEER_SPOOL)).toEqual([]);
 });
 
-/** A submission nudge continues the same turn and latest token. */
-test('runTurn resumes a delivery nudge on the same turn and transcript', async () => {
-  const turns: Array<{ id: string; prompt: string; continuity: string | undefined }> = [];
-  const harness: Harness = {
-    ...scripted([]),
-    run: async function* (turn) {
-      turns.push({ id: turn.turnID, prompt: turn.prompt, continuity: turn.continuity });
-      if (turns.length === 1) yield { kind: 'continuity', token: 'opaque#latest', sessionId: 'session' };
-      yield { kind: 'result', ok: true, text: 'private terminal prose' };
-    },
-  };
-  const delivered: string[] = [];
-  const result = await runTurn(harness, 'original', 'old-token', INPUT, {}, 'bound-turn', async (id, output) => {
-    delivered.push(id);
-    expect(output).not.toHaveProperty('result');
-    return { nudge: delivered.length === 1 ? '[deliver] call reply' : '' };
-  }, statusSpy().send);
-  expect(turns).toEqual([
-    { id: 'bound-turn', prompt: 'original', continuity: 'old-token' },
-    { id: 'bound-turn', prompt: '[deliver] call reply', continuity: 'opaque#latest' },
-  ]);
-  expect(delivered).toEqual(['bound-turn', 'bound-turn']);
-  expect(result.sessionId).toBe('session');
-  expect(result.token).toBe('opaque#latest');
-});
-
-/**
- * routd records no submission it nudges, so the round it nudged rides the next
- * submission: the turn's record is the sum of both rounds, with the account
- * state of the later one, and names the harness.
- */
-test('runTurn carries a nudged round usage into the turn record', async () => {
-  const rounds = [
-    { codex: { input: 100, output: 10, cache_read: 50, cache_write: 0, cost_cents: 0,
-      credits_spent: 2.5, credits_balance: 97.5, window_used_percent: 100, plan_type: 'pro' } },
-    { codex: { input: 30, output: 3, cache_read: 20, cache_write: 0, cost_cents: 0,
-      credits_spent: 0.5, credits_balance: 97, window_used_percent: 100, plan_type: 'pro' } },
-  ];
-  let run = 0;
-  const harness: Harness = {
-    ...scripted([]),
-    name: 'codex',
-    run: async function* () { yield { kind: 'result', ok: true, text: 'done', usage: rounds[run++] }; },
-  };
-  const delivered: Array<{ harness?: string; models?: unknown }> = [];
-  await runTurn(harness, 'p', undefined, INPUT, {}, 't1', async (_id, output) => {
-    delivered.push({ harness: output.harness, models: output.models });
-    return { nudge: delivered.length === 1 ? 'deliver' : '' };
-  }, statusSpy().send);
-  expect(delivered[1]).toEqual({ harness: 'codex', models: { codex: {
-    input: 130, output: 13, cache_read: 70, cache_write: 0, cost_cents: 0,
-    credits_spent: 3, credits_balance: 97, window_used_percent: 100, plan_type: 'pro',
-  } } });
-});
-
 /** Silent turns use the same one-shot timer and spool. */
 test('runTurn queues the reminder returned by routd on a silent turn', async () => {
   drainLines(STEER_SPOOL);
@@ -464,25 +394,6 @@ test('runTurn ignores a late timer acknowledgment', async () => {
   await Promise.resolve();
   await Promise.resolve();
   expect(drainLines(STEER_SPOOL)).toEqual([]);
-});
-
-/** A timer reminder remains active across an internal delivery nudge. */
-test('runTurn keeps its reminder across delivery nudge attempts', async () => {
-  drainLines(STEER_SPOOL);
-  let attempts = 0;
-  let calls = 0;
-  const harness: Harness = {
-    ...scripted([]),
-    run: async function* () {
-      attempts++;
-      if (attempts === 2) await new Promise(resolve => setTimeout(resolve, 30));
-      yield { kind: 'result', ok: true, text: 'done' };
-    },
-  };
-  await runTurn(harness, 'p', undefined, INPUT, {}, 't1', async () => ({ nudge: attempts === 1 ? 'continue' : '' }), async () => ({ remind: ++calls > 1, reminder_after_ms: 1 }));
-  expect(attempts).toBe(2);
-  expect(calls).toBe(2);
-  expect(drainLines(STEER_SPOOL)).toEqual([NUDGE_TEXT]);
 });
 
 /** The progress flag gates fallback text while reminders and delivery remain active. */
@@ -548,7 +459,7 @@ describe('runTurn with the pi harness and a fake pi executable', () => {
 
   // `body` is the script after the preamble, which appends this run's argv and its
   // prompt file to $CAPTURE and prints the pi session header.
-  async function run(body: string, deliver: (id: string, out: Delivered) => Promise<{ nudge?: string } | void> = async () => {}) {
+  async function run(body: string, deliver: (id: string, out: Delivered) => Promise<void> = async () => {}) {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-chassis-')));
     const capture = path.join(dir, 'capture');
     fs.writeFileSync(path.join(dir, 'pi'), `#!/bin/sh
@@ -568,9 +479,6 @@ ${body}
     return { result, deliveries, status: st.sent,
       argv: captured.filter((l) => l.startsWith('ARGV ')), prompts: captured.filter((l) => l.startsWith('PROMPT ')) };
   }
-
-  let nudged = 0;
-  beforeEach(() => { nudged = 0; });
 
   const printf = (...events: string[]) => events.map((e) => `printf '%s\\n' '${e}'`).join('\n');
 
@@ -621,25 +529,7 @@ ${body}
     expect(r.status).toEqual([]);
   });
 
-  test('the submit_turn nudge resumes the same session on the same turn and sums usage', async () => {
-    const usage = (input: number) => ({ input, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } });
-    const reply = (text: string, input: number) => printf(ended(assistant({ content: [{ type: 'text', text }], stopReason: 'stop', usage: usage(input) })));
-    const r = await run(`case "$*" in
-  *"--session s-1"*) ${reply('second', 30)} ;;
-  *) ${reply('first', 100)} ;;
-esac`, async (_id, _out) => (++nudged === 1 ? { nudge: '[deliver] call reply' } : undefined));
-    expect(r.argv).toHaveLength(2);
-    expect(r.argv[0]).not.toContain('--session ');
-    expect(r.argv[1]).toContain('--session s-1');
-    expect(r.prompts).toEqual(['PROMPT original prompt', 'PROMPT [deliver] call reply']);
-    expect(r.deliveries.map((d) => d.id)).toEqual(['turn-1', 'turn-1']);
-    expect(r.deliveries.map((d) => d.out.status)).toEqual(['success', 'success']);
-    expect(r.deliveries.map((d) => d.out.newSessionId)).toEqual(['s-1', 's-1']);
-    expect(r.deliveries[1].out.models).toEqual({ 'p/m': { input: 130, output: 2, cache_read: 0, cache_write: 0, cost_cents: 0 } });
-    expect(r.result.sessionId).toBe('s-1');
-  });
-
-  test('a provider failure fails the run once, without a submission or a nudge', async () => {
+  test('a provider failure fails the run once, without a submission', async () => {
     const r = await run(printf(ended(assistant({ stopReason: 'error', errorMessage: '403 Forbidden: no grant for api.example' }))));
     expect(r.deliveries).toHaveLength(0);
     expect(r.result.failedReason).toContain('403 Forbidden');

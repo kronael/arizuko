@@ -17,9 +17,6 @@ import (
 
 // The turn's outbound lifecycle: explicit delivery tools and progress updates.
 
-// deliverNudge is the one nudge text, shared by Stop hooks and turn submission.
-const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now, or like the message when it needs no answer."
-
 // gateway is the model gateway's client, or nil when the instance is not
 // metered. The Loop owns it because the mint brackets a dispatch; one
 // declaration, so no surface decides differently whether this instance is
@@ -31,8 +28,7 @@ func (s *Server) gateway() *modelGateway {
 	return s.loop.gateway
 }
 
-// recordTurnResultAttempt decides whether a successful submission may close the turn
-// before recording it. A nudge holds the same turn open for one continuation.
+// recordTurnResultAttempt records the first submission of a turn and closes the turn.
 func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnResult) (ipc.TurnAck, error) {
 	unlock := turn.Lock(turnID)
 	defer unlock()
@@ -67,14 +63,15 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 	if s.db.TurnResultRecorded(tc.Folder, turnID) {
 		return ipc.TurnAck{OK: true}, nil
 	}
-	var delivered bool
+	var unanswered bool
 	continuing := s.loop != nil && (req.TimedOut || req.Checkpoint && req.Status == "success")
 	if req.Status == "success" && !continuing {
-		var err error
-		delivered, err = turn.Delivered(s.db.Store, tc)
+		delivered, err := turn.Delivered(s.db.Store, tc)
 		if err != nil {
 			return ipc.TurnAck{}, err
 		}
+		// The agent decides whether a message needs an answer.
+		unanswered = !delivered && !req.TimedOut
 	}
 	end := turn.EndDone
 	if req.Status == "error" && !continuing {
@@ -91,25 +88,9 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		notice = &turn.Status{Phase: "final", Cause: "Budget reached for today"}
 		end = turn.EndFailed
 	}
-	if req.Status == "success" && !continuing {
-		if req.TimedOut {
-			notice = &turn.Status{Phase: "timeout"}
-			end = turn.EndFailed
-		} else if !delivered {
-			check, err := s.checkTurn(tc)
-			if err != nil {
-				return ipc.TurnAck{}, err
-			}
-			if check.Nudge != "" {
-				return ipc.TurnAck{OK: true, Nudge: check.Nudge}, nil
-			}
-			if check.Owed {
-				notice = &turn.Status{Phase: "silent"}
-				end = turn.EndFailed
-			} else {
-				slog.Info("turn completed deliberately silent", "folder", tc.Folder, "turn_id", turnID)
-			}
-		}
+	if req.Status == "success" && !continuing && req.TimedOut {
+		notice = &turn.Status{Phase: "timeout"}
+		end = turn.EndFailed
 	}
 	if end == turn.EndFailed && notice == nil {
 		notice = &turn.Status{Phase: "final", Cause: "Agent could not complete the request"}
@@ -142,12 +123,11 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		if req.TimedOut {
 			slog.Warn("agent turn timed out", "folder", tc.Folder, "turn_id", turnID)
 		}
-		if tc.Nudged > 0 {
-			outcome := "silent"
-			if delivered {
-				outcome = "delivered"
+		if unanswered {
+			slog.Info("turn ended without an answer", "folder", tc.Folder, "turn_id", turnID, "addressed", tc.Addressed)
+			if tc.Addressed {
+				obs.RecordUnansweredTurn(tc.Folder)
 			}
-			obs.RecordNudgedTurn(tc.Folder, outcome)
 		}
 
 		// Isolated turns never replace the chat's session lineage (BUGS L54).

@@ -77,8 +77,8 @@ func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 	}
 }
 
-// A reply delivered to the return chat is the turn's reply: the nudge and the
-// failed-run retry must look there, not in the chat the run addressed.
+// A reply delivered to the return chat is the turn's reply: the failed-run
+// retry must look there, not in the chat the run addressed.
 func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	db := memDB(t)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {

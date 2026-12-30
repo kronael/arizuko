@@ -98,7 +98,7 @@
     <p>An edit failure appears as an error. <code>routd</code> never posts a replacement message to hide it.</p>
 
     <h2>The checklist never counts as the answer</h2>
-    <p>The checklist promises an answer, and it is not that answer. The agent delivers the answer with an explicit tool, such as <code>reply</code>. The terminal text of the agent stays in its transcript. If an addressed turn, or a turn that reported work, ends without a delivery, the agent gets one prompt. If the agent stays silent, a failure notice arrives in the same thread.</p>
+    <p>The checklist promises an answer, and it is not that answer. The agent delivers the answer with an explicit tool, such as <code>reply</code>. The terminal text of the agent stays in its transcript. The agent decides whether a message needs an answer. A turn that ends without one clears its checklist and posts nothing.</p>
 
     <h2>A checklist appears when the agent makes a plan</h2>
     <ul>

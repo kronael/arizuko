@@ -45,7 +45,7 @@ mock.module(path.join(source, 'codex.ts'), () => ({codexHarness: adapter('codex'
 mock.module(path.join(source, 'pi.ts'), () => ({piHarness: adapter('pi')}));
 mock.module(path.join(source, 'mcp.ts'), () => ({
  MCP_SOCK: '/run/ipc/gated.sock',
- submitTurn: async (payload: unknown) => { console.log('SUBMIT ' + JSON.stringify(payload)); if (process.env.VERDICT_CALLBACK_FAIL) throw new Error('callback failed'); return {nudge: ''}; },
+ submitTurn: async (payload: unknown) => { console.log('SUBMIT ' + JSON.stringify(payload)); if (process.env.VERDICT_CALLBACK_FAIL) throw new Error('callback failed');  },
  submitStatus: async () => ({ remind: false }),
 }));
 

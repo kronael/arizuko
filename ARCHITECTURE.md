@@ -271,8 +271,8 @@ ant selects Claude, Codex or pi through the harness interface. Explicit tools
 such as `reply` and `send` deliver content; final harness text is not a reply.
 `submit_turn` reports outcome and session identity on the same socket.
 routd rejects a closed attempt, records `turn_results`, updates session
-continuity and finishes status. An addressed turn with no delivery can receive
-one nudge. runed returns the execution outcome on the original HTTP call.
+continuity and finishes status. A turn may end
+with no delivery. runed returns the execution outcome on the original HTTP call.
 
 One progress renderer handles text, checklist, retry and final status.
 `submit_status` updates one status row on channels that support it.
@@ -461,7 +461,7 @@ check target containment inside the handler and set `agentAllowGate` to skip
 the operator default. ACL mutations use `CheckGrant` and prove the checked
 policy version in their write.
 Hot-tier chat actions such as `reply`, `send` and `inspect_*` are MCP tools. Engagement is hot-tier state: its REST face `/v1/engagement` is hand-written and is not a resreg resource, because the agent tools `engage` and `disengage` write the same rows.
-`submit_turn`, `submit_status` and `check_turn` are hidden protocol methods,
+`submit_turn` and `submit_status` are hidden protocol methods,
 not model-visible tools. Each HTTP daemon's mounted resource set determines
 its OpenAPI document; resource registration alone does not advertise a route.
 The deployment also includes non-resreg services such as davd.

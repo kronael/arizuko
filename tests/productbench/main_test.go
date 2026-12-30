@@ -97,7 +97,7 @@ func TestASendElsewhereIsNoAnswer(t *testing.T) {
 		{"a scheduled reply to its own folder", send("reply", folder), []string{person, folder}, true},
 		{"a scheduled send to its own folder", send("send", folder), []string{person, folder}, false},
 	} {
-		if got := recorded(t, "", test.chats, test.call).delivered(); got != test.want {
+		if got := len(recorded(t, "", test.chats, test.call).deliveries()) > 0; got != test.want {
 			t.Errorf("%s: delivered = %v", test.name, got)
 		}
 	}

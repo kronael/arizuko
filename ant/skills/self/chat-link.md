@@ -29,6 +29,6 @@ Follow it as the handling rule for those messages. It is not a request and needs
 curl -s "https://$WEB_HOST/chat/<token>?wait=120" --data-urlencode 'content=hello' --data-urlencode 'topic=my-task'
 ```
 
-The answer stands in `assistant` when it came within `wait` seconds (at most 120). Otherwise take `turn_id` and ask `GET /chat/<token>/<turn_id>` until `status` is not `pending`. With `Accept: text/event-stream` the same POST streams.
+The answer stands in `assistant` when it came within `wait` seconds (at most 120). A `status` of `success` without `assistant` means that the agent chose not to answer. On `pending`, take `turn_id` and ask `GET /chat/<token>/<turn_id>` until `status` is not `pending`. With `Accept: text/event-stream` the same POST streams.
 
 A chat link also speaks MCP at `/chat/<token>/mcp`, with `list_groups`, `send` and `get_history` for that one group.

@@ -7,7 +7,6 @@ import net from 'net';
 const SOCKET = '/run/ipc/gated.sock';
 const KEY = 'smoke-key';
 const MODEL = 'smoke/model:1b';
-const NUDGE = 'smoke nudge: answer once more';
 
 type Rpc = { id?: number; method?: string; params?: Record<string, unknown> };
 // A step answers one model call: `text` in one delta, `chunks` as one delta each,
@@ -17,7 +16,6 @@ type Step = { status: number; body?: string; text?: string; chunks?: string[]; s
 const calls: Rpc[] = [];
 const requests: { path: string; auth: string; body: Record<string, unknown> }[] = [];
 let script: Step[] = [];
-let nudges = 0;
 
 function rpcResult(req: Rpc): unknown {
   switch (req.method) {
@@ -30,7 +28,7 @@ function rpcResult(req: Rpc): unknown {
     case 'submit_status':
       return { remind: false };
     case 'submit_turn':
-      return { nudge: nudges-- > 0 ? NUDGE : '' };
+      return { ok: true };
     default:
       return {};
   }
@@ -138,9 +136,7 @@ async function replyOverSocket() {
   script = [
     { status: 200, tool: { name: 'mcp__arizuko__reply', args: '{"text":"pong"}' } },
     { status: 200, text: 'final prose, not delivery' },
-    { status: 200, text: 'nudged prose, not delivery' },
   ];
-  nudges = 1;
   const run = await runAnt('smoke-reply');
   const tools = toolCalls();
   const turns = submits();
@@ -150,13 +146,10 @@ async function replyOverSocket() {
   check('reply over gated.sock: one wire tools/call reply {"text":"pong"}', tools.length === 1 && tools[0].name === 'reply'
     && (tools[0].arguments as { text?: string } | undefined)?.text === 'pong', tools);
   check('reply over gated.sock: final prose never becomes delivery', !JSON.stringify(tools).includes('prose'), tools);
-  check('reply over gated.sock: the nudge continues the same turn and session', turns.length === 2
-    && turns.every((t) => t.turn_id === 'smoke-reply' && t.status === 'success')
-    && typeof turns[0].session_id === 'string' && turns[0].session_id === turns[1].session_id, turns);
-  check('reply over gated.sock: the nudged run resumes the session', requests.length === 3
-    && JSON.stringify(requests[2].body.messages).includes('pong') && JSON.stringify(requests[2].body.messages).includes(NUDGE), requests.map((r) => r.body.messages));
+  check('reply over gated.sock: one submission ends the turn', turns.length === 1 && turns[0].turn_id === 'smoke-reply'
+    && turns[0].status === 'success' && typeof turns[0].session_id === 'string', turns);
   const usage = (turns[0]?.models as Record<string, { input: number; output: number }> | undefined)?.[MODEL];
-  check('reply over gated.sock: usage sums both model calls of the first run', usage?.input === 200 && usage?.output === 20, turns[0]?.models);
+  check('reply over gated.sock: usage sums both model calls of the run', usage?.input === 200 && usage?.output === 20, turns[0]?.models);
 }
 
 function nativeProvider() {
@@ -167,7 +160,6 @@ function nativeProvider() {
 
 async function boundedFailure() {
   script = Array.from({ length: 10 }, () => ({ status: 502, body: '{"error":{"message":"upstream unreachable"}}' }));
-  nudges = 0;
   const run = await runAnt('smoke-502');
   const turns = submits();
   check('bounded provider failure: ant exits non-zero', run.code !== 0 && run.code !== null, run);
@@ -179,7 +171,6 @@ async function boundedFailure() {
 
 async function forbidden() {
   script = Array.from({ length: 10 }, () => ({ status: 403, body: '{"error":{"message":"egress denied: no network_rules row"}}' }));
-  nudges = 0;
   const run = await runAnt('smoke-403');
   const turns = submits();
   check('403 answer: ant exits non-zero', run.code !== 0 && run.code !== null, run);
@@ -192,7 +183,6 @@ async function forbidden() {
 async function refusedConnection() {
   provider.stop(true);
   script = [];
-  nudges = 0;
   try {
     const run = await runAnt('smoke-refused');
     const turns = submits();
@@ -208,7 +198,6 @@ async function refusedConnection() {
 
 async function stalledStream() {
   script = [{ status: 200, stall: true }];
-  nudges = 0;
   const run = await runAnt('smoke-stall', { timeoutMs: 5000 });
   const turns = submits();
   check('stalled stream: the turn ends within the deadline plus a margin', run.seconds < 30, run.seconds);
@@ -218,7 +207,6 @@ async function stalledStream() {
 
 async function gatewayOnTheWire() {
   script = Array.from({ length: 10 }, () => ({ status: 403, body: '{"error":{"message":"gateway fixture"}}' }));
-  nudges = 0;
   const run = await runAnt('smoke-gateway', { env: {
     ARIZUKO_MODEL: 'openai/gpt-4o', OPENAI_API_KEY: undefined,
     MODEL_GATEWAY_URL: 'http://127.0.0.1:23456', MODEL_GATEWAY_KEY: 'smoke-gateway-key',
@@ -252,7 +240,6 @@ export default function (pi: any) {
       { status: 200, tool: { name: 'mcp__arizuko__reply', args: '{"text":"pong"}' } },
       { status: 200, text: 'final prose, not delivery' },
     ];
-    nudges = 0;
     const run = await runAnt('smoke-hostile');
     const turns = submits();
     const tools = toolCalls();
@@ -272,7 +259,6 @@ export default function (pi: any) {
 
 async function splitStatusTags() {
   script = [{ status: 200, chunks: ['<status>one</status> and <sta', 'tus>tw', 'o</status>'] }];
-  nudges = 0;
   const run = await runAnt('smoke-status', { env: { ARIZUKO_PROGRESS: '1' } });
   const sent = statuses();
   check('split status tags: ant exits 0', run.code === 0, run.stderr);
@@ -285,7 +271,6 @@ async function toolOnlyCompletion() {
     { status: 200, tool: { name: 'mcp__arizuko__reply', args: '{"text":"pong"}' } },
     { status: 200, text: '' },
   ];
-  nudges = 0;
   const run = await runAnt('smoke-tool-only');
   const turns = submits();
   const tools = toolCalls();

@@ -261,8 +261,10 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 		}
 		if wait > 0 {
 			ctx, cancel := context.WithTimeout(r.Context(), time.Duration(wait)*time.Second)
-			if a, ok := waitForAssistant(ctx, ch, m.ID); ok {
+			if a, ended := waitForAssistant(ctx, ch, m.ID); a != nil {
 				resp["assistant"] = a
+			} else if ended != "" {
+				resp["status"] = ended
 			}
 			cancel()
 		}
@@ -456,24 +458,30 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func waitForAssistant(ctx context.Context, ch <-chan string, turnID string) (map[string]any, bool) {
+// waitForAssistant returns the turn's answer or final notice. A turn that ends
+// without one returns its status instead; both are empty when ctx ends first.
+func waitForAssistant(ctx context.Context, ch <-chan string, turnID string) (answer map[string]any, ended string) {
 	for {
 		select {
 		case frame, ok := <-ch:
 			if !ok {
-				return nil, false
+				return nil, ""
 			}
-			_, data, _ := strings.Cut(frame, "data: ")
+			event, data, _ := strings.Cut(frame, "data: ")
 			data, _, _ = strings.Cut(data, "\n")
 			var m map[string]any
 			if json.Unmarshal([]byte(data), &m) != nil {
 				continue
 			}
 			if role, _ := m["role"].(string); role == "assistant" && m["turn_id"] == turnID && (m["kind"] != "status" || m["phase"] == "final") {
-				return m, true
+				return m, ""
+			}
+			// A checkpoint closes one run of the turn; the next run may answer.
+			if status, _ := m["status"].(string); event == "event: round_done\n" && m["turn_id"] == turnID && status != "checkpoint" {
+				return nil, status
 			}
 		case <-ctx.Done():
-			return nil, false
+			return nil, ""
 		}
 	}
 }
