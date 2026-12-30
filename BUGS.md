@@ -127,6 +127,36 @@ The chat's cursor, which was the measure before `L1081`, had the same fault. Rea
 - **Fix:** measure the last turn of the folder and topic. No index answers that today.
 - **Status:** open
 
+## ✅ FIXED 2026-12-30 ca75d3fcce28374925c443ae44f36ef8e86b90cb L1151 — a turn that ends in silence on purpose posts "Agent could not produce a reply" (2026-12-30)
+
+An addressed turn that delivered nothing got one reminder, and a second silent end posted the notice
+(`routd/turns.go`). Every message on a trigger route counts as addressed, so the notice also followed
+turns in which the agent was right to stay silent, as `ant/CLAUDE.md` § When to respond tells it to.
+
+- **Seen:** in a channel where a person had asked for answers to mentions only, 8 notices in 4 minutes
+  (2026-12, sloth's issue list, `gw-silent-turn-posts-failure`).
+- **Seen:** on `vumilan/morha` PR 606, 670, 671 and 714 (2026-12-03 to 2026-12-26), 9 to 41 s after
+  the agent's own comment or review. A post through `gh` leaves no bot row, so it does not count as
+  delivered; that the agent used `gh` is inferred.
+- **Severity:** medium, correctness. A person reads a failure where nothing failed.
+- **Fix:** silence is the agent's decision. The turn succeeds and posts nothing, the reminder is
+  removed, and `ant/CLAUDE.md` § When to respond says whom to answer. A failure, a timeout and a run
+  without a result keep their notices.
+- **Measured:** `TestSubmitTurnCompletionOutcomes`, `TestCompletionProgressRetryPreservesOutcome`,
+  `TestVoluntaryReplyMainEndsInSilence`; the live numbers are in `specs/6/44-delivery-contract.md`.
+- **Status:** fixed
+
+## L1152 — `/dash/status/` shows "no reply" for a chat in which the agent chose silence (2026-12-30, open — needs sign-off)
+
+`WaitingChats` (`routd/answering.go`) lists each trigger-routed chat whose newest human message has no
+bot reply after it, and `dashd/answering_section.go` paints it as an error. Silence is a valid end of a
+turn (L1151), so talk between people now reads as a fault there. Found by reading, not seen live.
+
+- **Severity:** low, correctness. Operators only.
+- **Options:** (a) leave out a chat whose newest turn ended in success; (b) keep it as a neutral line.
+- **Default if nothing is decided:** (a).
+- **Status:** open — needs sign-off
+
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
@@ -1413,6 +1443,7 @@ at 321.319s. A fresh `TestApproval` slice passed in 16.678s. Evidence:
 
 ## What needs you
 
+- `L1152` — `/dash/status/` shows "no reply" for a chat in which the agent chose silence; pick (a) or (b).
 - `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
 - `L1150` — a quiet chat resets the session that another chat of the group uses; needs an index.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
