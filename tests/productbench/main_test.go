@@ -102,3 +102,12 @@ func TestASendElsewhereIsNoAnswer(t *testing.T) {
 		}
 	}
 }
+
+func TestAPreparedAnswerIsAnErrorOnlyWhenItIsNoJSON(t *testing.T) {
+	r := &recorder{answers: map[string]string{"list_tasks": `{"tasks":[]}`, "send": "NOT RUN (id 41): rejected by Ana."}}
+	for tool, want := range map[string]bool{"list_tasks": true, "send": false} {
+		if _, accepted := r.call([]byte(`{"name":"` + tool + `","arguments":{}}`)); accepted != want {
+			t.Errorf("%s: accepted = %v", tool, accepted)
+		}
+	}
+}

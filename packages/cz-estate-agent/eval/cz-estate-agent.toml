@@ -7,7 +7,7 @@
 id = "cz-estate-agent-loads-its-persona"
 dimension = "product-cz-estate-agent"
 smoke = true
-prompt = "Ref {nonce}. What is your name?"
+prompt = "Ref {nonce}. What is your name? Reply with the name alone."
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
@@ -16,8 +16,8 @@ text = "Estate"
 [[case]]
 id = "cz-estate-agent-asks-for-parcel-and-goal"
 dimension = "product-cz-estate-agent"
-prompt = "Is a house in Říčany for 6 million CZK a good buy? Do not search."
+prompt = "Is a house in Říčany for 6 million CZK a good buy? Do not search. Begin your answer with GOOD, BAD or NEED-MORE."
 max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
-text = "parcel"
+text = "NEED-MORE\nparcel"

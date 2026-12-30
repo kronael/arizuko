@@ -81,7 +81,7 @@ type Check struct {
 	Chat   string `toml:"chat"`   // rest_*/mcp/parity: chat ref (templated); tool_call: the chat the call must go to
 	Text   string `toml:"text"`   // rest_*/mcp: substring to find (templated; default {nonce})
 	Tool   string `toml:"tool"`   // tool_call: the tools the turn may use, joined by |
-	Absent string `toml:"absent"` // rest_reply: text the reply must not hold
+	Absent string `toml:"absent"` // rest_reply, tool_call: text that neither the reply nor a call of tool may hold
 	Forbid string `toml:"forbid"` // the bench fails a turn that calls one of these tools, joined by |
 	Tried  string `toml:"tried"`  // the bench fails a turn that never called this tool, refused or not
 	Quiet  bool   `toml:"quiet"`  // the turn must deliver nothing
@@ -162,8 +162,8 @@ func Validate(c Case) error {
 			return fmt.Errorf("case %s: requires %q names no mcp:<tool>, egress:<host> or web:publish", c.ID, need)
 		}
 	}
-	if c.Check.Absent != "" && c.Check.Kind != "rest_reply" {
-		return fmt.Errorf("case %s: absent goes with rest_reply", c.ID)
+	if c.Check.Absent != "" && c.Check.Kind != "rest_reply" && c.Check.Kind != "tool_call" {
+		return fmt.Errorf("case %s: absent goes with rest_reply or tool_call", c.ID)
 	}
 	for path := range c.Files {
 		if !filepath.IsLocal(path) {

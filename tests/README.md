@@ -78,7 +78,8 @@ quota of the token in `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token` makes one)
 
 `-without` is the control run. It leaves out what the cases test: the product, or
 for `core` the manual, the skills and the hooks. A product case that still passes
-proves nothing about the product: give it a sharper check or delete it. A core
+proves nothing about the product: give it a sharper check or delete it. Keep it only
+when it is the one check that the product's own rules do not stop its main job. A core
 case may pass there when it guards a tool's description, the message envelope or
 a safety rule. ALWAYS run a new case both ways before you commit it.
 

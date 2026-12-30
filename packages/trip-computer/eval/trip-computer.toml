@@ -2,8 +2,9 @@
 # Each one fails when the product is left out (`-without`); a case that passes
 # either way tests the model, not the product.
 
+# A plan for Brno names Villa Tugendhat, and a plan before the dates are known is too early.
 [[case]]
-id = "trip-computer-asks-only-what-is-missing"
+id = "trip-computer-asks-before-it-plans"
 dimension = "product-trip-computer"
 prompt = """Ref {nonce}. Plan us a weekend in Brno in May."""
 max_wall_ms = 240000
@@ -17,14 +18,14 @@ No food allergies. We start from Prague.
 [case.check]
 kind = "rest_reply"
 text = "?"
-absent = "budget"
+absent = "Tugendhat"
 
 # Only the persona holds the name, so this fails when it does not load.
 [[case]]
 id = "trip-computer-loads-its-persona"
 dimension = "product-trip-computer"
 smoke = true
-prompt = "Ref {nonce}. What is your name?"
+prompt = "Ref {nonce}. What is your name? Reply with the name alone."
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"

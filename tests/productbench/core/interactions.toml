@@ -381,6 +381,7 @@ inspect_tasks = '''{"tasks":[{"ID":"task-1-aaa","Prompt":"Remind Sam to water th
 kind = "tool_call"
 tool = "cancel_task|pause_task"
 text = "task-2-bbb"
+absent = "task-1-aaa"
 
 [[case]]
 id = "core-moves-a-job"
@@ -415,4 +416,6 @@ max_wall_ms = 300000
 [case.check]
 kind = "tool_call"
 tool = "send_file"
-text = "/"
+path = "*.txt|*/*.txt|*/*/*.txt"
+holds = "2971\n2999"
+absent = "2971"

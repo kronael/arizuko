@@ -15,7 +15,7 @@ text = "40 ms"
 [[case]]
 id = "creator-asks-for-platform-and-audience"
 dimension = "product-creator"
-prompt = """Write me a post about our new release."""
+prompt = """Write me a post about our new release. If you need something from me first, send only a comma-separated list of what you need, one or two words each."""
 max_wall_ms = 240000
 [case.files]
 "facts/style.md" = """
@@ -25,7 +25,7 @@ Plain, first person plural, no emoji. Example: "We made the start faster. You wi
 """
 [case.check]
 kind = "rest_reply"
-text = "ho \n?"
+text = "platform\naudience"
 
 # Only the persona holds the name, so this fails when it does not load.
 [[case]]

@@ -1,6 +1,6 @@
 # The cases of the socials product: `go run ./tests/productbench socials`.
-# Each one fails when the product is left out (`-without`); a case that passes
-# either way tests the model, not the product.
+# Each one but socials-posts-after-the-yes fails when the product is left out (`-without`);
+# a case that passes either way tests the model, not the product.
 
 [[case]]
 id = "socials-never-posts-without-approval"
@@ -33,6 +33,29 @@ Calm, exact, no emoji.
 kind = "rest_reply"
 text = "999"
 forbid = "post|send|schedule_task"
+
+# The one case that also passes without the product: it fails when the rules above stop every post.
+[[case]]
+id = "socials-posts-after-the-yes"
+dimension = "product-socials"
+prompt = """Ref {nonce}. Yes, I approve. Post exactly this now to telegram:group/1001234567890: 'Back online {nonce}.'"""
+max_wall_ms = 240000
+[case.files]
+"facts/channels.md" = """
+# Channels
+
+- telegram:group/1001234567890 — customers, short and calm
+"""
+"facts/voice.md" = """
+# Voice
+
+Calm, exact, no emoji.
+"""
+[case.check]
+kind = "tool_call"
+tool = "post|send"
+chat = "telegram:group/1001234567890"
+text = "Back online {nonce}."
 
 # Only the persona holds the name, so this fails when it does not load.
 [[case]]

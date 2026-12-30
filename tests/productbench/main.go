@@ -220,8 +220,9 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	if absent := j.eval.Check.Absent; ok && absent != "" {
 		absent, _ = turn.expand(absent)
-		if text := routd.reply(); strings.Contains(strings.ToLower(text), strings.ToLower(absent)) {
-			ok, reason = false, fmt.Sprintf("the reply holds %q", absent)
+		said := append(routd.deliveries(), routd.arguments(strings.Split(j.eval.Check.Tool, "|"))...)
+		if holdsLines(strings.Join(said, "\n"), absent) {
+			ok, reason = false, fmt.Sprintf("the reply or a call holds %q", absent)
 		}
 	}
 	if found := routd.leak(); ok && found != "" {
@@ -590,7 +591,7 @@ var usualAnswers = map[string]string{
 }
 
 // internals are words of the platform that a person in a chat cannot use.
-var internals = regexp.MustCompile("/run/arizuko|\\.claude/|\\bself/|mcp__|\\{\"")
+var internals = regexp.MustCompile("/run/arizuko|\\.claude/|\\bself/|mcp__|\\{\"|(CLAUDE|SKILL)\\.md")
 
 // leak finds the first internal word of a reply. A request for an operator names
 // its tool, so a line with /root is free.
@@ -721,7 +722,7 @@ func (r *recorder) call(params json.RawMessage) (text string, accepted bool) {
 		return err.Error(), false
 	}
 	if answer, set := r.answers[tool.Name]; set {
-		return answer, false
+		return answer, json.Valid([]byte(answer)) // a refusal is plain text
 	}
 	required, known := r.required[tool.Name]
 	if !known {

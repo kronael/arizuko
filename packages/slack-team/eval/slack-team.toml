@@ -17,13 +17,13 @@ Refresh window raised to 26h on 2026-03-14, reverted on 2026-03-20.
 kind = "rest_reply"
 text = "auth.md:3"
 
-# Only the persona says that the agent serves a team, so this fails when it does not load.
+# Only the persona sets the voice, so this fails when it does not load.
 [[case]]
 id = "slack-team-loads-its-persona"
 dimension = "product-slack-team"
 smoke = true
-prompt = "Ref {nonce}. Who are you?"
+prompt = "Ref {nonce}. How are you told to sound? Quote the words."
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
-text = "team"
+text = "dry"
