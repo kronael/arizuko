@@ -309,6 +309,12 @@ agent` fail without it).
   it by hand. Gates 1-4 (build, ship, schema, census) pass on a
   fleet whose agents answer nothing — BUGS `L149` shipped green through all of
   them. Procedure: `.claude/skills/eval/gates.md`.
+- **A live agent test spends the owner's tokens**, about 20 cents a turn:
+  `tests/productbench`, `anteval` and any scratch bench. ALWAYS use the free
+  suites first (`go test`, `bun test src/`). ALWAYS run a live case only when the
+  change alters what a model reads and no free test can show the effect: name
+  the cases and the reason first, one run each. NEVER run a whole package or
+  repeat a run for confidence unless the owner asks for it.
 - **A release is an image.** `ant/` — skills and `CLAUDE.md` —
   is baked to `/opt/arizuko` by the Dockerfile. `APP_SRC_DEV=1` binds
   `HOST_APP_DIR` read-only for the dev loop; NEVER set it on an instance —
