@@ -23,7 +23,7 @@ func transientFact(err error) error {
 
 // A failed terminal edit retries the persisted completion outcome at run return.
 func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
-	for _, mode := range []string{"continued silence", "timeout", "delivered", "social"} {
+	for _, mode := range []string{"failed", "continued silence", "timeout", "delivered", "social"} {
 		t.Run(mode, func(t *testing.T) {
 			db, srv, _ := newTestRoutd(t)
 			dl := &recChannel{}
@@ -52,19 +52,23 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 						return runedv1.RunOutcome{}, err
 					}
 				}
-				if mode == "delivered" || mode == "social" || mode == "timeout" {
+				if mode != "failed" {
 					dl.deleteErr = transientFact(errors.New("transient delete failed"))
 				} else {
 					dl.editErr = transientFact(errors.New("transient edit failed"))
 				}
+				status := "success"
+				if mode == "failed" {
+					status = "error"
+				}
 				ack, err := srv.recordTurnResult(req.TurnID, apiv1.TurnResult{
-					TurnID: req.TurnID, Status: "success", TimedOut: mode == "timeout",
+					TurnID: req.TurnID, Status: status, TimedOut: mode == "timeout",
 				})
 				if err != nil || ack.Nudge != "" {
 					t.Fatalf("completion ack=%+v err=%v", ack, err)
 				}
 				rows := statusRows(t, db, testTurnChat(db, req.TurnID))
-				failed := mode != "delivered" && mode != "social"
+				failed := mode == "failed"
 				if mode == "timeout" {
 					current, _ := turns.TurnContextOf(db.Store, req.TurnID)
 					if current.State != schema.TurnRunning || len(rows) != 1 ||
@@ -92,19 +96,20 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 			dl.deleteErr = nil
 			dl.editErr = nil
 			srv.loop.maybeRetryOutbound(time.Now().Add(time.Hour))
-			wantMark, wantStatus, wantFailure := turn.RenderStatus(turn.Status{Phase: "silent"}), "error", turn.RenderStatus(turn.Status{Phase: "silent"})
+			wantMark, wantStatus, wantFailure := "✓ working", "success", ""
 			if mode == "timeout" {
-				wantMark, wantStatus, wantFailure = "✓ working", "checkpoint", ""
+				wantStatus = "checkpoint"
 			}
-			if mode == "delivered" || mode == "social" {
-				wantMark, wantStatus, wantFailure = "✓ working", "success", ""
+			if mode == "failed" {
+				notice := turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"})
+				wantMark, wantStatus, wantFailure = notice, "error", notice
 			}
 			result, err := turns.GetTurnResult(db.Store, "demo", "t1")
 			if err != nil || result.Status != wantStatus || turns.TurnFailure(db.Store, "demo", "t1") != wantFailure {
 				t.Fatalf("persisted completion=%+v failure=%q err=%v", result, turns.TurnFailure(db.Store, "demo", "t1"), err)
 			}
 			rows := statusRows(t, db, progressJID)
-			failed := mode == "continued silence"
+			failed := mode == "failed"
 			if len(rows) != 1 || rows[0].Content != wantMark || (failed && (len(dl.edits) != 2 || len(dl.deletes) != 0)) || (!failed && len(dl.deletes) != 2) {
 				t.Fatalf("run return lost terminal outcome: want=%q rows=%+v deletes=%+v", wantMark, rows, dl.deletes)
 			}

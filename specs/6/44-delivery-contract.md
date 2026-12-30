@@ -8,7 +8,7 @@ Decision (maintainer, unsigned): **a turn reaches a chat through a delivery
 tool call, or it reaches nothing.** The agent's prose result stops being a
 delivery path. A turn that leaves prose behind and calls no delivery tool gets
 a nudge and one more round on the same session. A turn that still delivers
-nothing ends in the notice `routd/dispatch.go:745` already carries.
+nothing chose silence, and the chat gets no notice.
 
 `status: draft` because this is a redesign — a changed contract plus changed
 order inside `recordTurnResult` — and root `CLAUDE.md` holds redesigns for
@@ -122,9 +122,9 @@ row.
 
 **The silent state already has a notice.** `routd/dispatch.go:583` counts a
 turn that delivered nothing and `:584` sends `silentTurnNotice` to the chat.
-This contract extends that trigger to "delivered nothing after the nudge round".
-The user never sits in silence; the operator sees the counter and a log line
-(today the fallback fires with neither).
+It fires for a clean run that reported no result. A turn that reports success and
+delivers nothing after the nudge round chose silence and gets no notice; the
+operator sees it in `arizuko_nudged_turns_total{outcome="silent"}` and the log.
 
 **The verification rule is already written.** The `submit_turn` path has broken
 silently twice and is verified by asserting a bot row lands, never by asserting

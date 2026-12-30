@@ -18,7 +18,7 @@ import (
 // The turn's outbound lifecycle: explicit delivery tools and progress updates.
 
 // deliverNudge is the one nudge text, shared by Stop hooks and turn submission.
-const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now, or like the message when it needs no answer."
+const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now. When the message needs no answer, like it or end the turn."
 
 // gateway is the model gateway's client, or nil when the instance is not
 // metered. The Loop owns it because the mint brackets a dispatch; one
@@ -103,12 +103,8 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 			if check.Nudge != "" {
 				return ipc.TurnAck{OK: true, Nudge: check.Nudge}, nil
 			}
-			if check.Owed {
-				notice = &turn.Status{Phase: "silent"}
-				end = turn.EndFailed
-			} else {
-				slog.Info("turn completed deliberately silent", "folder", tc.Folder, "turn_id", turnID)
-			}
+			// The agent has had its one nudge, so this silence is its decision.
+			slog.Info("turn completed deliberately silent", "folder", tc.Folder, "turn_id", turnID, "addressed", check.Owed)
 		}
 	}
 	if end == turn.EndFailed && notice == nil {

@@ -28,6 +28,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   tools asked for an id that a received message does not carry (BUGS L1147).
 - The first turn of a topic on Codex or pi reads the diary. routd names the
   session in advance, so ant took it for a continued one (BUGS L1142).
+- A turn that the agent ends in silence posts nothing. The chat got "Agent could
+  not produce a reply" although the agent had decided not to speak, or had
+  answered on GitHub with `gh` (BUGS L1151).
 - A retried turn is told to check what the first attempt did before it repeats
   a step.
 - The digest posts a new message again. Its script sent no `output_type`, so

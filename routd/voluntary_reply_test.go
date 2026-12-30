@@ -216,7 +216,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 		name, status, trigger, notice            string
 		addressed, progress, stopCheck, timedOut bool
 	}{
-		{name: "addressed silent", status: "success", addressed: true, stopCheck: true, notice: turn.RenderStatus(turn.Status{Phase: "silent"})},
+		{name: "addressed silent", status: "success", addressed: true, stopCheck: true},
 		{name: "ambient", status: "success"},
 		{name: "isolated", status: "success", trigger: "timed-isolated:cron"},
 		{name: "error", status: "error", addressed: true, progress: true},
@@ -262,6 +262,9 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			want := 0
 			if tt.notice != "" {
 				want = 1
+			}
+			if tt.stopCheck && len(dl.sends) != 0 {
+				t.Fatalf("a chosen silence reached the chat: %+v", dl.sends)
 			}
 			if notices != want {
 				t.Fatalf("notices=%d want=%d sends=%+v", notices, want, dl.sends)

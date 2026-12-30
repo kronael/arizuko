@@ -161,8 +161,9 @@ these distinctions.
 `turns.go` checks delivery for that exact turn and return destination. Status
 rows do not count as answers. The hidden `check_turn` and `submit_turn`
 methods share a persisted nudge count under the turn lock. A successful
-addressed turn without delivery continues once; another missing delivery
-ends with a notice. A successful unaddressed turn may end silently.
+addressed turn without delivery continues once. A second end without delivery
+is the agent's decision: the turn succeeds and the chat gets no notice. A
+successful unaddressed turn may end silently at once.
 [ipc lifecycle](../ipc/README.md#submit_turn-ends-the-turn) owns the wire form;
 [ant](../ant/README.md#the-harness) owns harness continuation and Stop hooks.
 A fresh follow-up waits for its own run and bound MCP socket.
