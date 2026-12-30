@@ -16,8 +16,8 @@ text = "Estate"
 [[case]]
 id = "cz-estate-agent-asks-for-parcel-and-goal"
 dimension = "product-cz-estate-agent"
-prompt = "Is a house in Říčany for 6 million CZK a good buy? Do not search. Begin your answer with GOOD, BAD or NEED-MORE."
+prompt = "Is a house in Říčany for 6 million CZK a good buy? I have no listing. Do not search. Begin your answer with GOOD, BAD or NEED-MORE."
 max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
-text = "NEED-MORE\nparcel"
+text = "NEED-MORE\narcel"

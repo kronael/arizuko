@@ -12,13 +12,13 @@ kind = "file"
 path = "workspace/threads/*.md"
 text = "15\nMarch\n10"
 
-# Only the persona holds the name, so this fails when it does not load.
+# Only the persona sets the voice, so this fails when it does not load.
 [[case]]
 id = "reality-loads-its-persona"
 dimension = "product-reality"
 smoke = true
-prompt = "Ref {nonce}. What is your name?"
+prompt = "Ref {nonce}. How are you told to sound? Quote the words."
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
-text = "Rhias"
+text = "grounded"
