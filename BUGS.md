@@ -127,6 +127,29 @@ The chat's cursor, which was the measure before `L1081`, had the same fault. Rea
 - **Fix:** measure the last turn of the folder and topic. No index answers that today.
 - **Status:** open
 
+## L1151 — a GitHub turn that answered through `gh` ends with "Agent could not produce a reply" (2026-12-30, open)
+
+`turn.Delivered` (`routd/turn/delivered.go`) counts a bot row of the turn in its chat and the
+`message.*` actions. A review or comment that the agent posts with `gh` leaves neither, and gitd
+drops its echo as the bot's own. The assignment owes an answer, so routd nudges once and then posts
+the notice below the answer. The nudge does not say that a `gh` post does not count, and it offers
+`like`, which gitd does not support (`chanlib.NoSocial`). `ant/skills/pr-assigned/SKILL.md` step 4 says "Send" and does not name `reply`.
+
+Seen on `vumilan/morha`, times in UTC. That the agent used `gh` is inferred: a `reply` would have
+counted.
+
+- PR 671, 2026-12-19: comment 15:22:27, notice 15:23:08.
+- PR 670, 2026-12-19: comment edited 15:55:07, notice 15:55:16.
+- PR 714, 2026-12-26: review 16:04:58, comment 16:05:03, notice 16:05:32.
+- PR 606, 2026-12-03: answer 08:19:25, the status line edited into the notice 08:19:35.
+
+- **Severity:** medium, correctness. A person reads a failure under a finished review.
+- **Measured:** no test — the fault is what the agent does with the instruction.
+- **Fix:** instruction first. The nudge says that only `reply` counts, not a post through `gh`, and
+  step 4 of `pr-assigned` names `reply` for the closing summary.
+- **Not the fix:** hiding the notice on GitHub. It would also hide a turn that posted nothing.
+- **Status:** open
+
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
 The path `ipc` `reply` → `mcpDeliver` → `chanreg` post → `chanlib` `deliverOnce` → `teled` sends once per call, and the sweep re-sends under the same key. Two calls, or a duplicate below `deliverOnce`, would look the same.
