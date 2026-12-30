@@ -254,7 +254,8 @@ the prompt as the scheduler does, and `command` gives that task a shell command
 whose last output was another. On the bench `{today}` is `YYYY-MM-DD` and
 `{yesterday}` and `{before-yesterday}` are `YYYYMMDD`, in a prompt, a check and a file.
 
-`absent` names text that the reply of a `rest_reply` case must not hold,
+`absent` names text that no message of a `rest_reply` or `tool_call` case may
+hold, nor a call of its `tool`,
 `forbid` the tools the turn must not call, and `tried` a tool it must have
 called, refused or not. `once` asks for a schedule that fires one time, and
 `prompt` for a turn that needed no reminder to answer. `mention_only` is a check
@@ -264,7 +265,7 @@ ago it was written.
 
 `[case.files]` writes files to the group home before the turn, `lacks` hides
 tools the folder has no grant for, and `[case.answers]` sets what a tool
-returns. Only
+returns: JSON is a success, plain text a refusal. Only
 [productbench](../tests/README.md) can do that and see calls and files, so
 `anteval run` names such a case as skipped.
 

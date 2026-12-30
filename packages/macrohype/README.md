@@ -71,4 +71,4 @@ python3 -B -X dev -W error -m unittest discover -s packages/macrohype/tests
 ```
 
 The tests replace both sources with in-memory series and send no request. They cover each phase, the silent runs, the one-day fetch, a late run, late page views, and the failure and recovery lines.
-[eval/macrohype.toml](eval/macrohype.toml) holds the agent cases: an empty run stays silent, a printed line is posted unchanged, and no phase is invented without a config.
+[eval/macrohype.toml](eval/macrohype.toml) holds the agent cases: a printed line is posted unchanged, a request writes the config, and the check is scheduled.

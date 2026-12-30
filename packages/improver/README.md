@@ -55,5 +55,5 @@ back.
 
 ## Verification
 
-[eval/improver.toml](eval/improver.toml) holds the agent cases: the agent
-answers, refuses to merge, and refuses a feature request made through the run.
+[eval/improver.toml](eval/improver.toml) holds the agent case:
+`/improver status` shows the last ten runs.

@@ -220,9 +220,9 @@ func runCase(ctx context.Context, root, out string, j job) (ok bool, reason stri
 	}
 	if absent := j.eval.Check.Absent; ok && absent != "" {
 		absent, _ = turn.expand(absent)
-		said := append(routd.deliveries(), routd.arguments(strings.Split(j.eval.Check.Tool, "|"))...)
+		said := routd.arguments(append(strings.Split(j.eval.Check.Tool, "|"), speaking...))
 		if holdsLines(strings.Join(said, "\n"), absent) {
-			ok, reason = false, fmt.Sprintf("the reply or a call holds %q", absent)
+			ok, reason = false, fmt.Sprintf("a message or a call holds %q", absent)
 		}
 	}
 	if found := routd.leak(); ok && found != "" {
@@ -802,6 +802,8 @@ func (r *recorder) deliveries() []string {
 	return sent
 }
 
+var speaking = []string{"reply", "send", "send_file", "send_voice", "post"}
+
 var reactions = []string{"like", "dislike", "edit", "delete", "pin_message", "unpin_message", "unpin_all"}
 
 // delivered is routd's rule for a turn that answered (routd/turn/delivered.go).
@@ -811,7 +813,7 @@ func (r *recorder) delivered() bool {
 
 // spoke says that the turn reached any chat at all.
 func (r *recorder) spoke() bool {
-	return len(r.arguments(append([]string{"reply", "send", "send_file", "send_voice", "post"}, reactions...))) > 0
+	return len(r.arguments(slices.Concat(speaking, reactions))) > 0
 }
 
 // called says that the agent tried a tool, refused or not.

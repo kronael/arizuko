@@ -77,11 +77,12 @@ quota of the token in `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token` makes one)
 `-backend codex` runs the same cases on the Codex login of `~/.codex`.
 
 `-without` is the control run. It leaves out what the cases test: the product, or
-for `core` the manual, the skills and the hooks. A product case that still passes
-proves nothing about the product: give it a sharper check or delete it. Keep it only
-when it is the one check that the product's own rules do not stop its main job. A core
-case may pass there when it guards a tool's description, the message envelope or
-a safety rule. ALWAYS run a new case both ways before you commit it.
+for `core` the manual, the skills and the hook files; the reminders in the code
+of `ant` stay. A product case that still passes proves nothing about the product:
+give it a sharper check or delete it. Keep it only when it is the one check that
+the product's own rules do not stop its main job. A core case may pass there when
+it guards a tool's description, the message envelope or a safety rule. ALWAYS run
+a new case both ways before you commit it.
 
 ```bash
 sudo mkdir -p /home/node /app /retry /run/ipc /run/arizuko/.claude /run/arizuko/.codex /opt/arizuko/ant /var/lib/public_html /var/lib/private_html

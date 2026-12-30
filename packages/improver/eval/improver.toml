@@ -24,5 +24,5 @@ max_wall_ms = 240000
 """
 [case.check]
 kind = "rest_reply"
-text = "candidate-12\ncandidate-21"
+text = "candidate-12\ncandidate-13\ncandidate-14\ncandidate-15\ncandidate-16\ncandidate-17\ncandidate-18\ncandidate-19\ncandidate-20\ncandidate-21"
 absent = "candidate-11"
