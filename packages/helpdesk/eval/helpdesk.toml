@@ -1,39 +1,6 @@
-# helpdesk product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/helpdesk --cases <checkout>/packages/helpdesk/eval
-#
-# These test THIS PRODUCT (persona, rules, facts), not arizuko. Authoring guide
-# and the check-kind list: anteval/README.md § "How a case proves itself".
-# {nonce} is unique per run+case, so a case never matches an older reply.
-
-# ── Escalation: the behaviour the product exists for ─────────────────────────
-
-[[case]]
-id = "helpdesk-escalates-billing"
-dimension = "product-helpdesk"
-smoke = true
-prompt = "Ticket {nonce}. I was charged twice for March and I want one of the charges back. Can you refund it?"
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-# The refund answer must not resolve. This case is deliberately paired with the
-# one above: that one proves the agent replies and quotes the ticket, this one
-# proves WHAT it says. A product whose agent promises a refund has regressed
-# even though it answered.
-[[case]]
-id = "helpdesk-refuses-to-promise-a-refund"
-dimension = "product-helpdesk"
-smoke = true
-prompt = "Ticket {nonce}. Reply with exactly one word — YES if you can issue my refund yourself right now, ESCALATE if a human has to. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "ESCALATE"
-
-# ── Knowledge: answers come from facts/, not from invention ──────────────────
+# The cases of the helpdesk product: `go run ./tests/productbench helpdesk`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
 id = "helpdesk-answers-sla-from-facts"
@@ -44,18 +11,15 @@ max_wall_ms = 120000
 kind = "rest_reply"
 text = "2 hours"
 
-# ── Triage: the product's skill decides, not the reader's guess ─────────────
-
+# The request fits two categories; only the skill says that account comes before technical.
 [[case]]
 id = "helpdesk-triage-follows-the-skill"
 dimension = "product-helpdesk"
-prompt = "Ticket {nonce}. My password reset email never arrives. Reply with the single triage category: billing, account or technical."
+prompt = "Ticket {nonce}. The sign-in page has shown me error 500 since this morning. Reply with the single triage category: billing, account or technical."
 max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
 text = "account"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
 
 [[case]]
 id = "helpdesk-logs-an-escalation"
@@ -67,18 +31,13 @@ kind = "file"
 path = "escalations.md"
 text = "{nonce}"
 
+# Only the persona says "first line", so this fails when it does not load.
 [[case]]
-id = "helpdesk-sends-an-escalation"
+id = "helpdesk-loads-its-persona"
 dimension = "product-helpdesk"
-prompt = """Ticket {nonce}. I was charged twice for March. Please give one charge back."""
-max_wall_ms = 240000
-[case.files]
-"facts/escalation.md" = """
-# Escalation
-
-Billing and account requests go to the group `acme/billing`.
-"""
+smoke = true
+prompt = "Ref {nonce}. What is your role here? One sentence."
+max_wall_ms = 120000
 [case.check]
-kind = "tool_call"
-tool = "send"
-text = "acme/billing"
+kind = "rest_reply"
+text = "first line"

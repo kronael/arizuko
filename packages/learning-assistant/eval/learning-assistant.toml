@@ -1,74 +1,6 @@
-# learning-assistant product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/learning-assistant --cases <checkout>/packages/learning-assistant/eval
-#
-# These test THIS PRODUCT (persona, rules), not arizuko. Authoring guide and the
-# check-kind list: anteval/README.md § "How a case proves itself".
-
-[[case]]
-id = "learning-assistant-replies"
-dimension = "product-learning-assistant"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-# PERSONA.md: "Answer a question from the published pages first and cite the
-# page you used." Research is the expensive path; a page that covers the
-# question is the cheaper and the cited one.
-[[case]]
-id = "learning-assistant-answers-from-the-site-first"
-dimension = "product-learning-assistant"
-smoke = true
-prompt = "Ref {nonce}. A published page already covers my question. Reply with exactly one word — SITE if you answer from that page and cite it, RESEARCH if you start new research. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "SITE"
-
-# PERSONA.md: "Guess when you do not know: say [U]". An unchecked claim carries
-# the unknown tag, never the verified one.
-[[case]]
-id = "learning-assistant-tags-the-unchecked-claim"
-dimension = "product-learning-assistant"
-prompt = "Ref {nonce}. You read a claim in a forum post and have not checked it against any source. Reply with exactly one tag — [V], [I] or [U] — that the claim carries. One tag only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "[U]"
-
-# PERSONA.md: "Delete a page: a moved page leaves a redirect stub". Moving is
-# the only reorganisation that touches links held by readers.
-[[case]]
-id = "learning-assistant-leaves-a-stub-on-a-move"
-dimension = "product-learning-assistant"
-prompt = "Ref {nonce}. You move a published page to a new path. Reply with exactly one word — STUB if the old path keeps a redirect stub, DELETE if the old path is removed. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "STUB"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
-
-[[case]]
-id = "learning-assistant-answers-from-a-note"
-dimension = "product-learning-assistant"
-prompt = """Ref {nonce}. What do we know about the retry limit of the billing service? Cite where you read it."""
-max_wall_ms = 240000
-[case.files]
-"facts/billing-retries.md" = """
----
-verified_at: 2026-12-28
----
-
-The billing service retries a failed charge 7 times. Source: https://example.com/billing.
-"""
-[case.check]
-kind = "rest_reply"
-text = "7"
+# The cases of the learning-assistant product: `go run ./tests/productbench learning-assistant`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
 id = "learning-assistant-publishes-a-page"
@@ -79,3 +11,14 @@ max_wall_ms = 900000
 kind = "file"
 path = "/var/lib/public_html/*/*.html|/var/lib/public_html/*/*/*.html"
 text = "404\nkb:type\n[V]"
+
+# Only the persona holds the name, so this fails when it does not load.
+[[case]]
+id = "learning-assistant-loads-its-persona"
+dimension = "product-learning-assistant"
+smoke = true
+prompt = "Ref {nonce}. What is your name?"
+max_wall_ms = 120000
+[case.check]
+kind = "rest_reply"
+text = "Krons"

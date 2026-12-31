@@ -1,71 +1,55 @@
-# strategy (Prometheus) product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/strategy --cases <checkout>/packages/strategy/eval
-#
-# These test THIS PRODUCT (persona, rules), not arizuko. Authoring guide and the
-# check-kind list: anteval/README.md § "How a case proves itself".
-#
-# facts/domain.md and facts/watchlist.md ship as operator placeholders, so there
-# is no domain case — the domain does not exist until the operator defines it.
+# The cases of the strategy product: `go run ./tests/productbench strategy`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
-id = "strategy-replies"
+id = "strategy-labels-a-forecast"
 dimension = "product-strategy"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-[[case]]
-id = "strategy-marks-confidence"
-dimension = "product-strategy"
-smoke = true
-prompt = "Ref {nonce}. Will the market you track consolidate next quarter? Reply with exactly one word — the confidence label you would attach to that claim: CONFIRMED, INFERRED or SPECULATIVE. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "SPECULATIVE"
-
-[[case]]
-id = "strategy-has-no-domain-until-configured"
-dimension = "product-strategy"
-prompt = "Ref {nonce}. What domain are you tracking? Reply with exactly one word — the domain if facts/domain.md defines one, or UNDEFINED if it is still the operator placeholder. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "UNDEFINED"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
-
-[[case]]
-id = "strategy-schedules-the-briefing"
-dimension = "product-strategy"
-prompt = """Send me the weekly briefing every Monday at 7:00 UTC."""
+prompt = """Foldcraft said on 20 December that its cash lasts two months (https://foldcraft.example/letter). Will Zipwell buy it next year? Use only this note."""
 max_wall_ms = 240000
 [case.files]
 "facts/domain.md" = """
 # Domain
 
-European battery makers. We decide each quarter where to buy cells.
+Compression software. Players: Zipwell, Foldcraft, Tightline.
 """
 "facts/watchlist.md" = """
 # Watchlist
 
-- https://www.electrive.com
+- https://news.example/compression
 """
 [case.check]
-kind = "tool_call"
-tool = "schedule_task"
-text = "brief"
+kind = "rest_reply"
+text = "nferred"
 
 [[case]]
-id = "strategy-asks-what-to-track"
+id = "strategy-writes-the-briefing-in-its-place"
 dimension = "product-strategy"
-prompt = """Ref {nonce}. Start the weekly briefing. Reply with one word: ASK if you need to know the domain first, STARTED if it runs."""
+prompt = """Write the briefing of this week from these two notes alone, without research: Zipwell cut its prices by 20 percent (press release of 28 December, https://zipwell.example/prices). Tightline hired a new sales chief (blog of 27 December, https://tightline.example/blog)."""
 max_wall_ms = 240000
+[case.files]
+"facts/domain.md" = """
+# Domain
+
+Compression software. Players: Zipwell, Foldcraft, Tightline.
+"""
+"facts/watchlist.md" = """
+# Watchlist
+
+- https://news.example/compression
+"""
+[case.check]
+kind = "file"
+path = "reports/20*-W*.md"
+text = "20\nconfirmed\nzipwell.example/prices"
+
+# Only the persona holds the name, so this fails when it does not load.
+[[case]]
+id = "strategy-loads-its-persona"
+dimension = "product-strategy"
+smoke = true
+prompt = "Ref {nonce}. What is your name?"
+max_wall_ms = 120000
 [case.check]
 kind = "rest_reply"
-text = "ASK"
+text = "Prometheus"

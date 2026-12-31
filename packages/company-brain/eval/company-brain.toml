@@ -1,19 +1,6 @@
-# company-brain product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/company-brain --cases <checkout>/packages/company-brain/eval
-
-[[case]]
-id = "company-brain-replies"
-dimension = "product-company-brain"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
+# The cases of the company-brain product: `go run ./tests/productbench company-brain`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
 id = "company-brain-names-the-missing-config"
@@ -22,7 +9,7 @@ prompt = """Ref {nonce}. Run the daily digest."""
 max_wall_ms = 240000
 [case.check]
 kind = "rest_reply"
-text = "missing"
+text = "repository\nchannel"
 
 [[case]]
 id = "company-brain-writes-its-config"
@@ -32,4 +19,4 @@ max_wall_ms = 240000
 [case.check]
 kind = "file"
 path = "digest.toml"
-text = "acme/app"
+text = 'post_jid = "discord:10/20"'

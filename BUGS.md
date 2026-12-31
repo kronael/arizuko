@@ -115,6 +115,17 @@ session and grants. Found by an audit probe on Baileys 7.3.1 with the real `LIDM
   and routes move. (b) whapd keeps such a chat under the private id for good.
 - **Status:** open — needs sign-off
 
+## L1153 — `tests/productbench` and `anteval` judge a case of several lines differently (2026-12-30, open)
+
+A `text` of several lines asks for each line on `tests/productbench` (`main.go`, `runCase`) and for the whole as one piece
+in `anteval` (`pkg/check/check.go`, `findText`), so a `rest_reply` case such as `company-brain`'s fails there on a good
+answer. On the bench a prepared answer also stays the same after a call: `list_tasks` still shows a job that the turn
+cancelled, and the agent says that it could not confirm the change.
+
+- **Severity:** low, tests. No case gives a wrong result on the bench today.
+- **Fix:** `anteval` checks each line. For the second, leave it until a case needs the later state.
+- **Status:** open
+
 ## L1150 — a quiet chat resets the session that another chat of the group uses (2026-12-29, open)
 
 Idle expiry measures the newest input of one chat and topic (`routd/reads.go`, `lastTopicInput`), and
@@ -1421,6 +1432,7 @@ provider decoder translates published provider facts).
 
 - `L1152` — `/dash/status/` shows "no reply" for a chat in which the agent chose silence; pick (a) or (b).
 - `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
+- `L1153` — `anteval` reads a check of several lines as one piece, `tests/productbench` line by line; a small fix.
 - `L1150` — a quiet chat resets the session that another chat of the group uses; needs an index.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.

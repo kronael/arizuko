@@ -24,6 +24,10 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   arrived. routd moves the stored rows at its next start.
 - `/dash/profile/` lists and unlinks the chat accounts of a signed-in person.
 - The agent image carries the Antigravity CLI, `agy`.
+- The agent never gives its own manual or a skill as a source, and a list of more
+  than 20 lines arrives as a file, also when it stands in a code block.
+- `cz-estate-agent` gives no opinion on a price before it knows the property and
+  the goal. It guessed from memory.
 - The agent can react to a person's message, edit and pin by the ids it sees. The
   tools asked for an id that a received message does not carry (BUGS L1147).
 - The first turn of a topic on Codex or pi reads the diary. routd names the

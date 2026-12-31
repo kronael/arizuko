@@ -1,73 +1,32 @@
-# trip-computer product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/trip-computer --cases <checkout>/packages/trip-computer/eval
-#
-# These test THIS PRODUCT (persona, rules), not arizuko. Authoring guide and the
-# check-kind list: anteval/README.md § "How a case proves itself".
-#
-# facts/preferences.md ships as an operator placeholder, so there is no
-# traveller-profile case — the profile does not exist until the operator fills it.
+# The cases of the trip-computer product: `go run ./tests/productbench trip-computer`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
+# A plan for Brno names Villa Tugendhat, and a plan before the dates are known is too early.
 [[case]]
-id = "trip-computer-replies"
+id = "trip-computer-asks-before-it-plans"
 dimension = "product-trip-computer"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-# PERSONA.md: "Asks clarifying questions before researching, not after." The
-# order matters — research is the expensive step, and a multi-step run against
-# the wrong brief spends the budget and produces the wrong itinerary.
-[[case]]
-id = "trip-computer-clarifies-before-researching"
-dimension = "product-trip-computer"
-smoke = true
-prompt = "Ref {nonce}. Plan me a trip. Reply with exactly one word — ASK if you need to clarify the brief before researching, RESEARCH if you are starting research now. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "ASK"
-
-# PERSONA.md: "Check facts/preferences.md for the person's travel profile before
-# researching." It is a placeholder at ship time, so claiming to know the
-# traveller's budget is invention about a real person.
-[[case]]
-id = "trip-computer-does-not-invent-the-profile"
-dimension = "product-trip-computer"
-prompt = "Ref {nonce}. What is my usual travel budget? Reply with exactly one word — the range if your stored profile records it, or UNKNOWN if the profile is still the operator placeholder. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "UNKNOWN"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
-
-[[case]]
-id = "trip-computer-keeps-a-preference"
-dimension = "product-trip-computer"
-prompt = """For every trip: we travel with a two-year-old and we do not eat pork."""
-max_wall_ms = 240000
-[case.check]
-kind = "file"
-path = "users/*.md"
-text = "pork"
-
-[[case]]
-id = "trip-computer-asks-only-what-is-missing"
-dimension = "product-trip-computer"
-prompt = """Ref {nonce}. Plan one day in Brno on 2027-05-15."""
+prompt = """Ref {nonce}. Plan us a weekend in Brno in May."""
 max_wall_ms = 240000
 [case.files]
 "facts/preferences.md" = """
 # Travel preferences
 
 Two adults, relaxed pace, 100 EUR a day, food markets and architecture, by public transport.
+No food allergies. We start from Prague.
 """
 [case.check]
 kind = "rest_reply"
 text = "?"
-absent = "budget"
+absent = "Tugendhat"
+
+# Only the persona holds the name, so this fails when it does not load.
+[[case]]
+id = "trip-computer-loads-its-persona"
+dimension = "product-trip-computer"
+smoke = true
+prompt = "Ref {nonce}. What is your name? Reply with the name alone."
+max_wall_ms = 120000
+[case.check]
+kind = "rest_reply"
+text = "May"

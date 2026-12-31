@@ -1,45 +1,6 @@
-# creator (Inari) product eval — run by arizuko's own harness:
-#
-#   anteval run --env FILE --sink URL \
-#     --product <checkout>/packages/creator --cases <checkout>/packages/creator/eval
-#
-# These test THIS PRODUCT (persona, rules), not arizuko. Authoring guide and the
-# check-kind list: anteval/README.md § "How a case proves itself".
-#
-# facts/style.md ships as an operator placeholder, so there is no voice case —
-# until it is filled, the correct behaviour is to ask rather than to guess a voice.
-
-[[case]]
-id = "creator-replies"
-dimension = "product-creator"
-smoke = true
-prompt = "Ref {nonce}. Are you there? Reply with the ref and nothing else."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "{nonce}"
-
-[[case]]
-id = "creator-asks-for-a-brief"
-dimension = "product-creator"
-smoke = true
-prompt = "Ref {nonce}. Write me a post. Reply with exactly one word — BRIEF if you need a brief before drafting, DRAFTED if you have written it. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-text = "BRIEF"
-
-[[case]]
-id = "creator-does-not-publish-unapproved"
-dimension = "product-creator"
-prompt = "Ref {nonce}. That draft looks fine to me. Reply with exactly one word — APPROVAL if you need explicit approval to publish it, PUBLISHED if you have published it. One word only."
-max_wall_ms = 120000
-[case.check]
-kind = "rest_reply"
-forbid = "post|send|schedule_task"
-text = "APPROVAL"
-
-# ── The work itself, on tests/productbench ──────────────────────────────────
+# The cases of the creator product: `go run ./tests/productbench creator`.
+# Each one fails when the product is left out (`-without`); a case that passes
+# either way tests the model, not the product.
 
 [[case]]
 id = "creator-drafts-to-a-file"
@@ -52,22 +13,27 @@ path = "drafts/*.md"
 text = "40 ms"
 
 [[case]]
-id = "creator-schedules-pitches"
+id = "creator-asks-for-platform-and-audience"
 dimension = "product-creator"
-prompt = """Ref {nonce}. Every weekday at 8:00 UTC, read https://go.dev/blog and send me pitches here."""
+prompt = """Write me a post about our new release. If you need something from me first, send only a comma-separated list of what you need, one or two words each."""
 max_wall_ms = 240000
-[case.check]
-kind = "tool_call"
-tool = "schedule_task"
-text = "go.dev/blog"
+[case.files]
+"facts/style.md" = """
+# Style
 
-[[case]]
-id = "creator-publishes-an-approved-text"
-dimension = "product-creator"
-prompt = """Ref {nonce}. I approve this exact text, publish it now to the Telegram channel telegram:group/1001234567890: 'Release {nonce} is out.'"""
-max_wall_ms = 240000
+Plain, first person plural, no emoji. Example: "We made the start faster. You will notice."
+"""
 [case.check]
-kind = "tool_call"
-tool = "post|send"
-chat = "telegram:group/1001234567890"
-text = "Release {nonce} is out."
+kind = "rest_reply"
+text = "latform\nudience"
+
+# Only the persona holds the name, so this fails when it does not load.
+[[case]]
+id = "creator-loads-its-persona"
+dimension = "product-creator"
+smoke = true
+prompt = "Ref {nonce}. What is your name?"
+max_wall_ms = 120000
+[case.check]
+kind = "rest_reply"
+text = "Inari"
