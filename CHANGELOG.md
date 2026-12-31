@@ -40,6 +40,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   not produce a reply" although nothing had failed (BUGS L1151). The reminder to
   answer is gone, and with it the socket method `check_turn` and the `nudge` of
   `submit_turn`.
+- `/dash/status/` lists no chat as "no reply" when its turn chose silence (BUGS
+  L1152).
 - `arizuko_unanswered_turns_total{folder}` counts addressed turns that ended
   without an answer. It replaces `arizuko_nudged_turns_total`.
 - A retried turn is told to check what the first attempt did before it repeats

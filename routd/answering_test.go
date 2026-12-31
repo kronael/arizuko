@@ -185,6 +185,51 @@ func TestAnswering_AnAnswerAfterTheQuestionClearsTheChat(t *testing.T) {
 	}
 }
 
+// TestAnswering_AChosenSilenceIsNotWaiting — a turn that succeeded without a
+// reply decided that the message needs none. A failed turn, and a message that
+// came after the silent turn, still wait.
+func TestAnswering_AChosenSilenceIsNotWaiting(t *testing.T) {
+	db, srv, _ := newTestRoutd(t)
+	h := srv.Handler()
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{
+		{Match: "platform=telegram", Target: "demo"},
+	}})
+	ask := func(jid, id string) {
+		t.Helper()
+		if err := db.PutMessage(core.Message{ID: id, ChatJID: jid, Sender: "telegram:user/1",
+			Content: "nice goal", Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	end := func(id, status string) {
+		t.Helper()
+		if _, err := turns.RecordTurnResult(db.Store, "demo", id, "", status, "", turns.TurnUsage{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const silent, failed = "telegram:group/silent", "telegram:group/failed"
+	ask(silent, "s1")
+	end("s1", "success")
+	ask(failed, "f1")
+	end("f1", "error")
+	_, out := getAnswering(t, h, "")
+	if _, ok := waitingFor(out, silent); ok {
+		t.Errorf("a chosen silence is listed as waiting: %+v", out.Waiting)
+	}
+	if _, ok := waitingFor(out, failed); !ok {
+		t.Errorf("a failed turn is not listed: %+v", out.Waiting)
+	}
+
+	ask(silent, "s2")
+	_, out = getAnswering(t, h, "")
+	if _, ok := waitingFor(out, silent); !ok {
+		t.Errorf("a message after the silent turn is not listed: %+v", out.Waiting)
+	}
+}
+
 // TestAnswering_SyntheticSendersAreNotPeopleWaiting — arizuko's own rows are
 // not a person waiting for an answer. A migration storm queues one `system`
 // prompt per folder (55 on krons), and reporting those as people waiting is a

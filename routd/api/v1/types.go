@@ -276,7 +276,8 @@ const (
 )
 
 // WaitingChat is one chat whose newest human message is newer than its newest
-// agent reply — someone wrote and nothing answered.
+// agent reply — someone wrote and nothing answered. A turn that ended in chosen
+// silence is no wait.
 //
 // Verdict is what makes the row readable. "Waiting" alone cannot tell a stalled
 // turn from a chat the operator configured not to answer, and reporting the two

@@ -44,7 +44,8 @@ type WaitingChat struct {
 
 // WaitingChats lists the chats a person is waiting on, newest question first.
 // A chat qualifies on the OUTCOME, not the routing: newest human message in
-// the window and no newer agent reply — wider than the held set (unrouted.go),
+// the window, no newer agent reply, and no turn of that message that succeeded:
+// such a turn decided on silence — wider than the held set (unrouted.go),
 // which lists only chats the loop drops; a route that simply stopped answering
 // is exactly the failure this read is for. The route table is read up front so
 // a store fault reaches the caller: resolve treats it as a miss, which would
@@ -83,6 +84,16 @@ func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
 			w.LastReply = reply.Timestamp
 		}
 		w.Verdict, w.Folder = answeringVerdict(l.resolve(jid, human))
+		if w.Verdict == apiv1.VerdictRoute {
+			// A turn takes the id of its newest message.
+			result, err := turns.GetTurnResult(l.db.Store, w.Folder, human.ID)
+			if err != nil {
+				return nil, err
+			}
+			if result.Status == "success" {
+				continue
+			}
+		}
 		out = append(out, w)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].LastHuman.After(out[j].LastHuman) })

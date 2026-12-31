@@ -157,16 +157,17 @@ turns in which the agent was right to stay silent, as `ant/CLAUDE.md` § When to
   `TestVoluntaryReplyMainEndsInSilence`; the live numbers are in `specs/6/44-delivery-contract.md`.
 - **Status:** fixed
 
-## L1152 — `/dash/status/` shows "no reply" for a chat in which the agent chose silence (2026-12-30, open — needs sign-off)
+## ✅ FIXED 2026-12-31 19e67ec546a952737fef30960e5b4a20784bf8a3 L1152 — `/dash/status/` shows "no reply" for a chat in which the agent chose silence (2026-12-30)
 
 `WaitingChats` (`routd/answering.go`) lists each trigger-routed chat whose newest human message has no
 bot reply after it, and `dashd/answering_section.go` paints it as an error. Silence is a valid end of a
 turn (L1151), so talk between people now reads as a fault there. Found by reading, not seen live.
 
 - **Severity:** low, correctness. Operators only.
-- **Options:** (a) leave out a chat whose newest turn ended in success; (b) keep it as a neutral line.
-- **Default if nothing is decided:** (a).
-- **Status:** open — needs sign-off
+- **Fix:** the owner chose (2026-12-31) to leave such a chat out. A chat is not listed when the turn
+  of its newest message succeeded. A failed turn and a later message still list it.
+- **Measured:** `TestAnswering_AChosenSilenceIsNotWaiting`.
+- **Status:** fixed
 
 ## L1108 — one reply gave two identical Telegram messages 2-3 s apart, on two days (2026-12-25, open)
 
@@ -1430,7 +1431,6 @@ provider decoder translates published provider facts).
 
 ## What needs you
 
-- `L1152` — `/dash/status/` shows "no reply" for a chat in which the agent chose silence; pick (a) or (b).
 - `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
 - `L1153` — `anteval` reads a check of several lines as one piece, `tests/productbench` line by line; a small fix.
 - `L1150` — a quiet chat resets the session that another chat of the group uses; needs an index.
