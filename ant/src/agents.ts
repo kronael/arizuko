@@ -22,11 +22,11 @@ function role(skill: string, description: string, tools?: string[]): AgentDefini
 
 export const AGENTS: Record<string, AgentDefinition> = {
   fable: tier('fable', 'xhigh',
-    'Fable 5 at xhigh effort — for hardest reasoning, architecture, and long-horizon agentic work.'),
+    'Fable 5.2 at xhigh effort — for hardest reasoning, architecture, and long-horizon agentic work.'),
   opus: tier(DEFAULT_MODEL, 'xhigh',
     'Opus 5.6 at xhigh effort — complex reasoning, design decisions, and multi-file architecture work.'),
-  sonnet: tier('claude-sonnet-5', 'high',
-    'Sonnet 5 at high effort — thinking-enabled workhorse for coding, exploration, pre-review, flagging, and template-heavy tasks.'),
+  sonnet: tier('claude-sonnet-5-6', 'high',
+    'Sonnet 5.6 at high effort — thinking-enabled workhorse for coding, exploration, pre-review, flagging, and template-heavy tasks.'),
   haiku: tier('haiku', 'low',
     'Haiku — fast, cheap model for mechanical tasks (renaming, single-file edits, simple lookups).'),
 
