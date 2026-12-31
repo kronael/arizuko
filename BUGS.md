@@ -115,7 +115,7 @@ session and grants. Found by an audit probe on Baileys 7.3.1 with the real `LIDM
   and routes move. (b) whapd keeps such a chat under the private id for good.
 - **Status:** open — needs sign-off
 
-## L1151 — `tests/productbench` and `anteval` judge a case of several lines differently (2026-12-30, open)
+## L1153 — `tests/productbench` and `anteval` judge a case of several lines differently (2026-12-30, open)
 
 A `text` of several lines asks for each line on `tests/productbench` (`main.go`, `runCase`) and for the whole as one piece
 in `anteval` (`pkg/check/check.go`, `findText`), so a `rest_reply` case such as `company-brain`'s fails there on a good
@@ -1425,7 +1425,7 @@ at 321.319s. A fresh `TestApproval` slice passed in 16.678s. Evidence:
 ## What needs you
 
 - `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
-- `L1151` — `anteval` reads a check of several lines as one piece, `tests/productbench` line by line; a small fix.
+- `L1153` — `anteval` reads a check of several lines as one piece, `tests/productbench` line by line; a small fix.
 - `L1150` — a quiet chat resets the session that another chat of the group uses; needs an index.
 - `L1108` — one reply gave two identical Telegram messages 2-3 s apart, on two days; cause unmeasured, needs the instance store.
 - `L1105` — a retried attempt leaves no self-reported usage record; record only.
