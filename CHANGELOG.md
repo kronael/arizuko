@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- The `sonnet` subagent runs Sonnet 5.6, and the settings example names the
+  current Claude model IDs.
 - An operator signs in from any chat: `/login` answers with a link to one page
   that lists Claude, Codex, Antigravity and WhatsApp, and `/login codex` with a
   link straight to that one. The link holds no secret. A model sign-in runs the

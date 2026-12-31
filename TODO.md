@@ -49,16 +49,15 @@ for shipped milestones.
   Two levels, assigned by what each case actually tests:
   - **haiku 5.5 at effort `low`** for the cases that are mostly code —
     the answer is checkable and the reasoning is shallow.
-  - **sonnet 5.5 at effort `medium`** for the cases that test whether the
+  - **sonnet 5.6 at effort `medium`** for the cases that test whether the
     agent SEES its tools and reacts correctly — tool choice is the thing
     under test, so the model has to be good enough that a miss means a
     platform regression and not a model limit.
 
   Both levels think: haiku 5.5 runs adaptive thinking ON by default. Set
-  `effort` EXPLICITLY on both, because haiku 5.5 defaults to `medium` and
-  sonnet 5.5 to `high`, so an unset comparison is not like-for-like — and
-  both named levels are a step DOWN from those defaults. Prices per MTok:
-  haiku 5.5 $0.10/$0.50, sonnet 5.5 $2.00/$10.00. The open question stays
+  `effort` EXPLICITLY on both: each defaults to `medium`, so `low` is a
+  step down for haiku and `medium` is sonnet's default. Prices per MTok:
+  haiku 5.5 $0.10/$0.50, sonnet 5.6 $2.00/$10.00. The open question stays
   the same: run the cases at these levels first and see which fail, because
   a case that only a bigger model passes turns the gate red for a reason
   that is not a regression. See
