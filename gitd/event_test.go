@@ -273,6 +273,37 @@ func TestMapEvent_DefaultBranchPushIsMerge(t *testing.T) {
 	}
 }
 
+// Default-branch pushes by the bot or a GitHub App account still deliver as
+// verb=merge; non-default branch pushes by self or a bot stay dropped.
+func TestMapEvent_DefaultBranchPushBySelfOrBot(t *testing.T) {
+	cases := []struct {
+		name, ref, senderLogin, senderType, commitMsg, wantDrop, wantVerb string
+	}{
+		{"self default branch with mention", "refs/heads/main", botLogin, "User", "merge PR, cc @" + botLogin, "", "merge"},
+		{"bot default branch", "refs/heads/main", "github-actions[bot]", "Bot", "release bump", "", "merge"},
+		{"self feature branch", "refs/heads/feature", botLogin, "User", "wip", "self", ""},
+		{"bot feature branch", "refs/heads/feature", "github-actions[bot]", "Bot", "wip", "bot", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			raw := []byte(fmt.Sprintf(`{"ref":%q,"commits":[{"id":"abc1234","message":%q}],
+				"sender":{"login":%q,"type":%q},"installation":{"id":1},
+				"repository":{"name":"arizuko","full_name":"kronael/arizuko","owner":{"login":"kronael"},"default_branch":"main"}}`,
+				c.ref, c.commitMsg, c.senderLogin, c.senderType))
+			msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "push", "d", raw, fixedNow, botLogin)
+			if err != nil {
+				t.Fatalf("unexpected err=%v", err)
+			}
+			if drop != c.wantDrop {
+				t.Fatalf("drop=%q, want %q", drop, c.wantDrop)
+			}
+			if c.wantDrop == "" && msg.Verb != c.wantVerb {
+				t.Errorf("verb=%q, want %q", msg.Verb, c.wantVerb)
+			}
+		})
+	}
+}
+
 func TestMapEvent_DropsBots(t *testing.T) {
 	_, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", fixture(t, "issue_comment_bot"), fixedNow, "")
 	if err != nil || drop != "bot" {

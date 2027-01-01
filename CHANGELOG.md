@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- GitHub: default-branch pushes by the bot or a GitHub App account deliver as
+  `verb=merge` instead of being dropped.
 - A spent or unknown reply-lint override key line is stripped before delivery
   instead of leaking into chat.
 - The `sonnet` subagent runs Sonnet 5.6, and the settings example names the
