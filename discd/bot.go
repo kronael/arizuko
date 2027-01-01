@@ -61,8 +61,9 @@ func newBot(cfg config) (*bot, error) {
 		}
 		s.RawIdentifyData = raw
 	} else {
-		// Bot intents: guild/DM messages + reactions + message content.
-		s.Identify.Intents = discordgo.IntentsGuildMessages |
+		// Bot intents: guild/thread state + guild/DM messages + reactions + message content.
+		s.Identify.Intents = discordgo.IntentsGuilds |
+			discordgo.IntentsGuildMessages |
 			discordgo.IntentsDirectMessages |
 			discordgo.IntentMessageContent |
 			discordgo.IntentsGuildMessageReactions |

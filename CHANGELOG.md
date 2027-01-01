@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Discord: bot mode requests `IntentsGuilds` so guild catch-up and thread state
+  events arrive for thread routing.
 - GitHub: `workflow_job` and queued or in-progress CI webhooks are dropped
   before storage.
 - GitHub: default-branch pushes by the bot or a GitHub App account deliver as
