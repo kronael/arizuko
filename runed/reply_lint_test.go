@@ -112,6 +112,36 @@ func TestReplyLintOverrideKey(t *testing.T) {
 	}
 }
 
+// A spent or unknown override key grants no lift and is still stripped before
+// delivery so internal hook directives never reach chat.
+func TestReplyLintStripsSpentOrUnknownOverrideLine(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	send := func(text string) string {
+		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "output_type": "plain", "text": text}))
+	}
+	long := strings.Repeat("word ", 120)
+
+	key := keyOf(t, send(long))
+	if out := send("override with " + key + "\n" + long); !strings.Contains(out, `"allow"`) {
+		t.Fatalf("first use of valid key must pass: %q", out)
+	}
+	spent := send("override with " + key + "\nShort reply.")
+	if !strings.Contains(spent, `"allow"`) || !strings.Contains(spent, `"updatedInput"`) || !strings.Contains(spent, "Short reply.") || strings.Contains(spent, "override with") {
+		t.Errorf("spent override key line leaked or was not stripped: %q", spent)
+	}
+
+	for _, prefix := range []string{"override with deadbeef\n", "keep the type with deadbeef\n"} {
+		out := send(prefix + "Short reply.")
+		if !strings.Contains(out, `"allow"`) || !strings.Contains(out, `"updatedInput"`) || !strings.Contains(out, "Short reply.") || strings.Contains(out, strings.TrimSpace(prefix)) {
+			t.Errorf("unknown key prefix %q leaked or was not stripped: %q", prefix, out)
+		}
+	}
+
+	if out := send("override with deadbeef\n" + strings.Repeat("word ", 200)); !strings.Contains(out, "Reply too long") {
+		t.Errorf("unknown key must not lift the ceiling: %q", out)
+	}
+}
+
 // TestReplyLintCountsFromTheOverride: a reply delivered under a key closes the
 // turn's count, so a later short reply is not denied for the long one.
 func TestReplyLintCountsFromTheOverride(t *testing.T) {

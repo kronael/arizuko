@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- A spent or unknown reply-lint override key line is stripped before delivery
+  instead of leaking into chat.
 - The `sonnet` subagent runs Sonnet 5.6, and the settings example names the
   current Claude model IDs.
 - An operator signs in from any chat: `/login` answers with a link to one page

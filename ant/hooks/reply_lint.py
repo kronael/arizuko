@@ -183,6 +183,14 @@ def verdict(data):
         }}
     else:
         lift, typed = 1, False
+        if m := KEY_LINES.match(text):
+            if m.end() > 0:
+                text = text[m.end():]
+                passed = {'hookSpecificOutput': {
+                    'hookEventName': 'PreToolUse',
+                    'permissionDecision': 'allow',
+                    'updatedInput': {**tool_input, 'text': text},
+                }}
     if is_chat(tool_input):
         kind = tool_input.get('output_type')
         if kind not in CHECKS:
