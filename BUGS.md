@@ -13,6 +13,17 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2027-01-01 L1154 — a month summary missed the days of its last week (2027-01-01)
+
+The month run starts on the 1st and read week files only. The week file of the
+last week is written on the next Monday, so its days were in no month file.
+**Measured:** on krons, reported by its agent: 2026-11 lacked 11-30 to 12-06 and
+2026-12 lacked 12-28 to 12-31; both were backfilled by hand there.
+
+- **Severity:** medium, data loss in a summary. Every group with the month cron.
+- **Fix:** `compact-memories` reads the daily files of a week with no week file.
+- **Status:** fixed. No test — skill text.
+
 ## ✅ FIXED 2026-12-29 34e632f5099bf1131e207c03ade98e5b8943a5a3 L1147 — the agent could not react to a person's message (2026-12-29)
 
 `like`, `dislike`, `edit`, `delete`, `pin_message` and `unpin_message` told the agent to pass

@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- A month summary includes the last days of the month when their week file is
+  not written yet (BUGS L1154).
 - The `sonnet` subagent runs Sonnet 5.6, and the settings example names the
   current Claude model IDs.
 - An operator signs in from any chat: `/login` answers with a link to one page
