@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
@@ -16,10 +17,11 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"gopkg.in/yaml.v3"
 )
 
-func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Message, saved bool) (string, string) {
+func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Message, saved, fresh bool) (string, string) {
 	sysMsgs := l.db.FlushSysMsgs(folder)
 	maxN, maxC := l.observeWindow(folder)
 
@@ -34,7 +36,15 @@ func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Me
 		if len(observed) > 0 {
 			mark = core.TS(observed[len(observed)-1].Timestamp)
 		}
-		observed = append(atOrBeforeCursor(ambient, cursor), withoutTrigger(observed, trigger)...)
+		var history []core.Message
+		if fresh && topic != "" && len(trigger) > 0 {
+			history = l.threadHistory(trigger[0].ChatJID, topic, trigger, maxN, maxC)
+		}
+		observed = dedupeObserved([][]core.Message{
+			history,
+			atOrBeforeCursor(ambient, cursor),
+			observed,
+		}, trigger)
 	}
 
 	envelope := `<topic name="` + topic + `" />` + "\n" + l.paneHints(trigger) + linkContextBlock(trigger)
@@ -59,16 +69,62 @@ func atOrBeforeCursor(ambient []core.Message, cursor string) []core.Message {
 	return out
 }
 
-// withoutTrigger drops the turn's own messages from its observed window, so a
-// message is rendered once, as the request (BUGS L521).
-func withoutTrigger(observed, trigger []core.Message) []core.Message {
-	ids := make(map[string]bool, len(trigger))
-	for _, m := range trigger {
-		ids[m.ID] = true
+func (l *Loop) threadHistory(chatJID, topic string, trigger []core.Message, maxN, maxC int) []core.Message {
+	if chatJID == "" || topic == "" || len(trigger) == 0 || maxN <= 0 || maxC <= 0 {
+		return nil
 	}
-	out := observed[:0:0]
-	for _, m := range observed {
-		if !ids[m.ID] {
+	rows, err := messages.MessagesByThreadCursor(
+		l.db.Store, chatJID, topic, messages.MessageCursor(trigger[0]), maxN,
+	)
+	if err != nil {
+		slog.Error("thread history unreadable", "chat_jid", chatJID, "topic", topic, "err", err)
+	}
+	starter, hasStarter := messages.MessageByID(l.db.Store, chatJID, topic)
+	if !hasStarter || starter.Content == "" || starter.Verb == schema.VerbStatus {
+		hasStarter = false
+	}
+
+	usedN, usedC := 0, 0
+	if hasStarter {
+		usedN = 1
+		usedC = utf8.RuneCountInString(starter.Content)
+	}
+	kept := make([]core.Message, 0, len(rows))
+	for _, m := range rows {
+		if m.Content == "" || (hasStarter && m.ID == starter.ID) {
+			continue
+		}
+		size := utf8.RuneCountInString(m.Content)
+		if usedN >= maxN || usedC+size > maxC {
+			break
+		}
+		usedN++
+		usedC += size
+		kept = append(kept, m)
+	}
+	messages.Reversed(kept)
+	if hasStarter {
+		return append([]core.Message{starter}, kept...)
+	}
+	return kept
+}
+
+func dedupeObserved(groups [][]core.Message, trigger []core.Message) []core.Message {
+	seen := make(map[string]bool, len(trigger))
+	for _, m := range trigger {
+		if m.ID != "" {
+			seen[m.ID] = true
+		}
+	}
+	var out []core.Message
+	for _, group := range groups {
+		for _, m := range group {
+			if m.ID != "" {
+				if seen[m.ID] {
+					continue
+				}
+				seen[m.ID] = true
+			}
 			out = append(out, m)
 		}
 	}

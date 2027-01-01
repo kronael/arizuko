@@ -574,8 +574,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}()
 
 	l.emitSystemEvents(folder, topic, prior)
+	fresh := l.db.SessionID(folder, topic) == ""
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
-	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved))
+	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved), fresh)
 
 	if tc, ok := turns.TurnContextOf(l.db.Store, turnID); ok && tc.RetryCount > 0 {
 		rendered = retryNoteBlock(tc.RetryCount) + rendered

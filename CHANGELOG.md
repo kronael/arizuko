@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- A fresh session opened inside an existing thread receives the thread starter
+  and prior thread messages in its observed context.
 - Telegram: Markdown `[label](url)` links (`http`/`https`) render as HTML links
   in messages and file captions, with plain-text fallback on markup errors.
 - A month summary includes daily files for partial boundary weeks and weeks

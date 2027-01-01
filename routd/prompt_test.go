@@ -21,7 +21,7 @@ import (
 )
 
 func (l *Loop) buildAgentPrompt(folder, topic string, trigger, ambient []core.Message) (string, string) {
-	return l.buildBoundPrompt(folder, topic, trigger, ambient, false)
+	return l.buildBoundPrompt(folder, topic, trigger, ambient, false, l.db.SessionID(folder, topic) == "")
 }
 
 // TestBuildAgentPrompt_PaneHints mirrors gateway TestBuildAgentPrompt_PaneHints:
@@ -578,5 +578,92 @@ func TestBuildAgentPrompt_SiblingTopicReplyIsObservedBotRow(t *testing.T) {
 	}
 	if mark != core.TS(reply.Timestamp) {
 		t.Errorf("watermark = %q, want the reply's instant %q", mark, core.TS(reply.Timestamp))
+	}
+}
+
+func TestBuildBoundPrompt_FreshThreadSessionIncludesThreadHistory(t *testing.T) {
+	db := memDB(t)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "desk"})
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{
+		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
+	})
+	loop.StopQueue()
+
+	base := time.Date(2027, 1, 1, 10, 0, 0, 0, time.UTC)
+	starter := core.Message{
+		ID: "thread-1", ChatJID: "discord:g/c", Sender: "alice",
+		Content: "release checklist for api", Timestamp: base, Verb: "message",
+	}
+	reply1 := core.Message{
+		ID: "r1", ChatJID: "discord:g/c", Topic: "thread-1", Sender: "bob",
+		Content: "migrations are ready", Timestamp: base.Add(time.Minute), Verb: "message",
+	}
+	reply2 := core.Message{
+		ID: "r2", ChatJID: "discord:g/c", Topic: "thread-1", Sender: "alice",
+		Content: "waiting on staging smoke", Timestamp: base.Add(2 * time.Minute), Verb: "message",
+	}
+	midTrigger := core.Message{
+		ID: "r3", ChatJID: "discord:g/c", Topic: "thread-1", Sender: "carol",
+		Content: "can you check staging?", Timestamp: base.Add(4 * time.Minute), Verb: "mention",
+	}
+	for _, m := range []core.Message{starter, reply1, reply2, midTrigger} {
+		if err := db.PutMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Topic lineage with an inherited cursor past the prior thread messages and no live session.
+	if _, err := chats.EnsureTopicLineage(db.Store, "desk", "thread-1", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := chats.AdvanceObservedCursor(db.Store, "desk", "thread-1", core.TS(base.Add(3*time.Minute))); err != nil {
+		t.Fatal(err)
+	}
+
+	got, mark := loop.buildAgentPrompt("desk", "thread-1", []core.Message{midTrigger}, nil)
+	for _, want := range []string{
+		`<observed id="thread-1" sender="alice"`,
+		"release checklist for api",
+		`<observed id="r1" sender="bob"`,
+		"migrations are ready",
+		`<observed id="r2" sender="alice"`,
+		"waiting on staging smoke",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("fresh thread prompt missing %q:\n%s", want, got)
+		}
+	}
+	if n := strings.Count(got, "can you check staging?"); n != 1 {
+		t.Errorf("trigger repeated %d times, want 1:\n%s", n, got)
+	}
+	if mark != "" {
+		t.Errorf("thread history mutated observed watermark: got %q, want empty", mark)
+	}
+
+	// Tight message budget keeps the starter and newest thread reply, trimming the oldest.
+	tight := NewLoop(db, runnerFn(nil), LoopConfig{
+		ObserveWindowMessages: 2, ObserveWindowChars: 4000,
+	})
+	tight.StopQueue()
+	trimmed, _ := tight.buildBoundPrompt("desk", "thread-1", []core.Message{midTrigger}, nil, false, true)
+	if !strings.Contains(trimmed, "release checklist for api") || !strings.Contains(trimmed, "waiting on staging smoke") {
+		t.Errorf("trimmed prompt missing starter or newest reply:\n%s", trimmed)
+	}
+	if strings.Contains(trimmed, "migrations are ready") {
+		t.Errorf("trimmed prompt kept oldest non-starter reply past maxN:\n%s", trimmed)
+	}
+
+	// Once the topic has a live session, prior thread history before cursor is not re-included.
+	if err := chats.SetSession(db.Store, "desk", "thread-1", "sess-live"); err != nil {
+		t.Fatal(err)
+	}
+	resumed, _ := loop.buildAgentPrompt("desk", "thread-1", []core.Message{midTrigger}, nil)
+	for _, unwanted := range []string{
+		"release checklist for api",
+		"migrations are ready",
+		"waiting on staging smoke",
+	} {
+		if strings.Contains(resumed, unwanted) {
+			t.Errorf("resumed thread prompt re-included %q:\n%s", unwanted, resumed)
+		}
 	}
 }
