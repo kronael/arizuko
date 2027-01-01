@@ -172,25 +172,20 @@ def verdict(data):
     stamp = stamp_path(data.get('session_id'))
     pending, lift, typed = take_key(stamp)
     head, _, body = text.partition('\n')
-    passed = None
-    if pending and head in (f'{OVERRIDE} {pending}', f'{TYPE_OVERRIDE} {pending}'):
+    keyed = pending and head in (f'{OVERRIDE} {pending}', f'{TYPE_OVERRIDE} {pending}')
+    if keyed:
         text = body.lstrip('\n')
-        text = text[KEY_LINES.match(text).end():]
+    else:
+        lift, typed = 1, False
+    keys = KEY_LINES.match(text).end()
+    text = text[keys:]
+    passed = None
+    if keyed or keys:
         passed = {'hookSpecificOutput': {
             'hookEventName': 'PreToolUse',
             'permissionDecision': 'allow',
             'updatedInput': {**tool_input, 'text': text},
         }}
-    else:
-        lift, typed = 1, False
-        if m := KEY_LINES.match(text):
-            if m.end() > 0:
-                text = text[m.end():]
-                passed = {'hookSpecificOutput': {
-                    'hookEventName': 'PreToolUse',
-                    'permissionDecision': 'allow',
-                    'updatedInput': {**tool_input, 'text': text},
-                }}
     if is_chat(tool_input):
         kind = tool_input.get('output_type')
         if kind not in CHECKS:
