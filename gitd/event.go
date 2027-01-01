@@ -345,7 +345,7 @@ func mapEvent(kind, name, event, delivery string, body []byte, now time.Time, bo
 	if err := checkSource(kind, name, event, &p); err != nil {
 		return msg, "", err
 	}
-	if event == "security_advisory" {
+	if event == "security_advisory" || event == "workflow_job" {
 		return msg, "unsubscribed", nil
 	}
 	if p.Sender.Login == "" && event != "ping" {
@@ -354,6 +354,9 @@ func mapEvent(kind, name, event, delivery string, body []byte, now time.Time, bo
 	run, isCI := p.ciRun(event)
 	if isCI && run == nil {
 		return msg, "", errors.New("CI event without its run")
+	}
+	if isCI && p.Action != "completed" {
+		return msg, "ci_incomplete", nil
 	}
 	stateAction := p.isStateAction(event)
 	defaultPush := event == "push" && p.isDefaultBranchPush()

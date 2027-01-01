@@ -177,7 +177,8 @@ turns. What the agent does on a PR assignment or review request is the
 | Completed check, suite or workflow that does not name the bot                                    | Observe        |
 | Other plain comment or discussion                                                                | Observe        |
 | Assignment or review request targets someone else                                                | Observe        |
-| Other issue-only, repository-only, queued or in-progress event                                   | Observe        |
+| Other issue-only or repository-only event                                                        | Observe        |
+| `workflow_job`, or queued or in-progress `check_run`, `check_suite` or `workflow_run`            | Drop           |
 
 A mention is the only text rule. gitd reads the text the delivery itself wrote
 (a created or edited comment, an opened or edited body, a submitted review, a

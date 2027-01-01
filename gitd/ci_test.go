@@ -125,8 +125,8 @@ func TestCIWebhookFansOutObservationsWithoutLookup(t *testing.T) {
 		{"completed workflow", "workflow_run", "completed", "completed", []int{5}, 202, 2},
 		{"unrelated PR", "check_run", "completed", "completed", []int{6}, 202, 2},
 		{"unassociated", "check_run", "completed", "completed", nil, 202, 1},
-		{"queued", "check_run", "created", "queued", []int{5}, 202, 1},
-		{"in progress", "workflow_run", "in_progress", "in_progress", []int{5}, 202, 1},
+		{"queued", "check_run", "created", "queued", []int{5}, 200, 0},
+		{"in progress", "workflow_run", "in_progress", "in_progress", []int{5}, 200, 0},
 		{"deduplicated associations", "check_run", "completed", "completed", []int{5, 6, 5}, 202, 3},
 		{"fanout bound", "check_run", "completed", "completed", []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, 400, 0},
 	} {
@@ -169,6 +169,13 @@ func TestCIWebhookFansOutObservationsWithoutLookup(t *testing.T) {
 	}
 	if n := calls.Load(); n != 0 {
 		t.Fatalf("CI deliveries made %d GitHub API calls", n)
+	}
+	e.resetDeliveries()
+	job := []byte(`{"action":"in_progress","sender":{"login":"rhias","type":"User"},
+		"repository":{"full_name":"kronael/arizuko","name":"arizuko","owner":{"login":"kronael"}},
+		"workflow_job":{"name":"test","status":"in_progress"}}`)
+	if got := e.deliver(t, "/github/repo/kronael/arizuko", "fixture-secret", "workflow_job", "job-delivery", job); got.Code != http.StatusOK || len(e.routd.messages()) != 0 {
+		t.Fatalf("workflow_job: status=%d messages=%d; %s", got.Code, len(e.routd.messages()), got.Body.String())
 	}
 }
 
