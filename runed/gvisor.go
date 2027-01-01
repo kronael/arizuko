@@ -71,6 +71,7 @@ const gvisorPidsLimit = 4096
 type gvisorExit struct {
 	code      int
 	confirmed bool
+	oomKilled bool
 	timedOut  bool
 	err       error
 }
@@ -147,6 +148,13 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 }
 
 func gvisorResult(ctx context.Context, exit gvisorExit, elapsed time.Duration, tail string) RunResult {
+	if exit.oomKilled {
+		return RunResult{
+			Outcome:  runedv1.OutcomeError,
+			Error:    fmt.Sprintf("Guest killed: out of memory (exit code %d)", exit.code),
+			Terminal: true,
+		}
+	}
 	if !exit.confirmed && !exit.timedOut && exit.err == nil {
 		exit.err = errors.New("unconfirmed Docker turn exit")
 	}
@@ -371,8 +379,8 @@ func (g *gvisorRuntime) awaitGVisor(ctx context.Context, run *gvisorRun) gvisorE
 	wait := make(chan gvisorExit, 1)
 	completion := make(chan gvisorExit, 1)
 	go func() {
-		code, err := g.waitDocker(waitCtx, run.record.ID, run.record.Handle)
-		wait <- gvisorExit{code: code, err: err, confirmed: err == nil}
+		code, oomKilled, err := g.waitDocker(waitCtx, run.record.ID, run.record.Handle)
+		wait <- gvisorExit{code: code, oomKilled: oomKilled, err: err, confirmed: err == nil}
 	}()
 	go func() {
 		var frame turnwire.Frame
@@ -403,6 +411,22 @@ func (g *gvisorRuntime) awaitGVisor(ctx context.Context, run *gvisorRun) gvisorE
 			wait = nil
 		case launcherExit = <-completion:
 			if launcherExit.err != nil {
+				if imageExit.oomKilled {
+					return imageExit
+				}
+				if wait != nil {
+					timer := time.NewTimer(g.grace)
+					select {
+					case imageExit = <-wait:
+						timer.Stop()
+						if imageExit.oomKilled {
+							return imageExit
+						}
+					case <-timer.C:
+					case <-ctx.Done():
+						timer.Stop()
+					}
+				}
 				return launcherExit
 			}
 			completion = nil
@@ -443,18 +467,18 @@ func (g *gvisorRuntime) stopWithGrace(id string, wait <-chan gvisorExit) {
 	}
 }
 
-func (g *gvisorRuntime) waitDocker(ctx context.Context, id, name string) (int, error) {
+func (g *gvisorRuntime) waitDocker(ctx context.Context, id, name string) (int, bool, error) {
 	if !dockerID.MatchString(id) {
-		return 0, errors.New("invalid Docker wait ID")
+		return 0, false, errors.New("invalid Docker wait ID")
 	}
 	// The SDK's wait response decodes an absent StatusCode as zero.
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/v"+dockerAPIVersion+"/containers/"+id+"/wait?condition=not-running", nil)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	resp, err := g.docker.HTTPClient().Do(req)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var result struct {
@@ -464,20 +488,20 @@ func (g *gvisorRuntime) waitDocker(ctx context.Context, id, name string) (int, e
 	dec := json.NewDecoder(io.LimitReader(resp.Body, 8192))
 	if resp.StatusCode != http.StatusOK || dec.Decode(&result) != nil ||
 		result.Error != nil || result.StatusCode == nil || *result.StatusCode < 0 || *result.StatusCode > 255 {
-		return 0, fmt.Errorf("invalid Docker wait status for %s (HTTP %d)", id, resp.StatusCode)
+		return 0, false, fmt.Errorf("invalid Docker wait status for %s (HTTP %d)", id, resp.StatusCode)
 	}
 	var extra any
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return 0, errors.New("docker wait response contains trailing data")
+		return 0, false, errors.New("docker wait response contains trailing data")
 	}
 	item, err := g.inspectOwned(ctx, id, name)
 	if err != nil {
-		return *result.StatusCode, err
+		return *result.StatusCode, false, err
 	}
 	if item.State.Running || item.State.Status != "exited" || item.State.ExitCode != *result.StatusCode {
-		return *result.StatusCode, fmt.Errorf("docker inspect did not confirm exit of %s", id)
+		return *result.StatusCode, false, fmt.Errorf("docker inspect did not confirm exit of %s", id)
 	}
-	return *result.StatusCode, nil
+	return *result.StatusCode, item.State.OOMKilled, nil
 }
 
 func (g *gvisorRuntime) sampleMemory(ctx context.Context, id string, peak *atomic.Uint64) {

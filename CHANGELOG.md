@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Container out-of-memory kills are detected from Docker state and reported as
+  "Agent ran out of memory" without retrying.
 - A fresh session opened inside an existing thread receives the thread starter
   and prior thread messages in its observed context.
 - Telegram: Markdown `[label](url)` links (`http`/`https`) render as HTML links
