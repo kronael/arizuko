@@ -4,7 +4,7 @@
 
 | Channel | Format | Length |
 | --- | --- | --- |
-| Telegram | bare URLs, no tables, no headings | under 4096 characters |
+| Telegram | `[label](https://...)` links or bare URLs, no tables, no headings | under 4096 characters |
 | Discord | bare URLs, no tables, no headings | under 2000 characters |
 | WhatsApp | `**bold**` and `~~strike~~` (converted for you), fenced code, bare URLs | short |
 | Slack | `*bold*`, `_italic_`, `~strike~`, `<https://example.com\|label>` | under 250 words; the pane a few sentences |
