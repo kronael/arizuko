@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- A month summary includes daily files for partial boundary weeks and weeks
+  whose week file is not written yet (BUGS L1154).
 - Discord: bot mode requests `IntentsGuilds` so guild catch-up and thread state
   events arrive for thread routing.
 - GitHub: `workflow_job` and queued or in-progress CI webhooks are dropped

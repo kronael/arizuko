@@ -13,6 +13,21 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2027-01-01 L1154 — a month summary missed unfinished and boundary-week days (2027-01-01)
+
+The month run starts on the 1st and read only ISO week files whose Monday fell
+in the month. The week file of the trailing week is written on the next Monday,
+and a week spanning two months dropped the next month's leading days, so those
+days were in no month file.
+**Measured:** reported by an agent: 2026-11 lacked 11-30 to 12-06 and
+2026-12 lacked 12-28 to 12-31; both were backfilled by hand.
+
+- **Severity:** medium, data loss in a summary. Every group with the month cron.
+- **Fix:** `compact-memories` reads every week file whose seven days fall wholly
+  inside the calendar month, plus the daily files (`YYYYMMDD.md`) for every day
+  of that month in a partial boundary week or a week with no week file yet.
+- **Status:** fixed (`TestCompactMemoriesMonthCoversBoundaryDays`).
+
 ## ✅ FIXED 2026-12-29 34e632f5099bf1131e207c03ade98e5b8943a5a3 L1147 — the agent could not react to a person's message (2026-12-29)
 
 `like`, `dislike`, `edit`, `delete`, `pin_message` and `unpin_message` told the agent to pass

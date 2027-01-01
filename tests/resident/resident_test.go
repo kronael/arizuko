@@ -181,3 +181,22 @@ func TestUnknownAddresseeHasOneRule(t *testing.T) {
 		}
 	}
 }
+
+// Month compaction must cover every day of the calendar month, including
+// partial boundary weeks and trailing weeks whose week file is not written yet.
+func TestCompactMemoriesMonthCoversBoundaryDays(t *testing.T) {
+	body := read(t, "ant/skills/compact-memories/SKILL.md")
+	if strings.Contains(body, "weeks whose Monday falls in the month") {
+		t.Error("compact-memories still restricts month compaction to weeks whose Monday falls in the month")
+	}
+	for _, want := range []string{
+		"wholly inside",
+		"YYYYMMDD.md",
+		"partial boundary week",
+		"no week file",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("compact-memories lacks %q for month boundary coverage", want)
+		}
+	}
+}
