@@ -686,10 +686,6 @@ These settings are optional:
 # Required only for the web interface and OAuth login
 WEB_HOST=myhost.example.com
 
-# A host for the documentation: docs.example.com/<path> opens /pub/arizuko/<path>.
-# The form is <host>=<world>, comma-separated; the host needs DNS and a certificate.
-# WEB_VHOST_ALIASES=docs.example.com=arizuko
-
 # `arizuko create` writes these. Change them only for a reason.
 # AUTH_SECRET=...
 # SECRETS_KEY=...
@@ -697,6 +693,20 @@ WEB_HOST=myhost.example.com
 # Host path of the arizuko checkout (this repository).
 HOST_APP_DIR=/path/to/arizuko
 ```
+
+### Set up a documentation host
+
+1. Point a DNS record for the docs host at the HTTPS entry point for the instance.
+2. Configure that entry point to serve a TLS certificate for the docs host and
+   pass its Host header to proxyd.
+3. Add this setting to `.env` and start or restart the instance.
+
+   ```bash
+   WEB_VHOST_ALIASES=docs.example.com=arizuko
+   ```
+
+4. Run `curl -sI https://<docs-host>/`. Check for status `302` and
+   `Location: /pub/arizuko/`.
 
 ## Enable the channel adapter
 
