@@ -17,7 +17,6 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
-	"github.com/kronael/arizuko/store/schema"
 	"gopkg.in/yaml.v3"
 )
 
@@ -37,8 +36,8 @@ func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Me
 			mark = core.TS(observed[len(observed)-1].Timestamp)
 		}
 		var history []core.Message
-		if fresh && len(trigger) > 0 && inPlatformThread(trigger[0], topic) {
-			history = l.threadHistory(trigger[0].ChatJID, topic, trigger, maxN, maxC)
+		if fresh && topic != "" && len(trigger) > 0 {
+			history = l.threadHistory(topic, trigger[0], maxN, maxC)
 		}
 		observed = dedupeObserved([][]core.Message{
 			history,
@@ -69,70 +68,57 @@ func atOrBeforeCursor(ambient []core.Message, cursor string) []core.Message {
 	return out
 }
 
-// inPlatformThread tells a thread of the platform from a topic that a route gives
-// and from a `#name` topic, which `/new #name` empties on purpose.
-func inPlatformThread(m core.Message, topic string) bool {
-	return topic != "" && m.Topic == topic && !strings.HasPrefix(topic, "#")
-}
-
-func (l *Loop) threadHistory(chatJID, topic string, trigger []core.Message, maxN, maxC int) []core.Message {
+// threadHistory is the first message of a platform thread and the newest rows
+// before the trigger, inside the observe window. A topic whose first message is not
+// stored has none: a route or a `#name` gave it.
+func (l *Loop) threadHistory(topic string, trigger core.Message, maxN, maxC int) []core.Message {
 	if maxN <= 0 || maxC <= 0 {
 		return nil
 	}
-	rows, err := messages.MessagesByThreadCursor(
-		l.db.Store, chatJID, topic, messages.MessageCursor(trigger[0]), maxN,
-	)
+	starter, ok := messages.MessageByID(l.db.Store, trigger.ChatJID, topic)
+	if !ok {
+		starter, ok = messages.MessageByID(l.db.Store, trigger.ChatJID, trigger.ChatJID+"/"+topic)
+	}
+	if !ok || starter.Content == "" || starter.ID == trigger.ID {
+		return nil
+	}
+	rows, err := messages.ThreadAfter(l.db.Store, topic, starter)
 	if err != nil {
-		slog.Error("thread history unreadable", "chat_jid", chatJID, "topic", topic, "err", err)
+		slog.Error("thread history unreadable", "chat_jid", trigger.ChatJID, "topic", topic, "err", err)
 	}
-	starter, hasStarter := messages.MessageByID(l.db.Store, chatJID, topic)
-	if !hasStarter || starter.Content == "" || starter.Verb == schema.VerbStatus {
-		hasStarter = false
-	}
-
-	usedN, usedC := 0, 0
-	if hasStarter {
-		usedN = 1
-		usedC = utf8.RuneCountInString(starter.Content)
-	}
-	kept := make([]core.Message, 0, len(rows))
-	for _, m := range rows {
-		if m.Content == "" || (hasStarter && m.ID == starter.ID) {
+	before := messages.MessageCursor(trigger)
+	used := utf8.RuneCountInString(starter.Content)
+	var kept []core.Message
+	for _, m := range slices.Backward(rows) {
+		if m.Content == "" || messages.MessageCursor(m) >= before {
 			continue
 		}
-		size := utf8.RuneCountInString(m.Content)
-		if usedN >= maxN || usedC+size > maxC {
+		used += utf8.RuneCountInString(m.Content)
+		if len(kept)+1 >= maxN || used > maxC {
 			break
 		}
-		usedN++
-		usedC += size
 		kept = append(kept, m)
 	}
-	messages.Reversed(kept)
-	if hasStarter {
-		return append([]core.Message{starter}, kept...)
-	}
+	kept = append(kept, starter)
+	slices.Reverse(kept)
 	return kept
 }
 
+// dedupeObserved joins the groups and renders each message once, the turn's own
+// messages only as the request (BUGS L521).
 func dedupeObserved(groups [][]core.Message, trigger []core.Message) []core.Message {
+	key := func(m core.Message) string { return m.ChatJID + "\n" + m.ID }
 	seen := make(map[string]bool, len(trigger))
 	for _, m := range trigger {
-		if m.ID != "" {
-			seen[m.ID] = true
-		}
+		seen[key(m)] = true
 	}
 	var out []core.Message
-	for _, group := range groups {
-		for _, m := range group {
-			if m.ID != "" {
-				if seen[m.ID] {
-					continue
-				}
-				seen[m.ID] = true
-			}
-			out = append(out, m)
+	for _, m := range slices.Concat(groups...) {
+		if m.ID != "" && seen[key(m)] {
+			continue
 		}
+		seen[key(m)] = true
+		out = append(out, m)
 	}
 	return out
 }

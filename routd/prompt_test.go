@@ -652,19 +652,30 @@ func TestBuildBoundPrompt_FreshThreadSessionIncludesThreadHistory(t *testing.T) 
 		t.Errorf("trimmed prompt kept oldest non-starter reply past maxN:\n%s", trimmed)
 	}
 
-	// A route-given topic and a `#name` topic get no history.
+	// A route-given topic and a `#name` topic have no first message, so no history.
 	for _, topic := range []string{"github:o/r", "#plan"} {
-		m := core.Message{ID: "x-" + topic, ChatJID: "discord:g/c", Sender: "bob", Content: "earlier in " + topic, Topic: topic, Timestamp: base, Verb: "message"}
-		if err := db.PutMessage(m); err != nil {
-			t.Fatal(err)
-		}
 		ask := midTrigger
-		if topic == "#plan" {
-			ask.Topic = topic
+		ask.ID, ask.Topic = "ask-"+topic, topic
+		for _, m := range []core.Message{{ID: "x-" + topic, ChatJID: "discord:g/c", Sender: "bob", Content: "earlier in " + topic, Topic: topic, Timestamp: base, Verb: "message"}, ask} {
+			if err := db.PutMessage(m); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if other, _ := loop.buildBoundPrompt("desk", topic, []core.Message{ask}, nil, false, true); strings.Contains(other, "earlier in") {
 			t.Errorf("topic %q got history:\n%s", topic, other)
 		}
+	}
+
+	// Slack and Telegram store the first message as `<jid>/<id>`.
+	slack := core.Message{ID: "slack:T/C/17.1", ChatJID: "slack:T/C", Sender: "bob", Content: "slack starter", Timestamp: base, Verb: "message"}
+	ask := core.Message{ID: "slack:T/C/17.9", ChatJID: "slack:T/C", Topic: "17.1", Sender: "carol", Content: "and now?", Timestamp: base.Add(time.Minute), Verb: "mention"}
+	for _, m := range []core.Message{slack, ask} {
+		if err := db.PutMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := loop.buildBoundPrompt("desk", "17.1", []core.Message{ask}, nil, false, true); !strings.Contains(got, "slack starter") {
+		t.Errorf("slack thread misses its first message:\n%s", got)
 	}
 
 	// Once the topic has a live session, prior thread history before cursor is not re-included.

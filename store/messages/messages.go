@@ -507,6 +507,20 @@ func messagesByThread(s *store.Store, jid, topic, bound string,
 	return messagesFrom(items), nil
 }
 
+// ThreadAfter reads the rows of a thread that stand after a message, oldest first.
+// It reads no row older than that message.
+func ThreadAfter(s *store.Store, topic string, starter core.Message) ([]core.Message, error) {
+	items, err := s.Obj().Query(context.Background(), objstore.Query{
+		Entity: schema.Messages, Partition: starter.ChatJID,
+		Key:   objstore.KeyPredicate{Op: objstore.GtKey, Value: MessageCursor(starter)},
+		Where: []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read %s#%s after its first message: %w", starter.ChatJID, topic, err)
+	}
+	return messagesFrom(items), nil
+}
+
 const activeProgressRows = 200
 
 func ActiveProgress(s *store.Store, chatJID, topic, turnID string) ([]core.Message, error) {
