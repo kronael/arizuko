@@ -445,7 +445,7 @@ func TestMcpDeliverRefusesTitleQuotingOutsideBoundThread(t *testing.T) {
 		}
 	}
 
-	for _, quoted := range []string{"m-root", "m-other"} {
+	for _, quoted := range []string{"m-root", "m-other", "m-not-stored"} {
 		_, _, err := srv.mcpDeliver("t1", "demo", jid, "answer", quoted, "mcp-"+quoted, "Rename Attempt", true)
 		if !errors.Is(err, chanlib.ErrPermanent) {
 			t.Fatalf("quote %s with title: err = %v, want ErrPermanent", quoted, err)

@@ -383,17 +383,18 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 }
 
 // refuseForeignRename refuses a title on a delivery that lands in the turn's own
-// thread while it quotes a message outside it: the title would rename that thread.
+// thread while it quotes a message not known to be in it: the title would rename
+// that thread.
 func (s *Server) refuseForeignRename(tc turns.TurnContext, jid, topic, replyTo, title string) error {
 	if tc.Topic == "" || topic != tc.Topic || strings.TrimSpace(title) == "" || replyTo == "" {
 		return nil
 	}
 	bare := func(id string) string { return strings.TrimPrefix(id, jid+"/") }
-	if bare(core.PlatformMsgID(replyTo)) == topic {
+	quoted := bare(core.PlatformMsgID(replyTo))
+	if quoted == "" || quoted == topic {
 		return nil
 	}
-	m, found := messages.MessageByID(s.db.Store, jid, replyTo)
-	if !found || bare(m.PlatformID) == topic || bare(m.Topic) == topic {
+	if m, found := messages.MessageByID(s.db.Store, jid, replyTo); found && (bare(m.PlatformID) == topic || bare(m.Topic) == topic) {
 		return nil
 	}
 	return fmt.Errorf("%w: reply lands in bound thread %s and title would rename it; drop title to reply there",
