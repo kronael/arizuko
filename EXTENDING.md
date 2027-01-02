@@ -84,10 +84,10 @@ autocall. Most facts of the form "what is X right now" qualify.
 An autocall follows these rules:
 
 - The result is at most one line of text. An empty string skips the line.
-- It takes no arguments, makes no network call and takes no lock. It must
-  resolve in microseconds.
+- It takes no arguments and makes no network call. It must resolve in
+  microseconds.
 - It derives its value from `autocallCtx`, which holds the instance, the
-  folder, the session and the current time.
+  folder, the session, the other running topics and the current time.
 - If one of these rules does not hold, use an MCP tool instead.
 
 The autocall `session` is the one that reads the store. `autocallsBlock` asks

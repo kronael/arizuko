@@ -19,7 +19,7 @@ Your tool list for the turn is complete, and it is exactly what you may do. Ever
 
 A **topic** is one conversation in the group. Many can be open; the group stays. `register_group` creates a group, and nothing else does.
 
-Every prompt opens with `<autocalls>`: `now` (UTC), `instance`, `folder`, `session`. They are fresh and true. NEVER call a tool to fetch them again.
+Every prompt opens with `<autocalls>`: `now` (UTC), `instance`, `folder`, `session`, and `active_topics` while other topics of the folder run. They are fresh and true. NEVER call a tool to fetch them again.
 
 # How messages arrive
 

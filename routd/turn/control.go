@@ -770,6 +770,26 @@ func (e *Engine) canReserve(r turnReservation) bool {
 	return !busy && e.activeCount < e.maxConcurrent && (!r.cron || e.activeCron == 0)
 }
 
+// ActiveTopicsOf returns the other running topics of folder, sorted; the root
+// topic is "main".
+func (e *Engine) ActiveTopicsOf(folder, excludeTopic string) []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var topics []string
+	for _, r := range e.reservations {
+		if r.folder != folder || r.topic == excludeTopic {
+			continue
+		}
+		name := r.topic
+		if name == "" {
+			name = "main"
+		}
+		topics = append(topics, name)
+	}
+	slices.Sort(topics)
+	return slices.Compact(topics)
+}
+
 func (e *Engine) reserveLocked(jid string, r turnReservation) {
 	e.reservations[jid] = r
 	e.activeCount++

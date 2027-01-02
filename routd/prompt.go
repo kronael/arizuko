@@ -200,21 +200,23 @@ func (l *Loop) personaBlock(folder string) string {
 }
 
 // autocallCtx carries the facts an autocall resolves at prompt-build time,
-// synchronously — no I/O, no locks.
+// synchronously — no I/O.
 type autocallCtx struct {
-	Instance  string
-	Folder    string
-	SessionID string
-	Now       time.Time
+	Instance     string
+	Folder       string
+	SessionID    string
+	ActiveTopics []string
+	Now          time.Time
 }
 
 // autocallsBlock renders the <autocalls> block for (folder, topic).
 func (l *Loop) autocallsBlock(folder, topic string) string {
 	return renderAutocalls(autocallCtx{
-		Instance:  l.instanceName,
-		Folder:    folder,
-		SessionID: l.db.SessionID(folder, topic),
-		Now:       time.Now(),
+		Instance:     l.instanceName,
+		Folder:       folder,
+		SessionID:    l.db.SessionID(folder, topic),
+		ActiveTopics: l.q.ActiveTopicsOf(folder, topic),
+		Now:          time.Now(),
 	})
 }
 
@@ -226,6 +228,7 @@ func renderAutocalls(ctx autocallCtx) string {
 		{"instance", ctx.Instance},
 		{"folder", ctx.Folder},
 		{"session", ctx.SessionID[:min(len(ctx.SessionID), 8)]},
+		{"active_topics", strings.Join(ctx.ActiveTopics, ", ")},
 	} {
 		if a.value == "" {
 			continue
