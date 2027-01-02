@@ -282,8 +282,8 @@ func (l *Loop) observeWindow(folder string) (int, int) {
 // emitSystemEvents enqueues new_day / new_session system messages BEFORE the
 // prompt is built, so FlushSysMsgs renders them this turn. new_day fires when
 // the chat's cursor crossed midnight; new_session when no live session_id is
-// recorded, carrying the prior session's tail.
-func (l *Loop) emitSystemEvents(folder, topic, cur string) {
+// recorded, carrying the prior session's tail. It reports whether the session is new.
+func (l *Loop) emitSystemEvents(folder, topic, cur string) (fresh bool) {
 	today := time.Now().Format("2006-01-02")
 
 	if cur != "" {
@@ -294,10 +294,12 @@ func (l *Loop) emitSystemEvents(folder, topic, cur string) {
 		}
 	}
 
-	if l.db.SessionID(folder, topic) == "" {
-		body := previousSessionXML(l.recentSessions(folder, 1))
-		_ = chats.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_session", body)
+	if l.db.SessionID(folder, topic) != "" {
+		return false
 	}
+	body := previousSessionXML(l.recentSessions(folder, 1))
+	_ = chats.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_session", body)
+	return true
 }
 
 // previousSessionXML renders the most recent session_log row as a
