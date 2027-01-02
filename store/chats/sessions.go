@@ -85,12 +85,13 @@ func SetSession(s *store.Store, folder, topic, id string) error {
 }
 
 // ClearSessionID takes the session id off (folder, topic) and keeps the rest of
-// the row. A topic with no row stays without one.
+// the row.
 func ClearSessionID(s *store.Store, folder, topic string) error {
 	key, err := sessionKey(folder, topic)
 	if err != nil {
 		return err
 	}
+	// A refusal means that the topic has no row, so it has no id to clear.
 	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Update, Entity: schema.Sessions, Key: key,
 		Remove: []string{attrSessID},
