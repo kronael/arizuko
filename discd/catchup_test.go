@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -165,6 +166,46 @@ func TestCatchUp_ReadyFetchesDMCursors(t *testing.T) {
 	delivered, fetches := r.snapshot()
 	if strings.Join(delivered, ",") != "201" || len(fetches) != 1 || !strings.Contains(fetches[0], "after=200") {
 		t.Fatalf("delivered = %v, fetches = %v", delivered, fetches)
+	}
+}
+
+// A live message handled before its guild arrives moves the stored cursor past
+// what was missed; the guild's first catch-up still starts at the boot cursor.
+// A guild that comes back later, and one of a new session, start where the
+// store stands then.
+func TestCatchUp_LiveMessageBeforeGuildCreateDoesNotSkipMissed(t *testing.T) {
+	r := newCatchUpRig(t, `[
+		{"id":"102","channel_id":"500","content":"second","timestamp":"2026-12-04T10:02:00Z","author":{"id":"u1","username":"alice"}},
+		{"id":"101","channel_id":"500","content":"first","timestamp":"2026-12-04T10:01:00Z","author":{"id":"u1","username":"alice"}}
+	]`)
+	if err := r.b.cursors.Advance(t.Context(), "discord:g1/500", 100); err != nil {
+		t.Fatal(err)
+	}
+	r.b.snapshotCursors()
+	r.b.onReady(r.s, &discordgo.Ready{SessionID: "s1"})
+	r.b.onMessage(r.s, liveMessage("102"))
+
+	r.b.onGuildCreate(r.s, guildCreate("102"))
+	delivered, fetches := r.snapshot()
+	if !slices.Contains(delivered, "101") || len(fetches) != 1 || !strings.Contains(fetches[0], "after=100") {
+		t.Fatalf("delivered = %v, fetches = %v, want 101 from a page after 100", delivered, fetches)
+	}
+
+	r.b.onGuildCreate(r.s, guildCreate("103"))
+	_, fetches = r.snapshot()
+	if len(fetches) != 2 || !strings.Contains(fetches[1], "after=102") {
+		t.Fatalf("guild came back: fetches = %v, want a page after 102", fetches)
+	}
+
+	if err := r.b.cursors.Advance(t.Context(), "discord:g1/500", 110); err != nil {
+		t.Fatal(err)
+	}
+	r.b.onReady(r.s, &discordgo.Ready{SessionID: "s2"})
+	r.b.onMessage(r.s, liveMessage("120"))
+	r.b.onGuildCreate(r.s, guildCreate("120"))
+	_, fetches = r.snapshot()
+	if len(fetches) != 3 || !strings.Contains(fetches[2], "after=110") {
+		t.Fatalf("new session: fetches = %v, want a page after 110", fetches)
 	}
 }
 
