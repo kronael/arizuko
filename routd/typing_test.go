@@ -36,6 +36,10 @@ func (d *typingChannel) HasCap(string) bool                                 { re
 func (d *typingChannel) Delete(_ context.Context, _, _, _ string) error     { return nil }
 func (d *typingChannel) Pin(_ context.Context, _, _ string) error           { return nil }
 func (d *typingChannel) Unpin(_ context.Context, _, _ string, _ bool) error { return nil }
+func (d *typingChannel) SendAlbum(string, []chanlib.AlbumItem, string, string, string, string, string) ([]string, error) {
+	return nil, chanlib.ErrUnsupported
+}
+
 func (d *typingChannel) SendFile(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
 	return "", nil
 }

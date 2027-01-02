@@ -202,6 +202,7 @@ var gatedVerbProbes = map[string]func(BotHandler) error{
 	"quote":         func(b BotHandler) error { _, e := b.Quote(QuoteRequest{}); return e },
 	"dislike":       func(b BotHandler) error { return b.Dislike(DislikeRequest{}) },
 	"fetch_history": func(b BotHandler) error { return probeHistory(b) },
+	"send_album":    func(b BotHandler) error { return probeAlbum(b) },
 }
 
 func probeHistory(b BotHandler) error {
@@ -210,6 +211,15 @@ func probeHistory(b BotHandler) error {
 		return ErrUnsupported // no FetchHistory method ⇒ effectively unsupported
 	}
 	_, e := hp.FetchHistory(HistoryRequest{})
+	return e
+}
+
+func probeAlbum(b BotHandler) error {
+	as, ok := b.(AlbumSender)
+	if !ok {
+		return ErrUnsupported
+	}
+	_, e := as.SendAlbum("", nil, "", "", "", "")
 	return e
 }
 
@@ -269,6 +279,25 @@ type HistoryProvider interface {
 	FetchHistory(req HistoryRequest) (HistoryResponse, error)
 }
 
+// AlbumItem is one file of an album; Name is the filename the platform shows.
+type AlbumItem struct {
+	Path    string
+	Name    string
+	Caption string
+}
+
+// An album holds this many files: Telegram's sendMediaGroup bounds.
+const (
+	AlbumMin = 2
+	AlbumMax = 10
+)
+
+// AlbumSender is an optional capability: one message group holding several
+// files. SendAlbum returns one platform id per item, in order.
+type AlbumSender interface {
+	SendAlbum(jid string, items []AlbumItem, replyTo, threadID, threadRoot, title string) ([]string, error)
+}
+
 type NoFileSender struct{}
 
 func (NoFileSender) SendFile(_, _, _, _, _, _, _, _ string) (string, error) {
@@ -294,6 +323,7 @@ func NewAdapterMux(name string, prefixes []string, bot BotHandler, isConnected f
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /send", Auth(handleSend(bot, st)))
 	mux.HandleFunc("POST /send-file", Auth(handleSendFile(bot, st)))
+	mux.HandleFunc("POST /send-album", Auth(handleSendAlbum(bot, st)))
 	mux.HandleFunc("POST /send-voice", Auth(handleSendVoice(bot)))
 	mux.HandleFunc("POST /typing", Auth(handleTyping(bot)))
 	mux.HandleFunc("POST /post", Auth(handlePost(bot)))
@@ -403,8 +433,8 @@ func receiveUpload(w http.ResponseWriter, r *http.Request, tmpPrefix string) (ji
 	if name == "" {
 		name = hdr.Filename
 	}
-	name = filepath.Base(filepath.Clean(name))
-	if name == "" || name == "." || name == ".." || strings.Contains(name, "..") || strings.ContainsRune(name, os.PathSeparator) {
+	name, valid := uploadName(name)
+	if !valid {
 		WriteErr(w, 400, "invalid filename")
 		return
 	}
@@ -414,20 +444,105 @@ func receiveUpload(w http.ResponseWriter, r *http.Request, tmpPrefix string) (ji
 		return
 	}
 	localPath = filepath.Join(dir, name)
-	tmp, err := os.Create(localPath)
-	if err != nil {
-		_ = os.RemoveAll(dir)
-		WriteErr(w, 500, "temp file failed")
-		return
-	}
-	_, copyErr := io.Copy(tmp, file)
-	closeErr := tmp.Close()
-	if copyErr != nil || closeErr != nil {
+	if err := saveUpload(localPath, file); err != nil {
 		_ = os.RemoveAll(dir)
 		WriteErr(w, 500, "temp file write failed")
 		return
 	}
 	return jid, localPath, name, caption, func() { _ = os.RemoveAll(dir) }, true
+}
+
+func uploadName(name string) (string, bool) {
+	name = filepath.Base(filepath.Clean(name))
+	bad := name == "" || name == "." || name == ".." || strings.Contains(name, "..") ||
+		strings.ContainsRune(name, os.PathSeparator)
+	return name, !bad
+}
+
+func saveUpload(path string, src io.Reader) error {
+	dst, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(dst, src)
+	return errors.Join(copyErr, dst.Close())
+}
+
+// receiveAlbum writes each part file_<i> under its own directory in dir, so
+// two items may share a name.
+func receiveAlbum(r *http.Request, dir string) ([]AlbumItem, error) {
+	var meta []struct {
+		Filename string `json:"filename"`
+		Caption  string `json:"caption"`
+	}
+	if err := json.Unmarshal([]byte(r.FormValue("items")), &meta); err != nil {
+		return nil, fmt.Errorf("invalid items: %w", err)
+	}
+	if len(meta) < AlbumMin || len(meta) > AlbumMax {
+		return nil, fmt.Errorf("an album holds %d to %d files", AlbumMin, AlbumMax)
+	}
+	items := make([]AlbumItem, len(meta))
+	for i, m := range meta {
+		name, valid := uploadName(m.Filename)
+		if !valid {
+			return nil, fmt.Errorf("invalid filename %q", m.Filename)
+		}
+		file, _, err := r.FormFile("file_" + strconv.Itoa(i))
+		if err != nil {
+			return nil, fmt.Errorf("file_%d required", i)
+		}
+		defer file.Close() //nolint:errcheck // read-only upload part
+		sub := filepath.Join(dir, strconv.Itoa(i))
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			return nil, err
+		}
+		items[i] = AlbumItem{Path: filepath.Join(sub, name), Name: name, Caption: m.Caption}
+		if err := saveUpload(items[i].Path, file); err != nil {
+			return nil, err
+		}
+	}
+	return items, nil
+}
+
+func handleSendAlbum(bot BotHandler, st *chanstore.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		as, ok := bot.(AlbumSender)
+		if !ok {
+			writeBotResult(w, "", Unsupported("send_album", "", "this adapter does not support media albums"))
+			return
+		}
+		if r.ParseMultipartForm(50<<20) != nil {
+			WriteErr(w, 400, "invalid multipart")
+			return
+		}
+		jid := r.FormValue("chat_jid")
+		if jid == "" {
+			WriteErr(w, 400, "chat_jid required")
+			return
+		}
+		dir, err := os.MkdirTemp("", "chan-album-")
+		if err != nil {
+			WriteErr(w, 500, "temp dir failed")
+			return
+		}
+		defer os.RemoveAll(dir) //nolint:errcheck // temp dir
+		items, err := receiveAlbum(r, dir)
+		if err != nil {
+			WriteErr(w, 400, err.Error())
+			return
+		}
+		// The dedup record holds one string per key: the ids, comma-joined.
+		joined, err := deliverOnce(st, r.FormValue("idempotency_key"), jid, func() (string, error) {
+			ids, err := as.SendAlbum(jid, items, r.FormValue("reply_to"), r.FormValue("thread_id"),
+				r.FormValue("thread_root"), r.FormValue("title"))
+			return strings.Join(ids, ","), err
+		})
+		if err != nil {
+			writeBotResult(w, "", err)
+			return
+		}
+		WriteJSON(w, map[string]any{"ok": true, "ids": strings.Split(joined, ",")})
+	}
 }
 
 func handleSendFile(bot BotHandler, st *chanstore.Store) http.HandlerFunc {

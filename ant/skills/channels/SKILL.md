@@ -10,7 +10,9 @@ user-invocable: true
 
 # Channels
 
-`send_file` picks the shape from the file name.
+`send_file` picks the shape from the file name. Telegram takes an album, one message of 2 to 10
+files: `send_file(files=[{filepath, caption}, …])`. Photos and videos mix; documents and audio go
+only with their own kind.
 
 | Channel | Files | Voice | Reactions |
 | --- | --- | --- | --- |

@@ -57,6 +57,7 @@ type RoutdFns struct {
 	QueueIssueNotice     func(text string) (int, error)
 	SendReply            func(jid, text, replyToId, msgID, title string) (platformID, threadRoot string, err error)
 	SendDocument         func(jid, path, filename, caption, replyTo, threadID, msgID, title string) (platformID, threadRoot string, err error)
+	SendAlbum            func(jid string, items []chanlib.AlbumItem, replyTo, msgID, title string) (platformIDs []string, threadRoot string, err error)
 	SendVoice            func(jid, text, voice, folder, threadID, title string) (platformID, threadRoot string, err error)
 	Post                 func(jid, content string, mediaPaths []string) (string, error)
 	Like                 func(jid, targetID, reaction string) error
@@ -844,6 +845,75 @@ func internalSend(routd RoutdFns, db StoreFns, folder, jid, text, title string, 
 	return lastID, nil
 }
 
+// sendAlbum delivers one album and records a row per item, so a reply, a
+// reaction or a delete can name each file.
+func sendAlbum(routd RoutdFns, db StoreFns, folder, jid, title, replyTo string, items []chanlib.AlbumItem) ([]string, error) {
+	if routd.SendAlbum == nil {
+		return nil, fmt.Errorf("send_file not configured")
+	}
+	captions := make([]string, len(items))
+	for i, it := range items {
+		captions[i] = it.Caption
+	}
+	msgID := core.MsgID("mcp")
+	ids, thread, err := routd.SendAlbum(jid, items, replyTo, msgID, title)
+	if errors.Is(err, ErrNoPlatform) || errors.Is(err, chanlib.ErrUnsupported) {
+		// Nothing was attempted, so there is no delivery to record.
+		return nil, err
+	}
+	if err != nil {
+		return nil, recordOutboundFailure(routd, db, jid, strings.Join(captions, "\n"), folder, replyTo, thread, msgID, "", title, false, err)
+	}
+	for i, caption := range captions {
+		platformID := ""
+		if i < len(ids) {
+			platformID = ids[i]
+		}
+		recordOutboundReply(routd, db, jid, caption, platformID, folder, thread, msgID, "", title)
+		msgID = ""
+	}
+	return ids, nil
+}
+
+// openWorkspaceFile opens the file that the agent names under ~/ after it
+// checked that the path stays in the group folder.
+func openWorkspaceFile(groupsDir, folder, fp string) (*os.File, string, error) {
+	rel, err := workspaceRel(fp)
+	if err != nil {
+		return nil, "", err
+	}
+	localPath := filepath.Join(groupsDir, folder, rel)
+	if _, err := mountsec.ValidateFilePath(localPath, filepath.Join(groupsDir, folder)); err != nil {
+		return nil, "", errors.New("path outside group dir")
+	}
+	f, err := openGroupFile(groupsDir, localPath)
+	if err != nil {
+		return nil, "", errors.New("path outside group dir")
+	}
+	return f, localPath, nil
+}
+
+type albumArg struct {
+	Filepath string `json:"filepath"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
+
+func decodeAlbumArg(raw any) ([]albumArg, error) {
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return nil, fmt.Errorf("files: %w", err)
+	}
+	var files []albumArg
+	if err := json.Unmarshal(b, &files); err != nil {
+		return nil, fmt.Errorf("files: expected an array of {filepath, filename?, caption?}: %w", err)
+	}
+	if len(files) < chanlib.AlbumMin || len(files) > chanlib.AlbumMax {
+		return nil, fmt.Errorf("files: an album holds %d to %d files", chanlib.AlbumMin, chanlib.AlbumMax)
+	}
+	return files, nil
+}
+
 // openGroupFile opens a regular file beneath groupsDir with no symlink on the
 // walk. The uploader reads the open file through fdPath, so the file that was
 // checked is the file that is sent.
@@ -1454,8 +1524,18 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 	registerRaw("send_file", "Deliver a file from the group workspace (~/) to a chat. Works on every platform whose channel registered the tool — don't second-guess by platform name (telegram, discord, whatsapp all supported). Use when the user asked for a file (image, doc, CSV, audio) or when output would exceed a chat-reasonable length. `caption` IS the accompanying message — a 2-4 sentence TL;DR of the file's key findings, so the user understands it without opening it — never follow with `send`. Not for inline text the user can read in-chat.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
-			mcp.WithString("filepath", mcp.Required()),
+			mcp.WithString("filepath", mcp.Description("The file to send, under ~/.")),
 			mcp.WithString("filename"),
+			mcp.WithArray("files", mcp.Description("A Telegram album: 2 to 10 files in one message, in place of `filepath`."),
+				mcp.Items(map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"filepath": map[string]any{"type": "string"},
+						"filename": map[string]any{"type": "string"},
+						"caption":  map[string]any{"type": "string"},
+					},
+					"required": []string{"filepath"},
+				})),
 			titleArg,
 			mcp.WithString("caption", mcp.Description("Message text to accompany the file. This IS the message — do not output separate text.")),
 			mcp.WithString("replyToId", mcp.Description("Optional reply target where supported. Omit to use the current task's thread placement. An explicit different chat keeps its own destination.")),
@@ -1471,34 +1551,62 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			fp := req.GetString("filepath", "")
 			name := req.GetString("filename", "")
 			caption := req.GetString("caption", "")
+			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
+			title := req.GetString("title", "")
+			if raw := req.GetArguments()["files"]; raw != nil {
+				if fp != "" || name != "" || caption != "" {
+					return toolErr("send_file: with `files`, put filepath, filename and caption on each item")
+				}
+				files, err := decodeAlbumArg(raw)
+				if err != nil {
+					return toolErr(err.Error())
+				}
+				items := make([]chanlib.AlbumItem, len(files))
+				for i, file := range files {
+					if err := refuseText(file.Caption, true); err != nil {
+						return toolErr(err.Error())
+					}
+					f, localPath, err := openWorkspaceFile(routd.GroupsDir, folder, file.Filepath)
+					if err != nil {
+						return toolErr(err.Error())
+					}
+					defer f.Close() //nolint:errcheck // read-only handle
+					if file.Filename == "" {
+						file.Filename = filepath.Base(localPath)
+					}
+					items[i] = chanlib.AlbumItem{Path: fdPath(f), Name: file.Filename, Caption: file.Caption}
+				}
+				slog.Info("send_file", "folder", folder, "jid", jid, "album", len(items))
+				ids, err := sendAlbum(routd, db, folder, jid, title, replyToID, items)
+				if err != nil {
+					return toolMaybeUnsupported(err)
+				}
+				first := ""
+				if len(ids) > 0 {
+					first = ids[0]
+				}
+				return toolJSON(map[string]any{"ok": true, "id": first, "ids": ids})
+			}
+			if fp == "" {
+				return toolErr("send_file: pass `filepath`, or `files` for an album")
+			}
 			if err := refuseText(caption, true); err != nil {
 				return toolErr(err.Error())
 			}
-			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
-			// Fall back to the active turn's topic so a file sent inside a
-			// thread lands in that thread, not the channel root. Same key
-			// the gateway seeds via SetLastReply (mirrors the `reply` fix).
-			threadID := db.CurrentTopic
-			rel, err := workspaceRel(fp)
+			f, localPath, err := openWorkspaceFile(routd.GroupsDir, folder, fp)
 			if err != nil {
 				return toolErr(err.Error())
-			}
-			localPath := filepath.Join(routd.GroupsDir, folder, rel)
-			groupRoot := filepath.Join(routd.GroupsDir, folder)
-			if _, err := mountsec.ValidateFilePath(localPath, groupRoot); err != nil {
-				return toolErr("path outside group dir")
-			}
-			f, err := openGroupFile(routd.GroupsDir, localPath)
-			if err != nil {
-				return toolErr("path outside group dir")
 			}
 			defer f.Close() //nolint:errcheck // read-only handle
 			if name == "" {
 				name = filepath.Base(localPath)
 			}
 			slog.Info("send_file", "folder", folder, "jid", jid, "path", localPath)
-			platformID, err := internalSend(routd, db, folder, jid, caption, req.GetString("title", ""),
-				[]internalSendFile{{LocalPath: fdPath(f), Filename: name, ReplyTo: replyToID, ThreadID: threadID}},
+			// Fall back to the active turn's topic so a file sent inside a
+			// thread lands in that thread, not the channel root. Same key
+			// the gateway seeds via SetLastReply (mirrors the `reply` fix).
+			platformID, err := internalSend(routd, db, folder, jid, caption, title,
+				[]internalSendFile{{LocalPath: fdPath(f), Filename: name, ReplyTo: replyToID, ThreadID: db.CurrentTopic}},
 			)
 			if err != nil {
 				return toolErr(err.Error())

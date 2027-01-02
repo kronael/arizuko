@@ -457,6 +457,10 @@ func TestMcpDeliverRefusesTitleQuotingOutsideBoundThread(t *testing.T) {
 	if _, _, err := srv.mcpAppendDoc("t1", "demo", jid, "/tmp/r.md", "r.md", "report", "m-root", "", "mcp-doc", "Rename Attempt"); !errors.Is(err, chanlib.ErrPermanent) || len(dl.docs) != 0 {
 		t.Fatalf("file that quotes m-root with title: err = %v, docs = %d, want ErrPermanent and none", err, len(dl.docs))
 	}
+	// recChannel answers ErrUnsupported when the guard lets an album through.
+	if _, _, err := srv.mcpAppendAlbum("t1", "demo", jid, nil, "m-root", "mcp-album", "Rename Attempt"); !errors.Is(err, chanlib.ErrPermanent) {
+		t.Fatalf("album that quotes m-root with title: err = %v, want ErrPermanent", err)
+	}
 	if len(dl.sends) != 0 {
 		t.Fatalf("refused calls sent %d messages: %+v", len(dl.sends), dl.sends)
 	}

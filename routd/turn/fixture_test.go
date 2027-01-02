@@ -151,6 +151,10 @@ func (d *recChannel) HasCap(capability string) bool {
 	return capability == "edit" || capability == "delete"
 }
 
+func (d *recChannel) SendAlbum(string, []chanlib.AlbumItem, string, string, string, string, string) ([]string, error) {
+	return nil, chanlib.ErrUnsupported
+}
+
 func (d *recChannel) SendFile(_, _, _, _, _, _, _, _, _ string) (string, error) { return "", nil }
 func (d *recChannel) SendVoice(_, _, _, _, _, _ string) (string, error)         { return "", nil }
 func (d *recChannel) Like(context.Context, string, string, string) error        { return nil }

@@ -165,6 +165,10 @@ func (d *recChannel) Typing(jid, topic string, on bool) error {
 	d.typings = append(d.typings, typingEvent{jid, topic, on})
 	return nil
 }
+func (d *recChannel) SendAlbum(string, []chanlib.AlbumItem, string, string, string, string, string) ([]string, error) {
+	return nil, chanlib.ErrUnsupported
+}
+
 func (d *recChannel) SendFile(jid, _, _, _, replyTo, threadID, idem, threadRoot string, _ string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

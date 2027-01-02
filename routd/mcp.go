@@ -118,6 +118,9 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		SendDocument: func(jid, path, filename, caption, replyTo, _, msgID, title string) (string, string, error) {
 			return s.mcpAppendDoc(t.turnID, t.folder, jid, path, filename, caption, replyTo, "", msgID, title)
 		},
+		SendAlbum: func(jid string, items []chanlib.AlbumItem, replyTo, msgID, title string) ([]string, string, error) {
+			return s.mcpAppendAlbum(t.turnID, t.folder, jid, items, replyTo, msgID, title)
+		},
 		SendVoice: func(jid, text, voice, folder, _, title string) (string, string, error) {
 			return s.mcpSendVoice(t.turnID, jid, text, voice, folder, "", title)
 		},
@@ -415,18 +418,8 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 	if s.channels == nil {
 		return "", "", nil
 	}
-	place := turn.DeliveryPlace{JID: jid, ThreadID: threadID}
-	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); ok {
-		var err error
-		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, true)
-		if err != nil {
-			return "", "", err
-		}
-		if err := s.refuseForeignRename(tc, place.JID, place.ThreadID, replyTo, title); err != nil {
-			return "", "", err
-		}
-	}
-	if err := ipc.CheckPlatform(place.JID); err != nil {
+	place, err := s.placeFile(turnID, jid, threadID, replyTo, title)
+	if err != nil {
 		return "", "", err
 	}
 	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
@@ -438,6 +431,43 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 		slog.Warn("mcp deliver document failed", "turn_id", turnID, "jid", jid, "err", err)
 	}
 	return pid, place.Topic(), err
+}
+
+func (s *Server) placeFile(turnID, jid, threadID, replyTo, title string) (turn.DeliveryPlace, error) {
+	place := turn.DeliveryPlace{JID: jid, ThreadID: threadID}
+	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); ok {
+		var err error
+		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, true)
+		if err != nil {
+			return place, err
+		}
+		if err := s.refuseForeignRename(tc, place.JID, place.ThreadID, replyTo, title); err != nil {
+			return place, err
+		}
+	}
+	return place, ipc.CheckPlatform(place.JID)
+}
+
+func (s *Server) mcpAppendAlbum(turnID, folder, jid string, items []chanlib.AlbumItem, replyTo, msgID, title string) ([]string, string, error) {
+	if s.channels == nil {
+		return nil, "", nil
+	}
+	place, err := s.placeFile(turnID, jid, "", replyTo, title)
+	if err != nil {
+		return nil, "", err
+	}
+	var ids []string
+	_, err = s.turnEngine().SendOutbound(folder, func() (string, error) {
+		return turn.SendOn(s.channels, "", place.JID, func(ch turn.Channel) (string, error) {
+			var err error
+			ids, err = ch.SendAlbum(place.JID, items, replyTo, place.ThreadID, msgID, place.ThreadRoot, title)
+			return "", err
+		})
+	})
+	if err != nil {
+		slog.Warn("mcp deliver album failed", "turn_id", turnID, "jid", jid, "err", err)
+	}
+	return ids, place.Topic(), err
 }
 
 // mcpSendVoice is the in-process send_voice: synthesize via TTS (tts.go) and

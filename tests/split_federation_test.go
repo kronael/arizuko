@@ -182,6 +182,9 @@ func (fedChannel) Typing(_, _ string, _ bool) error                   { return n
 func (fedChannel) SendFile(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
 	return "platform-fed-doc", nil
 }
+func (fedChannel) SendAlbum(string, []chanlib.AlbumItem, string, string, string, string, string) ([]string, error) {
+	return nil, chanlib.ErrUnsupported
+}
 func (fedChannel) SendVoice(_, _, _, _, _ string, _ string) (string, error) {
 	return "platform-fed-voice", nil
 }

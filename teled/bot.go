@@ -576,23 +576,99 @@ func (b *bot) SendFile(jid, path, name, caption, replyTo, threadID, _, _ string)
 		return "", err
 	}
 	tid := threadMsgID(threadID)
-	reply := 0
-	if replyTo != "" {
-		raw := replyTo
-		if _, last, found := strings.CutLast(raw, "/"); found {
-			raw = last
-		}
-		if n, err := strconv.Atoi(raw); err == nil {
-			reply = n
-		}
-	}
-	ext := strings.ToLower(filepath.Ext(name))
-	if ext == "" {
-		ext = strings.ToLower(filepath.Ext(path))
-	}
+	reply := replyMsgID(replyTo)
+	ext := fileExt(path, name)
 	return b.sendHTML(caption, "", func(text, parseMode string) (string, error) {
 		return b.requestUpload(fileMessage(id, tid, reply, ext, path, text, parseMode))
 	})
+}
+
+// replyMsgID reads the Telegram message id out of a reply target; 0 means none.
+func replyMsgID(replyTo string) int {
+	if _, last, found := strings.CutLast(replyTo, "/"); found {
+		replyTo = last
+	}
+	n, err := strconv.Atoi(replyTo)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+func fileExt(path, name string) string {
+	if ext := filepath.Ext(name); ext != "" {
+		return strings.ToLower(ext)
+	}
+	return strings.ToLower(filepath.Ext(path))
+}
+
+// SendAlbum sends the items as one media group. Telegram groups photos with
+// videos, documents only with documents and audio only with audio, and refuses
+// any other mix.
+func (b *bot) SendAlbum(jid string, items []chanlib.AlbumItem, replyTo, threadID, _, _ string) ([]string, error) {
+	if len(items) < chanlib.AlbumMin || len(items) > chanlib.AlbumMax {
+		return nil, fmt.Errorf("%w: telegram album requires %d to %d files",
+			chanlib.ErrInvalidRequest, chanlib.AlbumMin, chanlib.AlbumMax)
+	}
+	id, err := parseChatID(jid, b.api.Self.ID)
+	if err != nil {
+		return nil, err
+	}
+	marked := false
+	send := func(html bool) ([]string, error) {
+		media := make([]any, len(items))
+		for i, it := range items {
+			caption, mode := it.Caption, ""
+			if html && caption != "" {
+				caption, mode = mdToHTML(caption), "HTML"
+				marked = marked || caption != it.Caption
+			}
+			media[i] = albumMedia(it, caption, mode)
+		}
+		cfg := tgbotapi.NewMediaGroup(id, media)
+		cfg.MessageThreadID = threadMsgID(threadID)
+		cfg.ReplyToMessageID = replyMsgID(replyTo)
+		var sent []tgbotapi.Message
+		if err := b.request(cfg, &sent); err != nil {
+			return nil, err
+		}
+		ids := make([]string, len(sent))
+		for i, m := range sent {
+			ids[i] = strconv.Itoa(m.MessageID)
+		}
+		return ids, nil
+	}
+	ids, err := send(true)
+	var tgErr *tgbotapi.Error
+	if errors.As(err, &tgErr) && tgErr.Code == 400 && marked {
+		ids, err = send(false)
+	}
+	if err != nil {
+		return nil, classifySendErr(err, "")
+	}
+	return ids, nil
+}
+
+func albumMedia(it chanlib.AlbumItem, caption, parseMode string) any {
+	f := tgbotapi.FilePath(it.Path)
+	switch fileExt(it.Path, it.Name) {
+	case ".png", ".jpg", ".jpeg", ".webp":
+		m := tgbotapi.NewInputMediaPhoto(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	case ".mp4", ".mov", ".webm":
+		m := tgbotapi.NewInputMediaVideo(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	case ".mp3", ".m4a", ".flac", ".ogg":
+		m := tgbotapi.NewInputMediaAudio(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	default:
+		m := tgbotapi.NewInputMediaDocument(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	}
 }
 
 func fileMessage(id int64, tid, reply int, ext, path, caption, parseMode string) tgbotapi.Chattable {
@@ -639,19 +715,28 @@ func fileMessage(id int64, tid, reply int, ext, path, caption, parseMode string)
 }
 
 func (b *bot) requestUpload(m tgbotapi.Chattable) (string, error) {
+	var sent tgbotapi.Message
+	if err := b.request(m, &sent); err != nil {
+		return "", err
+	}
+	return strconv.Itoa(sent.MessageID), nil
+}
+
+// request runs one Bot API call and decodes its result into out. An upload
+// reports the error code only on the response, so it is copied onto the error.
+func (b *bot) request(m tgbotapi.Chattable, out any) error {
 	resp, err := b.api.Request(m)
 	if err != nil {
 		var apiErr *tgbotapi.Error
 		if resp != nil && errors.As(err, &apiErr) && apiErr.Code == 0 {
 			apiErr.Code = resp.ErrorCode
 		}
-		return "", err
+		return err
 	}
-	var sent tgbotapi.Message
-	if err := json.Unmarshal(resp.Result, &sent); err != nil {
-		return "", fmt.Errorf("telegram sendfile: %w", err)
+	if err := json.Unmarshal(resp.Result, out); err != nil {
+		return fmt.Errorf("telegram upload: %w", err)
 	}
-	return strconv.Itoa(sent.MessageID), nil
+	return nil
 }
 
 func (b *bot) sendUpload(m tgbotapi.Chattable) (string, error) {
