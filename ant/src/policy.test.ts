@@ -29,6 +29,25 @@ describe('the binding table is the whole capability surface', () => {
 
 // Matching is on the CANONICAL name; pi canonicalizes at its boundary (see
 // pi-extension.test.ts) so the policy bodies never see a second spelling.
+/** A tool call in turn-99 of session sess-1 is logged under both ids, before and after it runs. */
+test('the tool log names the turn and the session', async () => {
+  const lines: string[] = [];
+  const original = console.error;
+  console.error = (line: string) => { lines.push(line); };
+  const ev = { tool_name: 'Read', tool_input: {}, tool_use_id: 'tu-99', session_id: 'sess-1' };
+  try {
+    for (const row of bindings({ home: '/home/node', turnID: 'turn-99' }).filter((b) => b.id.startsWith('tool-log'))) {
+      await row.run({ ...ev, hook_event_name: row.event });
+    }
+  } finally {
+    console.error = original;
+  }
+  expect(lines.length).toBe(2);
+  for (const line of lines) {
+    expect(JSON.parse(line.replace('[ant] [tool] ', ''))).toMatchObject({ turn_id: 'turn-99', session_id: 'sess-1' });
+  }
+});
+
 describe('matchers select on the canonical tool name', () => {
   const row = (id: string) => bindings(ctx).find((b) => b.id === id)!;
 

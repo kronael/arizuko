@@ -71,10 +71,11 @@ test('summarizeArgs: null/undefined input returns empty', () => {
 
 test('buildToolLogLine: pre phase has the expected shape', () => {
   const now = Date.parse('2026-05-25T12:00:00.000Z');
-  const line = buildToolLogLine('pre', 'Bash', { command: 'ls' }, 'sess-abc', 'tu-1', now);
+  const line = buildToolLogLine('pre', 'Bash', { command: 'ls' }, 'turn-42', 'sess-abc', 'tu-1', now);
   expect(line.ant).toBe('tool');
   expect(line.phase).toBe('pre');
-  expect(line.turn_id).toBe('sess-abc');
+  expect(line.turn_id).toBe('turn-42');
+  expect(line.session_id).toBe('sess-abc');
   expect(line.tool).toBe('Bash');
   expect(line.args_summary).toBe('ls');
   expect(line.ts).toBe('2026-05-25T12:00:00.000Z');
@@ -82,24 +83,30 @@ test('buildToolLogLine: pre phase has the expected shape', () => {
   expect(line.outcome).toBeUndefined();
 });
 
+/** A line built without a harness session id carries no `session_id` key. */
+test('buildToolLogLine: an empty session id is left out', () => {
+  const line = buildToolLogLine('pre', 'Read', {}, 'turn', '', 'tu-0', Date.now());
+  expect('session_id' in line).toBe(false);
+});
+
 test('buildToolLogLine: post computes duration_ms from recordStart', () => {
   const t0 = 1_000_000;
   recordStart('tu-2', t0);
-  const line = buildToolLogLine('post', 'Bash', { command: 'sleep 1' }, 'sess', 'tu-2', t0 + 1234);
+  const line = buildToolLogLine('post', 'Bash', { command: 'sleep 1' }, 'turn', 'sess', 'tu-2', t0 + 1234);
   expect(line.phase).toBe('post');
   expect(line.duration_ms).toBe(1234);
   expect(line.outcome).toBe('ok');
 });
 
 test('buildToolLogLine: post without recorded start has no duration_ms', () => {
-  const line = buildToolLogLine('post', 'Read', { file_path: '/x' }, 'sess', 'tu-orphan', Date.now());
+  const line = buildToolLogLine('post', 'Read', { file_path: '/x' }, 'turn', 'sess', 'tu-orphan', Date.now());
   expect(line.duration_ms).toBeUndefined();
   expect(line.outcome).toBe('ok');
 });
 
 test('buildToolLogLine: post detects is_error response', () => {
   const line = buildToolLogLine(
-    'post', 'Bash', { command: 'false' }, 'sess', 'tu-3', Date.now(),
+    'post', 'Bash', { command: 'false' }, 'turn', 'sess', 'tu-3', Date.now(),
     { is_error: true, error: 'exit status 1' },
   );
   expect(line.outcome).toBe('error');
@@ -108,11 +115,11 @@ test('buildToolLogLine: post detects is_error response', () => {
 
 test('buildToolLogLine: JSON.stringify emits a stable single-line shape', () => {
   const now = Date.parse('2026-05-25T12:00:00.000Z');
-  const line = buildToolLogLine('pre', 'Bash', { command: 'ls' }, 'sess-1', 'tu-x', now);
+  const line = buildToolLogLine('pre', 'Bash', { command: 'ls' }, 'turn-1', 'sess-1', 'tu-x', now);
   const s = JSON.stringify(line);
   expect(s.includes('\n')).toBe(false);
   expect(s).toContain('"ant":"tool"');
   expect(s).toContain('"phase":"pre"');
-  expect(s).toContain('"turn_id":"sess-1"');
+  expect(s).toContain('"turn_id":"turn-1"');
   expect(s).toContain('"tool":"Bash"');
 });
