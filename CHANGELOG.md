@@ -16,10 +16,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - Agent egress docs instruct folders expecting multiple hosts to request a
   one-time `mcp:network_allow` grant on their own folder and note that bare `*`
   is refused.
-- Replies in a bound thread that pass `title` while quoting a message outside
-  that thread are refused before delivery so they cannot rename the bound thread.
-- Folders routed by `sender=` or `at=` predicates can reply to their triggering
-  chat without failing route-folder authorization.
+- A `reply` or `send_file` in a bound thread that passes `title` while it quotes a
+  message outside that thread is refused, so it cannot rename the bound thread.
 - Container out-of-memory kills are detected from Docker state and reported as
   "Agent ran out of memory" without retrying.
 - A fresh session opened inside an existing thread receives the thread starter

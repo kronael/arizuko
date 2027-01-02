@@ -249,7 +249,7 @@ var RePrefixAt = regexp.MustCompile(`^\s*@(\w[\w-]*)`)
 //   - key=         value is absent (empty)
 //   - omit key     unconstrained — no filter on this field
 func RouteMatches(r core.Route, msg core.Message) bool {
-	return routeMatches(r, msg, false, false)
+	return routeMatches(r, msg, false)
 }
 
 func HasGitHubIngress(match string) bool {
@@ -311,29 +311,21 @@ func HasGitHubIngress(match string) bool {
 	return !excludesGitHub
 }
 
-// RouteMatchesChat reports whether r's chat-level predicates match jid,
-// ignoring per-message selectors (verb, sender, at).
-func RouteMatchesChat(r core.Route, jid string) bool {
-	return routeMatches(r, core.Message{ChatJID: jid}, true, true)
-}
-
 // RouteMatchesIgnoreVerb is RouteMatches with the verb predicate skipped, so a
-// verb-scoped route (e.g. verb=mention) matches regardless of msg.Verb while
-// keeping sender and chat predicates intact.
+// verb-scoped route (e.g. verb=mention) matches regardless of msg.Verb. Used by
+// send-authorization to recognize a sub-folder that handles a chat only under a
+// specific verb as a legitimate sender (see routd.(*DB).JIDRoutableToFolder).
 func RouteMatchesIgnoreVerb(r core.Route, msg core.Message) bool {
-	return routeMatches(r, msg, true, false)
+	return routeMatches(r, msg, true)
 }
 
-func routeMatches(r core.Route, msg core.Message, ignoreVerb, chatOnly bool) bool {
+func routeMatches(r core.Route, msg core.Message, ignoreVerb bool) bool {
 	for f := range strings.FieldsSeq(r.Match) {
 		k, pat, ok := strings.Cut(f, "=")
 		if !ok || k == "" {
 			continue
 		}
 		if ignoreVerb && k == "verb" {
-			continue
-		}
-		if chatOnly && (k == "sender" || k == "at") {
 			continue
 		}
 		val := msgField(msg, k)

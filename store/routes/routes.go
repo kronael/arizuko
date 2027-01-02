@@ -673,10 +673,10 @@ func DefaultFolderForJID(s *store.Store, jid string) string {
 }
 
 // RoutableToFolder reports whether folder (or a descendant) is the target of any
-// route matching jid with per-message selectors (verb, sender, at) ignored.
+// route matching jid with the verb predicate ignored.
 func RoutableToFolder(s *store.Store, jid, folder string) bool {
 	return slices.ContainsFunc(AllRoutes(s), func(r core.Route) bool {
-		return router.RouteMatchesChat(r, jid) &&
+		return router.RouteMatchesIgnoreVerb(r, core.Message{ChatJID: jid}) &&
 			groupfolder.Contains(folder, core.ParseRouteTarget(r.Target).Folder)
 	})
 }
