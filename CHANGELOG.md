@@ -13,6 +13,36 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Discord catch-up starts from the cursors stored before the gateway opens.
+- A new thread session keeps its history and new-session notice when runed is
+  busy or unreachable on the first attempt.
+- An answer in a thread that a person started no longer opens its window.
+- An answer that opens a thread no longer renews the channel window.
+- `disengage` without a topic ends all the group's windows on the chat, including
+  its thread windows.
+- `reply` to the current folder in a turn started by another folder answers the
+  sending folder.
+- The prompt lists the group's other running topics in `active_topics`.
+- `send` accepts `<folder>#<topic>` to hand work to a topic, including one in the
+  current group.
+- A scheduled memory task posts to no chat. A run without its own
+  `.compact-log.jl` line is an error.
+- A model login refusal queues an operator notice. The oracle skill checks the
+  Codex login with a model call and reports a 401.
+- At startup, runed gives root-owned entries in the groups' web folders to
+  the agent and logs any failures. The agent also owns new slot directories
+  that runed creates.
+- `post` sends text to a Discord channel.
+- `send_file(files=[...])` sends 2 to 10 files as one Telegram album.
+- In tool log lines, `turn_id` is the turn's ID. `session_id` holds the session ID.
+- A group can keep local package files by listing them in `.package-keep`.
+- The Discord digest backfills channels with no stored message in the time window.
+- `package sync` follows no link in a group folder.
+- The agent image includes the stock `itinerary` and `weather` skills.
+- The agent manual gives the operator grant command. Research skills check for
+  material they can cut, and `humanize` covers talks, slides and speeches.
+- The code skills cover measured 10x redesigns, codebase-wide changes,
+  differential testing and TigerStyle rewrites.
 - Agent egress docs instruct folders expecting multiple hosts to request a
   one-time `mcp:network_allow` grant on their own folder and note that bare `*`
   is refused.
