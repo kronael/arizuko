@@ -2,6 +2,7 @@ package runed
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/mountsec"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/safefs"
 )
 
 const (
@@ -66,7 +68,7 @@ func buildMounts(
 		Host:      groupDir,
 		Container: core.ContainerHome,
 	})
-	mkSlot(groupDir)
+	mkSlot(cfg.GroupsDir, groupDir)
 	media := filepath.Join(groupDir, "media")
 	mkMountSource(media)
 
@@ -143,7 +145,7 @@ func buildMounts(
 	// (world == "") share the instance-wide groups/share.
 	world := worldOf(folder, elevated)
 	share := filepath.Join(cfg.GroupsDir, world, "share")
-	mkSlot(share)
+	mkSlot(cfg.GroupsDir, share)
 	m = append(m, core.Mount{
 		Host:      share,
 		Container: "/var/lib/share",
@@ -243,7 +245,7 @@ func buildMounts(
 		webHome := "/var/lib"
 		// ~/public_html: served at /pub/<folder>/ (no auth).
 		pubGroupHost := filepath.Join(cfg.WebDir, "pub", folder)
-		mkSlot(pubGroupHost)
+		mkSlot(filepath.Join(cfg.WebDir, "pub"), pubGroupHost)
 		m = append(m, core.Mount{
 			Host:      pubGroupHost,
 			Container: filepath.Join(webHome, "public_html"),
@@ -251,7 +253,7 @@ func buildMounts(
 
 		// ~/private_html: served at /priv/<folder>/ (OAuth/JWT).
 		privGroupHost := filepath.Join(cfg.WebDir, "priv", folder)
-		mkSlot(privGroupHost)
+		mkSlot(filepath.Join(cfg.WebDir, "priv"), privGroupHost)
 		m = append(m, core.Mount{
 			Host:      privGroupHost,
 			Container: filepath.Join(webHome, "private_html"),
@@ -283,25 +285,71 @@ func worldOf(folder string, elevated bool) string {
 	return folder
 }
 
-// mkSlot gives a newly created writable mount source to the run uid.
-func mkSlot(dir string) {
+// HealWebSlots gives the run uid the root-owned entries of the groups under
+// webDir's pub and priv, which no agent can write, and logs how many. An agent can swap a directory
+// for a symlink during the walk, so each tree is opened as a root of its own.
+func HealWebSlots(webDir string) {
+	uid, _ := container.RunUID()
+	count, failed := 0, 0
+	var first error
+	keep := func(err error) {
+		if !errors.Is(err, fs.ErrNotExist) {
+			failed++
+			first = cmp.Or(first, err)
+		}
+	}
+	for _, name := range []string{"pub", "priv"} {
+		root, err := os.OpenRoot(filepath.Join(webDir, name))
+		if err != nil {
+			keep(err)
+			continue
+		}
+		// the callback records every error and never stops the walk
+		_ = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				keep(err)
+				return nil
+			}
+			if name == "pub" && path == webDocsDir {
+				return fs.SkipDir
+			}
+			if path == "." {
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil {
+				keep(err)
+				return nil
+			}
+			if st, ok := info.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
+				return nil
+			}
+			if err := root.Lchown(path, uid, uid); err != nil {
+				keep(err)
+				return nil
+			}
+			count++
+			return nil
+		})
+		_ = root.Close()
+	}
+	slog.Info("root-owned web entries given to the agent uid",
+		"uid", uid, "count", count, "failed", failed, "err", first)
+}
+
+// mkSlot creates a writable mount source and gives each directory it creates below
+// root to the run uid.
+func mkSlot(root, dir string) {
 	if _, err := os.Stat(dir); err == nil {
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-		slog.Error("mount source parent not created", "path", dir, "err", err)
-		return
-	}
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		if !os.IsExist(err) {
-			slog.Error("mount source not created", "path", dir, "err", err)
-		}
-		return
-	}
 	uid, _ := container.RunUID()
-	if err := os.Chown(dir, uid, uid); err != nil {
-		slog.Error("mount source created but not given to the agent uid",
-			"path", dir, "uid", uid, "err", err)
+	err := os.MkdirAll(root, 0o755)
+	if err == nil {
+		err = safefs.MkdirAll(root, dir, 0o755, uid)
+	}
+	if err != nil {
+		slog.Error("mount source not created for the agent uid", "path", dir, "uid", uid, "err", err)
 	}
 }
 
