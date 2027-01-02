@@ -13,6 +13,26 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1155 — a Discord message sent while discd was down can be skipped at start (2027-01-02, open)
+
+`discd/bot.go` `onGuildCreate` reads the stored cursors when its event arrives. discordgo runs each
+handler in its own goroutine, so a live message of the same channel can move the cursor first, and the
+catch-up then starts after the messages it should fetch. Found by review, not measured.
+
+- **Severity:** medium, message loss, only in the first moments of a new gateway session.
+- **Fix:** read the cursors once, before the session opens, and give that copy to each catch-up.
+- **Status:** open
+
+## L1156 — a new thread session loses its thread history when runed is busy (2027-01-02, open)
+
+`routd/dispatch.go` `runBoundTurn` allocates the session before the run is admitted. When runed answers
+`Busy`, the replay finds a session and builds its prompt without the history and without the
+`new_session` notice, though no guest saw them. Found by review, not measured.
+
+- **Severity:** low, correctness. The agent can still call `fetch_history`.
+- **Fix:** treat a session as new until a guest started on it.
+- **Status:** open
+
 ## ✅ FIXED 2027-01-01 L1154 — a month summary missed unfinished and boundary-week days (2027-01-01)
 
 The month run starts on the 1st and read only ISO week files whose Monday fell
@@ -1446,6 +1466,8 @@ provider decoder translates published provider facts).
 
 ## What needs you
 
+- `L1155` — a Discord message sent while discd was down can be skipped at start; a small fix.
+- `L1156` — a new thread session loses its history when runed is busy; a small fix.
 - `L1149` — a WhatsApp chat that began under the private id splits when the number becomes known; pick (a) or (b).
 - `L1153` — `anteval` reads a check of several lines as one piece, `tests/productbench` line by line; a small fix.
 - `L1150` — a quiet chat resets the session that another chat of the group uses; needs an index.
