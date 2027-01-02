@@ -347,6 +347,19 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 			return "", "", err
 		}
 		jid, topic, threadRoot = place.JID, place.ThreadID, place.ThreadRoot
+		if tc.Topic != "" && topic == tc.Topic && strings.TrimSpace(title) != "" && replyTo != "" {
+			bareReplyTo := strings.TrimPrefix(core.PlatformMsgID(replyTo), jid+"/")
+			if bareReplyTo != topic {
+				if m, found := messages.MessageByID(s.db.Store, jid, replyTo); found &&
+					strings.TrimPrefix(m.PlatformID, jid+"/") != topic &&
+					strings.TrimPrefix(m.Topic, jid+"/") != topic {
+					return "", "", fmt.Errorf(
+						"%w: reply lands in bound thread %s and title would rename it; drop title to reply there",
+						chanlib.ErrPermanent, topic,
+					)
+				}
+			}
+		}
 		// A turn on the channel root that quotes a message of a platform thread
 		// answers inside that thread.
 		if tc.Topic == "" && replyTo != "" && replyTo != tc.TriggerMsgID && (jid == tc.ChatJID || jid == turn.ReturnTarget(tc, tc.ChatJID)) {

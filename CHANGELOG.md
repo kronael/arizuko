@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Replies in a bound thread that pass `title` while quoting a message outside
+  that thread are refused before delivery so they cannot rename the bound thread.
 - Folders routed by `sender=` or `at=` predicates can reply to their triggering
   chat without failing route-folder authorization.
 - Container out-of-memory kills are detected from Docker state and reported as

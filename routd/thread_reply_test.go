@@ -2,6 +2,8 @@ package routd
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -416,5 +418,58 @@ func TestDocumentThreadsOnTrigger(t *testing.T) {
 	}
 	if dl.docs[1].jid != foreign || dl.docs[1].threadRoot != "" || dl.docs[1].threadID != "" {
 		t.Errorf("foreign chat document = %+v, want unthreaded", dl.docs[1])
+	}
+}
+
+func TestMcpDeliverRefusesTitleQuotingOutsideBoundThread(t *testing.T) {
+	db := memDB(t)
+	dl := &recChannel{}
+	srv := NewServer(db, nil, dl, nil, 0, "")
+	jid := "discord:g1/ch-1"
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "th-1", jid, "u1", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = turns.SetTurnTriggerMsg(db.Store, "t1", "m-in")
+	now := time.Now().UTC()
+	for _, m := range []core.Message{
+		{ID: "th-1", ChatJID: jid, Sender: "u1", Content: "starter", Topic: "", Timestamp: now},
+		{ID: "m-in", ChatJID: jid, Sender: "u1", Content: "inside", Topic: "th-1", Timestamp: now.Add(time.Second)},
+		{ID: "m-root", ChatJID: jid, Sender: "u2", Content: "channel root", Topic: "", Timestamp: now.Add(2 * time.Second)},
+		{ID: "m-other", ChatJID: jid, Sender: "u2", Content: "other thread", Topic: "th-2", Timestamp: now.Add(3 * time.Second)},
+	} {
+		if err := db.PutMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, quoted := range []string{"m-root", "m-other"} {
+		_, _, err := srv.mcpDeliver("t1", "demo", jid, "answer", quoted, "mcp-"+quoted, "Rename Attempt", true)
+		if !errors.Is(err, chanlib.ErrPermanent) {
+			t.Fatalf("quote %s with title: err = %v, want ErrPermanent", quoted, err)
+		}
+		if !strings.Contains(err.Error(), "th-1") || !strings.Contains(strings.ToLower(err.Error()), "title") {
+			t.Errorf("quote %s error %q must name bound thread th-1 and dropping title", quoted, err.Error())
+		}
+	}
+	if len(dl.sends) != 0 {
+		t.Fatalf("refused calls sent %d messages: %+v", len(dl.sends), dl.sends)
+	}
+
+	// Without title, quoting outside the bound thread stays unchanged.
+	if _, _, err := srv.mcpDeliver("t1", "demo", jid, "no title", "m-root", "mcp-ok1", "", true); err != nil {
+		t.Fatalf("quote outside without title failed: %v", err)
+	}
+	// With title, quoting a message inside the bound thread or its starter stays unchanged.
+	if _, _, err := srv.mcpDeliver("t1", "demo", jid, "in thread", "m-in", "mcp-ok2", "Keep Rename", true); err != nil {
+		t.Fatalf("quote inside with title failed: %v", err)
+	}
+	if _, _, err := srv.mcpDeliver("t1", "demo", jid, "starter", "th-1", "mcp-ok3", "Starter Rename", true); err != nil {
+		t.Fatalf("quote starter with title failed: %v", err)
+	}
+	if len(dl.sends) != 3 {
+		t.Fatalf("allowed sends = %d, want 3", len(dl.sends))
 	}
 }

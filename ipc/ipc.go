@@ -1364,7 +1364,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "id": platformID})
 		})
 
-	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. In a bound thread, setting `title` with a `replyToId` outside that thread is refused so it cannot rename the thread; drop `title`. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
