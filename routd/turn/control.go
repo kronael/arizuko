@@ -409,10 +409,11 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 	}
 }
 
-// limitHold reports a breaker that waits on a model's spend or usage limit: a
-// spend cap, or a rate limit that names its reset. A bare 429 is throttling.
+// limitHold reports a breaker that the operator can act on: a spend cap, a
+// refused login, or a rate limit that names its reset. A bare 429 is throttling.
 func limitHold(state turns.TurnControlState) bool {
-	return state.Reason == "spend_limit" || state.Reason == "rate_limit" && state.Folder != ""
+	return state.Reason == "spend_limit" || state.Reason == "authentication" ||
+		state.Reason == "rate_limit" && state.Folder != ""
 }
 
 // Refuse records a provider's refusal of the turn's attempt. started is the

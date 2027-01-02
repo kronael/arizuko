@@ -214,3 +214,14 @@ func TestEgressManualCoversGrantAndWildcardRefusal(t *testing.T) {
 		}
 	}
 }
+
+// `codex login status` passes on a revoked login, so the oracle skill probes
+// with a real call and says whom to tell.
+func TestOracleSkillHasAuthProbeAndIssuesNotice(t *testing.T) {
+	body := read(t, "ant/skills/oracle/SKILL.md")
+	for _, want := range []string{`"reply OK"`, "401", "`#issues`", "`/login codex`"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("ant/skills/oracle/SKILL.md lacks %q", want)
+		}
+	}
+}
