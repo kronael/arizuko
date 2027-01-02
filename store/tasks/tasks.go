@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -439,6 +440,20 @@ var defaultTasks = [...]struct{ prompt, cron string }{
 	{"/compact-memories episodes month", "0 4 1 * *"},
 	{"/compact-memories diary week", "0 3 * * 1"},
 	{"/compact-memories diary month", "0 4 1 * *"},
+}
+
+// CompactionLens answers the lens of a memory task, one whose prompt is a
+// /compact-memories call, and "" for any other prompt.
+func CompactionLens(prompt string) string {
+	args, ok := strings.CutPrefix(prompt, "/compact-memories ")
+	if !ok {
+		return ""
+	}
+	switch lens, _, _ := strings.Cut(args, " "); lens {
+	case "diary", "episodes":
+		return lens
+	}
+	return ""
 }
 
 // DefaultTaskWrites renders the 5 compact-memories tasks of a new group, for a

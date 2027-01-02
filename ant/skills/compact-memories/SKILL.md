@@ -37,8 +37,9 @@ the chat gets one line.
 4. Write only YAML frontmatter with `summary` (nonempty), `period`,
    `type` (day, week, month), `store` (lens), `sources` (unique bare
    file names), and `aggregated_at` (UTC timestamp).
-5. Append one object to `<lens dir>/.compact-log.jl` with `ts`, `level`,
-   `store`, `target_period`, `sources_found`, `outcome` and `output`.
+5. Append one object to `<lens dir>/.compact-log.jl` with `ts` (now, as
+   `2026-01-31T03:00:00Z`), `level`, `store`, `target_period`,
+   `sources_found`, `outcome` and `output`.
    Use `WRITE`, `SKIP_NO_SOURCES`, `SKIP_EXISTS` or
    `SKIP_VALIDATION_FAIL`. Record the failed rule for a validation error.
 

@@ -425,7 +425,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	if !registered {
 		slog.Error("dispatch refused: unregistered group", "folder", folder, "jid", chatJID, "turn_id", turnID)
-		turn.RecordTaskOutcome(l.db.Store, turns.TurnContext{TurnID: turnID}, tasks.RunError, "the group is not registered", nil)
+		turn.RecordTaskOutcome(l.db.Store, "", turns.TurnContext{TurnID: turnID}, tasks.RunError, "the group is not registered", nil)
 		if err := l.q.PublishStatus(turns.TurnContext{TurnID: turnID, Folder: folder, ChatJID: chatJID, ReturnTo: last.ForwardedFrom, Topic: topic}, turn.Status{Phase: "setup"}); err != nil {
 			return err
 		}
