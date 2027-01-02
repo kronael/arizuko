@@ -80,13 +80,16 @@
     <p>The wired verbs are in <code>discd/bot.go</code> and <code>discd/server.go</code>:</p>
     <dl>
       <dt><code>send</code></dt><dd>Split at 2000 characters, with <code>reply_to</code> as a <code>message_reference</code>.</dd>
+      <dt><code>post</code></dt><dd>A top-level text message in the channel.</dd>
       <dt><code>send_file</code></dt><dd>A multipart upload.</dd>
       <dt><code>like</code></dt><dd>A reaction, <span>&#128077;</span> by default.</dd>
       <dt><code>typing</code>, <code>edit</code>, <code>delete</code>, <code>quote</code></dt><dd>Plain REST calls.</dd>
     </dl>
-    <p><code>dislike</code>, <code>forward</code> and <code>post</code> return 501 with a hint. The agent gets a pointer such as <code>like(emoji='&#128078;')</code>, not a general capability error.</p>
+    <p><code>dislike</code>, <code>forward</code> and a <code>post</code> with media return 501 with a hint. The agent gets a pointer such as <code>like(emoji='&#128078;')</code>, not a general capability error.</p>
 
     <p>A message that lists the bot in <code>m.Mentions</code>, or that replies to a message of the bot, gets <code>verb=mention</code>. Every other guild message gets <code>verb=message</code>. A reaction from <code>MessageReactionAdd</code> becomes a synthetic <code>like</code> or <code>dislike</code> inbound row, classified by <code>chanlib.ClassifyEmoji</code>.</p>
+
+    <p>At startup, discd reads its stored cursors before it opens the gateway. The first catch-up for each guild uses that snapshot so a live message cannot move the cursor past missed messages.</p>
 
     <p>discd records the Discord CDN URL of each attachment in <code>file_urls</code> and gives routd a <code>/files/&lt;id&gt;</code> URL. discd reads <code>file_urls</code> for each download and keeps no copy of it.</p>
     <p>Discord guild chats start reply threads by default. Change a chat's setting from the group dashboard or with <code>arizuko chat thread-replies &lt;jid&gt; on|off|default</code>. Replies and progress inside an existing thread stay there. A deliberate send can address the parent channel.</p>

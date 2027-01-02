@@ -98,7 +98,7 @@
         <dt><code>#</code></dt>
         <dd>Clears the topic pin.</dd>
       </dl>
-      <p>A leading <code>@name &lt;text&gt;</code> selects a group through an <code>at=</code> route or the nearest matching folder. The agent can also post to a group with <code>send</code>, using the full target folder as <code>chatJid</code>. A routed message keeps the originating chat as its return address. An agent post records the calling folder.</p>
+      <p>A leading <code>@name &lt;text&gt;</code> selects a group through an <code>at=</code> route or the nearest matching folder. The agent can also post to a group with <code>send</code>, using the full target folder as <code>chatJid</code>. A routed message keeps the originating chat as its return address. A send to another folder records the calling folder.</p>
 
       <h2 id="crossing-agents">The agents use MCP tools to move work between folders</h2>
       <p>Ask the agent to send work to another group with <code>send</code>. Name the full target folder. Or call the tool through the MCP socket of the chat. The <a href="../reference/mcp.html">MCP reference</a> lists the parameters.</p>
@@ -110,7 +110,7 @@
           <tr>
             <td><code>send</code></td>
             <td>any granted target folder</td>
-            <td>Post a task or a response to another group. Pass its full folder as <code>chatJid</code> and the message as <code>text</code>. One hand-off works: a group that another group started answers on a platform chat, because a second hop is refused.</td>
+            <td>Post a task to another group. Pass its full folder or <code>&lt;folder&gt;#&lt;topic&gt;</code> as <code>chatJid</code>. Use <code>reply</code> with your own folder as <code>chatJid</code> to answer the group that sent the task.</td>
           </tr>
           <tr>
             <td><code>register_group</code></td>
@@ -129,7 +129,7 @@
           </tr>
         </tbody>
       </table>
-      <p>Each call checks its action on the target. <code>role:member</code> covers <code>send</code> only to a platform chat routed to the calling folder or below it. A send to another group needs an explicit <code>mcp:send</code> grant on that folder. Creating a group requires <code>mcp:register_group</code>. <a href="../concepts/grants.html">Grants</a> explains the permission model.</p>
+      <p>Each call checks its action on the target. <code>role:member</code> covers <code>send</code> to platform chats routed to the calling folder or below it. A send to another group needs an explicit <code>mcp:send</code> grant on that folder. Creating a group requires <code>mcp:register_group</code>. <a href="../concepts/grants.html">Grants</a> explains the permission model.</p>
 
       <h2>A JID names one chat on one platform</h2>
       <p>A <code>chat_jid</code> has the form <code>&lt;platform&gt;:&lt;rest&gt;</code>. <a href="../concepts/jid.html">JID</a> has the full table. To write a route rule, send <code>/chatid</code> in the target chat and copy the result.</p>

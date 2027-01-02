@@ -65,7 +65,7 @@
 arizuko route -i &lt;instance&gt; list</code></pre>
       <pre><code>ID  SEQ  MATCH                            TARGET
 1   0    room=T012ABCD/channel/C0SUPPORT  acme/support</code></pre>
-      <p>The command records the selection of the product for <code>acme/support</code> in the <code>installed_packages</code> resource. The next <code>arizuko package sync</code> writes the <code>group/</code> files of the product into <code>groups/acme/support/</code> and replaces any edit of them. <code>group add</code> also writes the route, so every message in that Slack channel reaches the <code>acme/support</code> agent.</p>
+      <p>The command records the selection of the product for <code>acme/support</code> in the <code>installed_packages</code> resource. The next <code>arizuko package sync</code> writes the <code>group/</code> files of the product into <code>groups/acme/support/</code> and skips paths the group lists in <a href="../../reference/packages.html"><code>.package-keep</code></a>. <code>group add</code> also writes the route, so every message in that Slack channel reaches the <code>acme/support</code> agent.</p>
       <p>To add a second channel, add a second group. To add a webhook or a public chat link, make a route token, as <a href="../../howto/webhooks.html">webhooks</a> and <a href="../../howto/chat-link.html">chat link</a> show. All of these inputs reach the same folder and the same agent.</p>
 
       <h2>package add selects a product for an existing group</h2>

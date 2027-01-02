@@ -335,14 +335,13 @@ agent must edit is not a `group/` file, because `package sync` rewrites it.
 Ship such a file outside `group/`, for example in `facts/` beside `group/`, and
 tell the operator to copy it once.
 
-Each `package sync` writes every `group/` file of the winning package into the
-group folder. The write replaces any edit that the agent made to that file.
-A file that a package stops shipping is removed. A file that no package ships
-stays the file of the group.
+The winning package writes its `group/` files into the group folder. The sync
+removes managed files that no package ships. List a group-relative path in
+`.package-keep` to skip both the write and the removal. The sync follows no
+links in the group folder.
 
-The settings of the turn carry a deny rule `Edit(~/<path>)` for each package
-file. The rule tells the agent not to edit the file. It is advisory and is not
-a security boundary.
+The settings of the turn carry a deny rule `Edit(~/<path>)` for each managed
+file it writes. The rule asks the agent to leave the file to the package.
 
 `PERSONA.md` opens with frontmatter that holds `name` and `summary`, and
 `voice` for a spoken voice. routd puts the summary on every turn, and the whole

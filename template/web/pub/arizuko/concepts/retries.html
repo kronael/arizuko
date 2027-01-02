@@ -68,7 +68,7 @@
     <h2>A failed turn gets up to nine retries</h2>
     <p>Chat and scheduled turns use the same schedule. The delay starts at 30 seconds, doubles, and caps at one hour. The tenth failure stops.</p>
     <p><code>routd</code> saves the input keys, due time, failure cause and retry count in <code>turn_context</code>. It advances the chat cursor in the same write.</p>
-    <p>At the due time, <code>routd</code> replays the saved input with the saved folder, topic, sender and return address. It does not resolve the current routes again. New messages do not move the due time. Deleting the group retires its waiting turns. If <code>runed</code> answers busy, the attempt does not count. <code>routd</code> waits four seconds, doubles the wait up to 60 seconds and tries again.</p>
+    <p>At the due time, <code>routd</code> replays the saved input with the saved folder, topic, sender and return address. It does not resolve the current routes again. New messages do not move the due time. Deleting the group retires its waiting turns. If <code>runed</code> answers busy, the attempt does not count. <code>routd</code> waits four seconds, doubles the wait up to 60 seconds and tries again. If the run never started a newly allocated session, the replay still gets the new-session notice and any stored thread history.</p>
 
     <h2>One status message shows the failure and the retry</h2>
     <p>Each failed turn gets one status message in each chat that waits for it. The first failure posts a short cause and the retry time. The retry edits the same message, and a success deletes it:</p>
@@ -76,17 +76,17 @@
 Retry 1 is running.</code></pre>
     <p>If every retry fails, the message changes to the final cause:</p>
     <pre><code>Server storage is full. Automatic retries stopped.</code></pre>
-    <p>The cause comes from a short fixed list: server storage is full, model unavailable, time limit reached, agent could not start, agent stopped unexpectedly, agent setup needs attention, or agent could not complete the request. No error text, path or stderr reaches the chat. <code>routd</code> also marks the chat as errored, so an operator can find it on the dashboard.</p>
+    <p>The cause comes from a short fixed list: server storage is full, model unavailable, time limit reached, agent ran out of memory, agent could not start, agent stopped unexpectedly, agent setup needs attention, or agent could not complete the request. No error text, path or stderr reaches the chat. <code>routd</code> also marks the chat as errored, so an operator can find it on the dashboard.</p>
     <p>A channel that cannot edit and delete gets the first post and the final post only. Email is such a channel. If a retry succeeds there, the final post says <code>The request completed.</code> GitHub and Google Drive edit and delete their own comments, so they show one status comment, like a chat.</p>
 
-    <h2 id="breaker">One failure stops new launches in its folder</h2>
-    <p>A failed execution opens the breaker of the instance. A crash, a launch fault, a time limit, a network failure between <code>routd</code> and <code>runed</code> and a provider refusal all open it. A failed run holds the folder that it ran in: no new agent starts in that folder, and every other folder runs. A second folder that fails waits for the retry of its own turn. A provider refusal holds every folder, because the folders share the credential. Runs that already started can finish, but their success does not close the breaker.</p>
-    <p>The next retry of the failed turn is the probe. A failure that never retries has no retry to probe with: the first one holds for 30 seconds, and the next turn of the folder is the probe. A probe that runs without a failure closes the breaker. A probe that fails applies the next gap of the schedule. When the probe turn has used all its retries, the breaker stays open for one hour. Then the next turn of the folder probes.</p>
-    <p>The breaker is the singleton <code>turn_control</code> row, so it survives a restart. Startup reads it before <code>routd</code> admits work. An operator stop never opens it. Only a probe closes it. The operator's retry makes it due now and changes nothing else.</p>
+    <h2 id="breaker">A provider refusal can stop new launches</h2>
+    <p>A provider refusal opens the breaker. A crash, launch fault or time limit follows the retry rules for that turn. A transport failure can leave an interrupted probe to recover. Runs that already started can finish.</p>
+    <p>When the breaker is due, the next turn it held can probe the provider. A successful probe closes the breaker. A refused probe applies the next gap of the schedule. When the probe turn uses all its retries, the breaker stays open for one hour.</p>
+    <p>The <code>turn_control</code> row stores the breaker across restarts. An operator can make it due now.</p>
 
     <h2 id="provider-pause">A provider refusal uses the same breaker</h2>
-    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. A refusal that names a reset time is about the model of one folder, so the breaker holds that folder until the reset and the other folders run. A refusal with no reset time holds every folder. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>, and it carries the date when the retry is on another day.</p>
-    <pre><code>provider refusal ──► breaker open, input saved, due no earlier than reset
+    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. A retryable refusal that names a future reset holds its folder until the reset. A refusal with no reset holds every folder. A retryable turn keeps its input and waits until its next attempt or the provider's reset, whichever is later. Authentication errors end the refused turn.</p>
+    <pre><code>retryable refusal ──► breaker open, input saved, due no earlier than reset
                                    │
                                    ▼
                      the refused turn retries: the probe
@@ -96,7 +96,8 @@ Retry 1 is running.</code></pre>
                          ▼                    ▼
                next gap, or one hour     breaker closed
                after the last retry</code></pre>
-    <p>Two rows hold all of this state. The refused turn is a <code>pending_retry</code> row of <code>turn_context</code> with its cause and its next attempt. The breaker row holds the folders and records the provider's reason. Operators read both at <code>/dash/turn-control/</code> or with <a href="../reference/mcp.html#list_turn_control">the operator MCP tools</a>. <strong>Retry now</strong> on a turn makes that turn and the breaker that holds its folder due in one write. <strong>Retry now</strong> on the breaker row makes the breaker due, and the next turn that it held probes. The recovery tick runs the work at most 30 seconds later.</p>
+    <p>A turn that will retry has a <code>pending_retry</code> row of <code>turn_context</code> with its cause and its next attempt. The breaker row holds the folders and records the provider's reason. Operators read both at <code>/dash/turn-control/</code> or with <a href="../reference/mcp.html#list_turn_control">the operator MCP tools</a>. <strong>Retry now</strong> on a turn makes that turn and the breaker that holds its folder due in one write. <strong>Retry now</strong> on the breaker row makes the breaker due, and the next turn that it held probes. The recovery tick runs the work at most 30 seconds later.</p>
+    <p>A refused login queues a notice for configured <code>?issues</code> destinations when the hold first opens.</p>
     <p>Exit code 78 alone does not identify a provider refusal. <code>runed</code> marks sandbox exit code 78 as terminal. Assistant quotations, tool failures and unknown errors do not identify provider refusals.</p>
 
     <h2>The agent knows that a run is a retry</h2>
@@ -115,7 +116,7 @@ you sent. Do not send or do the same thing twice.&lt;/system-note&gt;</code></pr
       <dt>Turns that a person stopped</dt>
       <dd>An explicit <code>/stop</code> or an operator kill ends the turn. The status says <code>Turn stopped.</code></dd>
       <dt>Runs that <code>runed</code> marks terminal</dt>
-      <dd>Only sandbox exit code 78 is terminal. Sandbox exit codes 125, 126 and 127 permit retries. Preparation and control failures are terminal when the context ends or the failure has an explicit permanent classification. <code>runed</code> makes this decision and <code>routd</code> obeys it.</dd>
+      <dd>A confirmed out-of-memory kill or sandbox exit code 78 ends the turn. Other sandbox exit codes such as 125, 126 and 127 permit retries. Preparation and control failures are terminal when the context ends or the failure has an explicit permanent classification. <code>runed</code> makes this decision and <code>routd</code> obeys it.</dd>
     </dl>
 
     <p>At half of <a href="../reference/env.html#RUNED_RUN_TIMEOUT"><code>RUNED_RUN_TIMEOUT</code></a>, ant asks for a progress summary and an end to the turn. A checkpoint or ceiling stop queues a continuation behind waiting chats. The continuation resumes the same session. Eight continuations without a new non-bot message in the topic stop the work. A new message resumes it.</p>

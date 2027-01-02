@@ -60,21 +60,21 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">concepts</a> &rsaquo; engagement</p>
 <h1>engagement</h1>
 
-    <p class="lede">Engagement decides whether the bot keeps listening after a mention. After the bot replies in a chat and topic pair, that pair is &ldquo;engaged&rdquo; for a time window. Later inbound messages in the pair start the agent without another mention.</p>
+    <p class="lede">Engagement decides whether the bot keeps listening after a mention. A chat and topic pair with an open window is &ldquo;engaged&rdquo;. Later messages from people in that pair can start a turn without another mention.</p>
 
     <h2>A chat and topic pair is engaged or idle</h2>
     <p>A pair of a <code>jid</code> and a topic is either <strong>engaged</strong> or <strong>idle</strong>. Four transitions exist:</p>
     <dl>
       <dt>Idle to engaged</dt>
-      <dd>A mention, a reply to a bot message or an explicit <code>engage()</code> call. The bot replies, and the timer starts.</dd>
+      <dd>An automatic window can open when the bot delivers an answer. Use <code>engage</code> to open one explicitly.</dd>
       <dt>Engaged to engaged</dt>
       <dd>Every message from a person that arrives before the deadline starts a turn, with no new mention. A reaction, an edit or a CI event does not.</dd>
       <dt>Engaged to idle</dt>
       <dd>The window expires, or the agent calls <code>disengage()</code> when it has finished.</dd>
       <dt>Idle to idle</dt>
-      <dd>After a disengage, the next inbound message needs a new mention.</dd>
+      <dd>A mention or direct reply can start a turn after the window ends.</dd>
     </dl>
-    <p>The column stores the deadline itself, not the time of the last message, so a read is a plain comparison with the clock. Each bot reply moves the deadline out again. A long exchange never times out in the middle, but 30 quiet minutes end it. Your own messages do not extend the window, only the replies of the bot. <code>ENGAGEMENT_TTL</code> sets the window, and the default is <code>30m</code>.</p>
+    <p>The column stores the deadline itself, not the time of the last message, so a read is a plain comparison with the clock. A reply renews the window where it lands, subject to the renewal limits below. <code>ENGAGEMENT_TTL</code> sets the window, and the default is <code>30m</code>.</p>
 
     <p><code>ENGAGEMENT_TTL=0</code> stops the automatic opening and renewal of windows. Explicit mentions and direct replies to the bot still work. An open window keeps its deadline until it expires or the bot calls <code>disengage</code>.</p>
 
@@ -86,8 +86,8 @@
     <p>The fragment chooses the topic used for the engagement check. <code>#{jid}</code> keeps each GitHub conversation in its own topic. <code>#{thread}</code> uses the native thread, including reply-topic inheritance. A Discord message keeps the surface it was written on. Without a fragment, routing keeps the native thread and sticky topic. An explicit fragment overrides the sticky topic.</p>
 
     <h2>A reply in a Slack channel opens a thread</h2>
-    <p>The reply of the bot to a mention in a channel opens a Slack thread on the message of the user. The engagement window then attaches to that thread. Later replies in the thread engage the bot automatically and stay in the thread, so the main channel stays clear.</p>
-    <p>The root of the thread controls automatic mention promotion. In a thread that the bot started, any message can address the bot until it disengages. A thread that a person started gives no such permission when the bot joins it. Explicit mentions and direct replies to bot messages still address the bot.</p>
+    <p>The reply of the bot to a mention in a channel opens a Slack thread on the message of the user. The delivery opens the thread window. The channel window keeps its own deadline. A channel window never covers a thread.</p>
+    <p>An answer in a thread that a person started can renew a live window that the group holds. It cannot open one. Explicit mentions and direct replies to bot messages still address the bot.</p>
     <p>Broadcasts, such as scheduled tasks, release announcements and system events, have no parent message to thread under. They appear at the top level.</p>
 
     <h2>A correction can run in a side topic</h2>
@@ -103,9 +103,9 @@
     <p>Engagement can open a turn for context without addressing the agent. The agent decides whether the message is for it, and a turn may end in silence. Terminal prose never becomes a chat reply.</p>
       <dd>Opens the window explicitly, for example before a scheduled autonomous turn.</dd>
       <dt><code>disengage(jid, topic)</code></dt>
-      <dd>Clears the window, so the next inbound message needs a new mention.</dd>
+      <dd>Ends the named topic window. Omit <code>topic</code> to end the channel window and all thread windows the group holds on the chat.</dd>
     </dl>
-    <p><code>jid</code> is required, so the agent names the chat it means. <code>topic</code> defaults to the main timeline. Two folders can call the tools: the folder that holds the live window, and a folder that the chat routes to. The own chat of the turn counts as such a chat. <code>engage</code> can also claim a conversation that no folder holds, but it cannot take over the live window of another folder. <code>role:member</code> carries <code>disengage</code> with no approval. <code>engage</code> needs its own grant.</p>
+    <p><code>jid</code> is required, so the agent names the chat it means. For <code>engage</code>, <code>topic</code> defaults to the main timeline. The caller must hold the live window or the chat must route to its folder. The active turn&rsquo;s own chat counts as routed. <code>role:member</code> carries <code>disengage</code> with no approval. <code>engage</code> needs its own grant.</p>
 
     <p>A mention requests a task. After a one-time task, the agent calls <code>disengage</code> and delivers its answer, and the answer does not open the conversation again. An explicit stop also blocks automatic mentions from old thread replies. A new mention or a direct reply can request another task.</p>
 

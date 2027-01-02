@@ -238,9 +238,9 @@ for writer-driven enqueue and recovery. A route miss can feed onbod. Observe-onl
 routes record context without a sandbox. [ROUTING.md](ROUTING.md) owns precedence
 and topic rules.
 
-Turn control serializes a folder across chat JIDs and limits instance
-concurrency. It saves input keys, ambient keys, cursor positions and attempt
-identity in `turn_context`. Durable retry state includes `NextAttemptAt` and
+Turn control serializes each folder and topic pair across chat JIDs and limits
+instance concurrency. It saves input keys, ambient keys, cursor positions and
+attempt identity in `turn_context`. Durable retry state includes `NextAttemptAt` and
 status owed. `turn_control` holds the instance breaker and probe ownership.
 Provider refusal, interruption and retry use these rows across restarts.
 A failed turn gets up to nine retries. The delay starts at 30 seconds, doubles

@@ -80,7 +80,7 @@
     <p>The wired verbs are in <code>teled/bot.go</code>:</p>
     <dl>
       <dt><code>send</code>, <code>post</code>, <code>delete</code></dt><dd>Plain Bot API calls.</dd>
-      <dt><code>send_file</code></dt><dd>A photo, video or document, chosen by the file extension.</dd>
+      <dt><code>send_file</code></dt><dd>A photo, video, audio file or document, chosen by the file extension. To send an album of 2 to 10 files, pass <a href="../reference/mcp.html#send_file"><code>files</code></a>.</dd>
       <dt><code>like</code></dt><dd><code>setMessageReaction</code>, with <span>&#128077;</span> by default.</dd>
       <dt><code>forward</code></dt><dd>A real <code>forwardMessage</code> when the source carries <code>chatJid|id</code>.</dd>
       <dt><code>edit</code></dt><dd>Own messages only, within a 48-hour window.</dd>
