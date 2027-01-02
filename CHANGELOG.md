@@ -13,6 +13,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- The `hub` skill explores a subject in short linked pages. Each page has a map of
+  the places around it, and one page shows all places. The reader ticks places
+  that are not written yet, adds their own words, and Telegram or WhatsApp opens
+  the agent's chat with the request typed in. A subject to understand and a thing
+  to buy are the first two flavours.
 - The `sonnet` subagent runs Sonnet 5.6, and the settings example names the
   current Claude model IDs.
 - An operator signs in from any chat: `/login` answers with a link to one page
