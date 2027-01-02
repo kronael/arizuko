@@ -1,6 +1,6 @@
 ---
 name: knowledge-site
-description: Publish, check and organize the group's knowledge site in `/var/lib/public_html/` — pages, hub pages, moves, the archive. NOT for answering or researching a question (use research), a standalone app or dashboard (use web) or a one-page research hub outside the site (use hub).
+description: Publish, check and organize the group's knowledge site in `/var/lib/public_html/` — pages, hub pages, moves, the archive. NOT for answering or researching a question (use research), a standalone app or dashboard (use web) or exploring a subject in short linked pages (use hub).
 when_to_use: 'write a page, publish a page, add a page to the site, update a page, start a knowledge site, site_lint, lint the site, broken link, missing fragment, missing h1, undefined class, unbalanced tag, page metadata, page type, page date, move a page, rename a page, redirect stub, reorganize the site, section hub, hub page, front page, archive, catalogue, catalogue.py, hub.css, hub.js, theme toggle, back button, LLM-authored banner, link style'
 user-invocable: true
 ---

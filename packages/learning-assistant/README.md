@@ -88,7 +88,7 @@ The agent copies `hub.css` and `hub.js` into `/var/lib/public_html/assets/` once
 
 The package ships no page content.
 The site's sections, palette, front-page choices and the owner's own workflows stay in the group's `CLAUDE.md` and in `/var/lib/public_html/CLAUDE.md`.
-The package differs from `strategy`, which delivers briefings on a watchlist, and from the core `hub` skill, which builds one page.
+The package differs from `strategy`, which delivers briefings on a watchlist, and from the core `hub` skill, which explores a subject in short linked pages.
 
 ## Tests and eval cases
 
