@@ -425,7 +425,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	if !registered {
 		slog.Error("dispatch refused: unregistered group", "folder", folder, "jid", chatJID, "turn_id", turnID)
-		turn.RecordTaskOutcome(l.db.Store, turns.TurnContext{TurnID: turnID}, tasks.RunError, "the group is not registered", nil)
+		turn.RecordTaskOutcome(l.db.Store, "", turns.TurnContext{TurnID: turnID}, tasks.RunError, "the group is not registered", nil)
 		if err := l.q.PublishStatus(turns.TurnContext{TurnID: turnID, Folder: folder, ChatJID: chatJID, ReturnTo: last.ForwardedFrom, Topic: topic}, turn.Status{Phase: "setup"}); err != nil {
 			return err
 		}
@@ -573,9 +573,15 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}
 	}()
 
-	l.emitSystemEvents(folder, topic, prior)
-	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
-	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved))
+	fresh := l.emitSystemEvents(folder, topic, prior)
+	lineageCreated := l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
+	unstarted := true
+	defer func() {
+		if unstarted {
+			l.undoUnstartedSession(folder, topic, fresh, lineageCreated)
+		}
+	}()
+	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved), fresh)
 
 	if tc, ok := turns.TurnContextOf(l.db.Store, turnID); ok && tc.RetryCount > 0 {
 		rendered = retryNoteBlock(tc.RetryCount) + rendered
@@ -591,7 +597,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		turnDir := groupfolder.TurnIpcDir(ipcDir, turnID)
 		stop, err := l.srv.ServeTurnMCP(turnMCP{
 			folder: folder, topic: topic, chatJID: chatJID, turnID: turnID, trigger: last.Sender, elevated: elevated,
-			attempt: tc.AttemptID,
+			attempt: tc.AttemptID, returnTo: last.ForwardedFrom,
 		}, turnDir)
 		if err != nil {
 			return fmt.Errorf("%w: serve turn mcp: %w", turn.ErrDependencyDown, err)
@@ -631,6 +637,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	started = true
 	launched = true
 	out, derr := l.dispatchRun(ctx, folder, topic, replyJID, turnID, last.Sender, rendered, elevated, progress, gwKey.Key)
+	unstarted = out.Busy || derr != nil && runedUnreachable(derr)
 	closed, closedOK := turns.TurnContextOf(l.db.Store, turnID)
 	if closedOK && closed.State == schema.TurnDone && closed.RunReturned {
 		l.q.FinishTurn(l.channels, turnID, turn.EndClosed)
@@ -781,18 +788,34 @@ func (l *Loop) forkParent(folder string, last core.Message) string {
 	return parent
 }
 
-func (l *Loop) ensureTopicWithFork(folder, topic, parent string) {
+func (l *Loop) ensureTopicWithFork(folder, topic, parent string) (inserted bool) {
 	childUUID := core.NewSessionID()
 	inserted, err := chats.EnsureTopicLineage(l.db.Store, folder, topic, parent, childUUID)
 	if err != nil {
 		slog.Warn("ensureTopicWithFork: lineage insert failed",
 			"folder", folder, "topic", topic, "err", err)
-		return
+		return false
 	}
-	if !inserted {
-		return
+	if inserted {
+		l.inheritParentSession(folder, parent, topic, childUUID)
 	}
-	l.inheritParentSession(folder, parent, topic, childUUID)
+	return inserted
+}
+
+// undoUnstartedSession forgets the session recorded for a run that runed never
+// started, so the replay is the topic's first run again.
+func (l *Loop) undoUnstartedSession(folder, topic string, fresh, lineageCreated bool) {
+	var err error
+	switch {
+	case lineageCreated:
+		err = chats.DeleteSession(l.db.Store, folder, topic)
+	case fresh:
+		err = chats.ClearSessionID(l.db.Store, folder, topic)
+	}
+	if err != nil {
+		slog.Error("unstarted session not forgotten; the replay resumes it",
+			"folder", folder, "topic", topic, "err", err)
+	}
 }
 
 // inheritParentSession copies the parent's transcript under childUUID or, when

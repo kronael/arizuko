@@ -273,10 +273,70 @@ func TestMapEvent_DefaultBranchPushIsMerge(t *testing.T) {
 	}
 }
 
+// Default-branch pushes by the bot or a GitHub App account still deliver as
+// verb=merge; non-default branch pushes by self or a bot stay dropped.
+func TestMapEvent_DefaultBranchPushBySelfOrBot(t *testing.T) {
+	cases := []struct {
+		name, ref, senderLogin, senderType, commitMsg, wantDrop, wantVerb string
+	}{
+		{"self default branch with mention", "refs/heads/main", botLogin, "User", "merge PR, cc @" + botLogin, "", "merge"},
+		{"bot default branch", "refs/heads/main", "github-actions[bot]", "Bot", "release bump", "", "merge"},
+		{"self feature branch", "refs/heads/feature", botLogin, "User", "wip", "self", ""},
+		{"bot feature branch", "refs/heads/feature", "github-actions[bot]", "Bot", "wip", "bot", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			raw := []byte(fmt.Sprintf(`{"ref":%q,"commits":[{"id":"abc1234","message":%q}],
+				"sender":{"login":%q,"type":%q},"installation":{"id":1},
+				"repository":{"name":"arizuko","full_name":"kronael/arizuko","owner":{"login":"kronael"},"default_branch":"main"}}`,
+				c.ref, c.commitMsg, c.senderLogin, c.senderType))
+			msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "push", "d", raw, fixedNow, botLogin)
+			if err != nil {
+				t.Fatalf("unexpected err=%v", err)
+			}
+			if drop != c.wantDrop {
+				t.Fatalf("drop=%q, want %q", drop, c.wantDrop)
+			}
+			if c.wantDrop == "" && msg.Verb != c.wantVerb {
+				t.Errorf("verb=%q, want %q", msg.Verb, c.wantVerb)
+			}
+		})
+	}
+}
+
 func TestMapEvent_DropsBots(t *testing.T) {
-	_, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", fixture(t, "issue_comment_bot"), fixedNow, "")
-	if err != nil || drop != "bot" {
+	if _, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", fixture(t, "issue_comment_bot"), fixedNow, ""); err != nil || drop != "bot" {
 		t.Fatalf("drop=%q err=%v", drop, err)
+	}
+}
+
+// workflow_job and non-completed CI lifecycle deliveries are dropped before
+// storage so they do not flood routd.messages.
+func TestMapEvent_DropsWorkflowJobAndIncompleteCI(t *testing.T) {
+	cases := []struct {
+		name, event, payload, wantDrop string
+	}{
+		{"workflow_job queued by human", "workflow_job",
+			`"action":"queued","workflow_job":{"name":"build","status":"queued"}`, "unsubscribed"},
+		{"workflow_job completed by human", "workflow_job",
+			`"action":"completed","workflow_job":{"name":"build","status":"completed","conclusion":"success"}`, "unsubscribed"},
+		{"check_run created", "check_run",
+			`"action":"created","check_run":{"name":"ci","status":"queued","output":{"summary":"@arizuko-bot look"}}`, "ci_incomplete"},
+		{"check_suite requested", "check_suite",
+			`"action":"requested","check_suite":{"status":"queued"}`, "ci_incomplete"},
+		{"workflow_run in_progress", "workflow_run",
+			`"action":"in_progress","workflow_run":{"name":"ci","status":"in_progress"}`, "ci_incomplete"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, drop, err := mapEvent(ingress.GitHubSourceApp, "x", c.event, "d", body(c.payload), fixedNow, botLogin)
+			if err != nil {
+				t.Fatalf("unexpected err=%v", err)
+			}
+			if drop != c.wantDrop {
+				t.Errorf("drop=%q, want %q", drop, c.wantDrop)
+			}
+		})
 	}
 }
 
@@ -408,8 +468,6 @@ func TestMapEvent_VerbIsWhatTheEventIs(t *testing.T) {
 			`"action":"completed","workflow_run":{"name":"ci","status":"completed","conclusion":"failure","display_title":"@arizuko-bot look"}`, "mention"},
 		{"check run without the bot", "check_run",
 			`"action":"completed","check_run":{"name":"ci","status":"completed","conclusion":"failure","output":{"summary":"3 failed"}}`, "check_run"},
-		{"check run requested naming the bot", "check_run",
-			`"action":"created","check_run":{"name":"ci","status":"queued","output":{"summary":"@arizuko-bot look"}}`, "check_run"},
 		{"issue labeled naming the bot", "issues",
 			`"action":"labeled","issue":{"number":9,"title":"t","body":"@arizuko-bot ?"}`, "issues"},
 		{"comment", "issue_comment",

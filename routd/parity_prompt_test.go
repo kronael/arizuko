@@ -199,3 +199,22 @@ func TestPreviousSessionXML_NoEndedAt(t *testing.T) {
 		t.Errorf("empty input → %q, want empty", got)
 	}
 }
+
+// A turn sees which other topics of its folder run beside it.
+func TestAutocallsIncludesActiveSiblingTopics(t *testing.T) {
+	_, loop, _ := recLoop(t)
+	if got := loop.autocallsBlock("eng", "t-2"); strings.Contains(got, "active_topics") {
+		t.Errorf("no sibling runs, yet:\n%s", got)
+	}
+	for _, r := range []struct{ jid, folder, topic string }{
+		{"slack:T/C1", "eng", "t-1"}, {"slack:T/C2", "eng", ""},
+		{"slack:T/C3", "eng", "t-2"}, {"slack:T/C4", "other", "t-9"},
+	} {
+		if !loop.q.Reserve(r.jid, r.folder, r.topic, false, r.jid) {
+			t.Fatalf("reserve %s#%s", r.folder, r.topic)
+		}
+	}
+	if got := loop.autocallsBlock("eng", "t-2"); !strings.Contains(got, "active_topics: main, t-1\n") {
+		t.Errorf("want main and t-1 as running siblings:\n%s", got)
+	}
+}

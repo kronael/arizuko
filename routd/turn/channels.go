@@ -33,6 +33,9 @@ type Channel interface {
 	// SendFile delivers a file at path on the shared group volume both routd
 	// and the adapter mount.
 	SendFile(jid, path, name, caption, replyToID, threadID, idempotencyKey, threadRoot, title string) (platformID string, err error)
+	// SendAlbum delivers the items as one message group and returns one
+	// platform id per item.
+	SendAlbum(jid string, items []chanlib.AlbumItem, replyToID, threadID, idempotencyKey, threadRoot, title string) (platformIDs []string, err error)
 	// SendVoice delivers a synthesized voice note (Opus/Ogg).
 	SendVoice(jid, audioPath, caption, threadID, threadRoot, title string) (platformID string, err error)
 	Like(ctx context.Context, jid, platformID, reaction string) error

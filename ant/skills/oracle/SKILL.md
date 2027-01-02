@@ -18,10 +18,18 @@ codex exec --ephemeral --skip-git-repo-check \
 ```
 
 Use this invocation inside the turn sandbox, where Codex cannot start
-its own nested sandbox. Tell the critic to read only. For a login
-failure, follow the dashboard route in
-`self/web-routing.md`. A successful `codex login status` does not prove
-that a server accepts the login.
+its own nested sandbox. Tell the critic to read only.
+
+A successful `codex login status` does not prove that a server accepts the
+login. Probe it with one real call:
+
+```bash
+codex exec --ephemeral --skip-git-repo-check \
+  --dangerously-bypass-approvals-and-sandbox "reply OK"
+```
+
+On a `401` (`token_revoked`, `refresh_token_reused`), send one `/issues` notice
+to `#issues` and tell the operator to send `/login codex` in chat.
 
 `agy -p "<question>"` asks a Gemini model the same way, in the turns of an
 operator who signed in with `/login agy`. No spend limit of the instance counts

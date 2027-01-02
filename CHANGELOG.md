@@ -13,6 +13,57 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Discord catch-up starts from the cursors stored before the gateway opens.
+- A new thread session keeps its history and new-session notice when runed is
+  busy or unreachable on the first attempt.
+- An answer in a thread that a person started no longer opens its window.
+- An answer that opens a thread no longer renews the channel window.
+- `disengage` without a topic ends all the group's windows on the chat, including
+  its thread windows.
+- `reply` to the current folder in a turn started by another folder answers the
+  sending folder.
+- The prompt lists the group's other running topics in `active_topics`.
+- `send` accepts `<folder>#<topic>` to hand work to a topic, including one in the
+  current group.
+- A scheduled memory task posts to no chat. A run without its own
+  `.compact-log.jl` line is an error.
+- A model login refusal queues an operator notice. The oracle skill checks the
+  Codex login with a model call and reports a 401.
+- At startup, runed gives root-owned entries in the groups' web folders to
+  the agent and logs any failures. The agent also owns new slot directories
+  that runed creates.
+- `post` sends text to a Discord channel.
+- `send_file(files=[...])` sends 2 to 10 files as one Telegram album.
+- In tool log lines, `turn_id` is the turn's ID. `session_id` holds the session ID.
+- A group can keep local package files by listing them in `.package-keep`.
+- The Discord digest backfills channels with no stored message in the time window.
+- `package sync` follows no link in a group folder.
+- The agent image includes the stock `itinerary` and `weather` skills.
+- The agent manual gives the operator grant command. Research skills check for
+  material they can cut, and `humanize` covers talks, slides and speeches.
+- The code skills cover measured 10x redesigns, codebase-wide changes,
+  differential testing and TigerStyle rewrites.
+- Agent egress docs instruct folders expecting multiple hosts to request a
+  one-time `mcp:network_allow` grant on their own folder and note that bare `*`
+  is refused.
+- A `reply` or `send_file` in a bound thread that passes `title` while it quotes a
+  message outside that thread is refused, so it cannot rename the bound thread.
+- Container out-of-memory kills are detected from Docker state and reported as
+  "Agent ran out of memory" without retrying.
+- A fresh session opened inside an existing thread receives the thread starter
+  and prior thread messages in its observed context.
+- Telegram: Markdown `[label](url)` links (`http`/`https`) render as HTML links
+  in messages and file captions, with plain-text fallback on markup errors.
+- A month summary includes daily files for partial boundary weeks and weeks
+  whose week file is not written yet (BUGS L1154).
+- Discord: bot mode requests `IntentsGuilds` so guild catch-up and thread state
+  events arrive for thread routing.
+- GitHub: `workflow_job` and queued or in-progress CI webhooks are dropped
+  before storage.
+- GitHub: default-branch pushes by the bot or a GitHub App account deliver as
+  `verb=merge` instead of being dropped.
+- A spent or unknown reply-lint override key line is stripped before delivery
+  instead of leaking into chat.
 - The `sonnet` subagent runs Sonnet 5.6, and the settings example names the
   current Claude model IDs.
 - An operator signs in from any chat: `/login` answers with a link to one page

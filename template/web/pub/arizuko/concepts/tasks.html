@@ -98,11 +98,11 @@
     </dl>
     <p>No <code>arizuko task</code> CLI subcommand exists. An operator can use the REST resource.</p>
 
-    <p>Every group starts with five tasks: <code>/compact-memories</code> for episodes by day, week and month, and for the diary by week and month. They run isolated, so a compaction never summarises its own work. The daily episodes run also adds a missing diary <code>summary:</code>, and the weekly one also runs <code>/users sweep</code> and <code>/find stale</code>. <a href="../concepts/ant.html">the ant</a> shows what they compact.</p>
+    <p>Every group starts with five tasks: <code>/compact-memories</code> for episodes by day, week and month, and for the diary by week and month. They run in isolated sessions and post no chat replies. Each run must write its own timestamped line to the lens&rsquo;s <code>.compact-log.jl</code>. A missing line makes the run fail. The daily episodes run also adds a missing diary <code>summary:</code>, and the weekly one also runs <code>/users sweep</code> and <code>/find stale</code>. <a href="../concepts/ant.html">the ant</a> shows what they compact.</p>
 
     <h2>A failed turn does not stop the schedule</h2>
     <p>If the insert of the synthetic message fails, <code>routd</code> writes an error row to <code>task_run_logs</code>. It restores a one-time task to <code>active</code> with the same <code>next_run</code>. Recurring tasks advance to their next scheduled time.</p>
-    <p>If the insert succeeds but the agent run fails later, the task ticker does not know. For the scheduler, the run succeeded. <code>next_run</code> advances as usual, and the task runs again at its next time. The task ticker does not retry the failed agent turn. Normal turn retry rules still apply. The error is in the logs of <code>routd</code> and in the chat history of the folder. An operator, or the agent on its next run, decides what to do.</p>
+    <p>After a successful insert, a recurring task advances to its next scheduled time. <code>routd</code> records the later turn outcome in <code>task_run_logs</code>. Normal turn retry rules still apply.</p>
     <p>A failure never changes the status to <code>paused</code>. A failing recurring task keeps running until someone pauses it or fixes the problem.</p>
 
     <h2>routd owns scheduling</h2>

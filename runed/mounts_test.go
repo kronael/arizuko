@@ -511,16 +511,86 @@ func TestEndCodexStageRemovesAnEmptyTurnDir(t *testing.T) {
 	}
 }
 
-func TestMkSlotGivesTheNewSlotToTheRunUID(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "pub", "main")
-	mkSlot(dir)
-	fi, err := os.Stat(dir)
+func TestMkSlotGivesEveryCreatedDirToTheRunUID(t *testing.T) {
+	pub := filepath.Join(t.TempDir(), "pub")
+	if err := os.Mkdir(pub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(pub, "world", "child")
+	mkSlot(pub, dir)
+	mkSlot(pub, dir)
+	want := []string{filepath.Join(pub, "world"), dir}
+	uid, _ := container.RunUID()
+	for _, path := range want {
+		if got := ownerOf(t, path); got != uid {
+			t.Errorf("%s owner = %d, want the run uid %d", path, got, uid)
+		}
+	}
+}
+
+func ownerOf(t *testing.T, path string) int {
+	t.Helper()
+	fi, err := os.Lstat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return int(fi.Sys().(*syscall.Stat_t).Uid)
+}
+
+func TestHealWebSlotsReownsRootEntries(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("requires root to make root-owned entries")
+	}
+	web, outside := t.TempDir(), filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var old []string
+	for _, root := range []string{"pub", "priv"} {
+		dir := filepath.Join(web, root, "world")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		file, link := filepath.Join(dir, "index.html"), filepath.Join(dir, "link")
+		if err := os.WriteFile(file, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, link); err != nil {
+			t.Fatal(err)
+		}
+		old = append(old, dir, file, link)
+	}
+	other := filepath.Join(web, "pub", "other")
+	if err := os.WriteFile(other, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(other, 4242, 4242); err != nil {
+		t.Fatal(err)
+	}
+	docs := filepath.Join(web, "pub", webDocsDir, "index.html")
+	if err := os.MkdirAll(filepath.Dir(docs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(docs, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	HealWebSlots(web)
 	uid, _ := container.RunUID()
-	if got := int(fi.Sys().(*syscall.Stat_t).Uid); got != uid {
-		t.Fatalf("slot owner = %d, want the run uid %d", got, uid)
+	for _, path := range old {
+		if got := ownerOf(t, path); got != uid {
+			t.Errorf("%s owner = %d, want the run uid %d", path, got, uid)
+		}
+	}
+	for _, path := range []string{filepath.Join(web, "pub"), docs} {
+		if got := ownerOf(t, path); got != 0 {
+			t.Errorf("%s owner = %d, want it left to the platform", path, got)
+		}
+	}
+	if got := ownerOf(t, outside); got != 0 {
+		t.Errorf("link target owner = %d, want untouched", got)
+	}
+	if got := ownerOf(t, other); got != 4242 {
+		t.Errorf("another uid's file owner = %d, want untouched", got)
 	}
 }
 

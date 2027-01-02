@@ -412,10 +412,25 @@ var SyntheticSenders = []string{
 const MaxHops = 2
 
 func PostGroup(putMessage func(core.Message) error, folder, text, origin string) (string, error) {
+	return PostGroupTopic(putMessage, folder, "", text, origin)
+}
+
+func PostGroupTopic(putMessage func(core.Message) error, folder, topic, text, origin string) (string, error) {
 	id := core.MsgID(core.GroupMsgPrefix)
 	err := putMessage(core.Message{
-		ID: id, ChatJID: folder, Sender: DelegateSender,
+		ID: id, ChatJID: folder, Topic: topic, Sender: DelegateSender,
 		Content: text, Timestamp: time.Now().UTC(), ForwardedFrom: origin,
+	})
+	return id, err
+}
+
+// PostGroupReply answers the folder whose send started a turn. The row stands at
+// MaxHops, so the turn it starts can send to no folder.
+func PostGroupReply(putMessage func(core.Message) error, folder, text, fromFolder string) (string, error) {
+	id := core.MsgID(core.GroupMsgPrefix)
+	err := putMessage(core.Message{
+		ID: id, ChatJID: folder, Sender: fromFolder,
+		Content: text, Timestamp: time.Now().UTC(), Hops: MaxHops,
 	})
 	return id, err
 }
@@ -503,6 +518,20 @@ func messagesByThread(s *store.Store, jid, topic, bound string,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read %s#%s before %s: %w", jid, topic, bound, err)
+	}
+	return messagesFrom(items), nil
+}
+
+// ThreadAfter reads the rows of a thread that stand after a message, oldest first.
+// It reads no row older than that message.
+func ThreadAfter(s *store.Store, topic string, starter core.Message) ([]core.Message, error) {
+	items, err := s.Obj().Query(context.Background(), objstore.Query{
+		Entity: schema.Messages, Partition: starter.ChatJID,
+		Key:   objstore.KeyPredicate{Op: objstore.GtKey, Value: MessageCursor(starter)},
+		Where: []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read %s#%s after its first message: %w", starter.ChatJID, topic, err)
 	}
 	return messagesFrom(items), nil
 }
@@ -692,6 +721,15 @@ func MessageByID(s *store.Store, chatJID, id string) (core.Message, bool) {
 		keys = append(keys, [2]string{"platform", bare})
 	}
 	return find(keys)
+}
+
+// ThreadStarter answers the stored first message of a platform thread, whose id
+// is the topic; Slack and Telegram store it as "<jid>/<id>".
+func ThreadStarter(s *store.Store, chatJID, topic string) (core.Message, bool) {
+	if m, ok := MessageByID(s, chatJID, topic); ok {
+		return m, true
+	}
+	return MessageByID(s, chatJID, chatJID+"/"+topic)
 }
 
 // TopicByMessageID answers the topic of one message, so a reply to a threaded

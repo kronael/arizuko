@@ -11,6 +11,7 @@ func TestTurnStatusNoRawError(t *testing.T) {
 		{"stage /home/node: /srv/secret: no space left on device", "Server storage is full"},
 		{"Guest exited with code 1: user quoted no space left on device /secret", "Agent stopped unexpectedly"},
 		{"Guest timed out after 1h: token=secret", "Time limit reached"},
+		{"Guest killed: out of memory (exit code 137)", "Agent ran out of memory"},
 		{"arbitrary token=secret /srv/socket", "Agent could not complete the request"},
 	} {
 		got := turnFailureCause(runedv1.RunOutcome{Error: sample.raw}, nil)

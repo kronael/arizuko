@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/turn"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
@@ -44,13 +45,15 @@ type turnMCP struct {
 	turnID   string
 	trigger  string
 	elevated bool // operator /root turn: the socket authorizes every call
+	returnTo string
 }
 
 // putAgentMessage is the one write by which an agent turn starts another turn:
 // `send` to a group and `inject_message`. The row is one hop further from a
 // person than the turn's furthest input, read from the turn's saved input so a
 // retry or a restart counts the same; a row that reaches messages.MaxHops is
-// refused (BUGS L807).
+// refused (BUGS L807). The one exception is an answer to the folder whose send
+// started the turn.
 func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	hops := 0
 	if t.turnID != "" {
@@ -66,9 +69,13 @@ func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 			hops = max(hops, in.Hops)
 		}
 	}
-	m.Hops = hops + 1
-	if m.Hops >= messages.MaxHops {
-		return fmt.Errorf("refused: a turn started from this one would be %d agent hops from a person, and the limit is %d; answer with send to the platform chat that the request names", m.Hops, messages.MaxHops)
+	// only PostGroupReply writes a row at the limit with no origin
+	answer := m.Hops == messages.MaxHops && m.ForwardedFrom == "" && m.ChatJID == t.returnTo
+	if !answer || hops >= messages.MaxHops {
+		m.Hops = hops + 1
+		if m.Hops >= messages.MaxHops {
+			return fmt.Errorf("refused: a turn started from this one would be %d agent hops from a person, and the limit is %d; answer with send to the platform chat that the request names", m.Hops, messages.MaxHops)
+		}
 	}
 	if err := s.db.PutMessage(m); err != nil {
 		return err
@@ -110,6 +117,9 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		},
 		SendDocument: func(jid, path, filename, caption, replyTo, _, msgID, title string) (string, string, error) {
 			return s.mcpAppendDoc(t.turnID, t.folder, jid, path, filename, caption, replyTo, "", msgID, title)
+		},
+		SendAlbum: func(jid string, items []chanlib.AlbumItem, replyTo, msgID, title string) ([]string, string, error) {
+			return s.mcpAppendAlbum(t.turnID, t.folder, jid, items, replyTo, msgID, title)
 		},
 		SendVoice: func(jid, text, voice, folder, _, title string) (string, string, error) {
 			return s.mcpSendVoice(t.turnID, jid, text, voice, folder, "", title)
@@ -347,6 +357,9 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 			return "", "", err
 		}
 		jid, topic, threadRoot = place.JID, place.ThreadID, place.ThreadRoot
+		if err := s.refuseForeignRename(tc, jid, topic, replyTo, title); err != nil {
+			return "", "", err
+		}
 		// A turn on the channel root that quotes a message of a platform thread
 		// answers inside that thread.
 		if tc.Topic == "" && replyTo != "" && replyTo != tc.TriggerMsgID && (jid == tc.ChatJID || jid == turn.ReturnTarget(tc, tc.ChatJID)) {
@@ -379,6 +392,25 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 	return pid, threadRoot, err
 }
 
+// refuseForeignRename refuses a title on a delivery that lands in the turn's own
+// thread while it quotes a message not known to be in it: the title would rename
+// that thread.
+func (s *Server) refuseForeignRename(tc turns.TurnContext, jid, topic, replyTo, title string) error {
+	if tc.Topic == "" || topic != tc.Topic || strings.TrimSpace(title) == "" || replyTo == "" {
+		return nil
+	}
+	bare := func(id string) string { return strings.TrimPrefix(id, jid+"/") }
+	quoted := bare(core.PlatformMsgID(replyTo))
+	if quoted == "" || quoted == topic {
+		return nil
+	}
+	if m, found := messages.MessageByID(s.db.Store, jid, replyTo); found && (bare(m.PlatformID) == topic || bare(m.Topic) == topic) {
+		return nil
+	}
+	return fmt.Errorf("%w: reply lands in bound thread %s and title would rename it; drop title to reply there",
+		chanlib.ErrPermanent, topic)
+}
+
 // mcpAppendDoc is the in-process send_file: deliver-only (recordOutbound
 // persists the row, keyed on the platform id so a later human reply
 // re-promotes). An empty threadID falls back to the turn's topic.
@@ -386,15 +418,8 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 	if s.channels == nil {
 		return "", "", nil
 	}
-	place := turn.DeliveryPlace{JID: jid, ThreadID: threadID}
-	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); ok {
-		var err error
-		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, true)
-		if err != nil {
-			return "", "", err
-		}
-	}
-	if err := ipc.CheckPlatform(place.JID); err != nil {
+	place, err := s.placeFile(turnID, jid, threadID, replyTo, title)
+	if err != nil {
 		return "", "", err
 	}
 	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
@@ -406,6 +431,43 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 		slog.Warn("mcp deliver document failed", "turn_id", turnID, "jid", jid, "err", err)
 	}
 	return pid, place.Topic(), err
+}
+
+func (s *Server) placeFile(turnID, jid, threadID, replyTo, title string) (turn.DeliveryPlace, error) {
+	place := turn.DeliveryPlace{JID: jid, ThreadID: threadID}
+	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); ok {
+		var err error
+		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, true)
+		if err != nil {
+			return place, err
+		}
+		if err := s.refuseForeignRename(tc, place.JID, place.ThreadID, replyTo, title); err != nil {
+			return place, err
+		}
+	}
+	return place, ipc.CheckPlatform(place.JID)
+}
+
+func (s *Server) mcpAppendAlbum(turnID, folder, jid string, items []chanlib.AlbumItem, replyTo, msgID, title string) ([]string, string, error) {
+	if s.channels == nil {
+		return nil, "", nil
+	}
+	place, err := s.placeFile(turnID, jid, "", replyTo, title)
+	if err != nil {
+		return nil, "", err
+	}
+	var ids []string
+	_, err = s.turnEngine().SendOutbound(folder, func() (string, error) {
+		return turn.SendOn(s.channels, "", place.JID, func(ch turn.Channel) (string, error) {
+			var err error
+			ids, err = ch.SendAlbum(place.JID, items, replyTo, place.ThreadID, msgID, place.ThreadRoot, title)
+			return "", err
+		})
+	})
+	if err != nil {
+		slog.Warn("mcp deliver album failed", "turn_id", turnID, "jid", jid, "err", err)
+	}
+	return ids, place.Topic(), err
 }
 
 // mcpSendVoice is the in-process send_voice: synthesize via TTS (tts.go) and
@@ -518,11 +580,34 @@ func beforeStr(t time.Time) string {
 	return core.TS(t)
 }
 
+// followsTopic reports whether a delivery into topic opens its window: the
+// delivery started the thread, folder already holds it, or no person started it.
+func (s *Server) followsTopic(tc turns.TurnContext, jid, topic, folder string) bool {
+	if jid == tc.ChatJID && tc.Topic == "" && topic == turn.TriggerThread(tc) {
+		return true
+	}
+	if held, ok := s.db.Engaged(jid, topic); ok && held == folder {
+		return true
+	}
+	starter, ok := messages.ThreadStarter(s.db.Store, jid, topic)
+	return !ok || starter.BotMsg
+}
+
+func isSilentScheduledTurn(st *store.Store, t turnMCP) bool {
+	if !core.IsScheduledSender(t.trigger) {
+		return false
+	}
+	tc, _ := turns.TurnContextOf(st, t.turnID)
+	task, ok := tasks.GetTask(st, turn.ScheduledTask(tc))
+	return ok && tasks.CompactionLens(task.Prompt) != ""
+}
+
 // buildStoreFns wires the read/manage agent tools to routd.DB. Read tools whose
 // state lives elsewhere federate over HTTP (identity → authd, session_log →
 // runed); graceful-absent → empty.
 func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 	return ipc.StoreFns{
+		SilentTurn: isSilentScheduledTurn(s.db.Store, t),
 		// An elevated /root turn is the operator acting directly — holding their
 		// own call for their own approval is a deadlock (template/web/pub/arizuko/reference/grants.html).
 		CheckHold: s.holdGate(t),
@@ -586,10 +671,24 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			return chats.SetLastReply(s.db.Store, jid, topic, replyID, folder)
 		},
 		SetEngagement: func(jid, topic, folder string, until time.Time) error {
-			return chats.BumpEngagement(s.db.Store, jid, topic, folder, until)
+			if err := chats.BumpEngagement(s.db.Store, jid, topic, folder, until); err != nil {
+				return err
+			}
+			if topic != "" || !until.IsZero() {
+				return nil
+			}
+			return chats.DisengageThreads(context.Background(), s.db.Store, jid, folder)
 		},
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
 			tc, _ := turns.TurnContextOf(s.db.Store, t.turnID)
+			// a topic that is the chat's own jid is the whole chat, so a
+			// top-level delivery lands in it
+			if topic == "" && tc.Topic == jid {
+				topic = jid
+			}
+			if topic != "" && !s.followsTopic(tc, jid, topic, folder) {
+				return nil
+			}
 			return chats.RenewEngagement(s.db.Store, chats.EngagementTurn{
 				TurnID: t.turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic,
 			}, jid, topic, folder, until)
@@ -598,6 +697,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		CurrentTriggerSender: t.trigger,
 		Elevated:             t.elevated,
 		CurrentTopic:         t.topic,
+		CurrentReturnTo:      t.returnTo,
 		CurrentTurnID:        t.turnID,
 		// ResolveConnectorSecrets narrows to the connector's declared secrets=
 		// list, so CallConnectorTool both injects them AND scrubs their values

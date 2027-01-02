@@ -255,6 +255,32 @@ func engagementAudit(t *testing.T, db *DB) []struct{ Action, Actor, Resource, Fo
 	return out
 }
 
+// A stop with no topic ends the folder's windows on every thread of the chat, and
+// no window of another folder or another chat.
+func TestEngagementSet_StopWithNoTopicEndsTheThreads(t *testing.T) {
+	db, h := authSrv(t, fakeVerifier{sub: "service:dashd", scope: []string{"routes:write"}, folder: ""})
+	until := time.Now().Add(time.Hour)
+	for _, w := range []struct{ jid, topic, folder string }{
+		{"slack:c/one", "", "eng"}, {"slack:c/one", "t-1", "eng"},
+		{"slack:c/one", "t-2", "ops"}, {"slack:c/one2", "t-3", "eng"},
+	} {
+		if err := chats.BumpEngagement(db.Store, w.jid, w.topic, w.folder, until); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rec := postEngagement(t, h, apiv1.EngagementRequest{JID: "slack:c/one", Folder: "eng"}); rec.Code != 200 {
+		t.Fatalf("disengage: status %d: %s", rec.Code, rec.Body.String())
+	}
+	for _, w := range []struct {
+		jid, topic string
+		live       bool
+	}{{"slack:c/one", "", false}, {"slack:c/one", "t-1", false}, {"slack:c/one", "t-2", true}, {"slack:c/one2", "t-3", true}} {
+		if _, live := db.Engaged(w.jid, w.topic); live != w.live {
+			t.Errorf("%s#%s live = %v, want %v", w.jid, w.topic, live, w.live)
+		}
+	}
+}
+
 // TestEngagementSet_AuditsTheMutation. An operator ending someone's
 // conversation early appends no message and runs no turn, so this row is the
 // only durable trace that it happened — and it had none at all before

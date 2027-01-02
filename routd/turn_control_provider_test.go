@@ -493,7 +493,8 @@ func TestTurnControlProviderEarlySubmission(t *testing.T) {
 }
 
 // The operator hears of a model limit once, when it starts holding turns, and
-// again only after a turn has succeeded. A bare 429 and an outage say nothing.
+// again only after a turn has succeeded. A refused login is one such hold; a bare
+// 429 and an outage say nothing.
 func TestAModelLimitTellsTheOperatorOncePerEpisode(t *testing.T) {
 	for _, c := range []struct {
 		reason string
@@ -503,6 +504,7 @@ func TestAModelLimitTellsTheOperatorOncePerEpisode(t *testing.T) {
 		{"spend_limit", 0, 1},
 		{"spend_limit", time.Hour, 1},
 		{"rate_limit", time.Hour, 1},
+		{"authentication", 0, 1},
 		{"rate_limit", 0, 0},
 		{"outage", 0, 0},
 	} {

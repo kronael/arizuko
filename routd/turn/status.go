@@ -553,6 +553,8 @@ func turnFailureCause(out runedv1.RunOutcome, err error) string {
 	switch {
 	case strings.HasPrefix(text, "guest timed out"):
 		return "Time limit reached"
+	case strings.HasPrefix(text, "guest killed: out of memory"):
+		return "Agent ran out of memory"
 	case strings.HasPrefix(text, "guest exited"):
 		return "Agent stopped unexpectedly"
 	case strings.HasPrefix(text, "group ") && strings.Contains(text, "invalid group agent:"), strings.HasPrefix(text, "render"):

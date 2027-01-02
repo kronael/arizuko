@@ -17,6 +17,7 @@ export interface ToolLogLine {
   ant: 'tool';
   phase: 'pre' | 'post';
   turn_id: string;
+  session_id?: string;
   tool: string;
   args_summary: string;
   ts: string;
@@ -51,6 +52,7 @@ export function buildToolLogLine(
   phase: 'pre' | 'post',
   toolName: string,
   toolInput: unknown,
+  turnId: string,
   sessionId: string,
   toolUseId: string,
   now: number,
@@ -59,11 +61,12 @@ export function buildToolLogLine(
   const out: ToolLogLine = {
     ant: 'tool',
     phase,
-    turn_id: sessionId,
+    turn_id: turnId,
     tool: toolName,
     args_summary: summarizeArgs(toolName, toolInput),
     ts: new Date(now).toISOString(),
   };
+  if (sessionId) out.session_id = sessionId;
   if (phase === 'post') {
     const start = startTimes.get(toolUseId);
     if (start !== undefined) {
@@ -107,11 +110,11 @@ function emit(line: ToolLogLine): void {
   console.error(`[ant] [tool] ${JSON.stringify(line)}`);
 }
 
-export function toolLogPre(ev: ToolEvent): Verdict {
+export function toolLogPre(ev: ToolEvent, turnId = ''): Verdict {
   try {
     const now = Date.now();
     recordStart(ev.tool_use_id, now);
-    emit(buildToolLogLine('pre', ev.tool_name, ev.tool_input, ev.session_id, ev.tool_use_id, now));
+    emit(buildToolLogLine('pre', ev.tool_name, ev.tool_input, turnId, ev.session_id, ev.tool_use_id, now));
   } catch {
     // swallow
   }
@@ -120,10 +123,10 @@ export function toolLogPre(ev: ToolEvent): Verdict {
 
 // duration_ms is omitted when the matching 'pre' ran in a different process —
 // codex's hooks are one process each, so startTimes is empty there.
-export function toolLogPost(ev: ToolEvent): Verdict {
+export function toolLogPost(ev: ToolEvent, turnId = ''): Verdict {
   try {
     const now = Date.now();
-    emit(buildToolLogLine('post', ev.tool_name, ev.tool_input, ev.session_id, ev.tool_use_id, now, ev.tool_response));
+    emit(buildToolLogLine('post', ev.tool_name, ev.tool_input, turnId, ev.session_id, ev.tool_use_id, now, ev.tool_response));
   } catch {
     // swallow
   }

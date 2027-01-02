@@ -190,6 +190,50 @@ func (h *HTTPChannel) SendFileCtx(ctx context.Context, jid, path, name, caption,
 	return "", fmt.Errorf("channel %s send-file: %w", h.entry.Name, err)
 }
 
+// SendAlbum uploads the items as one message group and returns one platform id
+// per item.
+func (h *HTTPChannel) SendAlbum(jid string, items []chanlib.AlbumItem, replyTo, threadID, idempotencyKey, threadRoot, title string) ([]string, error) {
+	if !h.entry.HasCap("send_album") {
+		return nil, chanlib.Unsupported("send_album", h.entry.Name,
+			"this channel sends no albums; send each file with its own `send_file` call")
+	}
+	type itemMeta struct {
+		Filename string `json:"filename"`
+		Caption  string `json:"caption,omitempty"`
+	}
+	meta := make([]itemMeta, len(items))
+	files := make([]formFile, len(items))
+	for i, it := range items {
+		meta[i] = itemMeta{Filename: it.Name, Caption: it.Caption}
+		files[i] = formFile{field: "file_" + strconv.Itoa(i), name: it.Name, path: it.Path}
+	}
+	b, _ := json.Marshal(meta)
+	fields := appendSet([][2]string{{"chat_jid", jid}, {"items", string(b)}}, [][2]string{
+		{"idempotency_key", idempotencyKey}, {"reply_to", replyTo},
+		{"thread_id", platformThread(jid, threadID)}, {"thread_root", threadRoot}, {"title", title},
+	})
+	resp, err := h.postForm(context.Background(), "/send-album", fields, files)
+	if err == nil {
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode == http.StatusOK {
+			return decodeSentIDs(resp.Body, h.entry.Name), nil
+		}
+		err = adapterErr(resp, "send_album", h.entry.Name)
+	}
+	return nil, fmt.Errorf("channel %s send-album: %w", h.entry.Name, err)
+}
+
+func decodeSentIDs(body io.Reader, channel string) []string {
+	var r struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(body).Decode(&r); err != nil {
+		slog.Warn("channel response carries no readable ids; later reply/like/delete cannot target this album",
+			"channel", channel, "err", err)
+	}
+	return r.IDs
+}
+
 func (h *HTTPChannel) SendVoice(jid, audioPath, caption, threadID, threadRoot, title string) (string, error) {
 	return h.SendVoiceCtx(context.Background(), jid, audioPath, caption, threadID, threadRoot, title)
 }
@@ -226,43 +270,66 @@ func decodeSentID(body io.Reader, channel, verb string) string {
 	return r.ID
 }
 
-// uploadMultipart builds a multipart body and POSTs to endpoint.
+// uploadMultipart posts one file to endpoint.
 func (h *HTTPChannel) uploadMultipart(ctx context.Context, endpoint, jid, path, name, caption, replyTo, threadID, idempotencyKey, threadRoot, title string) (*http.Response, error) {
-	var buf bytes.Buffer
-	w := multipart.NewWriter(&buf)
 	// chat_jid and filename go out even when empty — the adapters read both by
 	// name. The rest are omitted when unset, which is what tells an adapter the
 	// send carries no caption, no reply target and no thread.
-	fields := [][2]string{{"chat_jid", jid}, {"filename", name}}
-	for _, kv := range [][2]string{
+	fields := appendSet([][2]string{{"chat_jid", jid}, {"filename", name}}, [][2]string{
 		{"idempotency_key", idempotencyKey}, {"caption", caption},
 		{"reply_to", replyTo}, {"thread_id", platformThread(jid, threadID)}, {"thread_root", threadRoot},
 		{"title", title},
-	} {
+	})
+	formName := name
+	if formName == "" {
+		formName = filepath.Base(path)
+	}
+	return h.postForm(ctx, endpoint, fields, []formFile{{field: "file", name: formName, path: path}})
+}
+
+type formFile struct {
+	field string
+	name  string
+	path  string
+}
+
+func appendSet(fields, optional [][2]string) [][2]string {
+	for _, kv := range optional {
 		if kv[1] != "" {
 			fields = append(fields, kv)
 		}
 	}
+	return fields
+}
+
+func copyFile(w *multipart.Writer, file formFile) error {
+	fw, err := w.CreateFormFile(file.field, file.name)
+	if err != nil {
+		return fmt.Errorf("create form file: %w", err)
+	}
+	f, err := os.Open(file.path)
+	if err != nil {
+		return fmt.Errorf("open file: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	if _, err := io.Copy(fw, f); err != nil {
+		return fmt.Errorf("copy file: %w", err)
+	}
+	return nil
+}
+
+func (h *HTTPChannel) postForm(ctx context.Context, endpoint string, fields [][2]string, files []formFile) (*http.Response, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
 	for _, kv := range fields {
 		if err := w.WriteField(kv[0], kv[1]); err != nil {
 			return nil, fmt.Errorf("write %s field: %w", kv[0], err)
 		}
 	}
-	formName := name
-	if formName == "" {
-		formName = filepath.Base(path)
-	}
-	fw, err := w.CreateFormFile("file", formName)
-	if err != nil {
-		return nil, fmt.Errorf("create form file: %w", err)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("open file: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-	if _, err := io.Copy(fw, f); err != nil {
-		return nil, fmt.Errorf("copy file: %w", err)
+	for _, file := range files {
+		if err := copyFile(w, file); err != nil {
+			return nil, err
+		}
 	}
 	// Closing writes the terminating boundary: without it the body is not a
 	// valid multipart document and the adapter rejects the upload.

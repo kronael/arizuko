@@ -129,10 +129,10 @@ runs before both checks, and only for a tool the socket registered and the
 turn can see, so a raw caller cannot mint approval rows for tools it could
 never run.
 
-`send` also accepts a bare group folder as `chatJid`. It checks `mcp:send` on
-that target and writes an inbound message through `messages.PostGroup`. routd's
-routing hand-off uses the same writer. `ForwardedFrom` carries the calling
-folder for `send`, or the originating chat for a routing hand-off.
+`send` accepts a folder or `<folder>#<topic>` as `chatJid`. It uses
+`messages.PostGroupTopic` to write the inbound message. `ForwardedFrom` carries
+the calling folder for a send to another group or the originating chat for a
+route hand-off.
 
 Every message row carries `hops`, the number of agent turns between the row
 and the last person or external input. A chat message, a webhook, a scheduled
@@ -140,8 +140,10 @@ task, `arizuko send` and a routing hand-off write `hops` 0, and an absent
 value reads as 0. A message by which a turn starts another turn, a group
 `send` or `inject_message`, gets the largest `hops` of the turn's saved input
 rows plus 1. routd refuses a message that reaches `messages.MaxHops`, which is 2,
-with a tool error. So a person can ask A, A can send to B, and B answers on a
-platform chat, but B cannot start a turn in A, in C or in itself.
+with a tool error. A person can ask A, and A can send work to B. B can answer
+on a platform chat. To answer A, B calls `reply` with its own folder as
+`chatJid`. The reply starts a turn in A at `MaxHops` with no `ForwardedFrom`
+(`messages.PostGroupReply`). That turn can send to a platform chat.
 `inject_message` takes no `sender`: routd stamps the row with the turn's own
 trigger sender, which `/approve`, `/root`, `/gate` and `/invite` authorize against.
 `putAgentMessage` in `routd/mcp.go` is the one place that counts. It reads the

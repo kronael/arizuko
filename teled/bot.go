@@ -509,41 +509,50 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 		if i == len(chunks)-1 {
 			keys = buttons(req.Options)
 		}
-		m := tgbotapi.NewMessage(id, mdToHTML(p))
-		m.ParseMode = "HTML"
-		m.ReplyMarkup = keys
-		if chunkReply != 0 {
-			m.ReplyToMessageID = chunkReply
-		}
-		if msgThreadID != 0 {
-			m.MessageThreadID = msgThreadID
-		}
-		sent, err := b.api.Send(m)
-		if err != nil {
-			var tgErr *tgbotapi.Error
-			if errors.As(err, &tgErr) && tgErr.Code == 400 && m.Text != p {
-				// Plain-text fallback must carry the same reply target,
-				// otherwise an explicit reply silently flattens to a fresh msg.
-				pm := tgbotapi.NewMessage(id, p)
-				pm.ReplyMarkup = keys
-				if chunkReply != 0 {
-					pm.ReplyToMessageID = chunkReply
-				}
-				if msgThreadID != 0 {
-					pm.MessageThreadID = msgThreadID
-				}
-				sent, err = b.api.Send(pm)
+		sentID, err := b.sendHTML(p, firstID, func(text, parseMode string) (string, error) {
+			m := tgbotapi.NewMessage(id, text)
+			m.ParseMode = parseMode
+			m.ReplyMarkup = keys
+			if chunkReply != 0 {
+				m.ReplyToMessageID = chunkReply
 			}
+			if msgThreadID != 0 {
+				m.MessageThreadID = msgThreadID
+			}
+			sent, err := b.api.Send(m)
 			if err != nil {
-				return "", classifySendErr(err, firstID)
+				return "", err
 			}
+			return strconv.Itoa(sent.MessageID), nil
+		})
+		if err != nil {
+			return "", err
 		}
 		if firstID == "" {
-			firstID = strconv.Itoa(sent.MessageID)
+			firstID = sentID
 		}
 	}
 	slog.Debug("send", "chat_jid", req.ChatJID, "message_id", firstID, "source", "telegram")
 	return firstID, nil
+}
+
+func (b *bot) sendHTML(plain, firstID string, send func(text, parseMode string) (string, error)) (string, error) {
+	rendered := mdToHTML(plain)
+	mode := ""
+	if rendered != "" {
+		mode = "HTML"
+	}
+	id, err := send(rendered, mode)
+	if err != nil {
+		var tgErr *tgbotapi.Error
+		if errors.As(err, &tgErr) && tgErr.Code == 400 && rendered != plain {
+			id, err = send(plain, "")
+		}
+		if err != nil {
+			return "", classifySendErr(err, firstID)
+		}
+	}
+	return id, nil
 }
 
 func classifySendErr(err error, firstID string) error {
@@ -567,73 +576,167 @@ func (b *bot) SendFile(jid, path, name, caption, replyTo, threadID, _, _ string)
 		return "", err
 	}
 	tid := threadMsgID(threadID)
-	reply := 0
-	if replyTo != "" {
-		raw := replyTo
-		if _, last, found := strings.CutLast(raw, "/"); found {
-			raw = last
-		}
-		if n, err := strconv.Atoi(raw); err == nil {
-			reply = n
-		}
+	reply := replyMsgID(replyTo)
+	ext := fileExt(path, name)
+	return b.sendHTML(caption, "", func(text, parseMode string) (string, error) {
+		return b.requestUpload(fileMessage(id, tid, reply, ext, path, text, parseMode))
+	})
+}
+
+// replyMsgID reads the Telegram message id out of a reply target; 0 means none.
+func replyMsgID(replyTo string) int {
+	if _, last, found := strings.CutLast(replyTo, "/"); found {
+		replyTo = last
 	}
+	n, err := strconv.Atoi(replyTo)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+func fileExt(path, name string) string {
+	if ext := filepath.Ext(name); ext != "" {
+		return strings.ToLower(ext)
+	}
+	return strings.ToLower(filepath.Ext(path))
+}
+
+// SendAlbum sends the items as one media group. Telegram groups photos with
+// videos, documents only with documents and audio only with audio, and refuses
+// any other mix.
+func (b *bot) SendAlbum(jid string, items []chanlib.AlbumItem, replyTo, threadID, _, _ string) ([]string, error) {
+	if len(items) < chanlib.AlbumMin || len(items) > chanlib.AlbumMax {
+		return nil, fmt.Errorf("%w: telegram album requires %d to %d files",
+			chanlib.ErrInvalidRequest, chanlib.AlbumMin, chanlib.AlbumMax)
+	}
+	id, err := parseChatID(jid, b.api.Self.ID)
+	if err != nil {
+		return nil, err
+	}
+	marked := false
+	send := func(html bool) ([]string, error) {
+		media := make([]any, len(items))
+		for i, it := range items {
+			caption, mode := it.Caption, ""
+			if html && caption != "" {
+				caption, mode = mdToHTML(caption), "HTML"
+				marked = marked || caption != it.Caption
+			}
+			media[i] = albumMedia(it, caption, mode)
+		}
+		cfg := tgbotapi.NewMediaGroup(id, media)
+		cfg.MessageThreadID = threadMsgID(threadID)
+		cfg.ReplyToMessageID = replyMsgID(replyTo)
+		var sent []tgbotapi.Message
+		if err := b.request(cfg, &sent); err != nil {
+			return nil, err
+		}
+		ids := make([]string, len(sent))
+		for i, m := range sent {
+			ids[i] = strconv.Itoa(m.MessageID)
+		}
+		return ids, nil
+	}
+	ids, err := send(true)
+	var tgErr *tgbotapi.Error
+	if errors.As(err, &tgErr) && tgErr.Code == 400 && marked {
+		ids, err = send(false)
+	}
+	if err != nil {
+		return nil, classifySendErr(err, "")
+	}
+	return ids, nil
+}
+
+func albumMedia(it chanlib.AlbumItem, caption, parseMode string) any {
+	f := tgbotapi.FilePath(it.Path)
+	switch fileExt(it.Path, it.Name) {
+	case ".png", ".jpg", ".jpeg", ".webp":
+		m := tgbotapi.NewInputMediaPhoto(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	case ".mp4", ".mov", ".webm":
+		m := tgbotapi.NewInputMediaVideo(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	case ".mp3", ".m4a", ".flac", ".ogg":
+		m := tgbotapi.NewInputMediaAudio(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	default:
+		m := tgbotapi.NewInputMediaDocument(f)
+		m.Caption, m.ParseMode = caption, parseMode
+		return m
+	}
+}
+
+func fileMessage(id int64, tid, reply int, ext, path, caption, parseMode string) tgbotapi.Chattable {
 	f := tgbotapi.FilePath(path)
-	ext := strings.ToLower(filepath.Ext(name))
-	if ext == "" {
-		ext = strings.ToLower(filepath.Ext(path))
-	}
-	var m tgbotapi.Chattable
 	switch ext {
 	case ".png", ".jpg", ".jpeg", ".webp":
 		p := tgbotapi.NewPhoto(id, f)
 		p.Caption = caption
+		p.ParseMode = parseMode
 		p.MessageThreadID = tid
 		p.ReplyToMessageID = reply
-		m = p
+		return p
 	case ".mp4", ".mov", ".webm":
 		v := tgbotapi.NewVideo(id, f)
 		v.Caption = caption
+		v.ParseMode = parseMode
 		v.MessageThreadID = tid
 		v.ReplyToMessageID = reply
-		m = v
+		return v
 	case ".gif":
 		a := tgbotapi.NewAnimation(id, f)
 		a.Caption = caption
+		a.ParseMode = parseMode
 		a.MessageThreadID = tid
 		a.ReplyToMessageID = reply
-		m = a
+		return a
 	case ".mp3", ".m4a", ".flac", ".ogg":
 		// .ogg goes here as music attachment; voice notes use SendVoice
 		// (separate MCP tool / endpoint with sendVoice/ptt semantics).
 		a := tgbotapi.NewAudio(id, f)
 		a.Caption = caption
+		a.ParseMode = parseMode
 		a.MessageThreadID = tid
 		a.ReplyToMessageID = reply
-		m = a
+		return a
 	default:
 		d := tgbotapi.NewDocument(id, f)
 		d.Caption = caption
+		d.ParseMode = parseMode
 		d.MessageThreadID = tid
 		d.ReplyToMessageID = reply
-		m = d
+		return d
 	}
-	return b.sendUpload(m)
 }
 
-func (b *bot) sendUpload(m tgbotapi.Chattable) (string, error) {
+func (b *bot) requestUpload(m tgbotapi.Chattable) (string, error) {
+	var sent tgbotapi.Message
+	if err := b.request(m, &sent); err != nil {
+		return "", err
+	}
+	return strconv.Itoa(sent.MessageID), nil
+}
+
+// request runs one Bot API call and decodes its result into out. An upload
+// reports the error code only on the response, so it is copied onto the error.
+func (b *bot) request(m tgbotapi.Chattable, out any) error {
 	resp, err := b.api.Request(m)
 	if err != nil {
 		var apiErr *tgbotapi.Error
 		if resp != nil && errors.As(err, &apiErr) && apiErr.Code == 0 {
 			apiErr.Code = resp.ErrorCode
 		}
-		return "", classifySendErr(err, "")
+		return err
 	}
-	var sent tgbotapi.Message
-	if err := json.Unmarshal(resp.Result, &sent); err != nil {
-		return "", fmt.Errorf("telegram sendfile: %w", err)
+	if err := json.Unmarshal(resp.Result, out); err != nil {
+		return fmt.Errorf("telegram upload: %w", err)
 	}
-	return strconv.Itoa(sent.MessageID), nil
+	return nil
 }
 
 // threadMsgID parses a Telegram forum-topic id; 0 means no thread.
@@ -653,10 +756,12 @@ func (b *bot) SendVoice(jid, audioPath, caption, threadID, _, _ string) (string,
 	if err != nil {
 		return "", err
 	}
-	v := tgbotapi.NewVoice(id, tgbotapi.FilePath(audioPath))
-	v.Caption = caption
-	v.MessageThreadID = threadMsgID(threadID)
-	return b.sendUpload(v)
+	return b.sendHTML(caption, "", func(text, parseMode string) (string, error) {
+		v := tgbotapi.NewVoice(id, tgbotapi.FilePath(audioPath))
+		v.Caption, v.ParseMode = text, parseMode
+		v.MessageThreadID = threadMsgID(threadID)
+		return b.requestUpload(v)
+	})
 }
 
 func (b *bot) Typing(jid, _ string, on bool) { b.typing.Set(jid, on) }
@@ -962,6 +1067,7 @@ func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 var (
 	reCodeBlock  = regexp.MustCompile("(?s)```(?:\\w*)\n?(.*?)```")
 	reInlineCode = regexp.MustCompile("`([^`]+)`")
+	reLink       = regexp.MustCompile(`\[([^\]\n]+)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)`)
 	reBold       = regexp.MustCompile(`\*\*(.+?)\*\*`)
 	reItalic     = regexp.MustCompile(`(^|[^*])\*([^*]+)\*([^*]|$)`)
 	reHeader     = regexp.MustCompile(`(?m)^#{1,6}\s+(.+)$`)
@@ -971,10 +1077,41 @@ func mdToHTML(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")
 	s = strings.ReplaceAll(s, "<", "&lt;")
 	s = strings.ReplaceAll(s, ">", "&gt;")
-	s = reCodeBlock.ReplaceAllString(s, "<pre>$1</pre>")
-	s = reInlineCode.ReplaceAllString(s, "<code>$1</code>")
+
+	sentinel := "\x00"
+	for strings.Contains(s, sentinel) {
+		sentinel += "\x00"
+	}
+	var slots []string
+	hold := func(html string) string {
+		token := fmt.Sprintf("%s%d%s", sentinel, len(slots), sentinel)
+		slots = append(slots, html)
+		return token
+	}
+
+	s = reCodeBlock.ReplaceAllStringFunc(s, func(match string) string {
+		sub := reCodeBlock.FindStringSubmatch(match)
+		return hold("<pre>" + sub[1] + "</pre>")
+	})
+	s = reInlineCode.ReplaceAllStringFunc(s, func(match string) string {
+		sub := reInlineCode.FindStringSubmatch(match)
+		return hold("<code>" + sub[1] + "</code>")
+	})
+	s = reLink.ReplaceAllStringFunc(s, func(match string) string {
+		sub := reLink.FindStringSubmatch(match)
+		label := reBold.ReplaceAllString(sub[1], "<b>$1</b>")
+		label = reItalic.ReplaceAllString(label, "${1}<i>${2}</i>${3}")
+		href := strings.ReplaceAll(sub[2], `"`, "&quot;")
+		return hold(`<a href="` + href + `">` + label + `</a>`)
+	})
+
 	s = reBold.ReplaceAllString(s, "<b>$1</b>")
 	s = reItalic.ReplaceAllString(s, "${1}<i>${2}</i>${3}")
 	s = reHeader.ReplaceAllString(s, "<b>$1</b>")
+
+	for i := len(slots) - 1; i >= 0; i-- {
+		token := fmt.Sprintf("%s%d%s", sentinel, i, sentinel)
+		s = strings.ReplaceAll(s, token, slots[i])
+	}
 	return s
 }

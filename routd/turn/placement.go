@@ -43,9 +43,7 @@ func PlaceDelivery(st *store.Store, tc turns.TurnContext, jid, explicitThread st
 		}
 		return p, nil
 	}
-	// A thread id is the bare platform id every adapter sends as a topic; teled
-	// and slakd spell the trigger row id "<jid>/<id>".
-	trigger := strings.TrimPrefix(core.PlatformMsgID(tc.TriggerMsgID), tc.ChatJID+"/")
+	trigger := TriggerThread(tc)
 	if reply && p.ThreadID != "" && p.ThreadID == trigger &&
 		p.JID == tc.ChatJID {
 		p.ThreadRoot, p.ThreadID = p.ThreadID, ""
@@ -61,6 +59,13 @@ func PlaceDelivery(st *store.Store, tc turns.TurnContext, jid, explicitThread st
 		}
 	}
 	return p, nil
+}
+
+// TriggerThread is the thread that a reply starts on the turn's trigger: the bare
+// platform id every adapter sends as a topic; teled and slakd spell the trigger
+// row id "<jid>/<id>".
+func TriggerThread(tc turns.TurnContext) string {
+	return strings.TrimPrefix(core.PlatformMsgID(tc.TriggerMsgID), tc.ChatJID+"/")
 }
 
 // inAnotherWorld reports whether routes give jid to another world and folder's

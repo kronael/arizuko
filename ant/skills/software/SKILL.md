@@ -2,9 +2,11 @@
 name: software
 description: >
   USE for engineering rules, naming, code layout, test design, build or
-  runtime checks, strict typing, profiling, exact money arithmetic, CLI
+  runtime checks, differential testing, TigerStyle rewrites, strict typing,
+  profiling, exact money arithmetic, CLI
   and REST conventions, collectors or attribution. NOT for language
   syntax or deployment (use ops).
+when_to_use: "engineering rules, differentially test this against a reference, close all gaps, TigerStyle, reimplement in another language"
 ---
 
 # Software — runbook router
@@ -18,6 +20,7 @@ Paths are relative to this directory.
 | a Dockerfile: Python+uv two-layer deps/source split, m4-generated monorepo images, what `.dockerignore` must exclude | `docker.md` |
 | the Makefile every Python+uv repo gets — `prepare`/`build`/`test`/`right`/`image`/`clean` targets and what CI calls | `ci.md` |
 | to write or fix tests: naming, the three kinds, reading a failure down to its cause, which tests to run per edit and what a focused run proves, testcontainers, hangs, gates | `testing.md` |
+| to compare an implementation with a reference or do a TigerStyle rewrite | `differential-testing.md` |
 | to deploy a service: the Ansible docker-service role, per-deployable subdir layout | `deploy.md` |
 | to make a running service legible: log format, Prometheus metrics, SLO burn-rate alerts, the error-handling hierarchy | `observe.md` |
 | to hand someone a Python tool: PEP 723 single-file scripts run by uvx, when a package layout is needed instead | `uvx-tools.md` |

@@ -345,7 +345,7 @@ func mapEvent(kind, name, event, delivery string, body []byte, now time.Time, bo
 	if err := checkSource(kind, name, event, &p); err != nil {
 		return msg, "", err
 	}
-	if event == "security_advisory" {
+	if event == "security_advisory" || event == "workflow_job" {
 		return msg, "unsubscribed", nil
 	}
 	if p.Sender.Login == "" && event != "ping" {
@@ -355,9 +355,13 @@ func mapEvent(kind, name, event, delivery string, body []byte, now time.Time, bo
 	if isCI && run == nil {
 		return msg, "", errors.New("CI event without its run")
 	}
+	if isCI && p.Action != "completed" {
+		return msg, "ci_incomplete", nil
+	}
 	stateAction := p.isStateAction(event)
+	defaultPush := event == "push" && p.isDefaultBranchPush()
 	self := botLogin != "" && strings.EqualFold(p.Sender.Login, botLogin)
-	metadata := isCI || stateAction || event == "pull_request"
+	metadata := isCI || stateAction || defaultPush || event == "pull_request"
 	if p.Sender.Type == "Bot" && !metadata {
 		return msg, "bot", nil
 	}
@@ -543,7 +547,11 @@ func mapEvent(kind, name, event, delivery string, body []byte, now time.Time, bo
 		msg.Verb = "mention"
 	}
 	if self {
-		msg.Verb = event
+		if defaultPush {
+			msg.Verb = "merge"
+		} else {
+			msg.Verb = event
+		}
 	}
 	msg.ChatJID = jid.String()
 	msg.ChatName = strings.TrimPrefix(msg.ChatJID, "github:")

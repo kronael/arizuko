@@ -61,6 +61,7 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("substrate", "backend", sub.Backend, "egress", sub.Egress)
+	go runed.HealWebSlots(cfg.WebDir)
 	// Without a model gateway, the operator's model credentials enter each
 	// guest. Guest processes can read those credentials from the shell and /proc.
 	if runed.SpawnHoldsModelCredential(cfg) {

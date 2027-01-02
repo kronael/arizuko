@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,7 @@ import (
 	tgbotapi "github.com/matterbridge/telegram-bot-api/v6"
 
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -34,6 +36,7 @@ type tgMock struct {
 	fileMethods []string
 	fileReplyTo []string // reply_to_message_id seen on each file-method call
 	fileThreads []string
+	albums      []tgAlbum
 	fileError   int
 	actionHits  int32
 	sendCalls   atomic.Int32
@@ -118,6 +121,25 @@ func newTGMock() *tgMock {
 				"chat":       map[string]any{"id": 1},
 				"date":       1700000000,
 			})
+		case "sendMediaGroup":
+			var media []map[string]any
+			if err := json.Unmarshal([]byte(r.Form.Get("media")), &media); err != nil {
+				writeTGErr(w, 400, "bad media")
+				return
+			}
+			album := tgAlbum{media: media, thread: r.Form.Get("message_thread_id"),
+				replyTo: r.Form.Get("reply_to_message_id")}
+			sent := make([]map[string]any, len(media))
+			for i := range media {
+				if h := r.MultipartForm.File[fmt.Sprintf("file-%d", i)]; len(h) == 1 {
+					album.files = append(album.files, h[0].Filename)
+				}
+				sent[i] = map[string]any{"message_id": 2000 + i, "chat": map[string]any{"id": 1}, "date": 1700000000}
+			}
+			m.mu.Lock()
+			m.albums = append(m.albums, album)
+			m.mu.Unlock()
+			writeTGOK(w, sent)
 		default:
 			writeTGOK(w, map[string]any{})
 		}
@@ -144,6 +166,59 @@ func newTGMock() *tgMock {
 func (m *tgMock) close() {
 	m.srv.Close()
 	m.fileSrv.Close()
+}
+
+type tgAlbum struct {
+	media   []map[string]any
+	files   []string
+	thread  string
+	replyTo string
+}
+
+// routd's channel client and the adapter mux carry an album to one
+// sendMediaGroup call, and a retry under one key sends nothing again.
+func TestBotSendAlbum_SendsMediaGroupWithPerItemCaptions(t *testing.T) {
+	m := newTGMock()
+	defer m.close()
+	b := newTestBot(t, m, config{Name: "telegram"})
+	defer b.typing.Stop()
+	adapter := httptest.NewServer(chanlib.NewAdapterMux("telegram", []string{"telegram:"}, b,
+		func() bool { return true }, func() int64 { return 0 }, nil))
+	defer adapter.Close()
+	ch := chanreg.NewHTTPChannel(&chanreg.Entry{
+		Name: "telegram", URL: adapter.URL, Capabilities: caps,
+	}, nil)
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "upload")
+	if err := os.WriteFile(path, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := ch.SendAlbum("telegram:1/user/123", []chanlib.AlbumItem{
+		{Path: path, Name: "a.png", Caption: "**first**"},
+		{Path: path, Name: "a.png", Caption: "second"},
+	}, "telegram:1/user/123/7", "5", "", "", "")
+	if err != nil {
+		t.Fatalf("SendAlbum: %v", err)
+	}
+	if !slices.Equal(ids, []string{"2000", "2001"}) {
+		t.Fatalf("ids = %v", ids)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.albums) != 1 {
+		t.Fatalf("sendMediaGroup calls = %d, want 1", len(m.albums))
+	}
+	album := m.albums[0]
+	if !slices.Equal(album.files, []string{"a.png", "a.png"}) || album.thread != "5" || album.replyTo != "7" {
+		t.Fatalf("album = %+v", album)
+	}
+	for i, want := range []string{"<b>first</b>", "second"} {
+		got := album.media[i]
+		if got["type"] != "photo" || got["caption"] != want || got["parse_mode"] != "HTML" {
+			t.Errorf("media[%d] = %v", i, got)
+		}
+	}
 }
 
 // A refused upload reports that no message was delivered.

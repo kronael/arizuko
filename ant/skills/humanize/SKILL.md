@@ -2,8 +2,9 @@
 name: humanize
 description: >
   USE for "humanize", "de-AI", "less robotic", "match my voice", or
-  removing AI tells from a draft. NOT for new copy (use writing).
-when_to_use: "humanize text, strip AI-isms, de-AI this writing, remove the AI voice, make it sound human, add real voice, less robotic"
+  removing AI tells from a draft. Also use for a talk, slides, presentation
+  or speech. Use writing for new written prose.
+when_to_use: "humanize text, strip AI-isms, de-AI this writing, remove the AI voice, make it sound human, add real voice, less robotic, talk, slides, presentation, speech, keynote"
 license: MIT
 metadata:
   version: "2.5.1"

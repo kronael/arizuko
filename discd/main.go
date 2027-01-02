@@ -14,7 +14,7 @@ import (
 )
 
 // caps advertises the gated verbs discd actually implements. Forward/Quote*/
-// Dislike/Post return honest Unsupported hints (see bot.go) and are
+// Dislike return honest Unsupported hints (see bot.go) and are
 // intentionally absent. (*Quote IS implemented via reply, so it stays.)
 // The cap↔impl consistency test in main_test.go guards this from drifting.
 var caps = map[string]bool{
@@ -22,7 +22,7 @@ var caps = map[string]bool{
 	"edit": true, "quote": true, "delete": true, "pin": true, "like": true,
 	// buttons is a render capability on send_text, not a verb: chanreg passes
 	// SendRequest.Options through instead of folding them into the text.
-	"buttons": true, "thread_root": true, "thread_id": true, "thread_title": true,
+	"buttons": true, "post": true, "thread_root": true, "thread_id": true, "thread_title": true,
 }
 
 func main() {

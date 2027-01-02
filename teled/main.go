@@ -21,6 +21,7 @@ var caps = map[string]bool{
 	"thread_id":  true,
 	"send_text":  true,
 	"send_file":  true,
+	"send_album": true,
 	"send_voice": true,
 	"typing":     true,
 	"post":       true,

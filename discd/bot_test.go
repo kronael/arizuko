@@ -179,3 +179,27 @@ func TestParentThread(t *testing.T) {
 		}
 	}
 }
+
+// Bot mode must request IntentsGuilds so Discord delivers GUILD_CREATE catch-up
+// and THREAD_* state events for thread routing.
+func TestNewBot_BotIntentsIncludeGuilds(t *testing.T) {
+	b, err := newBot(config{DiscordToken: "test-token", UserMode: false})
+	if err != nil {
+		t.Fatalf("newBot: %v", err)
+	}
+	defer b.typing.Stop()
+
+	intents := b.session.Identify.Intents
+	for _, want := range []struct {
+		name string
+		bit  discordgo.Intent
+	}{
+		{"IntentsGuilds", discordgo.IntentsGuilds},
+		{"IntentsGuildMessages", discordgo.IntentsGuildMessages},
+		{"IntentMessageContent", discordgo.IntentMessageContent},
+	} {
+		if intents&want.bit == 0 {
+			t.Errorf("bot intents %#x missing %s (%#x)", intents, want.name, want.bit)
+		}
+	}
+}

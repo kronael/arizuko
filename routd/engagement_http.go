@@ -105,6 +105,12 @@ func (s *Server) handleEngagementSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "store_error", err.Error())
 		return
 	}
+	if req.Topic == "" && req.Folder != "" && req.TTLSeconds <= 0 {
+		if err := chats.DisengageThreads(r.Context(), s.db.Store, req.JID, req.Folder); err != nil {
+			writeErr(w, 500, "store_error", err.Error())
+			return
+		}
+	}
 	writeJSON(w, 200, apiv1.OK{OK: true})
 }
 

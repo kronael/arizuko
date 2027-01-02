@@ -84,10 +84,10 @@ autocall. Most facts of the form "what is X right now" qualify.
 An autocall follows these rules:
 
 - The result is at most one line of text. An empty string skips the line.
-- It takes no arguments, makes no network call and takes no lock. It must
-  resolve in microseconds.
+- It takes no arguments and makes no network call. It must resolve in
+  microseconds.
 - It derives its value from `autocallCtx`, which holds the instance, the
-  folder, the session and the current time.
+  folder, the session, the other running topics and the current time.
 - If one of these rules does not hold, use an MCP tool instead.
 
 The autocall `session` is the one that reads the store. `autocallsBlock` asks
@@ -127,7 +127,7 @@ the table from the `caps` of each adapter in `<adapter>/main.go`, or from the
 | `reply`      | ✓     | ✓     | ✓     | ✓     | ✓     | ✓¹   | ✓²    |
 | `send_file`  | ✓     | ✓     | ✓     |       | ✓     | ✓¹   |       |
 | `send_voice` | ✓     |       | ✓     |       | ✓     |      |       |
-| `post`       |       | ✓     | ✓     |       |       |      |       |
+| `post`       | ✓     | ✓     | ✓     |       |       |      |       |
 | `like`       | ✓     | ✓     | ✓     |       | ✓     |      |       |
 | `dislike`    |       | ✓     |       |       |       |      |       |
 | `delete`     | ✓     | ✓     | ✓     |       | ✓     |      |       |
@@ -335,14 +335,13 @@ agent must edit is not a `group/` file, because `package sync` rewrites it.
 Ship such a file outside `group/`, for example in `facts/` beside `group/`, and
 tell the operator to copy it once.
 
-Each `package sync` writes every `group/` file of the winning package into the
-group folder. The write replaces any edit that the agent made to that file.
-A file that a package stops shipping is removed. A file that no package ships
-stays the file of the group.
+The winning package writes its `group/` files into the group folder. The sync
+removes managed files that no package ships. List a group-relative path in
+`.package-keep` to skip both the write and the removal. The sync follows no
+links in the group folder.
 
-The settings of the turn carry a deny rule `Edit(~/<path>)` for each package
-file. The rule tells the agent not to edit the file. It is advisory and is not
-a security boundary.
+The settings of the turn carry a deny rule `Edit(~/<path>)` for each managed
+file it writes. The rule asks the agent to leave the file to the package.
 
 `PERSONA.md` opens with frontmatter that holds `name` and `summary`, and
 `voice` for a spoken voice. routd puts the summary on every turn, and the whole

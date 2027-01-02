@@ -57,6 +57,7 @@ type RoutdFns struct {
 	QueueIssueNotice     func(text string) (int, error)
 	SendReply            func(jid, text, replyToId, msgID, title string) (platformID, threadRoot string, err error)
 	SendDocument         func(jid, path, filename, caption, replyTo, threadID, msgID, title string) (platformID, threadRoot string, err error)
+	SendAlbum            func(jid string, items []chanlib.AlbumItem, replyTo, msgID, title string) (platformIDs []string, threadRoot string, err error)
 	SendVoice            func(jid, text, voice, folder, threadID, title string) (platformID, threadRoot string, err error)
 	Post                 func(jid, content string, mediaPaths []string) (string, error)
 	Like                 func(jid, targetID, reaction string) error
@@ -185,6 +186,8 @@ type StoreFns struct {
 	// answer it — see authorizeJID. May be nil in tests.
 	RouteTokenTarget func(jid string) string
 	PutMessage       func(m core.Message) error
+	// SilentTurn: the turn runs a memory task, which posts to no chat.
+	SilentTurn bool
 	// PutOutbound appends a row that still owes a delivery, with the status
 	// deciding which sweep owns it. It is a door of its own because a delivery
 	// status is not a field of a message: `sent` is the absence of a delivery
@@ -224,6 +227,9 @@ type StoreFns struct {
 
 	// CurrentTopic is the effective topic of the active turn.
 	CurrentTopic string
+	// CurrentReturnTo is who the turn's input was forwarded from: a folder whose
+	// send started it, or a chat jid.
+	CurrentReturnTo string
 
 	// CurrentTurnID identifies the active turn.
 	CurrentTurnID string
@@ -731,10 +737,7 @@ func recordOutboundFailure(routd RoutdFns, db StoreFns, jid, text, folder, reply
 // verbs — passes msgID="" and the row mints its own id: there is nothing for it
 // to have to match.
 func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, replyToID, threadRoot, msgID, status, verb, title string, failure *retry.Failure) (retry.Decision, error) {
-	// Key last-reply + engagement under the active turn's topic — same
-	// key the gateway seeds (SetLastReply at turn start). "" would chain
-	// the next in-thread reply off the wrong (root) key.
-	turnTopic := db.CurrentTopic
+	// the thread the delivery landed in: the last reply and the window are its own
 	topic := threadRoot
 	if platformID != "" && db.SetLastReply != nil {
 		_ = db.SetLastReply(jid, topic, platformID, folder)
@@ -746,7 +749,7 @@ func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, 
 	if platformID != "" && db.BumpEngagement != nil && routd.EngagementTTL > 0 &&
 		!core.IsScheduledSender(db.CurrentTriggerSender) &&
 		(!db.Elevated || authorizeJID(auth.Resolve(folder), "engage", jid, db) == nil) {
-		_ = db.BumpEngagement(jid, turnTopic, folder, time.Now().Add(routd.EngagementTTL))
+		_ = db.BumpEngagement(jid, topic, folder, time.Now().Add(routd.EngagementTTL))
 	}
 	if msgID == "" {
 		msgID = core.MsgID("mcp")
@@ -840,6 +843,75 @@ func internalSend(routd RoutdFns, db StoreFns, folder, jid, text, title string, 
 		lastID = platformID
 	}
 	return lastID, nil
+}
+
+// sendAlbum delivers one album and records a row per item, so a reply, a
+// reaction or a delete can name each file.
+func sendAlbum(routd RoutdFns, db StoreFns, folder, jid, title, replyTo string, items []chanlib.AlbumItem) ([]string, error) {
+	if routd.SendAlbum == nil {
+		return nil, fmt.Errorf("send_file not configured")
+	}
+	captions := make([]string, len(items))
+	for i, it := range items {
+		captions[i] = it.Caption
+	}
+	msgID := core.MsgID("mcp")
+	ids, thread, err := routd.SendAlbum(jid, items, replyTo, msgID, title)
+	if errors.Is(err, ErrNoPlatform) || errors.Is(err, chanlib.ErrUnsupported) {
+		// Nothing was attempted, so there is no delivery to record.
+		return nil, err
+	}
+	if err != nil {
+		return nil, recordOutboundFailure(routd, db, jid, strings.Join(captions, "\n"), folder, replyTo, thread, msgID, "", title, false, err)
+	}
+	for i, caption := range captions {
+		platformID := ""
+		if i < len(ids) {
+			platformID = ids[i]
+		}
+		recordOutboundReply(routd, db, jid, caption, platformID, folder, thread, msgID, "", title)
+		msgID = ""
+	}
+	return ids, nil
+}
+
+// openWorkspaceFile opens the file that the agent names under ~/ after it
+// checked that the path stays in the group folder.
+func openWorkspaceFile(groupsDir, folder, fp string) (*os.File, string, error) {
+	rel, err := workspaceRel(fp)
+	if err != nil {
+		return nil, "", err
+	}
+	localPath := filepath.Join(groupsDir, folder, rel)
+	if _, err := mountsec.ValidateFilePath(localPath, filepath.Join(groupsDir, folder)); err != nil {
+		return nil, "", errors.New("path outside group dir")
+	}
+	f, err := openGroupFile(groupsDir, localPath)
+	if err != nil {
+		return nil, "", errors.New("path outside group dir")
+	}
+	return f, localPath, nil
+}
+
+type albumArg struct {
+	Filepath string `json:"filepath"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
+
+func decodeAlbumArg(raw any) ([]albumArg, error) {
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return nil, fmt.Errorf("files: %w", err)
+	}
+	var files []albumArg
+	if err := json.Unmarshal(b, &files); err != nil {
+		return nil, fmt.Errorf("files: expected an array of {filepath, filename?, caption?}: %w", err)
+	}
+	if len(files) < chanlib.AlbumMin || len(files) > chanlib.AlbumMax {
+		return nil, fmt.Errorf("files: an album holds %d to %d files", chanlib.AlbumMin, chanlib.AlbumMax)
+	}
+	return files, nil
 }
 
 // openGroupFile opens a regular file beneath groupsDir with no symlink on the
@@ -1218,6 +1290,13 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		return fmt.Errorf("forbidden: %s on %s is outside %s's granted scope", action, target, folder)
 	}
 
+	refuseSilentChat := func() error {
+		if db.SilentTurn {
+			return errors.New("refused: silent scheduled task may not post to chat; use #issues for platform faults")
+		}
+		return nil
+	}
+
 	// MCP connectors. Each configured endpoint is discovered with THIS folder's
 	// credential — the catalog is per folder because the credential is — then each
 	// remote tool registers as a broker tool that re-resolves per call.
@@ -1315,7 +1394,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 	titleArg := mcp.WithString("title", mcp.Description("Short, descriptive thread title. Required to start a Discord thread; pass title if delivery refuses without it. On an existing thread, a title renames it; omit it to keep the name. Discord adds 🤖 and clamps to 100 characters."))
 	outputTypeArg := mcp.WithString("output_type", mcp.Required(), mcp.Enum(OutputTypes...),
 		mcp.Description("What the text is; a small check runs before delivery. factual: a claim or history answer the reader relies on, names its source or says \"unverified\". correction: names what you said wrong, what is true, and the source. decision: one recommendation or decision, with its source. plain: anything else (acknowledgement, question, progress, chat). For a group folder or #issues pass plain."))
-	registerRaw("send", "Send a notification or a message to an explicit chat or group folder. Each send to a group queues a turn in that group's session and workspace; include the return address in the text when an answer is needed. Group sends are not for progress reports. Use `reply` for answers and `send_file` for files. Sends to chats target the specified chat's main channel. `chatJid` `#issues` queues the text to the operator's issue-notice chats (no grant to them needed) and returns `delivered`, 0 when none is set. Returns the sent message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("send", "Send a notification or a message to an explicit chat or group folder. Each send to a group queues a turn in that group's session and workspace; `<folder>#<topic>` names a topic, also of your own folder. Include the return address in the text when an answer is needed. Group sends are not for progress reports. Use `reply` for answers and `send_file` for files. Sends to chats target the specified chat's main channel. `chatJid` `#issues` queues the text to the operator's issue-notice chats (no grant to them needed) and returns `delivered`, 0 when none is set. Returns the sent message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
@@ -1327,14 +1406,23 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if jid == issuesDest {
 				return sendIssueNotice(req.GetString("text", ""))
 			}
-			group := core.JidPlatform(jid) == ""
+			// a topic may hold ':' and a platform jid has it before any '#'
+			target, topic, _ := strings.Cut(jid, "#")
+			group := core.JidPlatform(target) == ""
 			if group {
-				if jid == "" {
+				if target == "" {
 					return toolErr("send: missing group folder")
 				}
-				if err := authzStructural("send", jid); err != nil {
+				if target == folder {
+					if !authorizeCall("send", map[string]string{"jid": jid}) {
+						emitAuthzDenied("send", callerSub)
+						return toolErr("send: not permitted")
+					}
+				} else if err := authzStructural("send", target); err != nil {
 					return toolErr(err.Error())
 				}
+			} else if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
 			} else if err := gateJID("send", jid); err != nil {
 				return toolErr(err.Error())
 			}
@@ -1346,7 +1434,11 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				if db.PutMessage == nil {
 					return toolErr("send not configured: no PutMessage")
 				}
-				id, err := messages.PostGroup(db.PutMessage, jid, text, folder)
+				origin := folder
+				if target == folder {
+					origin = ""
+				}
+				id, err := messages.PostGroupTopic(db.PutMessage, target, topic, text, origin)
 				if err != nil {
 					return toolErr(err.Error())
 				}
@@ -1364,7 +1456,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "id": platformID})
 		})
 
-	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. In a turn that another folder's `send` started, your own folder as `chatJid` answers that folder. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
@@ -1373,14 +1465,37 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			titleArg,
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
+			text := req.GetString("text", "")
+			// a turn that a folder's send started answers that folder
+			returnTo := db.CurrentReturnTo
+			if jid == folder && returnTo != "" && core.JidPlatform(returnTo) == "" {
+				if !authorizeCall("reply", map[string]string{"jid": jid}) {
+					emitAuthzDenied("reply", callerSub)
+					return toolErr("reply: not permitted")
+				}
+				if err := refuseText(text, false); err != nil {
+					return toolErr(err.Error())
+				}
+				if db.PutMessage == nil {
+					return toolErr("reply not configured: no PutMessage")
+				}
+				id, err := messages.PostGroupReply(db.PutMessage, returnTo, text, folder)
+				emitSys("reply", returnTo, callerSub, auditParams(map[string]string{"chatJid": returnTo}), err)
+				if err != nil {
+					return toolErr(err.Error())
+				}
+				return toolJSON(map[string]any{"ok": true, "id": id})
+			}
 			if err := gateJID("reply", jid); err != nil {
 				return toolErr(err.Error())
 			}
 			if routd.SendReply == nil {
 				return toolErr("reply not configured")
 			}
-			text := req.GetString("text", "")
 			if err := refuseText(text, false); err != nil {
 				return toolErr(err.Error())
 			}
@@ -1409,13 +1524,26 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 	registerRaw("send_file", "Deliver a file from the group workspace (~/) to a chat. Works on every platform whose channel registered the tool — don't second-guess by platform name (telegram, discord, whatsapp all supported). Use when the user asked for a file (image, doc, CSV, audio) or when output would exceed a chat-reasonable length. `caption` IS the accompanying message — a 2-4 sentence TL;DR of the file's key findings, so the user understands it without opening it — never follow with `send`. Not for inline text the user can read in-chat.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
-			mcp.WithString("filepath", mcp.Required()),
+			mcp.WithString("filepath", mcp.Description("The file to send, under ~/.")),
 			mcp.WithString("filename"),
+			mcp.WithArray("files", mcp.Description("A Telegram album: 2 to 10 files in one message, in place of `filepath`."),
+				mcp.Items(map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"filepath": map[string]any{"type": "string"},
+						"filename": map[string]any{"type": "string"},
+						"caption":  map[string]any{"type": "string"},
+					},
+					"required": []string{"filepath"},
+				})),
 			titleArg,
 			mcp.WithString("caption", mcp.Description("Message text to accompany the file. This IS the message — do not output separate text.")),
 			mcp.WithString("replyToId", mcp.Description("Optional reply target where supported. Omit to use the current task's thread placement. An explicit different chat keeps its own destination.")),
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("send_file", jid); err != nil {
 				return toolErr(err.Error())
@@ -1423,34 +1551,62 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			fp := req.GetString("filepath", "")
 			name := req.GetString("filename", "")
 			caption := req.GetString("caption", "")
+			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
+			title := req.GetString("title", "")
+			if raw := req.GetArguments()["files"]; raw != nil {
+				if fp != "" || name != "" || caption != "" {
+					return toolErr("send_file: with `files`, put filepath, filename and caption on each item")
+				}
+				files, err := decodeAlbumArg(raw)
+				if err != nil {
+					return toolErr(err.Error())
+				}
+				items := make([]chanlib.AlbumItem, len(files))
+				for i, file := range files {
+					if err := refuseText(file.Caption, true); err != nil {
+						return toolErr(err.Error())
+					}
+					f, localPath, err := openWorkspaceFile(routd.GroupsDir, folder, file.Filepath)
+					if err != nil {
+						return toolErr(err.Error())
+					}
+					defer f.Close() //nolint:errcheck // read-only handle
+					if file.Filename == "" {
+						file.Filename = filepath.Base(localPath)
+					}
+					items[i] = chanlib.AlbumItem{Path: fdPath(f), Name: file.Filename, Caption: file.Caption}
+				}
+				slog.Info("send_file", "folder", folder, "jid", jid, "album", len(items))
+				ids, err := sendAlbum(routd, db, folder, jid, title, replyToID, items)
+				if err != nil {
+					return toolMaybeUnsupported(err)
+				}
+				first := ""
+				if len(ids) > 0 {
+					first = ids[0]
+				}
+				return toolJSON(map[string]any{"ok": true, "id": first, "ids": ids})
+			}
+			if fp == "" {
+				return toolErr("send_file: pass `filepath`, or `files` for an album")
+			}
 			if err := refuseText(caption, true); err != nil {
 				return toolErr(err.Error())
 			}
-			replyToID := core.PlatformMsgID(req.GetString("replyToId", ""))
-			// Fall back to the active turn's topic so a file sent inside a
-			// thread lands in that thread, not the channel root. Same key
-			// the gateway seeds via SetLastReply (mirrors the `reply` fix).
-			threadID := db.CurrentTopic
-			rel, err := workspaceRel(fp)
+			f, localPath, err := openWorkspaceFile(routd.GroupsDir, folder, fp)
 			if err != nil {
 				return toolErr(err.Error())
-			}
-			localPath := filepath.Join(routd.GroupsDir, folder, rel)
-			groupRoot := filepath.Join(routd.GroupsDir, folder)
-			if _, err := mountsec.ValidateFilePath(localPath, groupRoot); err != nil {
-				return toolErr("path outside group dir")
-			}
-			f, err := openGroupFile(routd.GroupsDir, localPath)
-			if err != nil {
-				return toolErr("path outside group dir")
 			}
 			defer f.Close() //nolint:errcheck // read-only handle
 			if name == "" {
 				name = filepath.Base(localPath)
 			}
 			slog.Info("send_file", "folder", folder, "jid", jid, "path", localPath)
-			platformID, err := internalSend(routd, db, folder, jid, caption, req.GetString("title", ""),
-				[]internalSendFile{{LocalPath: fdPath(f), Filename: name, ReplyTo: replyToID, ThreadID: threadID}},
+			// Fall back to the active turn's topic so a file sent inside a
+			// thread lands in that thread, not the channel root. Same key
+			// the gateway seeds via SetLastReply (mirrors the `reply` fix).
+			platformID, err := internalSend(routd, db, folder, jid, caption, title,
+				[]internalSendFile{{LocalPath: fdPath(f), Filename: name, ReplyTo: replyToID, ThreadID: db.CurrentTopic}},
 			)
 			if err != nil {
 				return toolErr(err.Error())
@@ -1466,6 +1622,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			titleArg,
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("send_voice", jid); err != nil {
 				return toolErr(err.Error())
@@ -1497,13 +1656,16 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "id": platformID})
 		})
 
-	registerRaw("post", "Create a new top-level post in a chat (Slack; Telegram, text only). Discord, WhatsApp and email refuse it: on Discord, `send` to the channel JID makes the post. Use for broadcast/announcement content that isn't replying to anyone. Not for replies (`reply`), direct messages (`send`), or file delivery (`send_file`). Returns the new post's `id` (for `edit`, `delete`, or as `replyToId` to chain a thread).",
+	registerRaw("post", "Create a new top-level post in a chat (Slack; Discord and Telegram, text only). WhatsApp and email refuse it. Use for broadcast/announcement content that isn't replying to anyone. Not for replies (`reply`), direct messages (`send`), or file delivery (`send_file`). Returns the new post's `id` (for `edit`, `delete`, or as `replyToId` to chain a thread).",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("content", mcp.Required()),
 			mcp.WithArray("media"),
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("post", jid); err != nil {
 				return toolErr(err.Error())
@@ -1851,7 +2013,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		})
 
 	granted("disengage",
-		"Clear engagement for (jid, topic). Call before the final answer when the requested task is complete and no follow-up is needed, or immediately for a stop-only request. Use the current chat_id and topic; check success. Final prose does not undo this stop. A fresh mention or direct reply can start a new task. Caller folder must own the conversation.",
+		"Clear engagement for (jid, topic); with no topic, also for every thread of the chat. Call before the final answer when the requested task is complete and no follow-up is needed, or immediately for a stop-only request. Use the current chat_id and topic; check success. Final prose does not undo this stop. A fresh mention or direct reply can start a new task. Caller folder must own the conversation.",
 		[]mcp.ToolOption{
 			mcp.WithString("jid", mcp.Required()),
 			mcp.WithString("topic"),

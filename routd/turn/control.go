@@ -409,10 +409,11 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 	}
 }
 
-// limitHold reports a breaker that waits on a model's spend or usage limit: a
-// spend cap, or a rate limit that names its reset. A bare 429 is throttling.
+// limitHold reports a breaker that the operator can act on: a spend cap, a
+// refused login, or a rate limit that names its reset. A bare 429 is throttling.
 func limitHold(state turns.TurnControlState) bool {
-	return state.Reason == "spend_limit" || state.Reason == "rate_limit" && state.Folder != ""
+	return state.Reason == "spend_limit" || state.Reason == "authentication" ||
+		state.Reason == "rate_limit" && state.Folder != ""
 }
 
 // Refuse records a provider's refusal of the turn's attempt. started is the
@@ -768,6 +769,26 @@ func (e *Engine) activateLocked(jid string) {
 func (e *Engine) canReserve(r turnReservation) bool {
 	_, busy := e.activeTopics[r.key()]
 	return !busy && e.activeCount < e.maxConcurrent && (!r.cron || e.activeCron == 0)
+}
+
+// ActiveTopicsOf returns the other running topics of folder, sorted; the root
+// topic is "main".
+func (e *Engine) ActiveTopicsOf(folder, excludeTopic string) []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var topics []string
+	for _, r := range e.reservations {
+		if r.folder != folder || r.topic == excludeTopic {
+			continue
+		}
+		name := r.topic
+		if name == "" {
+			name = "main"
+		}
+		topics = append(topics, name)
+	}
+	slices.Sort(topics)
+	return slices.Compact(topics)
 }
 
 func (e *Engine) reserveLocked(jid string, r turnReservation) {

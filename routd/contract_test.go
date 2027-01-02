@@ -221,6 +221,10 @@ func (d *fakeChannel) Delete(_ context.Context, _, _, _ string) error     { retu
 func (d *fakeChannel) Pin(_ context.Context, _, _ string) error           { return nil }
 func (d *fakeChannel) Unpin(_ context.Context, _, _ string, _ bool) error { return nil }
 func (d *fakeChannel) Typing(_, _ string, _ bool) error                   { return nil }
+func (d *fakeChannel) SendAlbum(string, []chanlib.AlbumItem, string, string, string, string, string) ([]string, error) {
+	return nil, chanlib.ErrUnsupported
+}
+
 func (d *fakeChannel) SendFile(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
 	if d.docErr != nil {
 		return "", d.docErr

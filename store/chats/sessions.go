@@ -84,6 +84,23 @@ func SetSession(s *store.Store, folder, topic, id string) error {
 	return nil
 }
 
+// ClearSessionID takes the session id off (folder, topic) and keeps the rest of
+// the row.
+func ClearSessionID(s *store.Store, folder, topic string) error {
+	key, err := sessionKey(folder, topic)
+	if err != nil {
+		return err
+	}
+	// A refusal means that the topic has no row, so it has no id to clear.
+	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
+		Op: objstore.Update, Entity: schema.Sessions, Key: key,
+		Remove: []string{attrSessID},
+	}); err != nil {
+		return fmt.Errorf("clear the session of %s#%s: %w", folder, topic, err)
+	}
+	return nil
+}
+
 // EnsureTopicLineage creates the row for (folder, topic) with its lineage when
 // the topic has none, and answers whether this call is what created it; the
 // caller then copies the parent's transcript. Idempotent; the main topic ("")

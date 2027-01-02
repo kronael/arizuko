@@ -116,7 +116,7 @@ EOF</code></pre>
       </ul>
 
       <h2>Verify the checks and car research</h2>
-      <p>For a published trip, run the static checker over the site and the browser checker over its map links:</p>
+      <p>The stock <code>itinerary</code> skill supplies both checkers. Run the static checker over the site and the browser checker over its map links:</p>
       <pre><code>python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/trip_lint.py /var/lib/public_html/TRIP
 python3 $CLAUDE_CONFIG_DIR/skills/itinerary/scripts/link_check.py /var/lib/public_html/TRIP/day*.html</code></pre>
       <p>Inspect route geometry and the page at 390 px width separately. Recheck affected sources when a stop, date, route or venue changes.</p>

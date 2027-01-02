@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -568,5 +569,48 @@ func TestHandlerSendPermanentRefusal(t *testing.T) {
 	h.ServeHTTP(w, req)
 	if w.Code != 400 {
 		t.Fatalf("status = %d, want 400: routd reads 4xx as the refusal it is", w.Code)
+	}
+}
+
+type albumBot struct {
+	mockBot
+	calls int
+}
+
+func (a *albumBot) SendAlbum(_ string, items []AlbumItem, _, _, _, _ string) ([]string, error) {
+	a.calls++
+	ids := make([]string, len(items))
+	for i := range items {
+		ids[i] = "m" + strconv.Itoa(i)
+	}
+	return ids, nil
+}
+
+// A retried album call under one key answers the first call's ids and sends
+// nothing again.
+func TestHandlerSendAlbumOncePerKey(t *testing.T) {
+	bot := &albumBot{}
+	h := handleSendAlbum(bot, testStore(t))
+	for range 2 {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		mw.WriteField("chat_jid", "test:1")
+		mw.WriteField("idempotency_key", "album-key")
+		mw.WriteField("items", `[{"filename":"a.png"},{"filename":"b.png"}]`)
+		for i := range 2 {
+			fw, _ := mw.CreateFormFile("file_"+strconv.Itoa(i), "x")
+			fw.Write([]byte("data"))
+		}
+		mw.Close()
+		req := httptest.NewRequest("POST", "/send-album", &buf)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"ids":["m0","m1"]`) {
+			t.Fatalf("status %d body %s", w.Code, w.Body)
+		}
+	}
+	if bot.calls != 1 {
+		t.Fatalf("album sent %d times, want 1", bot.calls)
 	}
 }

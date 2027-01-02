@@ -99,10 +99,84 @@ func TestGVisorWaitRequiresConfirmedIdentityAndStatus(t *testing.T) {
 					http.NotFound(w, req)
 				}
 			})
-			if _, err := g.waitDocker(t.Context(), fakeDockerID, "test-turn"); (err == nil) != tc.ok {
-				t.Fatalf("wait result: %v, want success=%v", err, tc.ok)
+			if _, oom, err := g.waitDocker(t.Context(), fakeDockerID, "test-turn"); (err == nil) != tc.ok || oom {
+				t.Fatalf("wait result: oom=%v err=%v, want success=%v oom=false", oom, err, tc.ok)
 			}
 		})
+	}
+}
+
+func TestGVisorOOMKillReportsOutOfMemory(t *testing.T) {
+	oomHandler := func(waitGate <-chan struct{}, inspected chan<- struct{}) http.HandlerFunc {
+		return func(w http.ResponseWriter, req *http.Request) {
+			switch req.URL.Path {
+			case "/v1.41/containers/" + fakeDockerID + "/wait":
+				if waitGate != nil {
+					<-waitGate
+				}
+				_, _ = io.WriteString(w, `{"StatusCode":137}`)
+			case "/v1.41/containers/" + fakeDockerID + "/json":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"Id": fakeDockerID, "Name": "/test-turn",
+					"Config": map[string]any{"Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-turn"}},
+					"State":  map[string]any{"Status": "exited", "Running": false, "ExitCode": 137, "OOMKilled": true},
+				})
+				if inspected != nil {
+					close(inspected)
+				}
+			default:
+				t.Errorf("unexpected request %s", req.URL.Path)
+				http.NotFound(w, req)
+			}
+		}
+	}
+
+	g := fakeEngine(t, oomHandler(nil, nil))
+	code, oom, err := g.waitDocker(t.Context(), fakeDockerID, "test-turn")
+	if err != nil || code != 137 || !oom {
+		t.Fatalf("waitDocker = (%d, %v, %v), want (137, true, nil)", code, oom, err)
+	}
+
+	// Launcher control pipe hits EOF before Docker /wait returns.
+	waitGate := make(chan struct{})
+	g = fakeEngine(t, oomHandler(waitGate, nil))
+	g.grace = time.Second
+	control, launcher := net.Pipe()
+	t.Cleanup(func() { _ = control.Close() })
+	_ = launcher.Close()
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		close(waitGate)
+	}()
+
+	exit := g.awaitGVisor(t.Context(), &gvisorRun{
+		record: gvisorRecord{Handle: "test-turn", ID: fakeDockerID},
+		relay:  &gvisorRelay{control: control},
+	})
+	if !exit.oomKilled || exit.code != 137 {
+		t.Fatalf("awaitGVisor (EOF first) = %+v, want oomKilled=true code=137", exit)
+	}
+	got := gvisorResult(t.Context(), exit, time.Second, "")
+	if !got.Terminal || got.Error != "Guest killed: out of memory (exit code 137)" {
+		t.Fatalf("oom result = %+v, want terminal out-of-memory error", got)
+	}
+
+	// Docker /wait confirms OOM before launcher control pipe hits EOF.
+	inspected := make(chan struct{})
+	g = fakeEngine(t, oomHandler(nil, inspected))
+	g.grace = time.Second
+	control2, launcher2 := net.Pipe()
+	t.Cleanup(func() { _ = control2.Close() })
+	go func() {
+		<-inspected
+		_ = launcher2.Close()
+	}()
+	exit2 := g.awaitGVisor(t.Context(), &gvisorRun{
+		record: gvisorRecord{Handle: "test-turn", ID: fakeDockerID},
+		relay:  &gvisorRelay{control: control2},
+	})
+	if !exit2.oomKilled || exit2.code != 137 {
+		t.Fatalf("awaitGVisor (wait first) = %+v, want oomKilled=true code=137", exit2)
 	}
 }
 

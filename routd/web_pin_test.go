@@ -129,8 +129,11 @@ func TestWebRetryDoesNotRepeatIdleReset(t *testing.T) {
 	if len(runs) != 2 {
 		t.Fatalf("runs = %d, want the busy first attempt and its retry", len(runs))
 	}
-	if runs[1].SessionID != runs[0].SessionID || strings.Contains(runs[1].MessageBatch, "Date changed") {
-		t.Fatalf("the retry reset the idle session again: sessions %q then %q", runs[0].SessionID, runs[1].SessionID)
+	if runs[0].SessionID == "sess-a" || runs[1].SessionID == "sess-a" {
+		t.Fatalf("a run resumed the idle session: sessions %q then %q", runs[0].SessionID, runs[1].SessionID)
+	}
+	if !strings.Contains(runs[1].MessageBatch, `event="new_session"`) || strings.Contains(runs[1].MessageBatch, "Date changed") {
+		t.Fatalf("the retry of a run that never started, want a new session and no second date notice:\n%s", runs[1].MessageBatch)
 	}
 }
 

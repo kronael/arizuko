@@ -16,6 +16,7 @@ teled ──► authd:8080 and the store
 | Method and path                                                                                          | Caller and behavior                                                           |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `POST /send`, `/send-file`                                                                               | routd; text or multipart file delivery with an optional `idempotency_key`.    |
+| `POST /send-album`                                                                                       | routd; 2 to 10 files as one media group, deduplicated by `idempotency_key`.   |
 | `POST /send-voice`, `/typing`                                                                            | routd; audio upload or activity indicator.                                    |
 | `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
 | `GET /health`                                                                                            | Public platform status and pending inbound count.                             |
@@ -52,7 +53,7 @@ The file is independent of the remote adapter store. Mount the directory across 
 | `ack_marks`       | Per-chat acknowledgement reaction and expiry, where used.                |
 
 The adapter creates these entities through `chanlib.OpenAdapterStore`.
-`/send` and `/send-file` deduplicate keyed deliveries. Other verbs do not use that ledger.
+`/send`, `/send-file` and `/send-album` deduplicate keyed deliveries. Other verbs do not use that ledger.
 An uncertain platform outcome keeps the claim; another attempt returns 409 for operator review.
 A proven non-delivery can release the claim. Store failure refuses a keyed send before a platform call.
 
@@ -92,7 +93,7 @@ A failed initial Telegram authentication exits before the HTTP listener starts.
 
 ## Limits and verification
 
-Advertised verbs: text, file, voice, typing, post, forward, edit, reaction, delete, pin, buttons, and thread IDs.
+Advertised verbs: text, file, album, voice, typing, post, forward, edit, reaction, delete, pin, buttons, and thread IDs.
 `quote` and `dislike` return hints. Use a negative emoji with `like`.
 Telegram delivers another bot's group messages only when Bot-to-Bot Communication Mode is on in `@BotFather`, and
 this bot is an admin or has privacy mode off ([Telegram: bot features](https://core.telegram.org/bots/features)).

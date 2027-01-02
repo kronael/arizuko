@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
@@ -19,7 +20,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Message, saved bool) (string, string) {
+func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Message, saved, fresh bool) (string, string) {
 	sysMsgs := l.db.FlushSysMsgs(folder)
 	maxN, maxC := l.observeWindow(folder)
 
@@ -34,7 +35,14 @@ func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Me
 		if len(observed) > 0 {
 			mark = core.TS(observed[len(observed)-1].Timestamp)
 		}
-		observed = append(atOrBeforeCursor(ambient, cursor), withoutTrigger(observed, trigger)...)
+		observed = dedupeObserved([][]core.Message{
+			atOrBeforeCursor(ambient, cursor),
+			observed,
+		}, trigger)
+	}
+	if fresh && topic != "" && len(trigger) > 0 {
+		history := l.threadHistory(topic, trigger[0], maxN, maxC)
+		observed = dedupeObserved([][]core.Message{history, observed}, trigger)
 	}
 
 	envelope := `<topic name="` + topic + `" />` + "\n" + l.paneHints(trigger) + linkContextBlock(trigger)
@@ -59,18 +67,54 @@ func atOrBeforeCursor(ambient []core.Message, cursor string) []core.Message {
 	return out
 }
 
-// withoutTrigger drops the turn's own messages from its observed window, so a
-// message is rendered once, as the request (BUGS L521).
-func withoutTrigger(observed, trigger []core.Message) []core.Message {
-	ids := make(map[string]bool, len(trigger))
-	for _, m := range trigger {
-		ids[m.ID] = true
+// threadHistory is the first message of a platform thread and the newest rows
+// before the trigger, inside the observe window. A topic whose first message is not
+// stored has none: a route or a `#name` gave it.
+func (l *Loop) threadHistory(topic string, trigger core.Message, maxN, maxC int) []core.Message {
+	if maxN <= 0 || maxC <= 0 {
+		return nil
 	}
-	out := observed[:0:0]
-	for _, m := range observed {
-		if !ids[m.ID] {
-			out = append(out, m)
+	starter, ok := messages.ThreadStarter(l.db.Store, trigger.ChatJID, topic)
+	if !ok || starter.Content == "" || starter.ID == trigger.ID {
+		return nil
+	}
+	rows, err := messages.ThreadAfter(l.db.Store, topic, starter)
+	if err != nil {
+		slog.Error("thread history unreadable", "chat_jid", trigger.ChatJID, "topic", topic, "err", err)
+	}
+	before := messages.MessageCursor(trigger)
+	used := utf8.RuneCountInString(starter.Content)
+	var kept []core.Message
+	for _, m := range slices.Backward(rows) {
+		if m.Content == "" || messages.MessageCursor(m) >= before {
+			continue
 		}
+		used += utf8.RuneCountInString(m.Content)
+		if len(kept)+1 >= maxN || used > maxC {
+			break
+		}
+		kept = append(kept, m)
+	}
+	kept = append(kept, starter)
+	slices.Reverse(kept)
+	return kept
+}
+
+// dedupeObserved joins the groups and renders each message once, the turn's own
+// messages only as the request (BUGS L521).
+func dedupeObserved(groups [][]core.Message, trigger []core.Message) []core.Message {
+	key := func(m core.Message) string { return m.ChatJID + "\n" + m.ID }
+	seen := make(map[string]bool, len(trigger))
+	for _, m := range trigger {
+		seen[key(m)] = true
+	}
+	var out []core.Message
+	for _, m := range slices.Concat(groups...) {
+		if m.ID != "" && seen[key(m)] {
+			continue
+		}
+		seen[key(m)] = true
+		out = append(out, m)
 	}
 	return out
 }
@@ -156,21 +200,23 @@ func (l *Loop) personaBlock(folder string) string {
 }
 
 // autocallCtx carries the facts an autocall resolves at prompt-build time,
-// synchronously — no I/O, no locks.
+// synchronously — no I/O.
 type autocallCtx struct {
-	Instance  string
-	Folder    string
-	SessionID string
-	Now       time.Time
+	Instance     string
+	Folder       string
+	SessionID    string
+	ActiveTopics []string
+	Now          time.Time
 }
 
 // autocallsBlock renders the <autocalls> block for (folder, topic).
 func (l *Loop) autocallsBlock(folder, topic string) string {
 	return renderAutocalls(autocallCtx{
-		Instance:  l.instanceName,
-		Folder:    folder,
-		SessionID: l.db.SessionID(folder, topic),
-		Now:       time.Now(),
+		Instance:     l.instanceName,
+		Folder:       folder,
+		SessionID:    l.db.SessionID(folder, topic),
+		ActiveTopics: l.q.ActiveTopicsOf(folder, topic),
+		Now:          time.Now(),
 	})
 }
 
@@ -182,6 +228,7 @@ func renderAutocalls(ctx autocallCtx) string {
 		{"instance", ctx.Instance},
 		{"folder", ctx.Folder},
 		{"session", ctx.SessionID[:min(len(ctx.SessionID), 8)]},
+		{"active_topics", strings.Join(ctx.ActiveTopics, ", ")},
 	} {
 		if a.value == "" {
 			continue
@@ -234,8 +281,8 @@ func (l *Loop) observeWindow(folder string) (int, int) {
 // emitSystemEvents enqueues new_day / new_session system messages BEFORE the
 // prompt is built, so FlushSysMsgs renders them this turn. new_day fires when
 // the chat's cursor crossed midnight; new_session when no live session_id is
-// recorded, carrying the prior session's tail.
-func (l *Loop) emitSystemEvents(folder, topic, cur string) {
+// recorded, carrying the prior session's tail. It reports whether the session is new.
+func (l *Loop) emitSystemEvents(folder, topic, cur string) (fresh bool) {
 	today := time.Now().Format("2006-01-02")
 
 	if cur != "" {
@@ -246,10 +293,12 @@ func (l *Loop) emitSystemEvents(folder, topic, cur string) {
 		}
 	}
 
-	if l.db.SessionID(folder, topic) == "" {
-		body := previousSessionXML(l.recentSessions(folder, 1))
-		_ = chats.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_session", body)
+	if l.db.SessionID(folder, topic) != "" {
+		return false
 	}
+	body := previousSessionXML(l.recentSessions(folder, 1))
+	_ = chats.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_session", body)
+	return true
 }
 
 // previousSessionXML renders the most recent session_log row as a

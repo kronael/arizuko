@@ -18,7 +18,7 @@ Some calls wait for an approval. The call stays open and returns the real result
 | write to another chat, or start something there | `send` |
 | give another group a job | `send` with its full folder as `chatJid`; put your folder in the text when you need an answer |
 | relay a person's message word for word | `forward`, inside Telegram; elsewhere quote it with its author in `send` |
-| publish | `post` (Slack, Telegram text), `send` to the channel on Discord |
+| publish | `post` (Slack; Discord and Telegram text) |
 | show the state of long work in one message | `edit` your own message; `pin_message` keeps it in sight |
 | tell the operator about a fault of arizuko | `/issues`, which sends to `#issues` |
 
@@ -58,7 +58,7 @@ Only Discord and e-mail give more than what arizuko stored.
 3. The answer names `owner`, the group that runs it. When that is not your folder, it cannot read your file: `cancel_task`, then schedule it again with the text of the file in the prompt.
 4. Say here where the work continues.
 
-Without `schedule_task`, `send` to your own folder starts a turn of this group at once: name the file, and the chat for the answer, in the text. Your own comment and `engage` start no turn, and what `inject_message` starts depends on the route of the chat.
+Without `schedule_task`, `send` to your own folder, or to `<folder>#<topic>` for one topic of it, starts a turn of this group at once: name the file, and the chat for the answer, in the text. Your own comment and `engage` start no turn, and what `inject_message` starts depends on the route of the chat.
 
 ## Groups, access, people
 

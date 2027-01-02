@@ -13,6 +13,50 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## ✅ FIXED 2027-01-02 ab85c78f0ec754ca1e938b208441b939b6af3273 L1157 — package sync followed links in group folders (2027-01-02)
+
+Package sync ran as root and followed links in group folders. It could
+read and overwrite their targets.
+
+- **Fix:** Open paths within the group tree without following links.
+  Replace a link at a managed file path and reject a linked parent directory.
+- **Check:** `TestBlendFollowsNoLinkOfTheGroup`.
+
+## ✅ FIXED 2027-01-02 6ca479ed0709c4b7c87874f8394aa08a1d5e289a L1155 — a Discord message sent while discd was down can be skipped at start (2027-01-02)
+
+`discd/bot.go` `onGuildCreate` reads the stored cursors when its event arrives. discordgo runs each
+handler in its own goroutine, so a live message of the same channel can move the cursor first, and the
+catch-up then starts after the messages it should fetch. Found by review, not measured.
+
+- **Severity:** medium, message loss, only in the first moments of a new gateway session.
+- **Fix:** Take the cursor snapshot before the gateway opens. Use it once per guild.
+  `TestCatchUp_LiveMessageBeforeGuildCreateDoesNotSkipMissed` covers the race.
+
+## ✅ FIXED 2027-01-02 49920edc55afb7804c4adddf61eda523f1bd809c L1156 — a new thread session loses its thread history when runed is busy (2027-01-02)
+
+`routd/dispatch.go` `runBoundTurn` allocates the session before the run is admitted. When runed answers
+`Busy`, the replay finds a session and builds its prompt without the history and without the
+`new_session` notice, though no guest saw them. Found by review, not measured.
+
+- **Severity:** low, correctness. The agent can still call `fetch_history`.
+- **Fix:** Clear the new session when runed does not start it.
+  `TestFreshThreadReplayAfterBusyKeepsHistoryAndNewSession` covers the replay.
+
+## ✅ FIXED 2027-01-01 e0d0e7af31b4c1f3df1422c64605aee5103468b3 L1154 — a month summary missed unfinished and boundary-week days (2027-01-01)
+
+The month run starts on the 1st and read only ISO week files whose Monday fell
+in the month. The week file of the trailing week is written on the next Monday,
+and a week spanning two months dropped the next month's leading days, so those
+days were in no month file.
+**Measured:** reported by an agent: 2026-11 lacked 11-30 to 12-06 and
+2026-12 lacked 12-28 to 12-31; both were backfilled by hand.
+
+- **Severity:** medium, data loss in a summary. Every group with the month cron.
+- **Fix:** `compact-memories` reads every week file whose seven days fall wholly
+  inside the calendar month, plus the daily files (`YYYYMMDD.md`) for every day
+  of that month in a partial boundary week or a week with no week file yet.
+- **Status:** fixed (`TestCompactMemoriesMonthCoversBoundaryDays`).
+
 ## ✅ FIXED 2026-12-29 34e632f5099bf1131e207c03ade98e5b8943a5a3 L1147 — the agent could not react to a person's message (2026-12-29)
 
 `like`, `dislike`, `edit`, `delete`, `pin_message` and `unpin_message` told the agent to pass
@@ -620,24 +664,16 @@ systemd timer that kills `runsc` processes older than a bound, or a
 `/usr/bin/runsc` (`runed/gvisorhost.go`), so either changes the qualification.
 Unmeasured: why `runsc start` never returns (`/proc/<pid>/stack`, `--debug` log), and whether hel5's unmount `EINVAL` meant "already unmounted" or a mount that stays listed.
 
-## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
+## ✅ FIXED 2027-01-02 9cad4f30e082ca5ae6792e1a402b246a6eeb0873 L1022 — channel engagement carries into threads a person started (2026-12-06)
 
-**Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
-back to the channel-root `(jid, "")` engagement window for any thread that is
-not disengaged (`routd/loop.go:704-714`, ROUTING.md:576-578), so the agent
-answers plain messages in a thread a person started. The owner ruled on
-2026-10-14: "auto-mention ma byt jen v threads, ktery sloth sam startnul".
-Mention promotion already follows it (ROUTING.md:326-330); engagement does not.
-**Fix:** the fallback applies only when the thread root is the bot's own
-message, the test step 3 of mention promotion already uses. ROUTING.md
-§ Engagement states the rule.
-**Measured 2026-12-06, the fix is blocked:** that test does not identify a
-thread the bot started. With `thread_replies` on, the bot starts its thread on
-the trigger row (`routd/placement.go:43-50`), the person's message, and the
-reply renews only the turn's topic `""` (`ipc/ipc.go:757-772`). A plain
-`message` that rode the channel's window therefore roots a bot-started thread
-that `AddressesBot` (`routd/inbound.go:74-81`) rejects, and the fix would stop
-the agent answering in its own thread. The owner picks the test.
+A channel's window reached threads that a person started. A plain message
+could start a turn after the agent answered a mention in such a thread.
+
+- **Fix:** Match engagement on the effective topic. A delivery that opens a
+  thread starts its window. A delivery into a person's thread can only renew
+  a live window that the group already holds.
+- **Check:** `TestRootEngagementDoesNotReachAThread` and
+  `TestDeliveryRenewsOnlyThreadsTheAgentStarted`.
 
 ## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
 
@@ -1453,7 +1489,6 @@ provider decoder translates published provider facts).
 - `L1071` — an operator cannot remove a tenant's deny through any door; the host CLI removes it; the owner decides.
 - `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
 - `L1031` — `post` media still open group files by name.
-- `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — onbod's test-only open mode (about 15 production lines); items 1 and 2 shipped.
@@ -1480,7 +1515,6 @@ provider decoder translates published provider facts).
 - `L763` — reproduce Nemo's intermittent approval failures and dead buttons before choosing a fix.
 - `L764` — decide how Telegram supergroup migration updates route identity; live route and schedule repair stays with the operator.
 - `L765` — choose whether cached property search results get a global warning or block; proposal, needs sign-off.
-- `L766` — choose how package updates preserve custom files; replacement with backups is measured, Nemo's overwrite is not.
 - `L767` — decide whether migration notices need a broadcast surface beyond release announcements; proposal, needs sign-off.
 - `L768` — approve trip network defaults or grant the requested hosts per folder; current reachability is unmeasured.
 - `L769` — choose whether `/pub/` filters Markdown; forwarding without an extension filter is measured.
@@ -2471,7 +2505,7 @@ Product live-verification guidance does not establish a global enforced gate.
   **Default if nothing is decided:** product live-verification guidance applies;
   no new global warning or block.
 
-## L766 — package blending replaces custom bytes at managed paths after making a backup (2026-11-08, open — proposal, needs sign-off)
+## ✅ FIXED 2027-01-02 9051b6a0c8d01f965d8af14927231dc576d57c52 L766 — package blending replaces custom bytes at managed paths after making a backup (2026-11-08)
 
 MEASURED 2026-11-08 in code: `container/blend.go:181` writes every selected
 package file through `writeIfDifferent`; `:270` backs up different local bytes
@@ -2485,11 +2519,9 @@ overwrites those Nemo files is unmeasured; the source confirms replacement
 semantics, not that those files are managed by today's package.
 
 - **Severity:** medium — updates can replace local changes at managed paths.
-- **Scope:** container package blending; no test — design.
-- **Status:** open — proposal, needs sign-off. **Options:** (a) keep project
-  files outside package-managed paths; (b) approve a preservation contract in
-  the existing installer. **Default if nothing is decided:** package bytes win
-  at managed paths, with the existing backups; no exemption format is added.
+- **Fix:** A group lists paths to keep in `.package-keep`. Package sync
+  skips those paths when it writes or removes files.
+- **Check:** `TestBlendKeepsListedLocalFiles`.
 
 ## L767 — arbitrary migration broadcasts need a contract beyond release notices (2026-11-08, open — proposal, needs sign-off)
 

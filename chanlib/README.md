@@ -170,10 +170,12 @@ the common unavailable notice once. Observed context gets one attempt.
   `emaistore`'s entities to.
 - `PendingInboundCount(ctx, st)` — undelivered inbound backlog; `/health` reports it
 - `NewAdapterMux(name, prefixes, bot, isConnected, lastInboundAt, st) *http.ServeMux`
-  — standard handler tree: `/send`, `/send-file`, `/send-voice`,
+  — standard handler tree: `/send`, `/send-file`, `/send-album`, `/send-voice`,
   `/typing`, `/post`, `/like`, `/dislike`, `/delete`, `/forward`,
   `/quote`, `/edit`, `/pin`, `/unpin`, `/health`, `/v1/history`.
   `isConnected` and `lastInboundAt` required (panics on nil).
+  `/send-album` takes 2 to 10 files for an adapter that implements `AlbumSender`, and
+  answers 501 for the others.
   Adapters embed `NoVoiceSender`, `NoFileSender`, `NoSocial`, `NoPinSupport` as needed.
 - `Auth(next)` — bearer-token middleware (ES256 service:routd verification, open when AUTHD_URL unset)
 - `UnsupportedError{Tool, Platform, Hint}` /

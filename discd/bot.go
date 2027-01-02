@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -32,6 +33,11 @@ type bot struct {
 	files         *chanstore.Store
 	cursors       *discstore.Store
 	lastInboundAt atomic.Int64
+
+	cursorMu     sync.Mutex
+	bootCursors  map[string]uint64
+	servedGuilds map[string]bool
+	readySession string
 }
 
 func (b *bot) LastInboundAt() int64 { return b.lastInboundAt.Load() }
@@ -61,8 +67,9 @@ func newBot(cfg config) (*bot, error) {
 		}
 		s.RawIdentifyData = raw
 	} else {
-		// Bot intents: guild/DM messages + reactions + message content.
-		s.Identify.Intents = discordgo.IntentsGuildMessages |
+		// Bot intents: guild/thread state + guild/DM messages + reactions + message content.
+		s.Identify.Intents = discordgo.IntentsGuilds |
+			discordgo.IntentsGuildMessages |
 			discordgo.IntentsDirectMessages |
 			discordgo.IntentMessageContent |
 			discordgo.IntentsGuildMessageReactions |
@@ -76,6 +83,7 @@ func newBot(cfg config) (*bot, error) {
 
 func (b *bot) start(rc *chanlib.RouterClient) error {
 	b.rc = rc
+	b.snapshotCursors()
 	b.session.AddHandler(b.onMessage)
 	b.session.AddHandler(b.onReactionAdd)
 	b.session.AddHandler(b.onPress)
@@ -287,12 +295,24 @@ func cursorJID(jid, chID string) string {
 // replays its missed events and fires no Ready. Bot accounts receive their
 // guilds later, one GuildCreate each; DM channels are the ones with a cursor.
 func (b *bot) onReady(_ *discordgo.Session, r *discordgo.Ready) {
-	cursors, ok := b.readCursors()
+	b.cursorMu.Lock()
+	if b.readySession != "" && r.SessionID != b.readySession {
+		b.takeSnapshot()
+	}
+	b.readySession = r.SessionID
+	b.cursorMu.Unlock()
+	for _, g := range r.Guilds {
+		channels := slices.Concat(g.Channels, g.Threads)
+		if len(channels) == 0 {
+			continue
+		}
+		if cursors, ok := b.catchUpCursors(g.ID); ok {
+			b.catchUp(cursors, g.ID, channels)
+		}
+	}
+	cursors, ok := b.catchUpCursors("")
 	if !ok {
 		return
-	}
-	for _, g := range r.Guilds {
-		b.catchUp(cursors, g.ID, slices.Concat(g.Channels, g.Threads))
 	}
 	var dms []*discordgo.Channel
 	for jid := range cursors {
@@ -310,11 +330,38 @@ func (b *bot) onReady(_ *discordgo.Session, r *discordgo.Ready) {
 }
 
 func (b *bot) onGuildCreate(_ *discordgo.Session, g *discordgo.GuildCreate) {
-	cursors, ok := b.readCursors()
+	cursors, ok := b.catchUpCursors(g.ID)
 	if !ok {
 		return
 	}
 	b.catchUp(cursors, g.ID, slices.Concat(g.Channels, g.Threads))
+}
+
+// snapshotCursors keeps the stored cursors from before the gateway delivers,
+// because a live message moves a cursor past what was missed.
+func (b *bot) snapshotCursors() {
+	b.cursorMu.Lock()
+	defer b.cursorMu.Unlock()
+	b.takeSnapshot()
+}
+
+func (b *bot) takeSnapshot() {
+	b.bootCursors, _ = b.readCursors()
+	b.servedGuilds = map[string]bool{}
+}
+
+// catchUpCursors serves the snapshot once to each guild ("" is the DMs); a
+// later call reads the store, so an old snapshot re-delivers nothing.
+func (b *bot) catchUpCursors(guildID string) (map[string]uint64, bool) {
+	b.cursorMu.Lock()
+	snapshot := b.bootCursors
+	if snapshot != nil && !b.servedGuilds[guildID] {
+		b.servedGuilds[guildID] = true
+		b.cursorMu.Unlock()
+		return snapshot, true
+	}
+	b.cursorMu.Unlock()
+	return b.readCursors()
 }
 
 func (b *bot) readCursors() (map[string]uint64, bool) {
@@ -723,9 +770,12 @@ func typingChannel(jid, topic string) string {
 	return chanID(jid)
 }
 
-func (b *bot) Post(chanlib.PostRequest) (string, error) {
-	return "", chanlib.Unsupported("post", "discord",
-		"Discord has no broadcast-feed primitive. Use `send(jid=discord:<channel_id>, content=...)` — channels are the post surface.")
+func (b *bot) Post(req chanlib.PostRequest) (string, error) {
+	if len(req.MediaPaths) > 0 {
+		return "", chanlib.Unsupported("post", "discord",
+			"Discord post does not bundle media. Call `send_file` per attachment.")
+	}
+	return b.Send(chanlib.SendRequest{ChatJID: req.ChatJID, Content: req.Content})
 }
 
 func (b *bot) Like(req chanlib.LikeRequest) error {

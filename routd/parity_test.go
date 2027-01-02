@@ -302,21 +302,17 @@ func TestObserveMarksMessages(t *testing.T) {
 	}
 }
 
-// TestEngagementTopicRootNormalization: engagement recorded on the root topic
-// ("") also governs a thread message (topic="<thread>") that has no engagement
-// record of its own — the thread→root fallback (gated poll engTopic).
-func TestEngagementTopicRootNormalization(t *testing.T) {
+// TestEngagementOnTheChannelStaysThere: a window on the root topic ("") does not
+// carry into a thread that has no window of its own.
+func TestEngagementOnTheChannelStaysThere(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "eng"})
-	// engagement claimed on root topic for the chat → eng.
 	_ = db.SetEngagement("slack:T/C/X", "", "eng", time.Hour)
-	// a message arrives in a thread (its own topic, no engagement record).
 	last := core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
 		Content: "follow-up", Topic: "1700.0001", Timestamp: time.Now().UTC(), Verb: "message"}
 
-	folder, ok := loop.resolveGroup("slack:T/C/X", last)
-	if !ok || folder != "eng" {
-		t.Fatalf("resolve=%q,%v want eng,true (thread→root engagement)", folder, ok)
+	if folder, ok := loop.resolveGroup("slack:T/C/X", last); ok {
+		t.Fatalf("resolve=%q: a thread took the channel window", folder)
 	}
 }
 

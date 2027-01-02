@@ -518,7 +518,7 @@ The turn also opens an engagement window for the group on the chat and
 topic of the message, as a reply from that group would. A plain message in
 that chat or thread is then observed under the group. A mention starts a
 turn there. A reply to a message from the group goes back to it by the reply
-chain. A thread that starts later falls back to the chat window. The window
+chain. A thread that starts later has no window. The window
 ends as any window ends (`disengage`, or no reply within `ENGAGEMENT_TTL`).
 
 - **`#topic` at the start of a message.** `handlePrefixLayer` in
@@ -587,7 +587,7 @@ inbound row
    │ an observe rule ► stored, no turn                             │
    │ no match                                                      │
    ▼                                                               │
-3. engagement on (jid, topic), else on (jid, "") ──────────────────┤
+3. engagement on (jid, topic) ─────────────────────────────────────┤
    │ none                                                          ▼
    ▼                                         steer, in that folder: sticky
 route miss: held; onboarding if enabled      @ or #, slash command, prefix,
@@ -606,10 +606,13 @@ route miss: held; onboarding if enabled      @ or #, slash command, prefix,
    on an engaged chat overrides the folder of a matched rule. A matched `observe`
    rule on an engaged chat counts as engagement alone. A matched `?engaged` rule
    fires only on an engaged chat.
-3. **Engagement.** Engagement rescues a miss for a `message` or `mention`. The lookup uses the effective
-   topic. It then falls back to the root topic `""`, unless someone disengaged
-   that thread. A reply inside a thread therefore keeps the window that its
-   root started. `routd` never opens a window at ingress, because the folder is
+3. **Engagement.** Engagement rescues a miss for a `message` or `mention`. The lookup reads the window of
+   the effective topic only: a window on a channel, `(jid, "")`, does not reach its threads.
+   An answer can renew the window of the topic it lands in. A reply that opens a thread
+   leaves the channel deadline as it is. In a thread that a person started, only a live
+   window held by the agent's group can be renewed. A mention or a
+   reply to the agent still starts a turn there. A `disengage` with no topic ends every window that
+   the group holds on the chat, its threads included. `routd` never opens a window at ingress, because the folder is
    unknown until this step. A window opens when an answer lands in the chat,
    when a leading `@name` selects a group, or when the agent calls `engage`. Resolution runs before the
    miss handler, so an engaged chat never reaches onboarding. The grants of the
@@ -677,7 +680,7 @@ own Claude session, reply chain and message history.
                     ┌──────────────────────────────────────────────────┐
                     │ idle for two days ► routd drops it              │
                     │ no id ► routd mints one and runs SetSession      │
-                    │ BEFORE it calls runed                            │
+                    │ before calling runed                             │
                     └─────────────────────────┬────────────────────────┘
                                               │ RunRequest.SessionID
                                               ▼
@@ -689,20 +692,18 @@ own Claude session, reply chain and message history.
                                               ▼
                     ┌──────────────────────────────────────────────────┐
                     │ recordTurnResultAttempt: SetSession with the id  │
-                    │ the harness ran under; killed turns report none, │
-                    │ and the next turn resumes the id routd minted    │
+                    │ reported by the harness                          │
+                    │ no report after start ► keep the recorded id     │
                     └──────────────────────────────────────────────────┘
 ```
 
 <!-- /twin -->
 
-- **The session id is declared before the run.** `routd` mints the id of the
-  topic when it has none, and it stores the id in `sessions` before it calls
-  `runed`, see `dispatchRun` in `routd/dispatch.go`. Claude opens its session
-  under that id. A restart, a deadline or a crash can kill a turn before
-  `submit_turn`. The next turn in the topic then resumes the session
-  , see `routd/session_continuity_test.go`. Codex and pi start fresh under that id
-  and report their own, which `submit_turn` then stores, see BUGS `L432`.
+- **The session id is declared before the run.** `routd` records it before
+  it calls `runed`. A busy or unreachable runed leaves a newly allocated
+  session fresh for the replay. A session that reached the sandbox can
+  resume with its recorded id. The harness can report its own id through
+  `submit_turn`.
 - **An idle session expires.** When the cursor of the chat is older than
   two days, `routd` drops the session id of
   the topic before the spawn. A resume after days makes the agent mix stale

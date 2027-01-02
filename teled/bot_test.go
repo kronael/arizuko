@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -151,6 +154,17 @@ func TestMdToHTML(t *testing.T) {
 		{"`a < b > c`", "<code>a &lt; b &gt; c</code>"},
 		// unclosed bold stays literal — must not emit a dangling <b>.
 		{"**unclosed", "**unclosed"},
+		// links: http and https become anchors; URLs with _, *, & or " stay intact
+		// and escaped; links in code and other schemes stay literal.
+		{"[docs](https://example.com)", `<a href="https://example.com">docs</a>`},
+		{"[http](http://example.com/path)", `<a href="http://example.com/path">http</a>`},
+		{"[spec](https://example.com/a_b*c*d**e**?x=1&y=2)", `<a href="https://example.com/a_b*c*d**e**?x=1&amp;y=2">spec</a>`},
+		{`[quote](https://example.com/a"b)`, `<a href="https://example.com/a&quot;b">quote</a>`},
+		{"`[docs](https://example.com)`", `<code>[docs](https://example.com)</code>`},
+		{"```\n[docs](https://example.com)\n```", "<pre>[docs](https://example.com)\n</pre>"},
+		{"[js](javascript:alert(1))", "[js](javascript:alert(1))"},
+		{"[ftp](ftp://example.com/a)", "[ftp](ftp://example.com/a)"},
+		{"[mail](mailto:a@b.com)", "[mail](mailto:a@b.com)"},
 	}
 	for _, tt := range tests {
 		if got := mdToHTML(tt.in); got != tt.want {
@@ -566,5 +580,92 @@ func TestAudioKeepsPlatformMIME(t *testing.T) {
 	atts := router.Msgs[0].Attachments
 	if len(atts) != 1 || atts[0].Mime != msg.Audio.MimeType {
 		t.Fatalf("router received %+v, want MIME %s", atts, msg.Audio.MimeType)
+	}
+}
+
+// SendFile renders captions as HTML via mdToHTML and retries as plain text on
+// a Telegram 400 when markup changed the caption.
+func TestSendFileCaptionHTMLAndFallback(t *testing.T) {
+	type uploadCall struct {
+		method, caption, parseMode, replyTo, threadID string
+	}
+	var (
+		calls    []uploadCall
+		failHTML bool
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Split(r.URL.Path, "/")
+		method := parts[len(parts)-1]
+		if method == "getMe" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok":     true,
+				"result": map[string]any{"id": 1, "is_bot": true, "username": "TestBot"},
+			})
+			return
+		}
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			t.Errorf("parse multipart: %v", err)
+		}
+		call := uploadCall{
+			method:    method,
+			caption:   r.FormValue("caption"),
+			parseMode: r.FormValue("parse_mode"),
+			replyTo:   r.FormValue("reply_to_message_id"),
+			threadID:  r.FormValue("message_thread_id"),
+		}
+		calls = append(calls, call)
+		if failHTML && call.parseMode == "HTML" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": false, "error_code": 400, "description": "Bad Request: can't parse entities",
+			})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok":     true,
+			"result": map[string]any{"message_id": 77, "chat": map[string]any{"id": 55}, "date": 1700000000},
+		})
+	}))
+	defer srv.Close()
+
+	api, err := tgbotapi.NewBotAPIWithAPIEndpoint("tok", srv.URL+"/bot%s/%s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &bot{api: api, cfg: config{Name: "telegram"}}
+
+	photo := filepath.Join(t.TempDir(), "shot.png")
+	if err := os.WriteFile(photo, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rawCaption := "see [docs](https://example.com/a_b*c*?x=1&y=2)"
+	wantHTML := `see <a href="https://example.com/a_b*c*?x=1&amp;y=2">docs</a>`
+
+	if _, err := b.SendFile("telegram:1/user/55", photo, "shot.png", rawCaption, "telegram:1/user/55/9", "12", "", ""); err != nil {
+		t.Fatalf("SendFile HTML: %v", err)
+	}
+	if len(calls) != 1 || calls[0].parseMode != "HTML" || calls[0].caption != wantHTML {
+		t.Fatalf("HTML upload calls = %+v, want 1 HTML call with %q", calls, wantHTML)
+	}
+
+	calls = nil
+	if _, err := b.SendVoice("telegram:1/user/55", photo, rawCaption, "12", "", ""); err != nil {
+		t.Fatalf("SendVoice HTML: %v", err)
+	}
+	if len(calls) != 1 || calls[0].parseMode != "HTML" || calls[0].caption != wantHTML {
+		t.Fatalf("voice calls = %+v, want 1 HTML call with %q", calls, wantHTML)
+	}
+
+	calls = nil
+	failHTML = true
+	if _, err := b.SendFile("telegram:1/user/55", photo, "shot.png", rawCaption, "telegram:1/user/55/9", "12", "", ""); err != nil {
+		t.Fatalf("SendFile fallback: %v", err)
+	}
+	if len(calls) != 2 || calls[0].parseMode != "HTML" || calls[1].parseMode != "" || calls[1].caption != rawCaption || calls[1].replyTo != "9" || calls[1].threadID != "12" {
+		t.Fatalf("fallback calls = %+v, want HTML then plain retry preserving reply/thread", calls)
+	}
+
+	calls = nil
+	if _, err := b.SendFile("telegram:1/user/55", photo, "shot.png", "plain", "", "", "", ""); err == nil || len(calls) != 1 {
+		t.Fatalf("unchanged caption retry: err=%v calls=%+v, want error after 1 attempt", err, calls)
 	}
 }

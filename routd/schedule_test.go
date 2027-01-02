@@ -3,6 +3,8 @@ package routd
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -425,6 +427,161 @@ func TestScheduledRunLogsItsOutcome(t *testing.T) {
 	}
 }
 
+// A compaction that reports success must have logged its outcome in this run.
+func TestCompactionTaskOutcomeChecksCompactLog(t *testing.T) {
+	for name, c := range map[string]struct {
+		result, logged string
+		age            time.Duration
+		status, inErr  string
+	}{
+		"no log":            {"success", "", 0, tasks.RunError, ".compact-log.jl"},
+		"written":           {"success", "WRITE", 0, tasks.RunSuccess, ""},
+		"nothing to do":     {"success", "SKIP_NO_SOURCES", 0, tasks.RunSuccess, ""},
+		"validation failed": {"success", "SKIP_VALIDATION_FAIL", 0, tasks.RunError, "validation"},
+		"an earlier run":    {"success", "WRITE", time.Hour, tasks.RunError, ".compact-log.jl"},
+		"spent budget":      {"budget", "", 0, tasks.RunError, "Budget"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, srv, _ := newTestRoutd(t)
+			groupsDir := t.TempDir()
+			srv.SetDirs(groupsDir, "")
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				t.Fatal(err)
+			}
+			past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+			task := core.Task{ID: "demo-mem-0", Owner: "demo", ChatJID: "demo", ContextMode: "isolated", Prompt: "/compact-memories episodes day", NextRun: &past, Status: core.TaskActive}
+			if err := tasks.CreateTask(db.Store, task); err != nil {
+				t.Fatal(err)
+			}
+			turnID := core.ScheduledTurnID(task.ID, past)
+			srv.loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
+				if c.logged != "" {
+					dir := filepath.Join(groupsDir, "demo", "episodes")
+					if err := os.MkdirAll(dir, 0o755); err != nil {
+						t.Error(err)
+					}
+					if err := os.WriteFile(filepath.Join(dir, ".compact-log.jl"), fmt.Appendf(nil, `{"ts":%q,"outcome":%q}`+"\n",
+						time.Now().Add(-c.age).UTC().Format(time.RFC3339), c.logged), 0o644); err != nil {
+						t.Error(err)
+					}
+				}
+				if _, err := srv.recordTurnResult(turnID, apiv1.TurnResult{TurnID: turnID, Status: c.result}); err != nil {
+					t.Error(err)
+				}
+				return runedv1.RunOutcome{RunID: "r1", Outcome: runedv1.OutcomeOK}, nil
+			})
+			srv.fireTasks()
+			if err := srv.loop.processGroupMessages("demo"); err != nil {
+				t.Fatal(err)
+			}
+			logs := tasks.ReadTaskRunLogs(db.Store, task.ID, 10)
+			if len(logs) != 2 || logs[0].Status != c.status || !strings.Contains(logs[0].Error, c.inErr) {
+				t.Fatalf("logs = %+v, want %s with %q", logs, c.status, c.inErr)
+			}
+		})
+	}
+}
+
+// A continuation is a turn of its own: the line the fire turn wrote before the
+// checkpoint is still this run's.
+func TestCompactionTaskContinuationKeepsTheFireTurnsLog(t *testing.T) {
+	db := memDB(t)
+	if err := tasks.CreateTask(db.Store, core.Task{ID: "weekly", Owner: "demo", ChatJID: "demo", Prompt: "/compact-memories diary week", Cron: "0 3 * * 1", Status: core.TaskActive}); err != nil {
+		t.Fatal(err)
+	}
+	fired := time.Now().UTC().Add(-time.Minute)
+	if err := tasks.RecordTaskRun(db.Store, tasks.TaskRunLog{TaskID: "weekly", Status: tasks.RunQueued, RunAt: fired}); err != nil {
+		t.Fatal(err)
+	}
+	groupsDir := t.TempDir()
+	dir := filepath.Join(groupsDir, "demo", "diary")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	line := fmt.Sprintf(`{"ts":%q,"outcome":"WRITE"}`+"\n", fired.Add(10*time.Second).Format(time.RFC3339))
+	if err := os.WriteFile(filepath.Join(dir, ".compact-log.jl"), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	next := turns.TurnContext{TurnID: core.CheckpointPrefix + "x", TriggerMsgID: core.ScheduledTurnID("weekly", fired), Folder: "demo", StartedAt: time.Now()}
+	turn.RecordTaskOutcome(db.Store, groupsDir, next, tasks.RunSuccess, "", nil)
+	if task, _ := tasks.GetTask(db.Store, "weekly"); task.LastStatus != tasks.RunSuccess {
+		t.Fatalf("task = %+v, want success", task)
+	}
+}
+
+// A memory task posts to no chat; a task that reminds someone does.
+func TestScheduledRunOfAMemoryTaskPostsToNoChat(t *testing.T) {
+	const chat = "telegram:group/1"
+	for name, c := range map[string]struct {
+		prompt, mode string
+		silent       bool
+	}{
+		"memory task":          {"/compact-memories episodes day", "isolated", true},
+		"memory task in group": {"/compact-memories diary week", "group", true},
+		"reminder":             {"remind them of the standup", "group", false},
+		"isolated reminder":    {"remind them of the standup", "isolated", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, loop, _ := recLoop(t)
+			srv := NewServer(db, loop, nil, nil, 0, "")
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				t.Fatal(err)
+			}
+			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + chat, Target: "demo"}})
+			past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+			if err := tasks.CreateTask(db.Store, core.Task{ID: "demo-mem-0", Owner: "demo", ChatJID: chat, ContextMode: c.mode, Prompt: c.prompt, NextRun: &past, Status: core.TaskActive}); err != nil {
+				t.Fatal(err)
+			}
+			ran := false
+			loop.srv = srv
+			loop.runner = runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+				ran = true
+				ipcDir, err := loop.folders.IpcPath("demo")
+				if err != nil {
+					return runedv1.RunOutcome{}, err
+				}
+				sock := groupfolder.IpcSocket(groupfolder.TurnIpcDir(ipcDir, req.TurnID))
+				_, errText := callToolOverSock(t, sock, "reply",
+					map[string]any{"chatJid": chat, "text": "done", "output_type": "plain"})
+				if strings.Contains(errText, "silent scheduled task") != c.silent {
+					t.Errorf("reply = %q, want silent %v", errText, c.silent)
+				}
+				return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
+			})
+			srv.fireTasks()
+			for _, jid := range []string{chat, "demo"} {
+				if err := loop.processAndReplay(jid); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !ran {
+				t.Fatal("the task's turn did not run")
+			}
+		})
+	}
+}
+
+// A continuation of a memory task has a turn id of its own and stays silent.
+func TestContinuationOfAMemoryTaskIsSilent(t *testing.T) {
+	db := memDB(t)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tasks.CreateTask(db.Store, core.Task{ID: "mem", Owner: "demo", ChatJID: "demo", ContextMode: "group", Prompt: "/compact-memories diary week", Status: core.TaskActive}); err != nil {
+		t.Fatal(err)
+	}
+	next := core.CheckpointPrefix + "x"
+	if _, err := turns.OpenTurnContext(db.Store, next, "demo", "", "demo", core.ScheduledSender, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := turns.SetTurnTriggerMsg(db.Store, next, core.ScheduledTurnID("mem", time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if !isSilentScheduledTurn(db.Store, turnMCP{turnID: next, trigger: core.ScheduledSender, folder: "demo"}) {
+		t.Fatal("the continuation may post to a chat")
+	}
+}
+
 // A continuation logs for the task of its trigger and cannot turn the failure of
 // the run's command into a success. Another turn logs nothing.
 func TestScheduledContinuationLogsForItsTask(t *testing.T) {
@@ -438,7 +595,7 @@ func TestScheduledContinuationLogsForItsTask(t *testing.T) {
 		task, _ := tasks.GetTask(db.Store, "daily")
 		return tasks.Health(task, time.Now())
 	}
-	turn.RecordTaskOutcome(db.Store, turns.TurnContext{TurnID: "m1", TriggerMsgID: "m1"}, tasks.RunSuccess, "", nil)
+	turn.RecordTaskOutcome(db.Store, "", turns.TurnContext{TurnID: "m1", TriggerMsgID: "m1"}, tasks.RunSuccess, "", nil)
 	if got := health(); got != "no run yet" {
 		t.Fatalf("another turn changed the task: %q", got)
 	}
@@ -448,13 +605,13 @@ func TestScheduledContinuationLogsForItsTask(t *testing.T) {
 		}
 	}
 	queued()
-	turn.RecordTaskOutcome(db.Store, first, tasks.RunSuccess, "", &apiv1.CommandOutcome{Exit: 2, Changed: true})
-	turn.RecordTaskOutcome(db.Store, next, tasks.RunSuccess, "", nil)
+	turn.RecordTaskOutcome(db.Store, "", first, tasks.RunSuccess, "", &apiv1.CommandOutcome{Exit: 2, Changed: true})
+	turn.RecordTaskOutcome(db.Store, "", next, tasks.RunSuccess, "", nil)
 	if got := health(); !strings.HasPrefix(got, "failing") || !strings.Contains(got, "exits 2") {
 		t.Fatalf("health = %q, want the command's failure", got)
 	}
 	queued()
-	turn.RecordTaskOutcome(db.Store, next, tasks.RunSuccess, "", nil)
+	turn.RecordTaskOutcome(db.Store, "", next, tasks.RunSuccess, "", nil)
 	if got := health(); !strings.HasPrefix(got, "ok") {
 		t.Fatalf("health of the next run = %q, want ok", got)
 	}

@@ -98,13 +98,13 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
     // credential.
     { id: 'gh-write-gate', event: 'PreToolUse', matcher: 'Bash', run: async (ev) => ghWriteGate(ev) },
     { id: 'gh-text', event: 'PreToolUse', matcher: 'Bash', run: (ev) => runPython(ctx.home, 'gh_text_lint.py', ev) },
-    { id: 'tool-log-pre', event: 'PreToolUse', run: async (ev) => toolLogPre(ev) },
+    { id: 'tool-log-pre', event: 'PreToolUse', run: async (ev) => toolLogPre(ev, ctx.turnID) },
     // The catch-all. The write gate above covers claude's write TOOLS only: Bash
     // reaches the same files without them (BUGS J8), and codex writes with
     // `apply_patch`, so `Write|Edit|MultiEdit` never fires there. No matcher —
     // it rechecks the filesystem after every tool, mtime-gated.
     { id: 'skill-rescan', event: 'PostToolUse', run: async (ev) => rescan(ev) },
-    { id: 'tool-log-post', event: 'PostToolUse', run: async (ev) => toolLogPost(ev) },
+    { id: 'tool-log-post', event: 'PostToolUse', run: async (ev) => toolLogPost(ev, ctx.turnID) },
     { id: 'completion', event: 'PostToolUse', run: completion },
     { id: 'completion-failure', event: 'PostToolUseFailure', run: completion },
   ];

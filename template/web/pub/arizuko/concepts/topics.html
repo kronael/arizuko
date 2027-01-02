@@ -91,7 +91,7 @@
                     ┌──────────────────────────────────────────────────┐
                     │ idle for two days ► routd drops it              │
                     │ no id ► routd mints one and runs SetSession      │
-                    │ BEFORE it calls runed                            │
+                    │ before calling runed                             │
                     └─────────────────────────┬────────────────────────┘
                                               │ RunRequest.SessionID
                                               ▼
@@ -103,15 +103,15 @@
                                               ▼
                     ┌──────────────────────────────────────────────────┐
                     │ recordTurnResultAttempt: SetSession with the id  │
-                    │ the harness ran under; killed turns report none, │
-                    │ and the next turn resumes the id routd minted    │
+                    │ reported by the harness                          │
+                    │ no report after start ► keep the recorded id     │
                     └──────────────────────────────────────────────────┘
 </code></pre>
-    <p><code>routd</code> records the id before the sandbox starts and never learns it from the sandbox afterwards. So a turn that a deploy or a deadline stops leaves a transcript, and the next turn continues it. A chat that is idle for two days starts a new session.</p>
+    <p><code>routd</code> records the session ID before it calls <code>runed</code>. If runed is busy or unreachable, a newly allocated session stays fresh on replay. A fresh platform thread session can receive the stored first message and prior thread messages as observed context.</p>
 
     <h2>A topic isolates the session and the reply chain</h2>
     <p>The agent keeps one Claude session per pair of folder and topic. So <code>/new #support</code> resets the support thread and changes nothing else in the folder. The store also records the last bot message per topic, so replies on the platform attach to the correct message.</p>
-    <p>For the web channel, <code>routd</code> groups inbound messages by topic and runs one agent per topic, one after another.</p>
+    <p>For the web channel, <code>routd</code> groups inbound messages by topic. Different topics can run at the same time within the instance limit. The prompt lists other running topics of the folder in <code>active_topics</code>.</p>
 
     <h2>A fork copies the parent transcript</h2>
     <p>A fork copies the Claude Code session file of the parent topic to a new session UUID. The child resumes from the end of the parent. Every earlier turn is already in the history of the child, because the child got the real session file and not a summary. The <code>sessions</code> row records <code>parent_topic</code> and <code>forked_at</code> for audit.</p>
