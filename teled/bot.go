@@ -739,14 +739,6 @@ func (b *bot) request(m tgbotapi.Chattable, out any) error {
 	return nil
 }
 
-func (b *bot) sendUpload(m tgbotapi.Chattable) (string, error) {
-	id, err := b.requestUpload(m)
-	if err != nil {
-		return "", classifySendErr(err, "")
-	}
-	return id, nil
-}
-
 // threadMsgID parses a Telegram forum-topic id; 0 means no thread.
 func threadMsgID(threadID string) int {
 	if threadID == "" {
@@ -764,10 +756,12 @@ func (b *bot) SendVoice(jid, audioPath, caption, threadID, _, _ string) (string,
 	if err != nil {
 		return "", err
 	}
-	v := tgbotapi.NewVoice(id, tgbotapi.FilePath(audioPath))
-	v.Caption = caption
-	v.MessageThreadID = threadMsgID(threadID)
-	return b.sendUpload(v)
+	return b.sendHTML(caption, "", func(text, parseMode string) (string, error) {
+		v := tgbotapi.NewVoice(id, tgbotapi.FilePath(audioPath))
+		v.Caption, v.ParseMode = text, parseMode
+		v.MessageThreadID = threadMsgID(threadID)
+		return b.requestUpload(v)
+	})
 }
 
 func (b *bot) Typing(jid, _ string, on bool) { b.typing.Set(jid, on) }

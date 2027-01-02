@@ -648,6 +648,14 @@ func TestSendFileCaptionHTMLAndFallback(t *testing.T) {
 	}
 
 	calls = nil
+	if _, err := b.SendVoice("telegram:1/user/55", photo, rawCaption, "12", "", ""); err != nil {
+		t.Fatalf("SendVoice HTML: %v", err)
+	}
+	if len(calls) != 1 || calls[0].parseMode != "HTML" || calls[0].caption != wantHTML {
+		t.Fatalf("voice calls = %+v, want 1 HTML call with %q", calls, wantHTML)
+	}
+
+	calls = nil
 	failHTML = true
 	if _, err := b.SendFile("telegram:1/user/55", photo, "shot.png", rawCaption, "telegram:1/user/55/9", "12", "", ""); err != nil {
 		t.Fatalf("SendFile fallback: %v", err)
