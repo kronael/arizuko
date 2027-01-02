@@ -165,3 +165,63 @@ func TestFolderSendReplyReturnsOnceWithoutBouncing(t *testing.T) {
 		t.Fatalf("turns = %v, want a,b,a", ran)
 	}
 }
+
+// A member folder hands work to a topic of its own without a grant, and that
+// topic's turn is one hop from the person; another folder still needs one.
+func TestFolderSendToOwnTopic(t *testing.T) {
+	db, loop, _ := recLoop(t)
+	srv := NewServer(db, loop, nil, nil, 0, "")
+	for _, folder := range []string{"a", "b"} {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=telegram:group/1", Target: "a"}})
+	const topic = "github:o/r/pr/42"
+	var ran []string
+	loop.srv = srv
+	loop.runner = runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		ran = append(ran, string(req.Folder)+"#"+req.Topic)
+		if len(ran) > 1 {
+			return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
+		}
+		ipcDir, err := loop.folders.IpcPath("a")
+		if err != nil {
+			return runedv1.RunOutcome{}, err
+		}
+		sock := groupfolder.IpcSocket(groupfolder.TurnIpcDir(ipcDir, req.TurnID))
+		send := func(jid string) string {
+			_, errText := callToolOverSock(t, sock, "send",
+				map[string]any{"chatJid": jid, "text": "review it", "output_type": "plain"})
+			return errText
+		}
+		if errText := send("a#" + topic); errText != "" {
+			t.Errorf("a sends to its own topic: %s", errText)
+		}
+		if errText := send("b#" + topic); !strings.Contains(errText, "granted scope") {
+			t.Errorf("a sends to b's topic without a grant = %q, want refused", errText)
+		}
+		return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
+	})
+
+	if err := db.PutMessage(core.Message{ID: "human", ChatJID: "telegram:group/1", Sender: "telegram:user/2",
+		Content: "hand it over", Timestamp: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := loop.processAndReplay("telegram:group/1"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := messages.MessagesSince(db.Store, "a", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Topic != topic || rows[0].Hops != 1 {
+		t.Fatalf("a's input = %+v, want one row in topic %s at hop 1", rows, topic)
+	}
+	if err := loop.processAndReplay("a"); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 2 || ran[1] != "a#"+topic {
+		t.Fatalf("turns = %v, want the second in a#%s", ran, topic)
+	}
+}

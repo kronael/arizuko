@@ -31,6 +31,15 @@ func TestSendGroupAndPlatform(t *testing.T) {
 	if errText != "" || len(messages) != 1 || messages[0].ChatJID != "world/peer" || messages[0].Content != "hi" || messages[0].ForwardedFrom != "world/a" || result["id"] != messages[0].ID {
 		t.Fatalf("group send: result %v error %q messages %+v", result, errText, messages)
 	}
+	before := len(messages)
+	_, errText = callTool(t, sock, "send", map[string]any{"chatJid": "world/a#github:o/r/pr/42", "text": "handover"})
+	if errText != "" || len(messages) != before+1 {
+		t.Fatalf("topic handover: error %q messages %+v", errText, messages)
+	}
+	if m := messages[before]; m.ChatJID != "world/a" || m.Topic != "github:o/r/pr/42" || m.ForwardedFrom != "" {
+		t.Fatalf("topic handover row = %+v, want topic in world/a with no return address", m)
+	}
+	messages = messages[:before]
 	_, errText = callTool(t, sock, "send", map[string]any{"chatJid": "world/denied", "text": "hi"})
 	if !strings.Contains(errText, "granted scope") || len(messages) != 1 {
 		t.Fatalf("denied send: error %q messages %+v", errText, messages)

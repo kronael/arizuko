@@ -412,9 +412,13 @@ var SyntheticSenders = []string{
 const MaxHops = 2
 
 func PostGroup(putMessage func(core.Message) error, folder, text, origin string) (string, error) {
+	return PostGroupTopic(putMessage, folder, "", text, origin)
+}
+
+func PostGroupTopic(putMessage func(core.Message) error, folder, topic, text, origin string) (string, error) {
 	id := core.MsgID(core.GroupMsgPrefix)
 	err := putMessage(core.Message{
-		ID: id, ChatJID: folder, Sender: DelegateSender,
+		ID: id, ChatJID: folder, Topic: topic, Sender: DelegateSender,
 		Content: text, Timestamp: time.Now().UTC(), ForwardedFrom: origin,
 	})
 	return id, err
