@@ -16,7 +16,7 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest.mock import patch
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/itinerary/scripts'
+SCRIPTS = Path(__file__).resolve().parents[2] / 'ant/skills/itinerary/scripts'
 LINT = SCRIPTS / 'trip_lint.py'
 LINK = SCRIPTS / 'link_check.py'
 CENSUS = SCRIPTS / 'osm_census.py'
@@ -182,7 +182,7 @@ class ItineraryToolsTests(unittest.TestCase):
         self.assertIn('without opening time', self.run_lint('--rule', 'meal-lines').stdout)
 
     def test_valid_fixture_passes_every_rule(self):
-        valid = SCRIPTS.parents[2] / 'tests/fixtures/valid'
+        valid = Path(__file__).parent / 'fixtures/valid'
         result = subprocess.run([sys.executable, '-B', str(LINT), str(valid)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn('WARN', result.stdout)
@@ -310,7 +310,7 @@ class ItineraryToolsTests(unittest.TestCase):
         self.assertEqual(calls[-1], ('close',))
 
     def test_persona_frontmatter_has_the_summary_routd_reads(self):
-        persona = (SCRIPTS.parents[2] / 'group/PERSONA.md').read_text()
+        persona = (Path(__file__).resolve().parents[2] / 'packages/trip-computer/group/PERSONA.md').read_text()
         frontmatter = persona.split('---')[1]
         self.assertRegex(frontmatter, r'(?m)^summary: \|\n  \S')
 
