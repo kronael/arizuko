@@ -94,3 +94,5 @@ the fact file(s) as CLAUDE.md § Rigor says. A part of the question that no
 surviving fact covers is answered "not verified", with the sources tried.
 The main point comes first, in at most five lines. A risk or a condition stands
 next to the point it limits. In a chat write points, not a table.
+Before sending, run a minimality check. Cut any paragraph, caveat or citation
+that does not change the answer.

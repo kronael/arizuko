@@ -232,3 +232,25 @@ func TestOracleSkillHasAuthProbeAndIssuesNotice(t *testing.T) {
 		}
 	}
 }
+
+func TestFindHubAndHumanizeTriggers(t *testing.T) {
+	for _, skill := range []string{"find", "hub"} {
+		body := read(t, "ant/skills/"+skill+"/SKILL.md")
+		for _, want := range []string{"minimality check", "risk", "condition", "five lines", "points", "table"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s lacks %q in its answer rules", skill, want)
+			}
+		}
+	}
+
+	body := read(t, "ant/skills/humanize/SKILL.md")
+	_, body, _ = strings.Cut(body, "---\n")
+	header, _, _ := strings.Cut(body, "\n---")
+	description, triggers, _ := strings.Cut(header, "when_to_use:")
+	triggers, _, _ = strings.Cut(triggers, "\n")
+	for _, want := range []string{"talk", "slides", "presentation", "speech"} {
+		if !strings.Contains(description, want) || !strings.Contains(triggers, want) {
+			t.Errorf("humanize lacks %q in its description or triggers", want)
+		}
+	}
+}
