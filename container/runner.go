@@ -31,7 +31,7 @@ func ComposeGroup(cfg *core.Config, folder string, mix []Product, managed []stri
 	var overrides []string
 	err := setupGroup(cfg, folder, func(groupDir string) error {
 		var berr error
-		out, overrides, berr = BlendProducts(groupDir, mix, managed)
+		out, overrides, berr = BlendProducts(cfg.GroupsDir, groupDir, mix, managed)
 		return berr
 	})
 	return out, overrides, err

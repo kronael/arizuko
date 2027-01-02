@@ -83,7 +83,7 @@ func TestProductManifestSourceRefusal(t *testing.T) {
 				"arizuko.yml": body, "PERSONA.md": "must not land",
 			})
 			group := filepath.Join(root, "group")
-			_, _, err := BlendProducts(group, []Product{product}, nil)
+			_, _, err := BlendProducts(filepath.Dir(group), group, []Product{product}, nil)
 			if err == nil || !strings.Contains(err.Error(), "arizuko.yml") {
 				t.Errorf("invalid source accepted: %v", err)
 			}

@@ -29,7 +29,7 @@ proxy process.
 - `ComposeGroup(cfg, folder, mix, managed) ([]Blended, []string, error)` — the
   same group dir, written from the ordered package selection; the strings are
   the override lines
-- `BlendProducts(groupDir, mix, managed) ([]Blended, []string, error)` — the
+- `BlendProducts(groupsDir, groupDir, mix, managed) ([]Blended, []string, error)` — the
   group payload write; `Product` names a package, `Blended` reports the files
   one package owns in the group folder, `managed` lists the files that the
   previous write copied
@@ -79,6 +79,9 @@ package into the group folder, and the write replaces any agent edit. The
 container stores the list of files that it copied, not their hashes. A file
 that a package stops shipping is removed. A file that no package ships stays
 the file of the group.
+
+The sync follows no link inside a group folder. A link in the place of a package
+file is replaced by the file. A linked folder on the way to one fails the sync.
 
 runed adds a deny rule `Edit(~/<path>)` to the Claude Code settings of the turn
 for each package file. The rule tells the agent not to edit the file. It is

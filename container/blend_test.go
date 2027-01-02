@@ -26,7 +26,7 @@ func TestBlendBacksUpLocalEdit(t *testing.T) {
 	a := mkProduct(t, root, "a", map[string]string{"facts/f.md": "package"})
 	group := filepath.Join(root, "group")
 	writeFile(t, filepath.Join(group, "facts/f.md"), "mine")
-	_, notes, err := BlendProducts(group, []Product{a}, nil)
+	_, notes, err := BlendProducts(root, group, []Product{a}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,6 +42,48 @@ func TestBlendBacksUpLocalEdit(t *testing.T) {
 	}
 	if !slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, filepath.Join(group, backupDir, runs[0])) }) {
 		t.Errorf("notes %q do not name the backup", notes)
+	}
+}
+
+// An agent can put a link where a package file stands. The sync reads nothing
+// through it, writes nothing through it and removes nothing through it.
+func TestBlendFollowsNoLinkOfTheGroup(t *testing.T) {
+	root := t.TempDir()
+	a := mkProduct(t, root, "a", map[string]string{"PERSONA.md": "package", "facts/f.md": "package"})
+	groups := filepath.Join(root, "groups")
+	group, secret := filepath.Join(groups, "g"), filepath.Join(root, "secret")
+	writeFile(t, secret, "host secret")
+	writeFile(t, filepath.Join(group, "facts/f.md"), "package")
+	if err := os.Symlink(secret, filepath.Join(group, "PERSONA.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := BlendProducts(groups, group, []Product{a}, []string{"PERSONA.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, root, "secret"); got != "host secret" {
+		t.Errorf("link target = %q, want it untouched", got)
+	}
+	if got := read(t, group, "PERSONA.md"); got != "package" {
+		t.Errorf("PERSONA.md = %q, want the package bytes", got)
+	}
+	if runs := backupRuns(t, group); len(runs) != 0 {
+		t.Errorf("backup runs = %v: the link target was copied into the group", runs)
+	}
+
+	victim := filepath.Join(groups, "other")
+	writeFile(t, filepath.Join(victim, "f.md"), "theirs")
+	if err := os.RemoveAll(filepath.Join(group, "facts")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(group, "facts")); err != nil {
+		t.Fatal(err)
+	}
+	empty := mkProduct(t, root, "empty", map[string]string{})
+	if _, _, err := BlendProducts(groups, group, []Product{empty}, []string{"facts/f.md"}); err == nil {
+		t.Error("a linked folder was accepted")
+	}
+	if got := read(t, victim, "f.md"); got != "theirs" {
+		t.Errorf("another group's file = %q, want it untouched", got)
 	}
 }
 
@@ -109,7 +151,7 @@ func read(t *testing.T, parts ...string) string {
 // and fails on refusal.
 func blendInto(t *testing.T, groupDir string, mix []Product, managed []string) []Blended {
 	t.Helper()
-	out, _, err := BlendProducts(groupDir, mix, managed)
+	out, _, err := BlendProducts(filepath.Dir(groupDir), groupDir, mix, managed)
 	if err != nil {
 		t.Fatalf("BlendProducts: %v", err)
 	}
@@ -161,7 +203,7 @@ func TestBlendLastProviderWins(t *testing.T) {
 		"PERSONA.md": "persona B", "facts/x.md": "fact B", "README.md": "b readme",
 	})
 	group := filepath.Join(root, "group")
-	out, overrides, err := BlendProducts(group, []Product{a, b}, nil)
+	out, overrides, err := BlendProducts(root, group, []Product{a, b}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +313,7 @@ func TestBlendRefusesProductMigrations(t *testing.T) {
 	})
 	group := filepath.Join(root, "group")
 
-	_, _, err := BlendProducts(group, []Product{a}, nil)
+	_, _, err := BlendProducts(root, group, []Product{a}, nil)
 	if err == nil {
 		t.Fatal("a product shipping migrations/ applied cleanly and ran nothing")
 	}
@@ -295,7 +337,7 @@ func TestBlendRefusesProductTasks(t *testing.T) {
 	})
 	group := filepath.Join(root, "group")
 
-	_, _, err := BlendProducts(group, []Product{a}, nil)
+	_, _, err := BlendProducts(root, group, []Product{a}, nil)
 	if err == nil {
 		t.Fatal("a product shipping tasks.toml applied cleanly and scheduled nothing")
 	}
@@ -321,7 +363,7 @@ func TestBlendSettingsRefusesMcpServers(t *testing.T) {
 		".claude/settings.json": `{"mcpServers":{"alpha":{"command":"a"}},"outputStyle":"telegram"}`,
 	})
 
-	_, _, err := BlendProducts(filepath.Join(root, "group"), []Product{a}, nil)
+	_, _, err := BlendProducts(root, filepath.Join(root, "group"), []Product{a}, nil)
 	if err == nil {
 		t.Fatal("a product declaring mcpServers applied cleanly and did nothing")
 	}
@@ -359,7 +401,7 @@ func TestBlendSettingsUnionsOtherKeys(t *testing.T) {
 	dup := mkProduct(t, root, "dup", map[string]string{
 		".claude/settings.json": `{"outputStyle":"slack"}`,
 	})
-	if _, _, err := BlendProducts(filepath.Join(root, "g2"), []Product{a, dup}, nil); err == nil {
+	if _, _, err := BlendProducts(root, filepath.Join(root, "g2"), []Product{a, dup}, nil); err == nil {
 		t.Fatal("a settings.json key collision was accepted")
 	}
 }
@@ -402,7 +444,7 @@ func TestBlendPayloadPaths(t *testing.T) {
 			}
 			writeFile(t, filepath.Join(product.Dir, "group", filepath.FromSlash(rel)), body)
 			group := filepath.Join(root, "group")
-			_, _, err := BlendProducts(group, []Product{product}, nil)
+			_, _, err := BlendProducts(root, group, []Product{product}, nil)
 			if rel == "tasks.toml" || rel == "migrations/001-x.md" {
 				if err == nil || !strings.Contains(err.Error(), "—") || !strings.Contains(err.Error(), "container/README.md") {
 					t.Fatalf("refusal must name the working route and documentation: %v", err)
