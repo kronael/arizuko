@@ -127,7 +127,7 @@ the table from the `caps` of each adapter in `<adapter>/main.go`, or from the
 | `reply`      | ✓     | ✓     | ✓     | ✓     | ✓     | ✓¹   | ✓²    |
 | `send_file`  | ✓     | ✓     | ✓     |       | ✓     | ✓¹   |       |
 | `send_voice` | ✓     |       | ✓     |       | ✓     |      |       |
-| `post`       |       | ✓     | ✓     |       |       |      |       |
+| `post`       | ✓     | ✓     | ✓     |       |       |      |       |
 | `like`       | ✓     | ✓     | ✓     |       | ✓     |      |       |
 | `dislike`    |       | ✓     |       |       |       |      |       |
 | `delete`     | ✓     | ✓     | ✓     |       | ✓     |      |       |

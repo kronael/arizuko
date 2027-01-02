@@ -770,9 +770,12 @@ func typingChannel(jid, topic string) string {
 	return chanID(jid)
 }
 
-func (b *bot) Post(chanlib.PostRequest) (string, error) {
-	return "", chanlib.Unsupported("post", "discord",
-		"Discord has no broadcast-feed primitive. Use `send(jid=discord:<channel_id>, content=...)` — channels are the post surface.")
+func (b *bot) Post(req chanlib.PostRequest) (string, error) {
+	if len(req.MediaPaths) > 0 {
+		return "", chanlib.Unsupported("post", "discord",
+			"Discord post does not bundle media. Call `send_file` per attachment.")
+	}
+	return b.Send(chanlib.SendRequest{ChatJID: req.ChatJID, Content: req.Content})
 }
 
 func (b *bot) Like(req chanlib.LikeRequest) error {

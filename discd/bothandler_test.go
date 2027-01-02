@@ -111,6 +111,23 @@ func TestBotHandler_Send(t *testing.T) {
 	assertPath(t, rec, "POST", "/channels/ch-1/messages")
 }
 
+func TestBotHandler_PostSendsTextToChannel(t *testing.T) {
+	rec := &recorded{}
+	srv := newRecordingDiscordServer(t, rec)
+	defer srv.Close()
+	defer mockAllDiscordEndpoints(srv.URL)()
+
+	b := &bot{session: newTestSession(t)}
+	id, err := b.Post(chanlib.PostRequest{ChatJID: "discord:ch-1", Content: "news"})
+	if err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if id != "msg-ok" {
+		t.Errorf("id = %q", id)
+	}
+	assertPath(t, rec, "POST", "/channels/ch-1/messages")
+}
+
 func TestBotHandler_Like(t *testing.T) {
 	rec := &recorded{}
 	srv := newRecordingDiscordServer(t, rec)
@@ -259,7 +276,7 @@ func TestBotHandler_UnsupportedHints(t *testing.T) {
 		err  error
 	}{
 		{"forward", mustErr(b.Forward(chanlib.ForwardRequest{}))},
-		{"post", mustErr(b.Post(chanlib.PostRequest{}))},
+		{"post", mustErr(b.Post(chanlib.PostRequest{MediaPaths: []string{"/tmp/a.png"}}))},
 		{"dislike", b.Dislike(chanlib.DislikeRequest{})},
 	}
 	for _, c := range cases {

@@ -18,7 +18,7 @@ Some calls wait for an approval. The call stays open and returns the real result
 | write to another chat, or start something there | `send` |
 | give another group a job | `send` with its full folder as `chatJid`; put your folder in the text when you need an answer |
 | relay a person's message word for word | `forward`, inside Telegram; elsewhere quote it with its author in `send` |
-| publish | `post` (Slack, Telegram text), `send` to the channel on Discord |
+| publish | `post` (Slack; Discord and Telegram text) |
 | show the state of long work in one message | `edit` your own message; `pin_message` keeps it in sight |
 | tell the operator about a fault of arizuko | `/issues`, which sends to `#issues` |
 
