@@ -1394,7 +1394,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 	titleArg := mcp.WithString("title", mcp.Description("Short, descriptive thread title. Required to start a Discord thread; pass title if delivery refuses without it. On an existing thread, a title renames it; omit it to keep the name. Discord adds 🤖 and clamps to 100 characters."))
 	outputTypeArg := mcp.WithString("output_type", mcp.Required(), mcp.Enum(OutputTypes...),
 		mcp.Description("What the text is; a small check runs before delivery. factual: a claim or history answer the reader relies on, names its source or says \"unverified\". correction: names what you said wrong, what is true, and the source. decision: one recommendation or decision, with its source. plain: anything else (acknowledgement, question, progress, chat). For a group folder or #issues pass plain."))
-	registerRaw("send", "Send a notification or a message to an explicit chat or group folder. Each send to a group queues a turn in that group's session and workspace; `<folder>#<topic>` queues it in that topic, and your own folder there hands work to another topic of yours; include the return address in the text when an answer is needed. Group sends are not for progress reports. Use `reply` for answers and `send_file` for files. Sends to chats target the specified chat's main channel. `chatJid` `#issues` queues the text to the operator's issue-notice chats (no grant to them needed) and returns `delivered`, 0 when none is set. Returns the sent message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("send", "Send a notification or a message to an explicit chat or group folder. Each send to a group queues a turn in that group's session and workspace; `<folder>#<topic>` names a topic, also of your own folder. Include the return address in the text when an answer is needed. Group sends are not for progress reports. Use `reply` for answers and `send_file` for files. Sends to chats target the specified chat's main channel. `chatJid` `#issues` queues the text to the operator's issue-notice chats (no grant to them needed) and returns `delivered`, 0 when none is set. Returns the sent message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
@@ -1456,7 +1456,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			return toolJSON(map[string]any{"ok": true, "id": platformID})
 		})
 
-	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. In a bound thread, setting `title` with a `replyToId` outside that thread is refused so it cannot rename the thread; drop `title`. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
+	registerRaw("reply", "Deliver the answer in the current conversation. Existing threads take precedence. Omit `replyToId` to use the current conversation, or supply an earlier message to quote. From the channel root, quoting a message of a thread answers in that thread. A quote outside the destination thread may be omitted. In a turn that another folder's `send` started, your own folder as `chatJid` answers that folder. On a GitHub chat `replyToId` is required. An explicit different chat keeps its own destination. Returns the posted message's `id`. Use `<status>` and the native checklist for live progress.",
 		[]mcp.ToolOption{
 			mcp.WithString("chatJid", mcp.Required()),
 			mcp.WithString("text", mcp.Required()),
@@ -2013,7 +2013,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		})
 
 	granted("disengage",
-		"Clear engagement for (jid, topic). Call before the final answer when the requested task is complete and no follow-up is needed, or immediately for a stop-only request. Use the current chat_id and topic; check success. Final prose does not undo this stop. A fresh mention or direct reply can start a new task. Caller folder must own the conversation.",
+		"Clear engagement for (jid, topic); with no topic, also for every thread of the chat. Call before the final answer when the requested task is complete and no follow-up is needed, or immediately for a stop-only request. Use the current chat_id and topic; check success. Final prose does not undo this stop. A fresh mention or direct reply can start a new task. Caller folder must own the conversation.",
 		[]mcp.ToolOption{
 			mcp.WithString("jid", mcp.Required()),
 			mcp.WithString("topic"),
