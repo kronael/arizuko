@@ -239,3 +239,26 @@ func TestRouteTableReadsEqualSeqInIdOrder(t *testing.T) {
 		t.Fatalf("ids = %d, %d, want the first rule to hold the lower id", rs[0].ID, rs[1].ID)
 	}
 }
+
+func TestRoutableToFolder_SenderAndAtRoutes(t *testing.T) {
+	s := storetest.OpenMem(t)
+	for _, r := range []core.Route{
+		{Seq: 0, Match: "chat_jid=github:org/repo/pr/* sender=github:alice", Target: "worldB/agent"},
+		{Seq: 1, Match: "chat_jid=discord:g/c at=helper", Target: "worldB/agent"},
+		{Seq: 2, Match: "chat_jid=github:org/repo/pr/*", Target: "worldA/agent"},
+		{Seq: 3, Match: "chat_jid=discord:g/c", Target: "worldA/agent"},
+	} {
+		if _, err := PutRouteRow(s, r); err != nil {
+			t.Fatalf("seed %q: %v", r.Match, err)
+		}
+	}
+	if !RoutableToFolder(s, "github:org/repo/pr/42", "worldB/agent") {
+		t.Error("RoutableToFolder(sender= route) = false, want true")
+	}
+	if !RoutableToFolder(s, "discord:g/c", "worldB/agent") {
+		t.Error("RoutableToFolder(at= route) = false, want true")
+	}
+	if RoutableToFolder(s, "discord:g/other", "worldB/agent") {
+		t.Error("RoutableToFolder(unmatched chat) = true, want false")
+	}
+}

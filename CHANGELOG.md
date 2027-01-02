@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- Folders routed by `sender=` or `at=` predicates can reply to their triggering
+  chat without failing route-folder authorization.
 - Container out-of-memory kills are detected from Docker state and reported as
   "Agent ran out of memory" without retrying.
 - A fresh session opened inside an existing thread receives the thread starter

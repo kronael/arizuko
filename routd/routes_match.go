@@ -61,10 +61,8 @@ func (s *Server) chatOutside(folder, jid string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	msg := core.Message{ChatJID: jid}
 	for _, r := range table {
-		r.Match = chatKeysOnly(r.Match)
-		if !router.RouteMatches(r, msg) {
+		if !router.RouteMatchesChat(r, jid) {
 			continue
 		}
 		if t := core.ParseRouteTarget(r.Target).Folder; t != "" && !groupfolder.Contains(folder, t) {
@@ -76,19 +74,6 @@ func (s *Server) chatOutside(folder, jid string) (bool, error) {
 		target = groupfolder.JidFolder(jid)
 	}
 	return target != "" && !groupfolder.Contains(folder, target), nil
-}
-
-// chatKeysOnly drops the predicates a chat does not carry: verb, sender, at.
-func chatKeysOnly(match string) string {
-	var kept []string
-	for f := range strings.FieldsSeq(match) {
-		switch k, _, _ := strings.Cut(f, "="); k {
-		case "verb", "sender", "at":
-		default:
-			kept = append(kept, f)
-		}
-	}
-	return strings.Join(kept, " ")
 }
 
 // matchOwned answers nil when a folder-bound caller may write a rule with this
