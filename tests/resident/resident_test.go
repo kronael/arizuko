@@ -213,6 +213,13 @@ func TestEgressManualCoversGrantAndWildcardRefusal(t *testing.T) {
 			t.Errorf("ant/skills/self/egress.md lacks %q", want)
 		}
 	}
+	manual := read(t, "ant/CLAUDE.md")
+	if !strings.Contains(manual, "/root grant folder:<folder> mcp:<tool> on <folder>") {
+		t.Error("ant/CLAUDE.md lacks the operator grant example")
+	}
+	if strings.Contains(manual, "/root … network_allow(") {
+		t.Error("ant/CLAUDE.md uses a network_allow call as a grant example")
+	}
 }
 
 // `codex login status` passes on a revoked login, so the oracle skill probes
