@@ -254,3 +254,28 @@ func TestFindHubAndHumanizeTriggers(t *testing.T) {
 		}
 	}
 }
+
+func TestCodeSkillModesResolve(t *testing.T) {
+	for _, path := range []string{
+		"improve/redesign.md",
+		"improve/architecture.md",
+		"software/differential-testing.md",
+	} {
+		dir, file := filepath.Split(path)
+		router := read(t, "ant/skills/"+dir+"SKILL.md")
+		if !strings.Contains(router, "`"+file+"`") {
+			t.Errorf("%sSKILL.md does not route to %s", dir, file)
+		}
+		if !exists("ant/skills/" + path) {
+			t.Errorf("missing code skill mode %s", path)
+			continue
+		}
+		body := read(t, "ant/skills/"+path)
+		if !strings.Contains(body, "## Worked example\n") {
+			t.Errorf("%s lacks a worked example", path)
+		}
+		if lines := strings.Count(strings.TrimSuffix(body, "\n"), "\n") + 1; lines > 40 {
+			t.Errorf("%s has %d lines, limit 40", path, lines)
+		}
+	}
+}
