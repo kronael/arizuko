@@ -10,7 +10,7 @@ What you write here works from the next turn on.
 | Switch a packaged skill off | an empty file `~/.claude/skills/<name>/.disabled` |
 | Languages of voice messages | `~/.whisper-language`, one code on each line, such as `cs`; each runs its own transcription |
 
-Packaged skills, their hooks and the manual are read-only. A file that a package put in your home, such as `PERSONA.md`, is written again at each package update: the operator changes it in the package.
+Packaged skills, their hooks and the manual are read-only. A file that a package put in your home, such as `PERSONA.md`, is written again at each package update: the operator changes it in the package. To keep your own copy, write its path under `~` in `~/.package-keep`, one on each line; package updates of that file then no longer reach you.
 
 ## A tool from another service
 

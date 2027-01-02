@@ -35,6 +35,13 @@ const settingsRel = ".claude/settings.json"
 // package wrote into a group folder.
 const ManifestGroupFiles = "group_seed"
 
+// keepListFile is the group's own list of paths a blend leaves alone. The
+// group writes it, so it is read capped and through safefs.
+const (
+	keepListFile = ".package-keep"
+	maxKeepList  = 64 << 10
+)
+
 // A write that replaces a group file's different bytes first copies them to
 // <group>/.package-backup/<run>/<rel>, so the operator can carry a local edit
 // back into the package. A run directory stays backupKeep, then the next
@@ -130,16 +137,44 @@ func buildPlan(mix []Product) (*plan, error) {
 	return p, nil
 }
 
+// readKeepList reads <groupDir>/.package-keep: one group-relative path per
+// line, `#` starts a comment line. The group writes the list, so one that cannot
+// be read keeps nothing and does not stop the sync of the other groups.
+func readKeepList(groupsDir, groupDir string) map[string]bool {
+	path := filepath.Join(groupDir, keepListFile)
+	b, err := safefs.ReadFile(groupsDir, path, maxKeepList)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			slog.Warn("keep list not read; the packages write every file", "path", path, "err", err)
+		}
+		return nil
+	}
+	keep := map[string]bool{}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		keep[filepath.ToSlash(filepath.Clean(line))] = true
+	}
+	return keep
+}
+
 // UnmanagedPaths lists the existing group files the mix would write that the
-// previous blend did not: managed lists what that blend wrote.
-func UnmanagedPaths(groupDir string, mix []Product, managed []string) ([]string, error) {
+// previous blend did not: managed lists what that blend wrote. A path the
+// group keeps is not listed.
+func UnmanagedPaths(groupsDir, groupDir string, mix []Product, managed []string) ([]string, error) {
 	p, err := buildPlan(mix)
 	if err != nil {
 		return nil, err
 	}
+	keep := readKeepList(groupsDir, groupDir)
 	var paths []string
 	for _, rel := range slices.Sorted(maps.Keys(p.verbatim)) {
-		if _, err := os.Lstat(filepath.Join(groupDir, filepath.FromSlash(rel))); err == nil && !slices.Contains(managed, rel) {
+		if keep[rel] || slices.Contains(managed, rel) {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(groupDir, filepath.FromSlash(rel))); err == nil {
 			paths = append(paths, rel)
 		}
 	}
@@ -148,7 +183,8 @@ func UnmanagedPaths(groupDir string, mix []Product, managed []string) ([]string,
 
 // BlendProducts writes a group's package payload: every group/ file of the
 // mix, rewritten to the last provider's bytes on every call, and removes a
-// managed file no package ships any more. Each Blended lists the files its
+// managed file no package ships any more. A path the group keeps is neither
+// written, removed nor listed. Each Blended lists the files its
 // package won under ManifestGroupFiles; the strings name each path a later
 // package took from an earlier one.
 func BlendProducts(groupsDir, groupDir string, mix []Product, managed []string) ([]Blended, []string, error) {
@@ -156,6 +192,7 @@ func BlendProducts(groupsDir, groupDir string, mix []Product, managed []string) 
 	if err != nil {
 		return nil, nil, err
 	}
+	keep := readKeepList(groupsDir, groupDir)
 	reapBackups(groupsDir, groupDir)
 	runDir := filepath.Join(groupDir, backupDir, time.Now().UTC().Format(backupTime))
 	out := make([]Blended, len(mix))
@@ -163,6 +200,10 @@ func BlendProducts(groupsDir, groupDir string, mix []Product, managed []string) 
 		out[i] = Blended{Name: mix[i].Name, Manifest: map[string][]string{}}
 	}
 	for _, rel := range slices.Sorted(maps.Keys(p.verbatim)) {
+		if keep[rel] {
+			slog.Info("package file kept by the group", "group", groupDir, "path", rel)
+			continue
+		}
 		i := p.verbatim[rel]
 		b, err := os.ReadFile(filepath.Join(mix[i].Dir, "group", filepath.FromSlash(rel)))
 		if err != nil {
@@ -174,7 +215,7 @@ func BlendProducts(groupsDir, groupDir string, mix []Product, managed []string) 
 		out[i].Manifest[ManifestGroupFiles] = append(out[i].Manifest[ManifestGroupFiles], rel)
 	}
 	for _, rel := range managed {
-		if _, shipped := p.verbatim[rel]; !shipped {
+		if _, shipped := p.verbatim[rel]; !shipped && !keep[rel] {
 			if err := removeGroupFile(groupsDir, filepath.Join(groupDir, filepath.FromSlash(rel))); err != nil && !os.IsNotExist(err) {
 				return nil, nil, err
 			}

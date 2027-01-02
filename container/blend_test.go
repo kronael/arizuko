@@ -45,6 +45,49 @@ func TestBlendBacksUpLocalEdit(t *testing.T) {
 	}
 }
 
+// A path the group lists in .package-keep holds its local bytes through a
+// blend that ships it and one that drops it, and stays out of the receipt; a
+// list that is a link or oversized fails the blend.
+func TestBlendKeepsListedLocalFiles(t *testing.T) {
+	root := t.TempDir()
+	a := mkProduct(t, root, "a", map[string]string{"facts/f.md": "package", "facts/g.md": "package"})
+	group := filepath.Join(root, "group")
+	writeFile(t, filepath.Join(group, keepListFile), "# ours\n\n./facts/f.md\n../other\n")
+	writeFile(t, filepath.Join(group, "facts/f.md"), "mine")
+
+	unmanaged, err := UnmanagedPaths(root, group, []Product{a}, nil)
+	if err != nil || len(unmanaged) != 0 {
+		t.Fatalf("unmanaged = %v, %v, want none", unmanaged, err)
+	}
+	out := blendInto(t, group, []Product{a}, nil)
+	if got := read(t, group, "facts/f.md"); got != "mine" {
+		t.Errorf("kept file = %q, want the local bytes", got)
+	}
+	if runs := backupRuns(t, group); len(runs) != 0 {
+		t.Errorf("backup runs = %v, want none", runs)
+	}
+	if got := out[0].Manifest[ManifestGroupFiles]; !slices.Equal(got, []string{"facts/g.md"}) {
+		t.Errorf("receipt = %v, want only facts/g.md", got)
+	}
+
+	empty := mkProduct(t, root, "empty", map[string]string{})
+	blendInto(t, group, []Product{empty}, []string{"facts/f.md", "facts/g.md"})
+	if got := read(t, group, "facts/f.md"); got != "mine" {
+		t.Errorf("kept file after drop = %q, want the local bytes", got)
+	}
+	if _, err := os.Stat(filepath.Join(group, "facts/g.md")); !os.IsNotExist(err) {
+		t.Errorf("unlisted managed file not removed: %v", err)
+	}
+
+	writeFile(t, filepath.Join(group, keepListFile), strings.Repeat("#", maxKeepList+1))
+	if _, _, err := BlendProducts(root, group, []Product{a}, nil); err != nil {
+		t.Errorf("an oversized list stopped the sync: %v", err)
+	}
+	if got := read(t, group, "facts/f.md"); got != "package" {
+		t.Errorf("an oversized list kept a file: %q", got)
+	}
+}
+
 // An agent can put a link where a package file stands. The sync reads nothing
 // through it, writes nothing through it and removes nothing through it.
 func TestBlendFollowsNoLinkOfTheGroup(t *testing.T) {
@@ -294,7 +337,7 @@ func TestUnmanagedPaths(t *testing.T) {
 	writeFile(t, filepath.Join(group, "PERSONA.md"), "pkg")
 	writeFile(t, filepath.Join(group, "other.md"), "mine")
 
-	got, err := UnmanagedPaths(group, []Product{a}, []string{"other.md"})
+	got, err := UnmanagedPaths(root, group, []Product{a}, []string{"other.md"})
 	if err != nil || !slices.Equal(got, []string{"PERSONA.md"}) {
 		t.Fatalf("UnmanagedPaths = %v, %v; want [PERSONA.md]", got, err)
 	}

@@ -227,7 +227,7 @@ func cmdPackage(args []string) {
 		managed[record.Folder] = append(managed[record.Folder], record.Manifest[container.ManifestGroupFiles]...)
 	}
 	for _, folder := range folders[1:] {
-		paths, err := container.UnmanagedPaths(filepath.Join(cfg.GroupsDir, folder), mixes[folder], managed[folder])
+		paths, err := container.UnmanagedPaths(cfg.GroupsDir, filepath.Join(cfg.GroupsDir, folder), mixes[folder], managed[folder])
 		if err != nil {
 			die("Failed: %s: %v", folder, err)
 		}
