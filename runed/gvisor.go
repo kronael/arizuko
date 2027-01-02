@@ -405,15 +405,12 @@ func (g *gvisorRuntime) awaitGVisor(ctx context.Context, run *gvisorRun) gvisorE
 			}
 			return gvisorExit{timedOut: timed, err: ctx.Err()}
 		case imageExit = <-wait:
-			if imageExit.err != nil {
+			if imageExit.err != nil || imageExit.oomKilled {
 				return imageExit
 			}
 			wait = nil
 		case launcherExit = <-completion:
 			if launcherExit.err != nil {
-				if imageExit.oomKilled {
-					return imageExit
-				}
 				if wait != nil {
 					timer := time.NewTimer(g.grace)
 					select {
