@@ -454,6 +454,9 @@ func TestMcpDeliverRefusesTitleQuotingOutsideBoundThread(t *testing.T) {
 			t.Errorf("quote %s error %q must name bound thread th-1 and dropping title", quoted, err.Error())
 		}
 	}
+	if _, _, err := srv.mcpAppendDoc("t1", "demo", jid, "/tmp/r.md", "r.md", "report", "m-root", "", "mcp-doc", "Rename Attempt"); !errors.Is(err, chanlib.ErrPermanent) || len(dl.docs) != 0 {
+		t.Fatalf("file that quotes m-root with title: err = %v, docs = %d, want ErrPermanent and none", err, len(dl.docs))
+	}
 	if len(dl.sends) != 0 {
 		t.Fatalf("refused calls sent %d messages: %+v", len(dl.sends), dl.sends)
 	}

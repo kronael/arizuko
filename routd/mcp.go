@@ -347,18 +347,8 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 			return "", "", err
 		}
 		jid, topic, threadRoot = place.JID, place.ThreadID, place.ThreadRoot
-		if tc.Topic != "" && topic == tc.Topic && strings.TrimSpace(title) != "" && replyTo != "" {
-			bareReplyTo := strings.TrimPrefix(core.PlatformMsgID(replyTo), jid+"/")
-			if bareReplyTo != topic {
-				if m, found := messages.MessageByID(s.db.Store, jid, replyTo); found &&
-					strings.TrimPrefix(m.PlatformID, jid+"/") != topic &&
-					strings.TrimPrefix(m.Topic, jid+"/") != topic {
-					return "", "", fmt.Errorf(
-						"%w: reply lands in bound thread %s and title would rename it; drop title to reply there",
-						chanlib.ErrPermanent, topic,
-					)
-				}
-			}
+		if err := s.refuseForeignRename(tc, jid, topic, replyTo, title); err != nil {
+			return "", "", err
 		}
 		// A turn on the channel root that quotes a message of a platform thread
 		// answers inside that thread.
@@ -392,6 +382,24 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 	return pid, threadRoot, err
 }
 
+// refuseForeignRename refuses a title on a delivery that lands in the turn's own
+// thread while it quotes a message outside it: the title would rename that thread.
+func (s *Server) refuseForeignRename(tc turns.TurnContext, jid, topic, replyTo, title string) error {
+	if tc.Topic == "" || topic != tc.Topic || strings.TrimSpace(title) == "" || replyTo == "" {
+		return nil
+	}
+	bare := func(id string) string { return strings.TrimPrefix(id, jid+"/") }
+	if bare(core.PlatformMsgID(replyTo)) == topic {
+		return nil
+	}
+	m, found := messages.MessageByID(s.db.Store, jid, replyTo)
+	if !found || bare(m.PlatformID) == topic || bare(m.Topic) == topic {
+		return nil
+	}
+	return fmt.Errorf("%w: reply lands in bound thread %s and title would rename it; drop title to reply there",
+		chanlib.ErrPermanent, topic)
+}
+
 // mcpAppendDoc is the in-process send_file: deliver-only (recordOutbound
 // persists the row, keyed on the platform id so a later human reply
 // re-promotes). An empty threadID falls back to the turn's topic.
@@ -404,6 +412,9 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 		var err error
 		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, true)
 		if err != nil {
+			return "", "", err
+		}
+		if err := s.refuseForeignRename(tc, place.JID, place.ThreadID, replyTo, title); err != nil {
 			return "", "", err
 		}
 	}
