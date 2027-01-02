@@ -200,3 +200,17 @@ func TestCompactMemoriesMonthCoversBoundaryDays(t *testing.T) {
 		}
 	}
 }
+
+func TestEgressManualCoversGrantAndWildcardRefusal(t *testing.T) {
+	body := read(t, "ant/skills/self/egress.md")
+	for _, want := range []string{
+		"/root network_allow(",
+		"/root grant folder:",
+		"mcp:network_allow",
+		"`*`",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("ant/skills/self/egress.md lacks %q", want)
+		}
+	}
+}
