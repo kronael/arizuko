@@ -37,7 +37,7 @@ func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Me
 			mark = core.TS(observed[len(observed)-1].Timestamp)
 		}
 		var history []core.Message
-		if fresh && topic != "" && len(trigger) > 0 {
+		if fresh && len(trigger) > 0 && inPlatformThread(trigger[0], topic) {
 			history = l.threadHistory(trigger[0].ChatJID, topic, trigger, maxN, maxC)
 		}
 		observed = dedupeObserved([][]core.Message{
@@ -69,8 +69,14 @@ func atOrBeforeCursor(ambient []core.Message, cursor string) []core.Message {
 	return out
 }
 
+// inPlatformThread tells a thread of the platform from a topic that a route gives
+// and from a `#name` topic, which `/new #name` empties on purpose.
+func inPlatformThread(m core.Message, topic string) bool {
+	return topic != "" && m.Topic == topic && !strings.HasPrefix(topic, "#")
+}
+
 func (l *Loop) threadHistory(chatJID, topic string, trigger []core.Message, maxN, maxC int) []core.Message {
-	if chatJID == "" || topic == "" || len(trigger) == 0 || maxN <= 0 || maxC <= 0 {
+	if maxN <= 0 || maxC <= 0 {
 		return nil
 	}
 	rows, err := messages.MessagesByThreadCursor(

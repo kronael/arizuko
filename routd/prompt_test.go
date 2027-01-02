@@ -652,6 +652,21 @@ func TestBuildBoundPrompt_FreshThreadSessionIncludesThreadHistory(t *testing.T) 
 		t.Errorf("trimmed prompt kept oldest non-starter reply past maxN:\n%s", trimmed)
 	}
 
+	// A route-given topic and a `#name` topic get no history.
+	for _, topic := range []string{"github:o/r", "#plan"} {
+		m := core.Message{ID: "x-" + topic, ChatJID: "discord:g/c", Sender: "bob", Content: "earlier in " + topic, Topic: topic, Timestamp: base, Verb: "message"}
+		if err := db.PutMessage(m); err != nil {
+			t.Fatal(err)
+		}
+		ask := midTrigger
+		if topic == "#plan" {
+			ask.Topic = topic
+		}
+		if other, _ := loop.buildBoundPrompt("desk", topic, []core.Message{ask}, nil, false, true); strings.Contains(other, "earlier in") {
+			t.Errorf("topic %q got history:\n%s", topic, other)
+		}
+	}
+
 	// Once the topic has a live session, prior thread history before cursor is not re-included.
 	if err := chats.SetSession(db.Store, "desk", "thread-1", "sess-live"); err != nil {
 		t.Fatal(err)
