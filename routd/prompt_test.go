@@ -693,3 +693,59 @@ func TestBuildBoundPrompt_FreshThreadSessionIncludesThreadHistory(t *testing.T) 
 		}
 	}
 }
+
+// A busy runed admits nothing, so the session the first attempt recorded has
+// no transcript: the replay is still the thread's first run.
+func TestFreshThreadReplayAfterBusyKeepsHistoryAndNewSession(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		db := memDB(t)
+		loop := NewLoop(db, runnerFn(nil), LoopConfig{ObserveWindowMessages: 10, ObserveWindowChars: 4000})
+		loop.StopQueue()
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+			t.Fatal(err)
+		}
+		var batches []string
+		loop.runner = runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+			batches = append(batches, req.MessageBatch)
+			return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK, Busy: len(batches) == 1}, nil
+		})
+		base := time.Now().UTC().Add(-time.Hour)
+		starter := core.Message{ID: "thread-1", ChatJID: "web:demo", Sender: "alice",
+			Content: "release checklist for api", Timestamp: base}
+		earlier := core.Message{ID: "r1", ChatJID: "web:demo", Topic: "thread-1", Sender: "bob",
+			Content: "migrations are ready", Timestamp: base.Add(time.Minute)}
+		trigger := core.Message{ID: "r2", ChatJID: "web:demo", Topic: "thread-1", Sender: "carol",
+			Content: "can you check staging?", Timestamp: base.Add(2 * time.Minute)}
+		for _, m := range []core.Message{starter, earlier, trigger} {
+			if err := db.PutMessage(m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := chats.SetAgentCursor(db.Store, "web:demo", messages.MessageCursor(earlier)); err != nil {
+			t.Fatal(err)
+		}
+		// an observed row of the thread leaves a session row with no session id
+		if existing {
+			if err := chats.AdvanceObservedCursor(db.Store, "demo", "thread-1", core.TS(base)); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if err := loop.processAndReplay("web:demo"); err != nil {
+			t.Fatal(err)
+		}
+		if len(batches) != 1 {
+			t.Fatalf("existing=%v: launches = %d, want 1", existing, len(batches))
+		}
+		providerDue(t, loop, "r2")
+
+		if len(batches) != 2 {
+			t.Fatalf("existing=%v: launches = %d, want 2", existing, len(batches))
+		}
+		for _, want := range []string{`event="new_session"`, "release checklist for api", "migrations are ready"} {
+			if !strings.Contains(batches[1], want) {
+				t.Errorf("existing=%v: replay prompt misses %q:\n%s", existing, want, batches[1])
+			}
+		}
+	}
+}

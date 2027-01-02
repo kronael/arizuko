@@ -35,15 +35,14 @@ func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Me
 		if len(observed) > 0 {
 			mark = core.TS(observed[len(observed)-1].Timestamp)
 		}
-		var history []core.Message
-		if fresh && topic != "" && len(trigger) > 0 {
-			history = l.threadHistory(topic, trigger[0], maxN, maxC)
-		}
 		observed = dedupeObserved([][]core.Message{
-			history,
 			atOrBeforeCursor(ambient, cursor),
 			observed,
 		}, trigger)
+	}
+	if fresh && topic != "" && len(trigger) > 0 {
+		history := l.threadHistory(topic, trigger[0], maxN, maxC)
+		observed = dedupeObserved([][]core.Message{history, observed}, trigger)
 	}
 
 	envelope := `<topic name="` + topic + `" />` + "\n" + l.paneHints(trigger) + linkContextBlock(trigger)
