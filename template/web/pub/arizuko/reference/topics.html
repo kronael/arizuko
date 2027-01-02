@@ -61,11 +61,11 @@
       <dt><code>/new</code> and <code>/new #name</code></dt>
       <dd><code>/new</code> alone clears the session of the default topic. <code>/new #name [rest]</code> clears the session of <code>#name</code>, then writes <code>#name rest</code> as a new inbound message, which goes through the prefix path. <code>cmdNew</code> in <a href="https://github.com/kronael/arizuko/blob/main/routd/steer.go#L411"><code>routd/steer.go:411</code></a>.</dd>
       <dt>Platform threads</dt>
-      <dd>Discord: a message in a thread gets the thread ID as its topic, under the JID of the parent channel, in <code>chatAndTopic</code>, <a href="https://github.com/kronael/arizuko/blob/main/discd/bot.go#L304"><code>discd/bot.go:304</code></a>. Telegram: a message in a forum topic gets the <code>MessageThreadID</code> as its topic, <a href="https://github.com/kronael/arizuko/blob/main/teled/bot.go#L396"><code>teled/bot.go:396</code></a>. Slack: a thread uses its <code>thread_ts</code>. Other adapters leave the topic empty.</dd>
+      <dd>Discord: a message in a thread gets the thread ID as its topic, under the JID of the parent channel, in <code>chatAndTopic</code>, <a href="https://github.com/kronael/arizuko/blob/main/discd/bot.go#L324"><code>discd/bot.go:304</code></a>. Telegram: a message in a forum topic gets the <code>MessageThreadID</code> as its topic, <a href="https://github.com/kronael/arizuko/blob/main/teled/bot.go#L396"><code>teled/bot.go:396</code></a>. Slack: a thread uses its <code>thread_ts</code>. Other adapters leave the topic empty.</dd>
     </dl>
 
     <h2 id="resolution">A sticky topic wins over the topic of the message</h2>
-    <p>When <code>routd</code> forms a turn, <code>effectiveTopic</code> in <a href="https://github.com/kronael/arizuko/blob/main/routd/loop.go#L681"><code>routd/loop.go:681</code></a> picks the topic:</p>
+    <p>When <code>routd</code> forms a turn, <code>effectiveTopic</code> in <a href="https://github.com/kronael/arizuko/blob/main/routd/loop.go#L686"><code>routd/loop.go:681</code></a> picks the topic:</p>
     <pre><code>func (l *Loop) effectiveTopic(chatJID, msgTopic string) string {
 	if _, sticky := l.db.StickyState(chatJID); sticky != "" {
 		return sticky
@@ -83,7 +83,7 @@
     <h2 id="tools">Two MCP tools act on topic sessions</h2>
     <dl>
       <dt><code>reset_session(groupFolder)</code></dt>
-      <dd>Clears the Claude session of a folder, so the next message starts with a new context. The caller must hold <code>mcp:reset_session</code> with a scope that covers <code>groupFolder</code>. Registered in <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1738"><code>ipc/ipc.go:1738</code></a>.</dd>
+      <dd>Clears the Claude session of a folder, so the next message starts with a new context. The caller must hold <code>mcp:reset_session</code> with a scope that covers <code>groupFolder</code>. Registered in <a href="https://github.com/kronael/arizuko/blob/main/ipc/ipc.go#L1900"><code>ipc/ipc.go:1738</code></a>.</dd>
       <dt><code>inspect_session(topic?, limit?)</code></dt>
       <dd>Returns the current <code>session_id</code> of the own folder and the topic, with recent <code>session_log</code> rows. <code>limit</code> defaults to 10; a value of 0 or less, or over 100, gives the default. Registered in <a href="https://github.com/kronael/arizuko/blob/main/ipc/inspect.go"><code>ipc/inspect.go</code></a>.</dd>
     </dl>
