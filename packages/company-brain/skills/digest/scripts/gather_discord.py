@@ -16,7 +16,8 @@ writes <run-dir>/main.xml            rows in window with no thread
        <run-dir>/members.json        per-human counts in window
        <run-dir>/channels.json       per-channel row counts
 Read-only: inspect_messages, get_thread, fetch_history (the platform's
-rows, added to the local rows a high-signal channel lacks, by message id).
+rows, added by message id to the local rows of a high-signal channel and
+of a channel with no local row in the window).
 Resumable: a thread with <id>.ok is not fetched again.
 """
 import html
@@ -265,7 +266,10 @@ def gather_channels(mcp, channels, window, max_pages, backfill):
         rows = fetch_pages(
             mcp, "inspect_messages", window.start, max_pages, chat_jid=jid
         )
-        if backfill and sig == "high":
+        has_in_window = any(
+            window.start <= row["time"] <= window.end for row in rows.values()
+        )
+        if backfill and (sig == "high" or not has_in_window):
             history = fetch_pages(
                 mcp, "fetch_history", window.start, max_pages, chat_jid=jid
             )
