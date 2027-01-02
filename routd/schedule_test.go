@@ -509,6 +509,79 @@ func TestCompactionTaskContinuationKeepsTheFireTurnsLog(t *testing.T) {
 	}
 }
 
+// A memory task posts to no chat; a task that reminds someone does.
+func TestScheduledRunOfAMemoryTaskPostsToNoChat(t *testing.T) {
+	const chat = "telegram:group/1"
+	for name, c := range map[string]struct {
+		prompt, mode string
+		silent       bool
+	}{
+		"memory task":          {"/compact-memories episodes day", "isolated", true},
+		"memory task in group": {"/compact-memories diary week", "group", true},
+		"reminder":             {"remind them of the standup", "group", false},
+		"isolated reminder":    {"remind them of the standup", "isolated", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, loop, _ := recLoop(t)
+			srv := NewServer(db, loop, nil, nil, 0, "")
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				t.Fatal(err)
+			}
+			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + chat, Target: "demo"}})
+			past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+			if err := tasks.CreateTask(db.Store, core.Task{ID: "demo-mem-0", Owner: "demo", ChatJID: chat, ContextMode: c.mode, Prompt: c.prompt, NextRun: &past, Status: core.TaskActive}); err != nil {
+				t.Fatal(err)
+			}
+			ran := false
+			loop.srv = srv
+			loop.runner = runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+				ran = true
+				ipcDir, err := loop.folders.IpcPath("demo")
+				if err != nil {
+					return runedv1.RunOutcome{}, err
+				}
+				sock := groupfolder.IpcSocket(groupfolder.TurnIpcDir(ipcDir, req.TurnID))
+				_, errText := callToolOverSock(t, sock, "reply",
+					map[string]any{"chatJid": chat, "text": "done", "output_type": "plain"})
+				if strings.Contains(errText, "silent scheduled task") != c.silent {
+					t.Errorf("reply = %q, want silent %v", errText, c.silent)
+				}
+				return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
+			})
+			srv.fireTasks()
+			for _, jid := range []string{chat, "demo"} {
+				if err := loop.processAndReplay(jid); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !ran {
+				t.Fatal("the task's turn did not run")
+			}
+		})
+	}
+}
+
+// A continuation of a memory task has a turn id of its own and stays silent.
+func TestContinuationOfAMemoryTaskIsSilent(t *testing.T) {
+	db := memDB(t)
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tasks.CreateTask(db.Store, core.Task{ID: "mem", Owner: "demo", ChatJID: "demo", ContextMode: "group", Prompt: "/compact-memories diary week", Status: core.TaskActive}); err != nil {
+		t.Fatal(err)
+	}
+	next := core.CheckpointPrefix + "x"
+	if _, err := turns.OpenTurnContext(db.Store, next, "demo", "", "demo", core.ScheduledSender, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := turns.SetTurnTriggerMsg(db.Store, next, core.ScheduledTurnID("mem", time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if !isSilentScheduledTurn(db.Store, turnMCP{turnID: next, trigger: core.ScheduledSender, folder: "demo"}) {
+		t.Fatal("the continuation may post to a chat")
+	}
+}
+
 // A continuation logs for the task of its trigger and cannot turn the failure of
 // the run's command into a success. Another turn logs nothing.
 func TestScheduledContinuationLogsForItsTask(t *testing.T) {

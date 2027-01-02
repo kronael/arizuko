@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/turn"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
@@ -562,11 +563,21 @@ func (s *Server) followsTopic(tc turns.TurnContext, jid, topic, folder string) b
 	return !ok || starter.BotMsg
 }
 
+func isSilentScheduledTurn(st *store.Store, t turnMCP) bool {
+	if !core.IsScheduledSender(t.trigger) {
+		return false
+	}
+	tc, _ := turns.TurnContextOf(st, t.turnID)
+	task, ok := tasks.GetTask(st, turn.ScheduledTask(tc))
+	return ok && tasks.CompactionLens(task.Prompt) != ""
+}
+
 // buildStoreFns wires the read/manage agent tools to routd.DB. Read tools whose
 // state lives elsewhere federate over HTTP (identity → authd, session_log →
 // runed); graceful-absent → empty.
 func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 	return ipc.StoreFns{
+		SilentTurn: isSilentScheduledTurn(s.db.Store, t),
 		// An elevated /root turn is the operator acting directly — holding their
 		// own call for their own approval is a deadlock (template/web/pub/arizuko/reference/grants.html).
 		CheckHold: s.holdGate(t),

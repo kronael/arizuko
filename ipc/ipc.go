@@ -185,6 +185,8 @@ type StoreFns struct {
 	// answer it — see authorizeJID. May be nil in tests.
 	RouteTokenTarget func(jid string) string
 	PutMessage       func(m core.Message) error
+	// SilentTurn: the turn runs a memory task, which posts to no chat.
+	SilentTurn bool
 	// PutOutbound appends a row that still owes a delivery, with the status
 	// deciding which sweep owns it. It is a door of its own because a delivery
 	// status is not a field of a message: `sent` is the absence of a delivery
@@ -1218,6 +1220,13 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		return fmt.Errorf("forbidden: %s on %s is outside %s's granted scope", action, target, folder)
 	}
 
+	refuseSilentChat := func() error {
+		if db.SilentTurn {
+			return errors.New("refused: silent scheduled task may not post to chat; use #issues for platform faults")
+		}
+		return nil
+	}
+
 	// MCP connectors. Each configured endpoint is discovered with THIS folder's
 	// credential — the catalog is per folder because the credential is — then each
 	// remote tool registers as a broker tool that re-resolves per call.
@@ -1342,6 +1351,8 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				} else if err := authzStructural("send", target); err != nil {
 					return toolErr(err.Error())
 				}
+			} else if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
 			} else if err := gateJID("send", jid); err != nil {
 				return toolErr(err.Error())
 			}
@@ -1384,6 +1395,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			titleArg,
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			text := req.GetString("text", "")
 			// a turn that a folder's send started answers that folder
@@ -1447,6 +1461,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			mcp.WithString("replyToId", mcp.Description("Optional reply target where supported. Omit to use the current task's thread placement. An explicit different chat keeps its own destination.")),
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("send_file", jid); err != nil {
 				return toolErr(err.Error())
@@ -1497,6 +1514,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			titleArg,
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("send_voice", jid); err != nil {
 				return toolErr(err.Error())
@@ -1535,6 +1555,9 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			mcp.WithArray("media"),
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := refuseSilentChat(); err != nil {
+				return toolErr(err.Error())
+			}
 			jid := req.GetString("chatJid", "")
 			if err := gateJID("post", jid); err != nil {
 				return toolErr(err.Error())
