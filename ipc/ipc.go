@@ -224,6 +224,9 @@ type StoreFns struct {
 
 	// CurrentTopic is the effective topic of the active turn.
 	CurrentTopic string
+	// CurrentReturnTo is who the turn's input was forwarded from: a folder whose
+	// send started it, or a chat jid.
+	CurrentReturnTo string
 
 	// CurrentTurnID identifies the active turn.
 	CurrentTurnID string
@@ -1371,13 +1374,33 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		},
 		func(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			jid := req.GetString("chatJid", "")
+			text := req.GetString("text", "")
+			// a turn that a folder's send started answers that folder
+			returnTo := db.CurrentReturnTo
+			if jid == folder && returnTo != "" && core.JidPlatform(returnTo) == "" {
+				if !authorizeCall("reply", map[string]string{"jid": jid}) {
+					emitAuthzDenied("reply", callerSub)
+					return toolErr("reply: not permitted")
+				}
+				if err := refuseText(text, false); err != nil {
+					return toolErr(err.Error())
+				}
+				if db.PutMessage == nil {
+					return toolErr("reply not configured: no PutMessage")
+				}
+				id, err := messages.PostGroupReply(db.PutMessage, returnTo, text, folder)
+				emitSys("reply", returnTo, callerSub, auditParams(map[string]string{"chatJid": returnTo}), err)
+				if err != nil {
+					return toolErr(err.Error())
+				}
+				return toolJSON(map[string]any{"ok": true, "id": id})
+			}
 			if err := gateJID("reply", jid); err != nil {
 				return toolErr(err.Error())
 			}
 			if routd.SendReply == nil {
 				return toolErr("reply not configured")
 			}
-			text := req.GetString("text", "")
 			if err := refuseText(text, false); err != nil {
 				return toolErr(err.Error())
 			}

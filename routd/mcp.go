@@ -44,13 +44,15 @@ type turnMCP struct {
 	turnID   string
 	trigger  string
 	elevated bool // operator /root turn: the socket authorizes every call
+	returnTo string
 }
 
 // putAgentMessage is the one write by which an agent turn starts another turn:
 // `send` to a group and `inject_message`. The row is one hop further from a
 // person than the turn's furthest input, read from the turn's saved input so a
 // retry or a restart counts the same; a row that reaches messages.MaxHops is
-// refused (BUGS L807).
+// refused (BUGS L807). The one exception is an answer to the folder whose send
+// started the turn.
 func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	hops := 0
 	if t.turnID != "" {
@@ -66,9 +68,13 @@ func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 			hops = max(hops, in.Hops)
 		}
 	}
-	m.Hops = hops + 1
-	if m.Hops >= messages.MaxHops {
-		return fmt.Errorf("refused: a turn started from this one would be %d agent hops from a person, and the limit is %d; answer with send to the platform chat that the request names", m.Hops, messages.MaxHops)
+	// only PostGroupReply writes a row at the limit with no origin
+	answer := m.Hops == messages.MaxHops && m.ForwardedFrom == "" && m.ChatJID == t.returnTo
+	if !answer || hops >= messages.MaxHops {
+		m.Hops = hops + 1
+		if m.Hops >= messages.MaxHops {
+			return fmt.Errorf("refused: a turn started from this one would be %d agent hops from a person, and the limit is %d; answer with send to the platform chat that the request names", m.Hops, messages.MaxHops)
+		}
 	}
 	if err := s.db.PutMessage(m); err != nil {
 		return err
@@ -650,6 +656,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		CurrentTriggerSender: t.trigger,
 		Elevated:             t.elevated,
 		CurrentTopic:         t.topic,
+		CurrentReturnTo:      t.returnTo,
 		CurrentTurnID:        t.turnID,
 		// ResolveConnectorSecrets narrows to the connector's declared secrets=
 		// list, so CallConnectorTool both injects them AND scrubs their values

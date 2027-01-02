@@ -420,6 +420,17 @@ func PostGroup(putMessage func(core.Message) error, folder, text, origin string)
 	return id, err
 }
 
+// PostGroupReply answers the folder whose send started a turn. The row stands at
+// MaxHops, so the turn it starts can send to no folder.
+func PostGroupReply(putMessage func(core.Message) error, folder, text, fromFolder string) (string, error) {
+	id := core.MsgID(core.GroupMsgPrefix)
+	err := putMessage(core.Message{
+		ID: id, ChatJID: folder, Sender: fromFolder,
+		Content: text, Timestamp: time.Now().UTC(), Hops: MaxHops,
+	})
+	return id, err
+}
+
 // NewMessagesForChat answers a chat's messages after its own watermark, oldest
 // first: the poll loop's feed. The cursor is a whole message key and the read
 // is `> cursor`. An empty cursor feeds the chat from the start.

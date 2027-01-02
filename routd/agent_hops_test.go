@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
@@ -93,5 +94,74 @@ func TestAgentHopsBound(t *testing.T) {
 	}
 	if err, ok := sent["a>b"]; !ok || err != nil {
 		t.Fatalf("scheduled a -> b = %v (ran %v), want allowed", err, ok)
+	}
+}
+
+// A reply in a turn that a folder's send started answers that folder once: the
+// row stands at the hop limit, so the turn it starts can send to no folder.
+func TestFolderSendReplyReturnsOnceWithoutBouncing(t *testing.T) {
+	db, loop, _ := recLoop(t)
+	srv := NewServer(db, loop, nil, nil, 0, "")
+	for _, folder := range []string{"a", "b"} {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=telegram:group/1", Target: "a"}})
+	addACL(t, db, "folder:a", "mcp:send", "b", "allow")
+	var ran []string
+	loop.srv = srv
+	loop.runner = runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		folder := string(req.Folder)
+		ran = append(ran, folder)
+		ipcDir, err := loop.folders.IpcPath(folder)
+		if err != nil {
+			return runedv1.RunOutcome{}, err
+		}
+		sock := groupfolder.IpcSocket(groupfolder.TurnIpcDir(ipcDir, req.TurnID))
+		call := func(tool, jid string) (map[string]any, string) {
+			return callToolOverSock(t, sock, tool, map[string]any{"chatJid": jid, "jid": jid, "text": "done"})
+		}
+		switch len(ran) {
+		case 1:
+			if _, errText := call("send", "b"); errText != "" {
+				t.Errorf("a sends to b: %s", errText)
+			}
+		case 2:
+			if res, errText := call("reply", "b"); errText != "" || res["ok"] != true {
+				t.Errorf("b answers a: %v %s", res, errText)
+			}
+		case 3:
+			if _, errText := call("send", "b"); !strings.Contains(errText, "the limit is 2") {
+				t.Errorf("a sends back to b = %q, want refused at the hop limit", errText)
+			}
+			if _, errText := call("reply", "a"); errText == "" {
+				t.Error("a's reply in the answered turn went through")
+			}
+		}
+		return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
+	})
+
+	if err := db.PutMessage(core.Message{ID: "human", ChatJID: "telegram:group/1", Sender: "telegram:user/2",
+		Content: "ask b", Timestamp: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, jid := range []string{"telegram:group/1", "b"} {
+		if err := loop.processAndReplay(jid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := messages.MessagesSince(db.Store, "a", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Sender != "b" || rows[0].ForwardedFrom != "" || rows[0].Hops != messages.MaxHops {
+		t.Fatalf("a's input = %+v, want one answer from b at hop %d", rows, messages.MaxHops)
+	}
+	if err := loop.processAndReplay("a"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(ran, ",") != "a,b,a" {
+		t.Fatalf("turns = %v, want a,b,a", ran)
 	}
 }

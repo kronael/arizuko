@@ -597,7 +597,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		turnDir := groupfolder.TurnIpcDir(ipcDir, turnID)
 		stop, err := l.srv.ServeTurnMCP(turnMCP{
 			folder: folder, topic: topic, chatJID: chatJID, turnID: turnID, trigger: last.Sender, elevated: elevated,
-			attempt: tc.AttemptID,
+			attempt: tc.AttemptID, returnTo: last.ForwardedFrom,
 		}, turnDir)
 		if err != nil {
 			return fmt.Errorf("%w: serve turn mcp: %w", turn.ErrDependencyDown, err)

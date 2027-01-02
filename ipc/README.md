@@ -142,6 +142,9 @@ value reads as 0. A message by which a turn starts another turn, a group
 rows plus 1. routd refuses a message that reaches `messages.MaxHops`, which is 2,
 with a tool error. So a person can ask A, A can send to B, and B answers on a
 platform chat, but B cannot start a turn in A, in C or in itself.
+One answer goes back: `reply` on B's own chat, in a turn that A's `send`
+started, writes the text to A as a row at `MaxHops` with no `ForwardedFrom`
+(`messages.PostGroupReply`). The turn it starts in A can send to no folder.
 `inject_message` takes no `sender`: routd stamps the row with the turn's own
 trigger sender, which `/approve`, `/root`, `/gate` and `/invite` authorize against.
 `putAgentMessage` in `routd/mcp.go` is the one place that counts. It reads the
