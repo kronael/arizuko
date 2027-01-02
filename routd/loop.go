@@ -763,17 +763,6 @@ func (r *chatReads) engagedFolder(topic string) (string, bool) {
 		return folder, folder != ""
 	}
 	folder, ok := r.db.Engaged(r.chatJID, topic)
-	if !ok && topic != "" {
-		stopped, err := chats.ThreadDisengaged(r.db.Store, r.chatJID, topic)
-		if err != nil {
-			slog.Error("read thread engagement", "jid", r.chatJID, "topic", topic, "err", err)
-			r.remember(topic, "")
-			return "", false
-		}
-		if !stopped {
-			folder, ok = r.engagedFolder("")
-		}
-	}
 	if !ok {
 		folder = ""
 	}

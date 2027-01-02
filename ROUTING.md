@@ -518,7 +518,7 @@ The turn also opens an engagement window for the group on the chat and
 topic of the message, as a reply from that group would. A plain message in
 that chat or thread is then observed under the group. A mention starts a
 turn there. A reply to a message from the group goes back to it by the reply
-chain. A thread that starts later falls back to the chat window. The window
+chain. A thread that starts later has no window. The window
 ends as any window ends (`disengage`, or no reply within `ENGAGEMENT_TTL`).
 
 - **`#topic` at the start of a message.** `handlePrefixLayer` in
@@ -587,7 +587,7 @@ inbound row
    │ an observe rule ► stored, no turn                             │
    │ no match                                                      │
    ▼                                                               │
-3. engagement on (jid, topic), else on (jid, "") ──────────────────┤
+3. engagement on (jid, topic) ─────────────────────────────────────┤
    │ none                                                          ▼
    ▼                                         steer, in that folder: sticky
 route miss: held; onboarding if enabled      @ or #, slash command, prefix,
@@ -606,10 +606,12 @@ route miss: held; onboarding if enabled      @ or #, slash command, prefix,
    on an engaged chat overrides the folder of a matched rule. A matched `observe`
    rule on an engaged chat counts as engagement alone. A matched `?engaged` rule
    fires only on an engaged chat.
-3. **Engagement.** Engagement rescues a miss for a `message` or `mention`. The lookup uses the effective
-   topic. It then falls back to the root topic `""`, unless someone disengaged
-   that thread. A reply inside a thread therefore keeps the window that its
-   root started. `routd` never opens a window at ingress, because the folder is
+3. **Engagement.** Engagement rescues a miss for a `message` or `mention`. The lookup reads the window of
+   the effective topic only: a window on a channel, `(jid, "")`, does not reach its threads.
+   An answer renews the window of the topic it lands in. It renews none in a thread that a
+   person started, unless the agent's group already holds that thread's window. A mention or a
+   reply to the agent still starts a turn there. A `disengage` with no topic ends every window that
+   the group holds on the chat, its threads included. `routd` never opens a window at ingress, because the folder is
    unknown until this step. A window opens when an answer lands in the chat,
    when a leading `@name` selects a group, or when the agent calls `engage`. Resolution runs before the
    miss handler, so an engaged chat never reaches onboarding. The grants of the

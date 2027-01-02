@@ -49,16 +49,15 @@ func TestEngagedRoute_TheSameRowWithoutEngagementIsStoredObserved(t *testing.T) 
 	}
 }
 
-func TestEngagedRoute_ARootWindowCoversThePRTopic(t *testing.T) {
+func TestEngagedRoute_ARootWindowDoesNotCoverThePRTopic(t *testing.T) {
 	db, loop := newEngagementLoop(t, engagedCIRoutes(t))
 	jid := "github:kronael/arizuko/pr/7"
 	if err := db.SetEngagement(jid, "", "held", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	// The root-topic window covers the PR topic until the thread disengages.
 	got := loop.resolve(jid, core.Message{ChatJID: jid, Topic: jid, Verb: "check_run"})
-	if !got.ok || got.Folder != "held" {
-		t.Fatalf("root window must cover the topic: %+v", got)
+	if got.ok || got.Observe != "eng" {
+		t.Fatalf("check_run took the channel window: %+v", got)
 	}
 }
 

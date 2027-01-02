@@ -114,7 +114,7 @@ func (s *storeQueries) Query(ctx context.Context, q objstore.Query) ([]objstore.
 func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 	db, loop := newEngagementLoop(t, engagedCIRoutes(t))
 	jid := "github:kronael/arizuko/pr/9"
-	if err := db.SetEngagement(jid, "", "held", time.Hour); err != nil {
+	if err := db.SetEngagement(jid, jid, "held", time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	reads := &storeQueries{Store: db.raw()}

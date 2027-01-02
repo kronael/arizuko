@@ -543,6 +543,19 @@ func beforeStr(t time.Time) string {
 	return core.TS(t)
 }
 
+// followsTopic reports whether a delivery into topic opens its window: the
+// delivery started the thread, folder already holds it, or no person started it.
+func (s *Server) followsTopic(tc turns.TurnContext, jid, topic, folder string) bool {
+	if jid == tc.ChatJID && tc.Topic == "" && topic == turn.TriggerThread(tc) {
+		return true
+	}
+	if held, ok := s.db.Engaged(jid, topic); ok && held == folder {
+		return true
+	}
+	starter, ok := messages.ThreadStarter(s.db.Store, jid, topic)
+	return !ok || starter.BotMsg
+}
+
 // buildStoreFns wires the read/manage agent tools to routd.DB. Read tools whose
 // state lives elsewhere federate over HTTP (identity → authd, session_log →
 // runed); graceful-absent → empty.
@@ -611,10 +624,24 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			return chats.SetLastReply(s.db.Store, jid, topic, replyID, folder)
 		},
 		SetEngagement: func(jid, topic, folder string, until time.Time) error {
-			return chats.BumpEngagement(s.db.Store, jid, topic, folder, until)
+			if err := chats.BumpEngagement(s.db.Store, jid, topic, folder, until); err != nil {
+				return err
+			}
+			if topic != "" || !until.IsZero() {
+				return nil
+			}
+			return chats.DisengageThreads(context.Background(), s.db.Store, jid, folder)
 		},
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
 			tc, _ := turns.TurnContextOf(s.db.Store, t.turnID)
+			// a topic that is the chat's own jid is the whole chat, so a
+			// top-level delivery lands in it
+			if topic == "" && tc.Topic == jid {
+				topic = jid
+			}
+			if topic != "" && !s.followsTopic(tc, jid, topic, folder) {
+				return nil
+			}
 			return chats.RenewEngagement(s.db.Store, chats.EngagementTurn{
 				TurnID: t.turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic,
 			}, jid, topic, folder, until)

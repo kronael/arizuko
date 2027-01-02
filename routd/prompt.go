@@ -74,10 +74,7 @@ func (l *Loop) threadHistory(topic string, trigger core.Message, maxN, maxC int)
 	if maxN <= 0 || maxC <= 0 {
 		return nil
 	}
-	starter, ok := messages.MessageByID(l.db.Store, trigger.ChatJID, topic)
-	if !ok {
-		starter, ok = messages.MessageByID(l.db.Store, trigger.ChatJID, trigger.ChatJID+"/"+topic)
-	}
+	starter, ok := messages.ThreadStarter(l.db.Store, trigger.ChatJID, topic)
 	if !ok || starter.Content == "" || starter.ID == trigger.ID {
 		return nil
 	}

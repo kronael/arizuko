@@ -708,6 +708,15 @@ func MessageByID(s *store.Store, chatJID, id string) (core.Message, bool) {
 	return find(keys)
 }
 
+// ThreadStarter answers the stored first message of a platform thread, whose id
+// is the topic; Slack and Telegram store it as "<jid>/<id>".
+func ThreadStarter(s *store.Store, chatJID, topic string) (core.Message, bool) {
+	if m, ok := MessageByID(s, chatJID, topic); ok {
+		return m, true
+	}
+	return MessageByID(s, chatJID, chatJID+"/"+topic)
+}
+
 // TopicByMessageID answers the topic of one message, so a reply to a threaded
 // row forks lineage from the parent's topic rather than from the main one.
 func TopicByMessageID(s *store.Store, id, jid string) string {

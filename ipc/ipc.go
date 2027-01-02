@@ -731,10 +731,7 @@ func recordOutboundFailure(routd RoutdFns, db StoreFns, jid, text, folder, reply
 // verbs — passes msgID="" and the row mints its own id: there is nothing for it
 // to have to match.
 func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, replyToID, threadRoot, msgID, status, verb, title string, failure *retry.Failure) (retry.Decision, error) {
-	// Key last-reply + engagement under the active turn's topic — same
-	// key the gateway seeds (SetLastReply at turn start). "" would chain
-	// the next in-thread reply off the wrong (root) key.
-	turnTopic := db.CurrentTopic
+	// the thread the delivery landed in: the last reply and the window are its own
 	topic := threadRoot
 	if platformID != "" && db.SetLastReply != nil {
 		_ = db.SetLastReply(jid, topic, platformID, folder)
@@ -746,7 +743,7 @@ func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, 
 	if platformID != "" && db.BumpEngagement != nil && routd.EngagementTTL > 0 &&
 		!core.IsScheduledSender(db.CurrentTriggerSender) &&
 		(!db.Elevated || authorizeJID(auth.Resolve(folder), "engage", jid, db) == nil) {
-		_ = db.BumpEngagement(jid, turnTopic, folder, time.Now().Add(routd.EngagementTTL))
+		_ = db.BumpEngagement(jid, topic, folder, time.Now().Add(routd.EngagementTTL))
 	}
 	if msgID == "" {
 		msgID = core.MsgID("mcp")

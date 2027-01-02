@@ -300,6 +300,28 @@ func LiveEngagements(s *store.Store, now time.Time) ([]Engagement, error) {
 	return out, nil
 }
 
+// DisengageThreads ends the windows folder holds on the threads of jid.
+func DisengageThreads(ctx context.Context, s *store.Store, jid, folder string) error {
+	items, err := s.Obj().Query(ctx, objstore.Query{
+		Entity: schema.ChatReplyState, Partition: schema.OwnerRoutd,
+		Key:   objstore.KeyPredicate{Op: objstore.PrefixKey, Value: jid + schema.KeySep},
+		Where: []objstore.Cmp{{Attr: schema.AttrReplyEngagedFolder, Op: objstore.Eq, Value: folder}},
+	})
+	if err != nil {
+		return fmt.Errorf("read the threads of %s: %w", jid, err)
+	}
+	for _, it := range items {
+		e, live := engagementFrom(it.Key.Sort, it.Attrs, time.Now())
+		if !live || e.Topic == "" {
+			continue
+		}
+		if err := bumpEngagement(ctx, s, jid, e.Topic, folder, time.Time{}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // engagementFrom reads one item back and reports whether its window is still
 // open at `now`. ONE renderer for the point read and the list.
 func engagementFrom(sortKey string, attrs map[string]string, now time.Time) (Engagement, bool) {
